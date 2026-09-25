@@ -40,7 +40,7 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 | 2 | **Squad screens simplified** (spec below) | Claude OG | **Accepted** by Codex Third (`29eb99f`, no defects) · **merged to `release/19` @ `8a9279b`** |
 | 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Accepted with fixes** by Codex Third (`6ccc762`) · **merged to `release/19` @ `c6ed46a`**. One port: the in-play match refresh (`16fe9bb`), plus the reviewer's fix for a false "Lineup updated" after your own save — **that bug is also on `main`/`feature/matchday` and reaches them by the forward merge** |
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | **Submitted** `claude-og/polish-account` @ `b44ba14` → Codex OG |
-| 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Submitted `claude-og/polish-first-tap` @ `86db473` → Codex OG |
+| 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
 
 **Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
 The merge seat counted in a shallow cloud clone, where three commits at the clone's cut-off looked like
@@ -302,7 +302,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Branch monitor** running from the cloud seat (poll `ls-remote` every 60 s, diffed by ref name,
   self-tested). Seats claimed at 17:52–17:54: `codex-og/r19-port`, `codex-third/review-polish-squad-screens`,
   `codex-new/organiser-handover` (`start:` commit).
-- **`release/19`** @ `c6ed46a` since the port merged (gate 221 files / 2,277 tests, fingerprint
+- **`release/19`** @ `78ae217` since first tap merged (gate 222 files / 2,281 tests, fingerprint
   `ab386972…`). Forward merge into `feature/matchday` is batched until the port, first tap and account
   page land, so it is resolved once. Originally @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
   (`a421f35`, from `2e4b09a`), the keyboard fix (`2d8b842`), and the batch doc's publish rules (`e83ae4f`).
