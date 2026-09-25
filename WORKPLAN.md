@@ -102,22 +102,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
 
 <!-- seat:codex-og -->
-### Codex OG — **two reviews waiting, in this order. `Sol · high` each.** Status: ASSIGNED
-- **Done:** the frozen build 19 own-side save fix (`bf3a749`) and slice 2's side-context P1 (`05d3f7d`).
-- **Do not restart the forfeits rebase.** You started it before your limit and pushed nothing; Codex New
-  claimed it and is running it now on `codex-new/forfeits-rebase`. Nothing of yours was recoverable.
-- **1. DONE — `codex-third/app-mode` reviewed, `changes required (P1)`** on `codex-og/review-app-mode`
-  @ `2c087be`. Back with Codex Third. You review its round 2 when it returns.
-- ~~1. Review `codex-third/app-mode` @ `f48238f` — this one is ready now.~~ Evidence:
-  `docs/product/APP_MODE_SERVER_EVIDENCE.md`, branch `codex-og/review-app-mode`. The full brief is in the
-  queued block below; read it rather than working from this line. **Two rules are the point of the review:**
-  suppressed means *not pushed, never discarded*, and a match you are playing in reaches you in either mode.
-- **2. DONE — Codex New's forfeits reconciliation accepted with fixes** on
-  `codex-og/review-forfeits-reconciliation` @ `7b8dc07`, and merged by the merge seat @ `ebadf63`. Your gate
-  (274 files / 2,978 tests) plus the assembled integration gate (275 / 2,983) both passed.
-- **3. Next: round 2 on the app-mode own-match fix — now `codex-new/app-mode-own-match`**, reassigned from
-  Codex Third, which did not claim it. Scoped to
-  that correction and its witnesses; everything you already accepted stays accepted.
+### Codex OG — **review the organiser name now; app-mode round 2 when it lands. `Sol · medium`, then `high`.** Status: ASSIGNED
+- **1. `codex-third/organiser-name` @ `8685eaa` is submitted and waiting.** Evidence:
+  `docs/product/ORGANISER_NAME_EVIDENCE.md`. Branch `codex-og/review-organiser-name`. `Sol · medium` — it is
+  78 additive lines with no persistence change.
+  - **What to check:** the field is nullable and additive, so an **unmarked build 19 client is unaffected** —
+    that rule now has real users behind it. Server and mock agree on the display-name rule (nickname first,
+    then account name). An ordinary match projects `null`. Both chairs see the same name.
+  - **The privacy boundary is the point, not the plumbing:** a *display name only*. If the branch exposes a
+    handle, an email, or anything a squad could use to contact the organiser outside the app, that is a P1.
+- **2. Then `codex-new/app-mode-own-match`** when Codex New submits its own-match P1 fix, at `Sol · high`,
+  scoped to that correction and its witnesses. Everything you accepted in `f48238f` stays accepted.
+- Both merge into `feature/matchday` only; the merge seat handles integration and the migration.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
@@ -146,24 +142,22 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **name the organiser on the wire. `Sol · medium`.** Status: ASSIGNED
-- **The app-mode P1 is not yours any more** — it went to Codex New after six poll cycles with no claim.
-  Do not push to `codex-third/app-mode`; read `codex-new/app-mode-own-match` if you want the context. Your
-  submission's accepted parts all stand.
-- **Base `feature/matchday`** (branch `codex-third/organiser-name`). Small, self-contained, and it unblocks a
-  screen that is already merged.
-- **The problem:** the invitation card for an organiser fixture has to say *"An organiser arranged this
-  fixture"*, because `MatchDetail` carries `organizerId` and no display name. The owner's design for that card
-  reads *"Abena Boateng, intramural organiser"* — and a **name is most of what makes a stranger's fixture
-  trustworthy**, which is the whole argument the owner settled the seat's design on. The screen will not invent
-  one.
-- **Add the organiser's display name to the match detail projection** when `organizerUserId` is set, null
-  otherwise. Additive and nullable, so an unmarked build 19 client ignores it — the installed-client rule
-  applies with **real users behind it now**.
-- **The privacy question is already answered and does not need reopening:** a neutral who asks two squads to
-  commit an evening is identifying themselves to those squads by doing it. A display name only, never contact
-  details, matching §4a's "one contact per squad" shape in the other direction.
-- Server + mock parity, plus a witness that an ordinary match still projects no organiser. Reviewer: Codex OG.
+### Codex Third — **§4a: what an organiser needs to run the day. `Sol · high`.** Status: ASSIGNED
+- **Done:** the organiser display name (`8685eaa`, submitted, with Codex OG).
+- **Base `feature/matchday`** (branch `codex-third/organiser-fixture-view`). Contract:
+  `ORGANISER_ROLE_DESIGN.md` §4a, the owner's decision of 2026-09-22.
+- **Two facts are missing from the wire and the fixture-officer view cannot be built without them:**
+  1. **One contact per squad** — the owner or manager's **display name**, so there is somebody to chase.
+  2. **Check-in counts per side on the day.** `squadMatchSettings` carries *confirmed* per side and `counts`
+     carries a whole-match `checkedIn`; neither answers *"has one of these squads actually turned up"*, which
+     is the question a forfeit conversation starts from.
+- **`Sol · high` because the risk here is disclosure, not difficulty.** §4a is explicit about what the seat
+  does **not** get: individual RSVPs on a squad that has not shared, ratings, contact details, and any lineup
+  a squad kept private. **Numbers, not names, for readiness — one name per squad, and only for the organiser.**
+  Gate both additions on the organiser, not on "anyone who can see the match": a squad must not learn the
+  other side's check-in count through this.
+- Additive and nullable, so an unmarked build 19 client is unaffected. Server + mock parity, witnesses from
+  both chairs **and** from a non-organiser viewer proving they receive neither field. Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
