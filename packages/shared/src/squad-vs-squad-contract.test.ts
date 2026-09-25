@@ -204,7 +204,7 @@ describe("squad-vs-squad additive contract", () => {
       ...sourcePlayer,
       id: "70000000-0000-4000-8000-000000000099",
       displayName: "Neutral Organizer",
-      nickname: null,
+      nickname: "Whistle",
     };
     state.players.push(organizer);
     state.currentUserId = organizer.id;
@@ -226,7 +226,7 @@ describe("squad-vs-squad additive contract", () => {
     expect(created).toMatchObject({
       status: "draft",
       organizerId: organizer.id,
-      organizerName: "Neutral Organizer",
+      organizerName: "Whistle",
       homeSquadResponse: { status: "pending" },
       opponentResponse: { status: "pending" },
       viewer: { isOrganizer: true, canManageMatch: true, canEditLineup: false, rsvp: null },
