@@ -11,17 +11,18 @@ import { describe, expect, it } from "vitest";
  * notes — so without it the first tap on a crest or a day would still only close the keyboard. A
  * source check because rendering cannot exercise the native responder chain.
  */
-const STRIPS: [string, number][] = [
+const NESTED_FORM_SCROLLS: [string, number][] = [
   [join(process.cwd(), "apps", "mobile", "src", "components", "squad", "squad-crest.tsx"), 2],
-  [join(process.cwd(), "apps", "mobile", "src", "components", "create", "kickoff-picker.tsx"), 1],
+  [join(process.cwd(), "apps", "mobile", "src", "components", "create", "kickoff-picker.tsx"), 2],
+  [join(process.cwd(), "apps", "mobile", "src", "components", "squad", "squad-selector.tsx"), 1],
 ];
 
-describe("horizontal strips inside forms keep the first tap", () => {
-  it.each(STRIPS)("%s marks every horizontal ScrollView", (file, count) => {
+describe("nested interactive scroll views inside forms keep the first tap", () => {
+  it.each(NESTED_FORM_SCROLLS)("%s marks every nested ScrollView", (file, count) => {
     const source = readFileSync(file, "utf8");
-    const strips = source.match(/<ScrollView horizontal[^>]*>/g) ?? [];
+    const scrolls = source.match(/<(?:Animated\.)?ScrollView\s+[^>]*>/g) ?? [];
 
-    expect(strips).toHaveLength(count);
-    for (const strip of strips) expect(strip).toContain('keyboardShouldPersistTaps="handled"');
+    expect(scrolls).toHaveLength(count);
+    for (const scroll of scrolls) expect(scroll).toContain('keyboardShouldPersistTaps="handled"');
   });
 });

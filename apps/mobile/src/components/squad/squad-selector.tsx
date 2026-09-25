@@ -96,7 +96,7 @@ export function SquadSelector({
                 <ThemedText type="smallBold">Close</ThemedText>
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={styles.options}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.options}>
               <View accessibilityRole="radiogroup" style={styles.options}>
                 {squads.map((squad) => {
                   const isSelected = squad.id === selected.id;

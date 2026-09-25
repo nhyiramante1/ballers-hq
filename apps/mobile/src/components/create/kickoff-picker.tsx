@@ -453,6 +453,7 @@ function Wheel<T extends number | string>({
       style={styles.wheel}>
       <Animated.ScrollView
         ref={scroll}
+        keyboardShouldPersistTaps="handled"
         contentOffset={{ x: 0, y: selectedIndex * ROW }}
         onLayout={() => scroll.current?.scrollTo({ y: settled.current * ROW, animated: false })}
         onScroll={onScroll}
