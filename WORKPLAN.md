@@ -199,6 +199,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   also a confirmed player gets it live, per the P1 you fixed.
 - Server + mock parity; witnesses for first and second acceptance, and for the ordinary challenge path
   staying silent. Reviewer: Codex OG.
+- **Then review `codex-third/organiser-trail` @ `7b2cb54`** (`Sol · medium`, branch
+  `codex-new/review-organiser-trail`). It comes to you rather than Codex OG because that seat already holds
+  your handover and Codex Third's §4a round two, and one reviewer is not a queue.
+- **Ask the question that found the §4a P1**, because it is the same shape of surface: not only "does the new
+  `organizerTrail` field leak", but **what does the organiser receive in the rest of the payload beside it**.
+  A matrix that checks only the field that was added stays green while the boundary is open.
+- The author already refuses to name a squad controller who is not the organiser or that squad's visible
+  contact, *"even when the stored event has a user id"*. Check that holds for every one of the seven
+  allowlisted kinds, not just acceptance.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
