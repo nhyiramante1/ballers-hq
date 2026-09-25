@@ -181,6 +181,15 @@ export function Screen({
            */
           automaticallyAdjustKeyboardInsets
           /**
+           * **One tap, not two — owner, 2026-09-25.** With the keyboard up, React Native's default
+           * (`never`) spent the first tap on any button closing the keyboard, so Search, Create and
+           * Save each needed tapping twice. `handled` lets a control that takes the tap have it;
+           * tapping empty space still closes the keyboard. Nested scroll views in forms set it too
+           * (the crest strips, the kickoff days), because React Native requires it on every scroll
+           * view between the control and this one.
+           */
+          keyboardShouldPersistTaps="handled"
+          /**
            * **The bar floats above the home indicator, so its clearance is both — owner, 2026-09-23:**
            * on build 19 the Account button "briefly appears above the bar" while dragging "but it
            * still goes back to being partly behind it when you let go". The reserved range was the
