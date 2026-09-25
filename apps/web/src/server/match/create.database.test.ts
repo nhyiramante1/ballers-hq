@@ -684,25 +684,49 @@ describe("multi-squad match creation against a real database", () => {
     expect(opened.players).toEqual([]);
     await harness.db.insert(matchPlayers).values([
       { matchId: created.id, squadId: world.home.id, userId: world.host.id,
-        rsvp: "in", checkedInAt: new Date() },
+        rsvp: "in", checkedInAt: new Date(), team: "a", lineupPosition: "def", lineupOrdinal: 1 },
       { matchId: created.id, squadId: world.home.id, userId: world.homeMember.id,
-        rsvp: "in", checkedInAt: new Date() },
+        rsvp: "in", checkedInAt: new Date(), team: "a", lineupPosition: "fwd", lineupOrdinal: 1 },
       { matchId: created.id, squadId: world.away.id, userId: world.awayOwner.id,
-        rsvp: "in", checkedInAt: new Date() },
+        rsvp: "in", checkedInAt: new Date(), team: "b", lineupPosition: "gk", lineupOrdinal: 1 },
       { matchId: created.id, squadId: world.away.id, userId: world.awayMember.id,
-        rsvp: "in" },
+        rsvp: "in", team: "b", lineupPosition: "mid", lineupOrdinal: 1 },
     ]);
-    expect(await service.get(created.id, organiser.id)).toMatchObject({
+    const organizerView = await service.get(created.id, organiser.id);
+    expect(organizerView).toMatchObject({
       organizerSquadContacts: {
         home: { displayName: world.host.name },
         away: { displayName: world.awayOwner.name },
       },
       organizerCheckInCounts: { home: 2, away: 1 },
     });
+    expect(organizerView.players).toEqual([]);
+    expect(organizerView.organizerTeamSheets).toEqual({
+      home: [
+        { displayName: world.host.name, jerseyNo: null, team: "a", lineupSlot: { position: "def", ordinal: 1 } },
+        { displayName: world.homeMember.name, jerseyNo: null, team: "a", lineupSlot: { position: "fwd", ordinal: 1 } },
+      ].sort((left, right) => left.displayName.localeCompare(right.displayName)),
+      away: null,
+    });
+
+    await harness.db.update(matches).set({
+      homeSharesLineup: false,
+      awaySharesLineup: true,
+    }).where(eq(matches.id, created.id));
+    const mirroredOrganizerView = await service.get(created.id, organiser.id);
+    expect(mirroredOrganizerView.players).toEqual([]);
+    expect(mirroredOrganizerView.organizerTeamSheets).toEqual({
+      home: null,
+      away: [
+        { displayName: world.awayOwner.name, jerseyNo: null, team: "b", lineupSlot: { position: "gk", ordinal: 1 } },
+        { displayName: world.awayMember.name, jerseyNo: null, team: "b", lineupSlot: { position: "mid", ordinal: 1 } },
+      ].sort((left, right) => left.displayName.localeCompare(right.displayName)),
+    });
     for (const viewerId of [world.host.id, world.awayOwner.id, world.homeMember.id]) {
       expect(await service.get(created.id, viewerId)).toMatchObject({
         organizerSquadContacts: null,
         organizerCheckInCounts: null,
+        organizerTeamSheets: null,
       });
     }
     // The neutral seat is a per-match identity, not a snapshot of membership at creation.

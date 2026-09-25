@@ -171,6 +171,15 @@ export const matchPlayerSchema = z.object({
 });
 export type MatchPlayer = z.infer<typeof matchPlayerSchema>;
 
+/** Privacy-minimal row from a squad sheet that its controllers chose to share with an organiser. */
+export const organizerTeamSheetPlayerSchema = z.object({
+  displayName: z.string(),
+  jerseyNo: z.number().int().nullable(),
+  team: z.enum(TEAM).nullable(),
+  lineupSlot: lineupSlotSchema.nullable(),
+});
+export type OrganizerTeamSheetPlayer = z.infer<typeof organizerTeamSheetPlayerSchema>;
+
 export const matchRoleSchema = z.object({
   kind: z.enum(ROLE_KIND),
   /** A match cannot lock while a required role is unclaimed. */
@@ -519,6 +528,14 @@ export const matchDetailSchema = matchSummarySchema.extend({
     z.object({
       home: z.number().int().nonnegative(),
       away: z.number().int().nonnegative(),
+    }).nullable().optional(),
+  ),
+  /** Shared sheets for the neutral organiser; null per side means that squad kept its sheet private. */
+  organizerTeamSheets: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.array(organizerTeamSheetPlayerSchema).nullable(),
+      away: z.array(organizerTeamSheetPlayerSchema).nullable(),
     }).nullable().optional(),
   ),
   headToHead: squadHeadToHeadSchema.nullable().optional(),

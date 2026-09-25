@@ -30,6 +30,7 @@ describe("squad-vs-squad additive contract", () => {
     expect(parsedDetail).toMatchObject({
       organizerSquadContacts: null,
       organizerCheckInCounts: null,
+      organizerTeamSheets: null,
       awaySquad: null,
       opponentResponse: null,
       viewer: {
@@ -253,22 +254,56 @@ describe("squad-vs-squad additive contract", () => {
     arranged.status = "filling";
     arranged.homeSquadResponse = { status: "accepted", respondedAt: arranged.kickoffAt };
     arranged.opponentResponse = { status: "accepted", respondedAt: arranged.kickoffAt };
+    arranged.squadMatchSettings = {
+      homeMinPlayers: 2,
+      awayMinPlayers: 2,
+      homeConfirmed: 2,
+      awayConfirmed: 1,
+      homeSharesLineup: true,
+      awaySharesLineup: false,
+      revision: 1,
+    };
     arranged.players = [
       { ...players[0]!, id: "70000000-0000-4000-8000-000000000101", userId: home.memberIds[0]!, squadId: home.id,
-        checkedInAt: arranged.kickoffAt },
+        checkedInAt: arranged.kickoffAt, team: "a", lineupSlot: { position: "def", ordinal: 1 } },
       { ...players[1]!, id: "70000000-0000-4000-8000-000000000102", userId: home.memberIds[1]!, squadId: home.id,
-        checkedInAt: arranged.kickoffAt },
+        checkedInAt: arranged.kickoffAt, team: "a", lineupSlot: { position: "fwd", ordinal: 1 } },
       { ...players[2]!, id: "70000000-0000-4000-8000-000000000103", userId: away.memberIds[0]!, squadId: away.id,
-        checkedInAt: arranged.kickoffAt },
+        checkedInAt: arranged.kickoffAt, team: "b", lineupSlot: { position: "gk", ordinal: 1 } },
     ];
 
     state.currentUserId = arranged.organizerId;
-    expect(await createMockApi(state).getMatch(arranged.id)).toMatchObject({
+    const organizerView = await createMockApi(state).getMatch(arranged.id);
+    expect(organizerView).toMatchObject({
       organizerSquadContacts: {
         home: { displayName: expect.any(String) },
         away: { displayName: expect.any(String) },
       },
       organizerCheckInCounts: { home: 2, away: 1 },
+    });
+    expect(organizerView.players).toEqual([]);
+    expect(organizerView.organizerTeamSheets).toEqual({
+      home: arranged.players.slice(0, 2).map((player) => ({
+        displayName: state.players.find((profile) => profile.id === player.userId)?.displayName ?? player.displayName,
+        jerseyNo: state.players.find((profile) => profile.id === player.userId)?.jerseyNo ?? null,
+        team: player.team,
+        lineupSlot: player.lineupSlot,
+      })).sort((left, right) => left.displayName.localeCompare(right.displayName)),
+      away: null,
+    });
+
+    arranged.squadMatchSettings.homeSharesLineup = false;
+    arranged.squadMatchSettings.awaySharesLineup = true;
+    const mirroredOrganizerView = await createMockApi(state).getMatch(arranged.id);
+    expect(mirroredOrganizerView.players).toEqual([]);
+    expect(mirroredOrganizerView.organizerTeamSheets).toEqual({
+      home: null,
+      away: arranged.players.slice(2).map((player) => ({
+        displayName: state.players.find((profile) => profile.id === player.userId)?.displayName ?? player.displayName,
+        jerseyNo: state.players.find((profile) => profile.id === player.userId)?.jerseyNo ?? null,
+        team: player.team,
+        lineupSlot: player.lineupSlot,
+      })).sort((left, right) => left.displayName.localeCompare(right.displayName)),
     });
 
     const ordinaryMember = home.memberIds.find((id) => id !== home.createdBy);
@@ -278,6 +313,7 @@ describe("squad-vs-squad additive contract", () => {
       expect(await createMockApi(state).getMatch(arranged.id)).toMatchObject({
         organizerSquadContacts: null,
         organizerCheckInCounts: null,
+        organizerTeamSheets: null,
       });
     }
   });
