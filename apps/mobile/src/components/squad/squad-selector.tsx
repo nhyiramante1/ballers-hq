@@ -8,16 +8,26 @@ import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+/**
+ * **`joinOrStart` — owner 2026-09-25: "if I want to create a squad and I see Find, I wouldn't know
+ * that Find would let me create a squad."** The Squad tab's header Find button is gone; joining and
+ * starting a squad now live on this card, because it is where somebody looks when they are thinking
+ * about *which* squad. With several squads the card opens the sheet, which ends in the same row; with
+ * one it goes straight to `/squads`, so it is never a switcher with nothing to switch to (CV-79's
+ * concern) — it always does something. Opt-in, so Manage, Create and the tour keep their own rules.
+ */
 export function SquadSelector({
   squads,
   selectedId,
   onSelect,
   prompt = 'Which squad do you want to view?',
+  joinOrStart = false,
 }: {
   squads: Squad[];
   selectedId: string | null;
   onSelect: (squadId: string) => void;
   prompt?: string;
+  joinOrStart?: boolean;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -25,18 +35,25 @@ export function SquadSelector({
   if (!selected) return null;
 
   const canChange = squads.length > 1;
+  const goesToSquads = joinOrStart && !canChange;
+  const actionable = canChange || goesToSquads;
   const memberLabel = squadMemberLabel(selected);
 
   return (
     <>
       <Pressable
-        accessibilityRole={canChange ? 'button' : undefined}
+        accessibilityRole={actionable ? 'button' : undefined}
         accessibilityState={canChange ? { expanded: open } : undefined}
         accessibilityLabel={canChange
           ? `${selected.name}, ${memberLabel}. Change squad.`
-          : `${selected.name}, ${memberLabel}`}
-        disabled={!canChange}
-        onPress={() => setOpen(true)}
+          : goesToSquads
+            ? `${selected.name}, ${memberLabel}. Join or start another squad.`
+            : `${selected.name}, ${memberLabel}`}
+        disabled={!actionable}
+        onPress={() => {
+          if (goesToSquads) router.push('/squads' as never);
+          else setOpen(true);
+        }}
         style={({ pressed }) => [
           styles.trigger,
           { borderColor: theme.border, backgroundColor: theme.backgroundElement },
@@ -55,6 +72,7 @@ export function SquadSelector({
           <ThemedText type="small" themeColor="textSecondary">{memberLabel}</ThemedText>
         </View>
         {canChange && <ThemedText type="smallBold" themeColor="primary">Change</ThemedText>}
+        {goesToSquads && <ThemedText type="smallBold" themeColor="primary">Join or start</ThemedText>}
       </Pressable>
 
       <Modal
@@ -127,7 +145,7 @@ export function SquadSelector({
                 */}
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Find a squad to join or create a new one"
+                  accessibilityLabel="Join or start a squad"
                   onPress={() => {
                     setOpen(false);
                     router.push('/squads' as never);
@@ -142,7 +160,7 @@ export function SquadSelector({
                     <ThemedText type="smallBold" themeColor="primary">+</ThemedText>
                   </View>
                   <View style={styles.copy}>
-                    <ThemedText themeColor="primary">Find a squad</ThemedText>
+                    <ThemedText themeColor="primary">Join or start a squad</ThemedText>
                     <ThemedText type="small" themeColor="textSecondary">Search for one, or start your own</ThemedText>
                   </View>
                 </Pressable>

@@ -1,6 +1,7 @@
 import type { MatchDetail, Squad, SquadMember } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -19,14 +20,17 @@ import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { useTheme } from '@/hooks/use-theme';
+import type { ActionButtonIcon } from '@/components/ui/action-button';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { orderMatches, recentMatches } from '@/view-models/match';
 import { sortPlayers, squadSummary } from '@/view-models/player';
-import { resolveSelectedSquad, showsSquadSwitcher } from '@/view-models/selected-squad';
+import { resolveSelectedSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 
 type SquadView = 'overview' | 'members';
+
+const GEAR_GLYPH: ActionButtonIcon = { ios: 'gearshape', android: 'settings', web: 'settings' };
 
 /**
  * One squad's home rather than a roster with a title.
@@ -133,53 +137,46 @@ export default function SquadScreen() {
     <Screen>
       <View style={styles.eyebrowRow}>
         <ThemedText type="caption" themeColor="primary">SQUAD</ThemedText>
-        <View style={styles.eyebrowActions}>
-          {/*
-            **CV-128. Inviting had no entry point of its own.** Owner, walking build 13: *"the only
-            place I see an invite is find squad on home page or find in the squads page."* Both of
-            those are *discovery* — for somebody without a squad. The action that grows a squad you
-            already have sat inside Manage, which reads as administration, so the most common
-            social act in the product was the hardest one to find.
-
-            **First, and the only primary here.** Every squad member can invite — `manage.tsx` says
-            so in as many words — so this is not an owner's tool being promoted. Find drops to the
-            default tone rather than competing: CV-124 put it here for reachability, which it keeps.
-          */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Invite a player to this squad"
-            onPress={() => router.push('/squad/manage?invite=1' as never)}
-            style={({ pressed }) => [styles.manage, { borderColor: theme.primary }, pressed && styles.pressed]}>
-            <ThemedText type="smallBold" themeColor="primary">Invite</ThemedText>
-          </Pressable>
-          {/*
-            CV-124. The second of three ways into `/squads`, which had none. Beside Manage
-            because that is where somebody already looks to act on squads rather than read one,
-            and worded "Find" rather than "Join" — the screen it opens also creates.
-          */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Find a squad to join or create a new one"
-            onPress={() => router.push('/squads' as never)}
-            style={({ pressed }) => [styles.manage, { borderColor: theme.border }, pressed && styles.pressed]}>
-            <ThemedText type="smallBold">Find</ThemedText>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/squad/manage' as never)}
-            style={({ pressed }) => [styles.manage, { borderColor: theme.border }, pressed && styles.pressed]}>
-            <ThemedText type="smallBold">Manage</ThemedText>
-          </Pressable>
-        </View>
+        {/*
+          **Two actions, each doing one thing — owner 2026-09-25.** The header had Invite, Find and
+          Manage, and Invite and Manage opened the same screen. Invite (CV-128's reason stands: the
+          act that grows a squad should not be filed under administration) now has its own screen;
+          Manage is settings, so it is a gear; Find moved onto the squad card below as "Join or
+          start", where somebody looks when they are thinking about which squad. With no squad
+          there is nothing to invite to or manage, so neither is offered.
+        */}
+        {selected && (
+          <View style={styles.eyebrowActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Invite a player to this squad"
+              onPress={() => router.push('/squad/invite' as never)}
+              style={({ pressed }) => [styles.manage, { borderColor: theme.primary }, pressed && styles.pressed]}>
+              <ThemedText type="smallBold" themeColor="primary">Invite</ThemedText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Manage this squad"
+              hitSlop={4}
+              onPress={() => router.push('/squad/manage' as never)}
+              style={({ pressed }) => [styles.gear, { borderColor: theme.border }, pressed && styles.pressed]}>
+              <SymbolView name={GEAR_GLYPH} size={18} weight="semibold" tintColor={theme.text} />
+            </Pressable>
+          </View>
+        )}
       </View>
 
-      {/* CV-79's decision, finally applied: hidden at one squad. A switcher offering a single
-          choice reads as broken rather than as absent -- CV-51's stranded theme toggle. */}
-      {selected && showsSquadSwitcher(mine) && (
+      {/*
+        **Always shown once there is a squad — owner 2026-09-25.** CV-79 hid it at one squad because a
+        switcher with a single choice reads as broken. It no longer is one: `joinOrStart` makes the card
+        lead to joining or starting another squad, so it always does something.
+      */}
+      {selected && (
         <SquadSelector
           squads={mine}
           selectedId={selected.id}
           onSelect={(squadId) => { void choose(squadId); }}
+          joinOrStart
         />
       )}
 
@@ -234,9 +231,12 @@ export default function SquadScreen() {
       )}
 
       {state === 'ready' && !selected && (
-        <ThemedText themeColor="textSecondary">
-          Join or create a squad to build your team home.
-        </ThemedText>
+        <>
+          <ThemedText themeColor="textSecondary">
+            Join or start a squad to build your team home.
+          </ThemedText>
+          <ActionButton label="Join or start a squad" onPress={() => router.push('/squads' as never)} />
+        </>
       )}
 
       {state === 'ready' && selected && view === 'overview' && (
@@ -425,6 +425,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.compact,
+  },
+  // A circle the size of the Invite pill's height, so the pair reads as one row of controls.
+  gear: {
+    width: MinTouchTarget,
+    height: MinTouchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.pill,
   },
   tabs: { flexDirection: 'row', borderRadius: Radius.md, padding: Spacing.half },
   callBallAction: { gap: Spacing.one },

@@ -60,6 +60,7 @@ export default function SquadsScreen() {
   const [searchedTerm, setSearchedTerm] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
   const [newCrest, setNewCrest] = useState<SquadCrestChoice | null>(null);
+  const [startOpen, setStartOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -179,6 +180,7 @@ export default function SquadsScreen() {
       await api.createSquad({ name: newName.trim(), crest: newCrest, timezone: deviceTimeZone() ?? undefined });
       setNewName('');
       setNewCrest(null);
+      setStartOpen(false);
       await loadMine();
     } catch (caught) {
       setError(caught instanceof ApiClientError ? caught.message : 'Could not create that squad.');
@@ -336,6 +338,59 @@ export default function SquadsScreen() {
           ))}
       </Section>
 
+      {/*
+        **Above Find, and one button until it is wanted — owner 2026-09-25.** It sat at the bottom,
+        below search and the popular list, so somebody who came here to start a squad had to know to
+        scroll past everything else — and the keyboard then covered it. The form is tall (the crest
+        picker), so it opens in place rather than pushing Find off the screen for everybody who came
+        to join one.
+      */}
+      <Section title="Start a squad">
+        {!startOpen ? (
+          <>
+            <ThemedText type="small" themeColor="textSecondary">
+              Name it, pick a crest, then invite your players.
+            </ThemedText>
+            <ActionButton label="Start a squad" tone="secondary" onPress={() => setStartOpen(true)} />
+          </>
+        ) : (
+          <>
+            <TextInput
+              accessibilityLabel="New squad name"
+              autoFocus
+              value={newName}
+              onChangeText={setNewName}
+              /*
+                **A prompt, not an example name — owner-reported.** "Mandem FC" read as a value the
+                field already held rather than as a hint, so the obvious next move was to clear it
+                before typing. Naming what goes here cannot be mistaken for content.
+              */
+              placeholder="Name your squad"
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.field, field]}
+            />
+            {/*
+              **Offered during creation, never required.** `newCrest` starts null and stays null unless
+              somebody taps — a squad made without touching this shows its initials, which is the same
+              state every squad that predates crests is in.
+            */}
+            <SquadCrestPicker
+              name={newName.trim() === '' ? 'New squad' : newName}
+              value={newCrest}
+              onChange={setNewCrest}
+              disabled={pending}
+            />
+            <ActionButton label="Create squad" disabled={pending} onPress={() => { void create(); }} />
+            <ActionButton
+              label="Cancel"
+              tone="secondary"
+              disabled={pending}
+              onPress={() => { setStartOpen(false); setNewName(''); setNewCrest(null); }}
+            />
+          </>
+        )}
+      </Section>
+
       <Section title="Find a squad">
         {/*
           Field and button on one line. A full-width primary button under the field made searching
@@ -402,33 +457,6 @@ export default function SquadsScreen() {
         ))}
       </Section>
 
-      <Section title="Start a squad">
-        <TextInput
-          accessibilityLabel="New squad name"
-          value={newName}
-          onChangeText={setNewName}
-          /*
-            **A prompt, not an example name — owner-reported.** "Mandem FC" read as a value the
-            field already held rather than as a hint, so the obvious next move was to clear it
-            before typing. Naming what goes here cannot be mistaken for content.
-          */
-          placeholder="Name your squad"
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.field, field]}
-        />
-        {/*
-          **Offered during creation, never required.** `newCrest` starts null and stays null unless
-          somebody taps — a squad made without touching this shows its initials, which is the same
-          state every squad that predates crests is in.
-        */}
-        <SquadCrestPicker
-          name={newName.trim() === '' ? 'New squad' : newName}
-          value={newCrest}
-          onChange={setNewCrest}
-          disabled={pending}
-        />
-        <ActionButton label="Create squad" disabled={pending} onPress={() => { void create(); }} />
-      </Section>
     </Screen>
   );
 }
