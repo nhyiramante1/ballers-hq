@@ -18,6 +18,15 @@ release action was taken.** Everything below is on `feature/matchday`, gated, wa
    same silence and was left alone**, because changing that is your call.
 3. **The EAS update batch is still unpublished**, and now reaches real installs.
 
+## Caught before it merged
+
+**A privacy P1.** §4a's contacts and check-in counts were correctly gated, but the *existing* player
+projection was not narrowed for an organiser — so a neutral received every player's id, name, RSVP
+and check-in time, **including from a squad that chose not to share its sheet**. It is back with its
+author and merged nothing. It was found because the review was dispatched to attack the boundary
+rather than confirm it, and because the reviewer asked what the organiser gets through the *old*
+field rather than only the new ones.
+
 ## What landed on `feature/matchday`
 
 - **Server, merged:** the organiser's display name; app mode, with migration `0028` and the branch's
@@ -193,21 +202,26 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **§4a's trail: what happened to this fixture. `Sol · medium`.** Status: ASSIGNED
-- **Done:** the organiser display name (merged) and the fixture-officer contacts and check-in counts
-  (`0aeb546`, submitted, with Codex OG).
-- **Base `feature/matchday`** (branch `codex-third/organiser-trail`). Contract: `ORGANISER_ROLE_DESIGN.md`
-  §4a's last bullet — *"The trail: acceptances, the report, and changes. The match already records these
-  events; the organiser is the one person with a reason to read them."*
-- **The events already exist**; `recordEvent` has been writing them all along. This is a **read**, gated the
-  same way your contacts and counts are: the organiser only, null for everybody else.
-- **Which events, and no more:** the two acceptances or declines, the result being reported, corrected or
-  disputed, and changes to time or pitch. **Not** RSVPs, not lineup edits, not role claims — a trail that
-  lists who said they were coming is a roster by another name, and §4a refuses that.
-- Each entry needs what happened and when. **A name only where the person is already visible to the
-  organiser** — a squad's contact, or the organiser themselves. Otherwise say the squad, not the member.
-- Additive and nullable; an unmarked build 19 client is unaffected. Server + mock parity, and a witness that a
-  non-organiser receives `null`. Reviewer: Codex OG.
+### Codex Third — **P1: the organiser is receiving private rosters. `Sol · high`.** Status: ASSIGNED
+- **This takes precedence.** If the trail (`codex-third/organiser-trail`) is mid-run, push a checkpoint so
+  nothing is lost, then come here. The trail is not cancelled — it is queued behind this.
+- **Codex OG returned `codex-third/organiser-fixture-view` as `changes required (P1)`:**
+  `docs/product/ORGANISER_FIXTURE_VIEW_CODEX_OG_REVIEW.md` on `codex-og/review-organiser-fixture-view`.
+  **Your two new fields were accepted** — correctly gated, display names only, counts from real check-ins.
+- **The leak is through a field you did not add.** `projectSquadMatchDetail` hides private team and lineup
+  slots, preferred positions and ratings, but leaves each private-side row's `userId`, `displayName`, `rsvp`,
+  `rsvpAt` and `checkedInAt` intact — and nobody narrowed it for an organiser, because the seat did not exist
+  when it was written. The reviewer's probe had the away side accept with `shareLineupWithOpponent: false`
+  and still received the away owner's id, name, `rsvp: "in"` and exact check-in time.
+- **Required:** an organiser-specific player projection in server *and* mock. A side that has not shared its
+  sheet exposes **no individual rows** to the organiser — readiness stays the aggregate count. A shared sheet
+  exposes only what §4a allows; ratings and account identifiers never; a private lineup stays private.
+- **The test lesson is the durable half, and it applies to every seat.** Your privacy matrix asked whether the
+  *new* fields leak. It never asked what the organiser receives through the *old* one, so both server and mock
+  stayed false-green on the real boundary. **Assert the complete returned player shape**, not the fields you
+  happened to add. Your trail work inherits this: it is another organiser-gated read, and the same question
+  applies to everything already in the payload beside it.
+- One consolidated checkpoint with shared and unshared witnesses per side. Reviewer: Codex OG, round two.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
