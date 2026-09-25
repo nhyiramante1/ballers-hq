@@ -21,6 +21,16 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 - **The owner reviews in the demo from a separate `release/19` worktree** — its dependencies differ
   from `main`'s, so switching branches in one checkout means reinstalling each time.
 
+## ⚠ Codex seats down, evening of 2026-09-25 — an OpenAI-side outage, not a seat fault
+
+From about 19:20 EDT OG and New failed every request with `401 Unauthorized: Incorrect API key provided:
+sk-svcac…` from `chatgpt.com/backend-api/codex/responses`. Nobody's setup is broken: the same error was filed
+by several unrelated users the same day across CLI 0.155.1 and 0.157.0, the Desktop app and the ChatGPT desktop
+app, and logging out and in did not help them (openai/codex#48237, with #48232, #48235 and #48230 closed as
+duplicates). The rejected key is a service-account key used behind ChatGPT sign-in — not anything in any seat's
+`auth.json`. **Assignments stand; pick up where you left off when requests succeed.** Do not log out, reinstall or
+roll back to fix this.
+
 ## No ping-pong — the 2026-09-12 rules, restated because the owner asked
 
 1. **Authors find their own defects.** Before `Status: submitted`: typecheck, `test:release`, a mutation
