@@ -117,28 +117,28 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **fix the app-mode own-match P1. `Sol · high`.** Status: ASSIGNED
-- **You are not the author of this branch and that is deliberate.** Codex Third wrote `app-mode` and has not
-  answered for an hour; Codex OG reviewed it and so cannot both fix and re-review it. You touched neither, so
-  you author the correction and Codex OG reviews it.
-- **Branch `codex-new/app-mode-own-match`, based on `codex-third/app-mode` @ `f48238f`.** Keep that branch's
-  accepted work; you are correcting one thing.
-- **The P1, in full:** `sendFixtureAware` removes `facts.organizerUserId` from `playingRecipients`
-  unconditionally, and the confirmed-player bypass in `deviceReceivesMode` only applies to playing-category
-  traffic. So **an organiser who is also a confirmed player in their own fixture, with a marked device in
-  playing mode, has their own match notification suppressed into the organising queue.** That breaks the
-  owner's rule that organising never silently costs somebody their own match.
-- **The existing database test asserts the bug.** "routes an organiser's fixture copy separately from the
-  squads' playing copy" expects only `token-Audience` live and the organiser's row queued. Codex OG proved it
-  by strengthening that assertion to require `token-Host`, watching it fail, then reverting the probe. **Change
-  the expectation; do not satisfy it.** Full review: `docs/product/APP_MODE_SERVER_CODEX_OG_REVIEW.md` on
-  `codex-og/review-app-mode`.
-- **Required:** a confirmed organiser-player receives the playing copy regardless of stored mode and **no
-  duplicate organising copy**; fixture-only organising traffic still reaches an organiser who is *not* a
-  confirmed player; real-database witnesses in **both stored modes** and on **both home and away** sides,
-  proving one delivery, the right mode tag, and no stray pending row.
-- **Base note:** `main` now carries the whole matchday line (`f691e5a`) and migrations `0025`–`0027` are
-  applied to production. Claim no migration number — the three app-mode additions stay a merge-seat job.
+### Codex New — **§4b: handing a match to an organiser. `Sol · high`.** Status: ASSIGNED
+- **Done:** the app-mode own-match P1 (`c00378c`, submitted, with Codex OG). All four combinations of stored
+  mode and playing side are covered, with a mutation probe and a fixture-only inverse control.
+- **Base `feature/matchday`** (branch `codex-new/organiser-handover`). Contract:
+  `ORGANISER_ROLE_DESIGN.md` §4b, the owner's decision of 2026-09-22. **Nothing of it exists yet** — there is
+  no endpoint, no state, no offer.
+- **One action, one acceptance, one way back**, and the owner's constraint is that it *"must not become a
+  thing to learn"*:
+  1. A home **owner or manager** names a person as organiser. That is an offer, not a transfer.
+  2. That person **accepts**. Only then does the seat exist and the match become an organiser fixture.
+  3. The organiser may **step down**, returning the match to the two-seat model it came from.
+- **What it must refuse, and each refusal is in the design rather than invented here:** no transfer between
+  organisers; no partial powers; no history of seats; and **nothing once a result exists** — by then the match
+  is past the point where handing it over means anything.
+- **What it must not change:** which squad is home, either roster, either lineup, or anything already
+  reported. A regression should prove that, not a comment.
+- **The person being offered the seat cannot be on either squad** — the same neutrality the create path
+  enforces with *"An organiser cannot belong to either squad in this match"*. An offer to a member of either
+  side is refused at offer time, not at acceptance.
+- **Name the columns the offer needs and claim no migration number.** A pending offer has to survive until it
+  is answered, and `0028` is already spoken for by app-mode. The merge seat generates it.
+- Server + mock parity, witnesses from the home chair, the offered person, and a bystander. Reviewer: Codex OG.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
