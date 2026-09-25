@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
     return matchSummarySchema.array().parse(await createMatchService().list(
-      userId, request.headers.has("X-Client-Build"),
+      userId, request.headers.has("X-Client-Build"), request.headers.has("X-Client-Build"),
     ));
   });
 }

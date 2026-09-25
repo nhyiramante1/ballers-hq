@@ -98,6 +98,7 @@ describe("rating reveal notifications against a real database", () => {
         title: "Your ratings are ready",
         body: "Your match ratings are now available. Tap to see your result.",
         slug: match.slug,
+        mode: "playing",
       },
     }]);
     const lockScreenCopy = `${calls[0]?.notification.title} ${calls[0]?.notification.body}`;

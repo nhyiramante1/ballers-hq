@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import {
   matchPlayers,
   matches,
+  pendingModeNotifications,
   profiles,
   pushTokens,
   squadMembers,
@@ -26,6 +27,7 @@ import {
   notifySquadMatchDeclined,
   notifySquadMatchInvited,
 } from "./match-events";
+import { flushPendingModeNotifications } from "./transactional";
 
 describe("match notification title", () => {
   it("uses the venue for an in-squad match and both squads for a challenge", () => {
@@ -262,6 +264,62 @@ describe("transactional match notifications against a real database", () => {
     });
   });
 
+  it("keeps a suppressed playing notification until a marked account returns to playing", async () => {
+    const { host, audience, match } = await seededMatch();
+    await harness.db.update(profiles).set({ appMode: "organizing" })
+      .where(eq(profiles.userId, audience.id));
+    await harness.db.update(pushTokens).set({ clientBuild: "20" })
+      .where(eq(pushTokens.userId, audience.id));
+    const fake = sender();
+
+    const suppressed = await notifyMatchCreated(harness.db, fake.send, match.id, host.id);
+    expect(suppressed).toEqual({ sent: 0, failed: 0, retired: 0 });
+    expect(fake.calls).toHaveLength(0);
+    const waiting = await harness.db.select().from(pendingModeNotifications)
+      .where(eq(pendingModeNotifications.userId, audience.id));
+    expect(waiting).toMatchObject([{ mode: "playing", matchId: match.id }]);
+
+    await harness.db.update(profiles).set({ appMode: "playing" })
+      .where(eq(profiles.userId, audience.id));
+    await flushPendingModeNotifications(harness.db, fake.send, audience.id, "playing");
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({
+      tokens: ["token-Audience"],
+      notification: { title: "New ball called", mode: "playing" },
+    });
+    expect(await harness.db.select().from(pendingModeNotifications)
+      .where(eq(pendingModeNotifications.userId, audience.id))).toHaveLength(0);
+  });
+
+  it("keeps an unmarked build 19 device in playing delivery after another client switches", async () => {
+    const { host, audience, match } = await seededMatch();
+    await harness.db.update(profiles).set({ appMode: "organizing" })
+      .where(eq(profiles.userId, audience.id));
+    const fake = sender();
+
+    await notifyMatchCreated(harness.db, fake.send, match.id, host.id);
+
+    expect(fake.calls[0]?.tokens).toEqual(["token-Audience"]);
+    expect(await harness.db.select().from(pendingModeNotifications)
+      .where(eq(pendingModeNotifications.userId, audience.id))).toHaveLength(0);
+  });
+
+  it("delivers a confirmed player's own match across modes by default", async () => {
+    const { host, match } = await seededMatch();
+    await harness.db.update(profiles).set({ appMode: "organizing" })
+      .where(eq(profiles.userId, host.id));
+    await harness.db.update(pushTokens).set({ clientBuild: "20" })
+      .where(eq(pushTokens.userId, host.id));
+    const fake = sender();
+
+    await notifyMatchLocked(harness.db, fake.send, match.id);
+
+    expect(fake.calls[0]).toMatchObject({
+      tokens: ["token-Host"],
+      notification: { mode: "playing" },
+    });
+  });
+
   it("sends a squad invitation only to away controllers and names the caller", async () => {
     const { host, match } = await seededMatch();
     const awayOwner = await player("Away Owner");
@@ -319,6 +377,93 @@ describe("transactional match notifications against a real database", () => {
     expect(fake.calls[1]?.tokens).toEqual(expect.arrayContaining(["token-Host", "token-Audience", "token-Away Owner"]));
     expect(fake.calls[1]?.notification.body)
       .toContain("Away Athletic withdrew from Squad vs Away Athletic");
+  });
+
+  it.each([
+    { side: "home", mode: "playing" },
+    { side: "home", mode: "organizing" },
+    { side: "away", mode: "playing" },
+    { side: "away", mode: "organizing" },
+  ] as const)(
+    "delivers one playing copy to a $mode organiser-player on the $side side",
+    async ({ side, mode }) => {
+      const { host, audience, squad, match } = await seededMatch();
+      const awayOwner = await player("Mode Away Owner");
+      const [away] = await harness.db.insert(squads).values({
+        name: "Mode Away", normalizedHandle: `mode-away-${crypto.randomUUID().slice(0, 8)}`,
+        createdBy: awayOwner.id,
+      }).returning();
+      if (!away) throw new Error("Failed to seed away squad");
+      await harness.db.update(squadMembers).set({ role: "manager" }).where(and(
+        eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, audience.id),
+      ));
+      await harness.db.insert(squadMembers).values({
+        squadId: away.id, userId: awayOwner.id, role: "owner",
+      });
+      await harness.db.update(matches).set({
+        awaySquadId: away.id, organizerUserId: host.id,
+      }).where(eq(matches.id, match.id));
+      await harness.db.update(matchPlayers).set({
+        squadId: side === "home" ? squad.id : away.id,
+      }).where(and(eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, host.id)));
+      await harness.db.update(profiles).set({ appMode: mode })
+        .where(eq(profiles.userId, host.id));
+      await harness.db.update(pushTokens).set({ clientBuild: "20" })
+        .where(eq(pushTokens.userId, host.id));
+      const fake = sender();
+
+      await notifySquadMatchDeclined(harness.db, fake.send, match.id, awayOwner.id);
+
+      expect(fake.calls).toHaveLength(1);
+      expect(fake.calls[0]).toMatchObject({
+        notification: { mode: "playing" },
+      });
+      expect(fake.calls[0]?.tokens).toEqual(expect.arrayContaining(["token-Audience", "token-Host"]));
+      expect(fake.calls[0]?.tokens.filter((token) => token === "token-Host")).toHaveLength(1);
+      expect(await harness.db.select().from(pendingModeNotifications)
+        .where(eq(pendingModeNotifications.userId, host.id))).toHaveLength(0);
+    },
+  );
+
+  it("keeps fixture-only organiser traffic in the organizing category", async () => {
+    const { host, audience, squad, match } = await seededMatch();
+    const awayOwner = await player("Mode Away Owner");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Mode Away", normalizedHandle: `mode-away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Failed to seed away squad");
+    await harness.db.update(squadMembers).set({ role: "manager" }).where(and(
+      eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, audience.id),
+    ));
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id, userId: awayOwner.id, role: "owner",
+    });
+    await harness.db.update(matches).set({
+      awaySquadId: away.id, organizerUserId: host.id,
+    }).where(eq(matches.id, match.id));
+    await harness.db.update(matchPlayers).set({ rsvp: "out" })
+      .where(and(eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, host.id)));
+    await harness.db.update(pushTokens).set({ clientBuild: "20" })
+      .where(eq(pushTokens.userId, host.id));
+    const fake = sender();
+
+    await notifySquadMatchDeclined(harness.db, fake.send, match.id, awayOwner.id);
+
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({
+      tokens: ["token-Audience"], notification: { mode: "playing" },
+    });
+    expect(await harness.db.select().from(pendingModeNotifications)
+      .where(eq(pendingModeNotifications.userId, host.id)))
+      .toMatchObject([{ mode: "organizing", matchId: match.id }]);
+
+    await harness.db.update(profiles).set({ appMode: "organizing" })
+      .where(eq(profiles.userId, host.id));
+    await flushPendingModeNotifications(harness.db, fake.send, host.id, "organizing");
+    expect(fake.calls[1]).toMatchObject({
+      tokens: ["token-Host"], notification: { mode: "organizing" },
+    });
   });
 
   it("sends lineup finality and revision copy only to the supplied opted-in players", async () => {

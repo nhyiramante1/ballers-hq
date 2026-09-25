@@ -65,7 +65,7 @@ describe("player routes", () => {
   it("loads the signed-in player's own profile", async () => {
     const response = await getMe(new Request("https://ball.example/api/me"));
 
-    expect(mocks.getMine).toHaveBeenCalledWith(USER_ID);
+    expect(mocks.getMine).toHaveBeenCalledWith(USER_ID, false);
     /**
      * **The expectation is parsed by the same schema the route parses with.**
      *

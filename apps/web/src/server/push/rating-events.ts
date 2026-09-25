@@ -48,7 +48,7 @@ export async function notifyRatingsRevealed(
           title: "Your ratings are ready",
           body: "Your match ratings are now available. Tap to see your result.",
           slug,
-        })
+        }, { matchId })
       : { sent: 0, failed: 0, retired: 0 };
     result = { eligiblePlayers: rows.length, configured, ...delivery };
   } catch {

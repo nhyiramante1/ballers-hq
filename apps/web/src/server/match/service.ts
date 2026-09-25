@@ -124,7 +124,8 @@ export function projectMatchResult(
 }
 
 export type MatchService = {
-  list(userId: string, supportsTwoSidedResultDisputes?: boolean): Promise<MatchSummary[]>;
+  list(userId: string, supportsTwoSidedResultDisputes?: boolean,
+    supportsAppMode?: boolean): Promise<MatchSummary[]>;
   get(matchId: string, userId: string, sideSquadId?: string,
     supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
   /** CB-32: the same match, addressed by the slug a shared link carries. */
@@ -1172,7 +1173,22 @@ async function convertSquadMatchToOrdinary(
 
 export function createMatchService(db: Db = getDb()): MatchService {
   return {
-    async list(userId, supportsTwoSidedResultDisputes = false) {
+    async list(userId, supportsTwoSidedResultDisputes = false, supportsAppMode = false) {
+      const [account] = supportsAppMode
+        ? await db.select({ appMode: profiles.appMode }).from(profiles)
+            .where(eq(profiles.userId, userId)).limit(1)
+        : [{ appMode: "playing" as const }];
+      const modeFilter = !supportsAppMode
+        ? undefined
+        : account?.appMode === "organizing"
+          ? eq(matches.organizerUserId, userId)
+          : or(
+              isNull(matches.organizerUserId),
+              ne(matches.organizerUserId, userId),
+              inArray(matches.id, db.select({ matchId: matchPlayers.matchId })
+                .from(matchPlayers)
+                .where(eq(matchPlayers.userId, userId))),
+            );
       const rows = await db
         .select({ id: matches.id, hostId: matches.hostId })
         .from(matches)
@@ -1181,6 +1197,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           ne(matches.status, "draft"),
           isNull(squads.suspendedAt),
           visibleToViewer(db, userId),
+          modeFilter,
         ))
         .orderBy(asc(matches.kickoffAt));
       const hostedDrafts = await db
@@ -1190,6 +1207,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .where(and(
           eq(matches.status, "draft"),
           isNull(squads.suspendedAt),
+          modeFilter,
           or(
             eq(matches.hostId, userId),
             inArray(matches.squadId, db.select({ squadId: squadMembers.squadId })

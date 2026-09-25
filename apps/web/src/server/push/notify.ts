@@ -315,7 +315,12 @@ export async function sendReminderPush(
       failureReasons: [],
     };
   }
-  const results = await args.sender(devices.map((device) => device.token), notification);
+  // Every reminder recipient is confirmed on this match, so it deliberately crosses the
+  // account-mode boundary. The marker lets a newer client enter playing mode before opening.
+  const results = await args.sender(devices.map((device) => device.token), {
+    ...notification,
+    mode: "playing",
+  });
 
   /**
    * **Compare-and-delete, not delete-by-token** — the second blocker Codex New found with a
