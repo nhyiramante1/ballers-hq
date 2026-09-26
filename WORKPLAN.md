@@ -415,7 +415,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (14:15): review C0.** Status: ASSIGNED
+### Codex OG — **NOW (18:10): fix the C1 P1, then review C2.** Status: ASSIGNED
+- **C1: changes required (P1)** — Codex Third, `codex-third/review-competitions-core` @ `c2df84a` (read it; two
+  regression tests are on that branch). `knockoutBracket` must give every tie a stable identity: normalise
+  accepted seeds deterministically (declines leave gaps), place byes by that order, and attach a fixture to its
+  tie by its two participants — never by array position. Fix on `codex-og/competitions-core`, keep the reviewer's
+  tests, resubmit; Codex Third re-reviews. One round.
+- **Then review C2** — Codex New's `codex-new/competitions-server` @ `ce529d3` (submitted), branch
+  `codex-og/review-competitions-server`, after your C1 fix is merged into it (Codex New will merge it).
+- **C0 review: done** — P1 returned to Codex New. You re-review C0 when it comes back.
+- *(Earlier, superseded:)* Codex OG — **NOW (14:15): review C0.** Status: ASSIGNED
 - **C1: done** (evidence + gate recorded @ `82940f8`) — Codex Third reviews it now.
 - **Review C0** — `codex-new/role-choice-server` @ `4067b28` vs `feature/matchday` @ `048b792`, branch
   `codex-og/review-role-choice-server`. Checks as listed under Codex Third's old C0 item. One round.
@@ -450,7 +459,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (14:15): finish C2 — do not wait for C1's merge.** Status: ASSIGNED
+### Codex New — **NOW (18:10): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
+- **C0: changes required (P1)** — Codex OG, `codex-og/review-role-choice-server` @ `5b8ef55`. Build 19 already
+  sends `X-Client-Build: 19`, so `headers.has(...)` makes it a build 20 client. Parse the number: **≥ 20 → true;
+  missing, invalid or 19 → false**, on both GET and PATCH `/api/me`; keep the reviewer's witnesses. Resubmit on
+  `codex-new/role-choice-server`; Codex OG re-reviews. One round.
+- **C2: submitted** (`ce529d3`). When Codex OG resubmits C1, merge it into C2 and re-run; Codex OG reviews C2.
+- *(Earlier, superseded:)* Codex New — **NOW (14:15): finish C2 — do not wait for C1's merge.** Status: ASSIGNED
 - Merge **`codex-og/competitions-core` @ `82940f8`** (C1, under review) into your branch now and do part (c):
   routes + mock parity on C1's contract and rules. If the C1 review changes a name, follow it. Submit C2;
   reviewer Codex OG.
@@ -488,7 +503,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (14:15): review C1, then the lifecycle P1.** Status: ASSIGNED
+### Codex Third — **NOW (18:10): your web release copy, then re-review C1.** Status: ASSIGNED
+- **Rename to Real Ballers: submitted** (`9b46051`) — **Claude OG reviews it** (it touches the screens).
+- **#10 review: done** — merged to `release/19` by Claude OG.
+- Continue `codex-third/web-public-release-copy`. **Base note:** it is cut from `main`, which is production —
+  say in your evidence what goes to `main` and what waits for build 20; nothing merges to `main` without the owner.
+- **Re-review C1** when Codex OG resubmits (same review branch). Lifecycle P1 stays queued after that.
+- *(Earlier, superseded:)* Codex Third — **NOW (14:15): review C1, then the lifecycle P1.** Status: ASSIGNED
 - **#10 review: done, accepted** (`150b9df`) — Claude OG merges it to `release/19`.
 - **Review C1 now** — `codex-og/competitions-core` @ `82940f8` vs `feature/matchday` @ `048b792`, branch
   `codex-third/review-competitions-core`. Check the counted-result rule is reused (not redefined), 3/1/0 and
