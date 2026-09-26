@@ -581,6 +581,7 @@ export const matchDetailSchema = matchSummarySchema.extend({
       home: z.array(organizerTeamSheetPlayerSchema).nullable(),
       away: z.array(organizerTeamSheetPlayerSchema).nullable(),
     }).nullable().optional(),
+  ),
   /** A deliberately bounded fixture trail, visible only to the neutral organiser. */
   organizerTrail: z.preprocess(
     (value) => value === undefined ? null : value,

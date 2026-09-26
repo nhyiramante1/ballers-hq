@@ -948,6 +948,7 @@ export function createMockApi(
     const awayContact = contactFor(away);
     const organizer = state.players.find((player) => player.id === match.organizerId);
     return (state.organizerTrailEvents ?? []).filter((event) => event.matchId === match.id)
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
       .flatMap((event): NonNullable<MatchDetail["organizerTrail"]> => {
         const kind = trailKind(event.kind);
         if (kind === null) return [];

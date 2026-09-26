@@ -339,10 +339,11 @@ describe("squad-vs-squad additive contract", () => {
     arranged.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
     const start = "2028-01-09T01:00:00.000Z";
     state.organizerTrailEvents = [
-      { matchId: arranged.id, kind: "match.opponent_accepted", userId: home.memberIds[1] ?? null,
-        payload: { squadId: home.id }, createdAt: start },
       { matchId: arranged.id, kind: "match.opponent_declined", userId: awayContact.id,
         payload: { squadId: away.id }, createdAt: "2028-01-09T01:00:01.000Z" },
+      // Deliberately inserted second: the mock must preserve production's chronological projection.
+      { matchId: arranged.id, kind: "match.opponent_accepted", userId: home.memberIds[1] ?? null,
+        payload: { squadId: home.id }, createdAt: start },
       { matchId: arranged.id, kind: "match.result_reported", userId: arranged.organizerId,
         payload: { representedSide: "organizer" }, createdAt: "2028-01-09T01:00:02.000Z" },
       { matchId: arranged.id, kind: "match.result_disputed", userId: homeContact.id,
