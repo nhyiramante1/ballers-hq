@@ -2767,7 +2767,7 @@ export function createMockApi(
 
     async listMySquads() {
       return state.squads
-        .filter((squad) => squad.memberIds.includes(state.currentUserId))
+        .filter((squad) => squad.suspendedAt == null && squad.memberIds.includes(state.currentUserId))
         .map(memberSquad);
     },
 
@@ -2788,6 +2788,7 @@ export function createMockApi(
       return state.squads
         .filter((squad) =>
           squad.archivedAt === null &&
+          squad.suspendedAt == null &&
           squad.visibility === "public" &&
           (squad.name.toLowerCase().includes(needle) || squad.handle.includes(needle)))
         .map((squad) => ({

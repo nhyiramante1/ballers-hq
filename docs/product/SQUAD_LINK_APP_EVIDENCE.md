@@ -3,7 +3,7 @@ Status: submitted
 # #6 Squad invite links — the app half (public squads)
 
 **Author:** Claude OG · **branch:** `claude-og/squad-link-app` · **base:** `release/19` @ `82885f8` ·
-**reviewer:** Codex OG, after its web half (`codex-og/squad-link-web`) · **ships:** by EAS update, **after**
+**reviewer:** Codex New (reassigned on the active board) · **ships:** by EAS update, **after**
 `main` serves `/s/…` — otherwise a shared link 404s for anyone without the app.
 
 ## What it does
@@ -39,7 +39,7 @@ removed. Gate: four typechecks; parity 260 files; `test:fast` 225 files / 2,295 
 ## Web demo (390 × 844)
 
 `docs/assets/squad-link-app/`: `1-invite`, `2-link-join` (Lakeshore FC), `3-link-member` (Eastside United),
-`4-link-closed` (an unknown handle). The link screens were captured by loading `/s/{handle}` directly with the
+`4-link-closed` (an unknown handle; content-height capture rather than the full viewport). The link screens were captured by loading `/s/{handle}` directly with the
 entry redirect switched off in a local, uncommitted patch — the web demo holds guest mode in memory, so any
 full navigation returns it to the entry screen. **Not checked on iOS.**
 
