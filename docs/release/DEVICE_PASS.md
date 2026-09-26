@@ -151,7 +151,7 @@ build 13 already carries; this is the delta.
 
 ### Sign-in — this was completely broken on the last build
 
-- [ ] Entry → **Sign in to Calvin Ballers** → the sign-in screen **stays up**. It must not flash
+- [ ] Entry → **Sign in to Real Ballers** → the sign-in screen **stays up**. It must not flash
       and bounce back to "How do you want to enter?"
 - [ ] Complete a Google sign-in and land in the app
 - [ ] Complete an **Apple** sign-in on a second account and land in the app

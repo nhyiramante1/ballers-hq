@@ -109,7 +109,7 @@ export function PublicMatchView({
       <main className="mx-auto flex w-full max-w-xl flex-col px-5 py-8 sm:px-8 sm:py-12">
       <div className="flex items-center gap-2">
         <BallMark size={18} className="text-primary" />
-        <span className="label-caps">Calvin Ballers</span>
+        <span className="label-caps">{APP_NAME}</span>
       </div>
 
       {/* Question 1 and 2. Status is the headline, in words — never colour alone. */}

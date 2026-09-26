@@ -1,7 +1,7 @@
 /**
  * The only routes a remote notification may ask the app to open.
  *
- * Push payloads cross a trust boundary. Even though Calvin Ballers creates them today, treating
+ * Push payloads cross a trust boundary. Even though Real Ballers creates them today, treating
  * an arbitrary string as an Expo Router destination would turn a future transport or provider
  * mistake into navigation outside the intended match flow. Old payloads carried only `slug`;
  * new ones also carry `url`, so both forms remain usable across an app rollout.

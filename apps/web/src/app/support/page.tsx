@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-import { SUPPORT_EMAIL } from "@campus-ball/shared/config";
+import { APP_NAME, SUPPORT_EMAIL } from "@campus-ball/shared/config";
 
 import { PolicySection, PolicyShell } from "@/components/legal/policy-shell";
 
 export const metadata: Metadata = {
   title: "Support",
-  description: "Help, safety reporting, account deletion, and beta feedback for Calvin Ballers.",
+  description: `Help, safety reporting, account deletion, and beta feedback for ${APP_NAME}.`,
 };
 
 export default function SupportPage() {
@@ -18,7 +18,7 @@ export default function SupportPage() {
     >
       <PolicySection title="Beta support">
         <p>
-          In the TestFlight app, open Calvin Ballers and choose <strong>Send Beta Feedback</strong>.
+          In the TestFlight app, open {APP_NAME} and choose <strong>Send Beta Feedback</strong>.
           You can also take a screenshot while testing and use the TestFlight feedback prompt.
           Include what you tapped, what happened, what you expected, and whether retrying changed it.
         </p>
@@ -44,9 +44,9 @@ export default function SupportPage() {
       </PolicySection>
       <PolicySection title="Common fixes">
         <ul className="flex list-disc flex-col gap-2 pl-5">
-          <li><strong>Sign-in returned to the browser:</strong> return to Calvin Ballers and try once more; report the provider and exact screen if it repeats.</li>
+          <li><strong>Sign-in returned to the browser:</strong> return to {APP_NAME} and try once more; report the provider and exact screen if it repeats.</li>
           <li><strong>No notifications:</strong> enable Match notifications in Account and allow notifications in iPhone Settings.</li>
-          <li><strong>A shared link stays inside Snapchat or Instagram:</strong> tap the highlighted open-in-browser icon shown on the match page, then tap Open in Calvin Ballers.</li>
+          <li><strong>A shared link stays inside Snapchat or Instagram:</strong> tap the highlighted open-in-browser icon shown on the match page, then tap Open in {APP_NAME}.</li>
           <li><strong>Check-in is refused:</strong> it opens 30 minutes before kickoff and closes when the scheduled match ends.</li>
         </ul>
       </PolicySection>
@@ -56,7 +56,7 @@ export default function SupportPage() {
           <a className="font-semibold text-primary underline" href={`mailto:${SUPPORT_EMAIL}`}>
             {SUPPORT_EMAIL}
           </a>
-          . Include “Calvin Ballers” and enough detail to identify the account, squad, or match —
+          . Include “{APP_NAME}” and enough detail to identify the account, squad, or match —
           the squad name and the match date are usually enough.
         </p>
         <p>

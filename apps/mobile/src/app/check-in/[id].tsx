@@ -1,4 +1,4 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -24,22 +24,22 @@ const checkInErrors: Partial<Record<ApiClientError['code'], string>> = {
 };
 
 /**
- * New brief, 2026-08-24. Fetches the viewer's own profile after a successful check-in and,
- * if the server says this check-in just revealed the OG badge, marks it shown and pushes the
- * celebration screen.
- *
- * **Inert today, by construction, not by a flag.** `ogRevealedAt` reads a field
- * (`ogBadgeRevealedAt`) the contract does not carry yet — see `view-models/og-reveal.ts` —
- * so `shouldShowOgRevealPopup` returns `false` for every real profile until that amendment
- * ships. Nothing here needs to change when it does.
+ * Compares the viewer's profile from immediately before check-in with the server result
+ * fetched immediately after it. Only that same-account hidden-to-visible transition may
+ * announce the badge; a badge that was already visible is never reconstructed from local
+ * storage state.
  */
-async function revealOgBadgeIfEarned(api: MatchApi, store: OgRevealStore): Promise<void> {
+async function revealOgBadgeIfEarned(
+  api: MatchApi,
+  store: OgRevealStore,
+  beforeCheckIn: MyProfile | null,
+): Promise<void> {
   try {
     const profile = await api.me();
-    const lastShown = await store.read();
-    if (!shouldShowOgRevealPopup(profile, lastShown)) return;
+    const lastShown = await store.read(profile.id);
+    if (!shouldShowOgRevealPopup(beforeCheckIn, profile, lastShown)) return;
     const revealedAt = ogRevealedAt(profile);
-    if (revealedAt) await store.write(revealedAt);
+    if (revealedAt) await store.write(profile.id, revealedAt);
     router.push('/og-badge-reveal' as never);
   } catch {
     // Never worth interrupting a successful check-in over. Worst case the popup is missed
@@ -101,6 +101,9 @@ export default function CheckInScreen() {
       const previouslyCheckedIn = new Set(
         match.players.filter((player) => player.checkedInAt !== null).map((player) => player.id),
       );
+      // The popup is about a transition caused by this check-in. Without the before value, an
+      // account whose badge was already visible is indistinguishable from a newly revealed one.
+      const profileBeforeCheckIn = await api.me().catch(() => null);
       const updated = await api.checkIn(matchId, measured.input);
       const checkedIn = updated.players.find(
         (player) => !previouslyCheckedIn.has(player.id) && player.checkedInAt !== null,
@@ -109,9 +112,9 @@ export default function CheckInScreen() {
       // Read off the response, which is the only place this field is ever present.
       setVerificationNotice(checkInVerificationNotice(updated.checkInVerificationSkipped));
       setResult(checkedIn?.attendance === 'late' ? 'late' : 'present');
-      // Best-effort and never awaited into `finally` — a slow or failed profile fetch must
-      // never hold up "You are present", which is the thing that actually matters here.
-      void revealOgBadgeIfEarned(api, ogRevealStore);
+      // The post-check-in fetch is best-effort and not awaited into `finally`; the successful
+      // attendance result remains authoritative even if reveal evidence cannot be completed.
+      void revealOgBadgeIfEarned(api, ogRevealStore, profileBeforeCheckIn);
     } catch (cause) {
       if (cause instanceof ApiClientError) setError(checkInErrors[cause.code] ?? cause.message);
       else setError('Check-in failed. Try again.');

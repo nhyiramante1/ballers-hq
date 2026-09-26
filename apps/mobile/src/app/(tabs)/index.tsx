@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { APP_NAME } from '@campus-ball/shared/config';
 
 import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
@@ -39,7 +40,7 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <ThemedText type="caption" themeColor="primary">CALVIN BALLERS</ThemedText>
+      <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
         <ThemedText type="section" numberOfLines={1} style={styles.playerName}>
           {homeTitle(viewer)}
