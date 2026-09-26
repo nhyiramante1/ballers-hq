@@ -58,4 +58,12 @@ describe('ExperienceEntry action hierarchy', () => {
     const output = buttons(ExperienceEntry());
     expect(output.map((button) => button.props.label)).toEqual(['Try again']);
   });
+
+  it('never draws Sign in while a slow stored-session probe is still live', () => {
+    experience.checkingSession = true;
+
+    expect(buttons(ExperienceEntry()).map((element) => element.props.label)).toEqual([
+      'Opening Calvin Ballers…',
+    ]);
+  });
 });

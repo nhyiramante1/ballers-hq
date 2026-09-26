@@ -17,13 +17,19 @@ const store = vi.hoisted(() => {
   // reach; it only needs Expo's module registry to exist, and finds no native module in it.
   class Stub {}
   (globalThis as { expo?: unknown }).expo = { EventEmitter: Stub, NativeModule: Stub, SharedObject: Stub, SharedRef: Stub, modules: {} };
-  return new Map<string, string>();
+  return {
+    data: new Map<string, string>(),
+    rejectWriteTo: null as string | null,
+  };
 });
 
 vi.mock('expo-secure-store', () => ({
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => { store.set(key, value); },
-  deleteItemAsync: async (key: string) => { store.delete(key); },
+  getItem: (key: string) => store.data.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    if (key === store.rejectWriteTo) throw new Error(`blocked write: ${key}`);
+    store.data.set(key, value);
+  },
+  deleteItemAsync: async (key: string) => { store.data.delete(key); },
   AFTER_FIRST_UNLOCK: 'after-first-unlock',
 }));
 vi.mock('react-native', () => ({
@@ -53,7 +59,10 @@ function betterAuthStorage() {
 const cookieKey = `${APP_SCHEME}_cookie`;
 
 describe('the session cookie in Better Auth storage', () => {
-  beforeEach(() => store.clear());
+  beforeEach(() => {
+    store.data.clear();
+    store.rejectWriteTo = null;
+  });
 
   it('reads back a cookie large enough to be stored in chunks', async () => {
     const token = 't'.repeat(4000);
@@ -62,7 +71,7 @@ describe('the session cookie in Better Auth storage', () => {
     }));
 
     // It really was chunked: the base key holds the marker, not the jar.
-    expect(store.get(cookieKey)).toMatch(/ba-chunks:\d+$/);
+    expect(store.data.get(cookieKey)).toMatch(/ba-chunks:\d+$/);
     expect(getAuthCookie()).toBe(`better-auth.session_token=${token}`);
     expect(hasStoredAuthSession()).toBe(true);
   });
@@ -77,5 +86,24 @@ describe('the session cookie in Better Auth storage', () => {
 
     expect(getAuthCookie()).toBeNull();
     expect(hasStoredAuthSession()).toBe(false);
+  });
+
+  it('keeps the existing cookie when a replacement write fails', async () => {
+    await betterAuthStorage().setItem(cookieKey, JSON.stringify({
+      'better-auth.session_token': { value: 'still-valid', expires: null },
+    }));
+    store.rejectWriteTo = cookieKey;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    // Better Auth deliberately swallows persistence errors so a response is not turned into a
+    // request failure. The storage wrapper must therefore leave the previous Keychain item intact.
+    await expect(betterAuthStorage().setItem(cookieKey, JSON.stringify({
+      'better-auth.session_token': { value: 'replacement', expires: null },
+    }))).resolves.toBeUndefined();
+
+    expect(error).toHaveBeenCalledOnce();
+    expect(getAuthCookie()).toBe('better-auth.session_token=still-valid');
+    expect(hasStoredAuthSession()).toBe(true);
+    error.mockRestore();
   });
 });
