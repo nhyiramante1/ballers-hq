@@ -87,7 +87,7 @@ describe('sessionProbeRetryDelayMs', () => {
 
 describe('launch', () => {
   it('probes once and arms the grace window, with the screen covered', () => {
-    const { state, effects } = run([{ type: 'launch' }]);
+    const { state, effects } = run([{ type: 'launch', storedSession: false }]);
 
     expect(state.covered).toBe(true);
     expect(state.mode).toBeNull();
@@ -100,13 +100,16 @@ describe('launch', () => {
 
   /** A remount, or React double-invoking the mount effect, must not open a second cycle. */
   it('is idempotent', () => {
-    const { effects } = run([{ type: 'launch' }, { type: 'launch' }]);
+    const { effects } = run([
+      { type: 'launch', storedSession: false },
+      { type: 'launch', storedSession: false },
+    ]);
 
     expect(effects.filter((effect) => effect.type === 'probe')).toHaveLength(1);
   });
 
   it('switches to the real account when a session comes back', () => {
-    const launched = run([{ type: 'launch' }]);
+    const launched = run([{ type: 'launch', storedSession: false }]);
     const { state } = run([answer(launched.effects, 'signed-in')], launched.state);
 
     expect(state.mode).toBe('real');
@@ -114,7 +117,7 @@ describe('launch', () => {
   });
 
   it('offers the choices when there is genuinely no session', () => {
-    const launched = run([{ type: 'launch' }]);
+    const launched = run([{ type: 'launch', storedSession: false }]);
     const { state, effects } = run([answer(launched.effects, 'signed-out')], launched.state);
 
     expect(state.mode).toBeNull();
@@ -146,6 +149,14 @@ describe('the grace window', () => {
     );
 
     expect(state.mode).toBe('real');
+  });
+
+  it('never uncovers the signed-out choices while a stored session is being checked', () => {
+    const launched = run([{ type: 'launch', storedSession: true }]);
+    const { state } = run([{ type: 'grace-elapsed' }], launched.state);
+
+    expect(state.covered).toBe(true);
+    expect(state.cycle).toEqual({ phase: 'probing', attempt: 0 });
   });
 });
 
@@ -200,6 +211,19 @@ describe('an indeterminate answer', () => {
     expect(delays).toEqual([400, 1200, 3000]);
     expect(session.state.cycle).toEqual({ phase: 'exhausted' });
     expect(session.state.covered).toBe(false);
+    expect(session.state.mode).toBeNull();
+  });
+
+  it('shows an unreachable state, not entry choices, after retries with a stored session', () => {
+    let session = run([{ type: 'launch', storedSession: true }]);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      session = run([answer(session.effects, 'indeterminate')], session.state);
+      if (session.state.cycle.phase === 'exhausted') break;
+      session = run([{ type: 'retry-due', generation: session.state.generation }], session.state);
+    }
+
+    expect(session.state.cycle).toEqual({ phase: 'exhausted' });
+    expect(session.state.covered).toBe(true);
     expect(session.state.mode).toBeNull();
   });
 });
@@ -298,6 +322,25 @@ describe('choosing an experience', () => {
     expect(run([{ type: 'chose', mode: 'real' }], launched.state).state.mode).toBe('real');
     expect(run([{ type: 'chose', mode: null }], launched.state).state.mode).toBeNull();
     expect(run([{ type: 'chose', mode: 'guest' }], launched.state).state.covered).toBe(false);
+  });
+
+  it('lets a valid in-flight session win after the person taps Sign in', () => {
+    const launched = run([{ type: 'launch', storedSession: true }]);
+    const chosen = run([{ type: 'chose', mode: 'real' }], launched.state);
+    const answered = run([answer(launched.effects, 'signed-in')], chosen.state);
+
+    expect(chosen.state.cycle).toEqual({ phase: 'probing', attempt: 0 });
+    expect(answered.state.mode).toBe('real');
+    expect(answered.effects).toContainEqual({ type: 'enter-real-app' });
+  });
+
+  it('still lets Browse as guest cancel a probe in flight', () => {
+    const launched = run([{ type: 'launch', storedSession: true }]);
+    const chosen = run([{ type: 'chose', mode: 'guest' }], launched.state);
+    const answered = run([answer(launched.effects, 'signed-in')], chosen.state);
+
+    expect(answered.state.mode).toBe('guest');
+    expect(answered.effects).toEqual([]);
   });
 });
 

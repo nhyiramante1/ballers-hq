@@ -12,7 +12,27 @@ import { useExperienceMode } from '@/providers/experience-mode-provider';
 
 export function ExperienceEntry() {
   const theme = useTheme();
-  const { browseAsGuest, checkingSession, useRealAccount } = useExperienceMode();
+  const {
+    browseAsGuest,
+    checkingSession,
+    retrySession,
+    sessionUnavailable,
+    useRealAccount,
+  } = useExperienceMode();
+
+  if (sessionUnavailable) {
+    return (
+      <SafeAreaView style={[styles.safeArea, styles.centered, { backgroundColor: theme.background }]}>
+        <View style={styles.unavailable}>
+          <ThemedText type="title">Can’t reach {APP_NAME}</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            Your account is still on this phone. Check your connection and try again.
+          </ThemedText>
+          <ActionButton label="Try again" onPress={retrySession} />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (checkingSession) {
     return (
@@ -72,6 +92,12 @@ export function ExperienceEntry() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center' },
+  unavailable: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
   content: {
     flex: 1,
     width: '100%',

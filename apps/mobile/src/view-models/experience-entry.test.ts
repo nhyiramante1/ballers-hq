@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { experienceEntryOverlayVisible, experienceEntryRedirect, postSessionNavigation, unauthorizedClearsMode } from './experience-entry';
+import {
+  experienceEntryOverlayVisible,
+  experienceEntryRedirect,
+  experienceProductTreeVisible,
+  postSessionNavigation,
+  unauthorizedClearsMode,
+} from './experience-entry';
+
+describe('experienceProductTreeVisible', () => {
+  it('mounts no real or demo route underneath an unresolved launch', () => {
+    expect(experienceProductTreeVisible(null)).toBe(false);
+    expect(experienceProductTreeVisible('real')).toBe(true);
+    expect(experienceProductTreeVisible('guest')).toBe(true);
+  });
+});
 
 describe('experienceEntryRedirect', () => {
   it('moves a resolved signed-out session outside the tab tree', () => {

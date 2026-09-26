@@ -2,7 +2,7 @@ import type { PlayerSummary, Squad, SquadMember, SquadPendingInvitation } from '
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Share, StyleSheet, TextInput, View } from 'react-native';
 
 import { BlockedMark } from '@/components/player/blocked-mark';
 import { ThemedText } from '@/components/themed-text';
@@ -16,6 +16,7 @@ import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { readSelectedSquad } from '@/lib/selected-squad-store';
+import { canShareSquadLink, squadSharePayload } from '@/lib/share-squad';
 import { resolveSelectedSquad } from '@/view-models/selected-squad';
 
 /**
@@ -43,6 +44,9 @@ export default function InviteToSquadScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sharing, setSharing] = useState(false);
+  /** Shown when the system share sheet is unavailable (the web demo), so the link can still be copied. */
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -86,6 +90,20 @@ export default function InviteToSquadScreen() {
     } finally { setSearching(false); }
   }
 
+  async function shareLink() {
+    if (!squad) return;
+    const payload = squadSharePayload(squad);
+    setSharing(true);
+    setFallbackUrl(null);
+    try {
+      await Share.share({ title: payload.title, message: payload.message, url: payload.url });
+    } catch {
+      setFallbackUrl(payload.url);
+    } finally {
+      setSharing(false);
+    }
+  }
+
   async function invite(player: PlayerSummary) {
     if (!squad) return;
     setPending(true); setError(null); setNotice(null);
@@ -119,8 +137,37 @@ export default function InviteToSquadScreen() {
         <ThemedText themeColor="textSecondary">Join or start a squad first.</ThemedText>
       )}
 
+      {/*
+        **Share a link — owner 2026-09-25: invite people who are not on the app yet.** Search only finds
+        somebody with an account; a link reaches anyone. Public squads only (see `canShareSquadLink`).
+        A private squad says why there is no link, and where that is decided, rather than hiding it.
+      */}
+      {squad && canShareSquadLink(squad) && (
+        <View style={styles.linkBlock}>
+          <ActionButton
+            label={sharing ? 'Opening share…' : 'Share invite link'}
+            icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+            disabled={sharing}
+            onPress={() => { void shareLink(); }}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            {`Anyone with the link can join ${squad.name}, even if they are not on the app yet.`}
+          </ThemedText>
+          {fallbackUrl && <ThemedText selectable type="small">{fallbackUrl}</ThemedText>}
+        </View>
+      )}
+      {squad && squad.visibility === 'private' && !squad.isArchived && (
+        <ThemedText type="small" themeColor="textSecondary">
+          Private squads are invite only, so there is no link to share. An owner or manager can make the squad
+          public in Manage.
+        </ThemedText>
+      )}
+
       {squad && (
         <>
+          {canShareSquadLink(squad) && (
+            <ThemedText type="caption" themeColor="textSecondary">OR FIND THEM ON THE APP</ThemedText>
+          )}
           <View style={styles.searchRow}>
             <TextInput
               accessibilityLabel="Search players"
@@ -202,6 +249,7 @@ export default function InviteToSquadScreen() {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  linkBlock: { gap: Spacing.one },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   searchField: { flex: 1, minWidth: 0, minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two },
   panel: { borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two },

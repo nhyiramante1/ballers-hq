@@ -44,12 +44,12 @@ export function sessionProbeRetryDelayMs(attempt: number): number | null {
 }
 
 /**
- * How long the entry screen stays covered before offering the choices anyway.
+ * How long an unsigned launch stays covered before offering the choices.
  *
  * **CV-114 is preserved here and it is the reason this is not simply "cover while probing".**
  * Losing this race must not decide anything: the probe keeps running, and a session that arrives
- * afterwards still switches the app to the real account. The window exists so an unreachable auth
- * service cannot leave somebody staring at a spinner — not to answer the question early.
+ * afterwards still switches the app to the real account. A stored session does not use this timer
+ * to expose signed-out choices; its finite retry cycle ends on a specific unreachable screen.
  */
 export const SESSION_GRACE_MS = 1500;
 
@@ -76,6 +76,10 @@ export type ExperienceState = {
    * is how round two ended up with a recovery path that could never run.
    */
   generation: number;
+  /** A synchronous hint from native storage. It never proves authentication, only that we wait. */
+  storedSession: boolean;
+  /** The person chose Sign in while the launch probe was still capable of finding their session. */
+  pendingRealChoice: boolean;
 };
 
 export const initialExperienceState: ExperienceState = {
@@ -83,10 +87,12 @@ export const initialExperienceState: ExperienceState = {
   covered: true,
   cycle: { phase: 'idle' },
   generation: 0,
+  storedSession: false,
+  pendingRealChoice: false,
 };
 
 export type ExperienceEvent =
-  | { type: 'launch' }
+  | { type: 'launch'; storedSession?: boolean }
   | { type: 'grace-elapsed' }
   | { type: 'probe-answered'; generation: number; outcome: SessionProbeOutcome }
   | { type: 'retry-due'; generation: number }
@@ -98,7 +104,8 @@ export type ExperienceEvent =
 export type ExperienceEffect =
   | { type: 'probe'; generation: number }
   | { type: 'schedule-retry'; generation: number; delayMs: number }
-  | { type: 'schedule-grace'; delayMs: number };
+  | { type: 'schedule-grace'; delayMs: number }
+  | { type: 'enter-real-app' };
 
 export type ExperienceStep = { state: ExperienceState; effects: ExperienceEffect[] };
 
@@ -115,7 +122,11 @@ export function experienceReducer(
     case 'launch': {
       if (state.cycle.phase !== 'idle') return unchanged(state);
       return {
-        state: { ...state, cycle: { phase: 'probing', attempt: 0 } },
+        state: {
+          ...state,
+          storedSession: event.storedSession ?? false,
+          cycle: { phase: 'probing', attempt: 0 },
+        },
         effects: [
           { type: 'probe', generation: state.generation },
           { type: 'schedule-grace', delayMs: SESSION_GRACE_MS },
@@ -125,7 +136,9 @@ export function experienceReducer(
 
     /** Uncovers the screen and nothing else: the cycle continues underneath. */
     case 'grace-elapsed':
-      return { state: { ...state, covered: false }, effects: [] };
+      return state.storedSession
+        ? unchanged(state)
+        : { state: { ...state, covered: false }, effects: [] };
 
     case 'probe-answered': {
       if (event.generation !== state.generation) return unchanged(state);
@@ -133,8 +146,14 @@ export function experienceReducer(
 
       if (event.outcome === 'signed-in') {
         return {
-          state: { ...state, mode: 'real', covered: false, cycle: { phase: 'settled' } },
-          effects: [],
+          state: {
+            ...state,
+            mode: 'real',
+            covered: false,
+            cycle: { phase: 'settled' },
+            pendingRealChoice: false,
+          },
+          effects: state.pendingRealChoice ? [{ type: 'enter-real-app' }] : [],
         };
       }
       /**
@@ -145,7 +164,13 @@ export function experienceReducer(
        */
       if (event.outcome === 'signed-out') {
         return {
-          state: { ...state, mode: null, covered: false, cycle: { phase: 'settled' } },
+          state: {
+            ...state,
+            mode: state.pendingRealChoice ? 'real' : null,
+            covered: false,
+            cycle: { phase: 'settled' },
+            pendingRealChoice: false,
+          },
           effects: [],
         };
       }
@@ -154,10 +179,18 @@ export function experienceReducer(
       if (delayMs === null) {
         /**
          * **Exhausted is not settled, and keeping them separate is the whole of round three.**
-         * We stop asking and let the choices through, but the question is still open — which is
-         * what `foreground` reads to know a retry is worth anything.
+         * We stop asking, but the question is still open — which is what `foreground` reads to
+         * know a retry is worth anything. A stored session stays covered by the unreachable state;
+         * a fresh visitor reaches the ordinary choices.
          */
-        return { state: { ...state, covered: false, cycle: { phase: 'exhausted' } }, effects: [] };
+        return {
+          state: {
+            ...state,
+            covered: state.storedSession,
+            cycle: { phase: 'exhausted' },
+          },
+          effects: [],
+        };
       }
       return {
         state: { ...state, cycle: { phase: 'waiting', attempt: state.cycle.attempt + 1 } },
@@ -232,14 +265,25 @@ export function experienceReducer(
     }
 
     /**
-     * **A deliberate choice outranks any answer still in the air.** Somebody who taps *Browse as
-     * guest* while a slow probe is outstanding must not be pulled into their real account when it
-     * lands — and closing the cycle is what drops that answer, since nothing is asked once the
-     * phase is no longer `probing`. The same close retires a retry that was already scheduled.
+     * **Browse as guest outranks an answer still in the air.** Sign in is different: if the launch
+     * probe is already in flight and finds a valid session, that answer should take the person
+     * into the app rather than leave them typing a password for a session they already have.
      */
     case 'chose':
+      if (event.mode === 'real' && state.cycle.phase === 'probing') {
+        return {
+          state: { ...state, mode: 'real', covered: false, pendingRealChoice: true },
+          effects: [],
+        };
+      }
       return {
-        state: { ...state, mode: event.mode, covered: false, cycle: { phase: 'settled' } },
+        state: {
+          ...state,
+          mode: event.mode,
+          covered: false,
+          cycle: { phase: 'settled' },
+          pendingRealChoice: false,
+        },
         effects: [],
       };
   }

@@ -1,5 +1,10 @@
 export type ExperienceMode = 'real' | 'guest';
 
+/** The real/demo route tree must not exist until launch has chosen which data source owns it. */
+export function experienceProductTreeVisible(mode: ExperienceMode | null): boolean {
+  return mode !== null;
+}
+
 /** Keeps signed-out readers on a top-level route, never inside the authenticated tab tree. */
 export function experienceEntryRedirect(
   mode: ExperienceMode | null,

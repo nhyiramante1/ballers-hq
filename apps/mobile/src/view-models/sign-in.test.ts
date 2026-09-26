@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError } from '@campus-ball/shared/mock';
 
-import { isSignedOut, signInLanding, startSocialSignIn } from './sign-in';
+import {
+  isSignedOut,
+  signInLanding,
+  socialButtonDimmed,
+  socialSignInStatus,
+  startSocialSignIn,
+} from './sign-in';
 
 describe('signInLanding', () => {
   it('returns you to whatever sent you here', () => {
@@ -114,5 +120,35 @@ describe('sign-in view model', () => {
     // still-mounted app. Cancelling is a normal act; a red alert for it would be the
     // screen's own small dishonesty. `null` means failed-but-silent, not success.
     expect(await startSocialSignIn('google', social, withSession)).toEqual({ ok: false, message: null });
+  });
+});
+
+/**
+ * Owner 2026-09-26: pressing Apple made Google look pressed. `disabled` and a press share one dim in
+ * `ActionButton`, and Apple's native button shows neither, so blocking Google meant dimming it.
+ */
+describe('socialButtonDimmed', () => {
+  it('does not dim Google while Apple is in flight', () => {
+    expect(socialButtonDimmed('google', 'apple')).toBe(false);
+  });
+
+  it('dims Google while Google itself is in flight', () => {
+    expect(socialButtonDimmed('google', 'google')).toBe(true);
+  });
+
+  it('dims nothing when nothing is in flight', () => {
+    expect(socialButtonDimmed('google', null)).toBe(false);
+    expect(socialButtonDimmed('apple', null)).toBe(false);
+  });
+});
+
+describe('socialSignInStatus', () => {
+  it('says Apple is working, because Apple\'s own button cannot', () => {
+    expect(socialSignInStatus('apple')).toBe('Continuing with Apple…');
+  });
+
+  it('says nothing for Google, whose label already says Opening…, or when idle', () => {
+    expect(socialSignInStatus('google')).toBeNull();
+    expect(socialSignInStatus(null)).toBeNull();
   });
 });

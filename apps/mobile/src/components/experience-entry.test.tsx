@@ -1,5 +1,13 @@
 import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const experience = vi.hoisted(() => ({
+  browseAsGuest: vi.fn(),
+  checkingSession: false,
+  retrySession: vi.fn(),
+  sessionUnavailable: false,
+  useRealAccount: vi.fn(),
+}));
 
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
 vi.mock('expo-router', () => ({ router: { replace: vi.fn() } }));
@@ -13,11 +21,7 @@ vi.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({ background: '#000', backgroundElement: '#111', backgroundSelected: '#222', border: '#333', primary: '#0f0', onPrimary: '#000' }),
 }));
 vi.mock('@/providers/experience-mode-provider', () => ({
-  useExperienceMode: () => ({
-    browseAsGuest: vi.fn(),
-    checkingSession: false,
-    useRealAccount: vi.fn(),
-  }),
+  useExperienceMode: () => experience,
 }));
 
 import { ExperienceEntry } from './experience-entry';
@@ -33,6 +37,11 @@ function buttons(node: unknown): Button[] {
 }
 
 describe('ExperienceEntry action hierarchy', () => {
+  beforeEach(() => {
+    experience.checkingSession = false;
+    experience.sessionUnavailable = false;
+  });
+
   it('renders exactly one primary entrance', () => {
     const output = buttons(ExperienceEntry());
     expect(output.map((button) => [button.props.label, button.props.tone])).toEqual([
@@ -40,5 +49,21 @@ describe('ExperienceEntry action hierarchy', () => {
       ['Browse the demo app', 'secondary'],
     ]);
     expect(output.filter((button) => button.props.tone !== 'secondary')).toHaveLength(1);
+  });
+
+  it('offers only Try again when a stored session cannot reach the server', () => {
+    experience.checkingSession = true;
+    experience.sessionUnavailable = true;
+
+    const output = buttons(ExperienceEntry());
+    expect(output.map((button) => button.props.label)).toEqual(['Try again']);
+  });
+
+  it('never draws Sign in while a slow stored-session probe is still live', () => {
+    experience.checkingSession = true;
+
+    expect(buttons(ExperienceEntry()).map((element) => element.props.label)).toEqual([
+      'Opening Calvin Ballers…',
+    ]);
   });
 });

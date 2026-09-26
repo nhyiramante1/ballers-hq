@@ -4,20 +4,27 @@ Owner, 2026-09-23: *"lets hold on to that eas update so if there is anything els
 eas update."* Each publish is a reload for everybody who has the app open, and a separate thing to
 watch afterwards, so fixes accumulate here and go out together.
 
-**Publishing is the owner's, and only from `release/19`.** From `apps/mobile` on a checkout of
-that branch:
+**Publishing is the owner's, and only from `release/19`**, in its own folder with its own install,
+**from `apps\mobile`** — from the repository root EAS finds no project and offers to create a new one
+(answer **no**; that is what happened on 2026-09-25). In PowerShell:
 
 ```
-npx eas-cli@latest update --channel production --message "<what is in it>"
+cd <your release/19 folder>
+git fetch origin
+git checkout --detach origin/release/19
+pnpm install
+cd apps\mobile
+(npx expo-updates runtimeversion:resolve --platform ios | ConvertFrom-Json).runtimeVersion
 ```
 
-**Before confirming, check the runtime version it prints is `ab3869727b5e605fa7593423f79b20e88b486b4b`**
-— build 19's. Any other value reaches no installed phone.
+**That must print `ab3869727b5e605fa7593423f79b20e88b486b4b`** — build 19's. Check it *before*
+publishing: `eas update` does not stop to ask, and any other value reaches no installed phone. The usual
+cause of a wrong value is a `node_modules` left over from `main`, which still holds `expo-application`
+and `expo-blur` (Codex Third measured this in review). Then:
 
-**Run `pnpm install` in the `release/19` checkout first**, and keep that checkout separate from `main`'s.
-The fingerprint reads the installed packages: a `node_modules` left over from `main` still holds
-`expo-application` and `expo-blur`, and a `release/19` source tree on top of it prints the wrong runtime
-version (Codex Third measured this in its review, 2026-09-25).
+```
+npx eas-cli@latest update --channel production --platform ios --message "<what is in it>"
+```
 
 ### Why `release/19` and not `main` — measured 2026-09-25
 
@@ -57,6 +64,9 @@ native directory and the autolinking config.
 | An open match stayed stale while live lineup changes landed | `app/match/[id].tsx`, `hooks/use-match.ts`, `view-models/live-match.ts` | During a match, the existing screen now polls the existing match read every 20 seconds and marks a newly observed lineup revision; JavaScript-only and compatible with the deployed server. Ported by Codex OG; Codex Third fixed a false "Lineup updated" after your own save. |
 | A button's first tap only closed the keyboard | `components/ui/screen.tsx` and every nested scroll view inside a form | `keyboardShouldPersistTaps="handled"`, owner-approved 2026-09-25; Codex OG added the kickoff time wheel and the squad-selector sheet the author missed. |
 | The account page, grouped: Sign out by your name, settings in titled groups, help as rows, Delete last | `app/account.tsx`, `components/account/*` | Owner-requested redesign, 2026-09-25; behaviour unchanged. Codex OG kept Sign out reachable when the profile fails to load. **The look is the owner's to approve before publishing.** |
+| Squad invite links for public squads: **Share invite link** on Invite, and `/s/{handle}` opens Join or "You're in" | `squad/invite.tsx`, `app/s/[handle].tsx`, `lib/share-squad.ts` | Owner-requested 2026-09-25: nobody could be sent a link to join. Reviewed by Codex New. **Publish only once `https://ball.nhyiramante.com/s/{a public handle}` shows the squad page** (web half merged to `main` at `c9ff765`); before that, every shared link lands on a missing page. |
+| Pressing Sign in with Apple made the Google button look pressed | `app/sign-in.tsx`, `components/ui/action-button.tsx` (opt-in `dimWhenDisabled`), `view-models/sign-in.ts` | A disabled button dims exactly like a pressed one, and Apple's own button shows nothing, so the only visible change was Google dimming. A button now dims only for its own sign-in; "Continuing with Apple…" says Apple is working. Owner-reported 2026-09-26; Codex New kept Google disabled for touch and VoiceOver without the dim. |
+| **Opening the app showed "Sign in" to people who were signed in, and flashed on the way in** | `view-models/experience-session.ts`, `providers/experience-mode-provider.tsx`, `providers/auth-session-provider.tsx` (read-only hint), `components/experience-entry.tsx`, `app/_layout.tsx` | The recurrence of CV-176 and CV-180. A session check slower than 1.5 s uncovered the entry choices while the answer was still coming; tapping Sign in then dropped a valid session. A phone with a stored session now stays on "Opening…" until the server answers, and says the server can't be reached (Try again) rather than offering Sign in. Owner-reported 2026-09-26. Codex Third; P1 (the cookie write) found by Codex New and corrected by Claude OG; accepted by Codex OG. |
 
 ## Already out
 
