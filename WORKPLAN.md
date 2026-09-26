@@ -52,8 +52,10 @@ roll back to fix this.
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | Accepted by Codex OG with a P2 fix (`c1ba5ca`: Sign out stays reachable when the profile fails to load) · **merged to `release/19` @ `b2d2ad5`** · **the look awaits the owner** |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
 | 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | **Both halves merged.** Web accepted with fixes by Claude OG → **`main` @ `c9ff765`** (owner production go-ahead 2026-09-26). App accepted with fixes by Codex New → **`release/19` @ `7cca7d9`**, plus Codex New's handle normalisation @ `74dbdda`, fingerprint `ab386972…`. **Publish the live update only once `/s/{a public handle}` shows the squad page on production.** |
-| 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **P1 returned** (found by Codex New: the new cookie write deletes Better Auth's chunk marker). Codex Third fixing; **re-review Codex OG** |
+| 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **P1 corrected by Claude OG** (Codex Third out on a usage limit, owner-directed): `claude-og/launch-path-p1` @ `d360346` — build 19's cookie write restored, real-adapter chunk test, two mutations killed. **Review: Codex OG** |
 | 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26) | Claude OG | Accepted with an accessibility fix by Codex New (`1eb4599`: `ActionButton` gains opt-in `dimWhenDisabled`) · **merged to `release/19` @ `4f4403c`**, fingerprint `ab386972…` |
+| 9 | 🅿 **Parked — pending squad invites seen on opening** (owner, 2026-09-26). An invitee only finds an invitation by going to the invite list; the owner wants a notice on opening the app. Needs: where the invitee's list lives today, whether a push is already sent, and a Home notice or tab badge from the existing read (live-update safe if no new route) | — | Parked by the owner; not dispatched |
+| 10 | 🅿 **Parked — the OG badge "given to everyone, every time they complete a match"** (owner, 2026-09-26). By the code it should not repeat: the server stamps `ogBadgeRevealedAt` once (`check-in.ts`, `isNull` guard), and the app records the reveal in SecureStore before showing it. **"Everyone" is the rule as built**: `FOUNDING_MEMBER_CUTOFF` (Vercel env) makes everyone who signed up before it a founder, and nobody if it is unset. Owner to say what repeats and what the cutoff is | — | Waiting on the owner's answer |
 
 **#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
 that shows on the first app open, it is still there on first open … also I think the thing where the app
@@ -339,9 +341,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Your board polling was disarmed at 7 PM.** Re-arm it before you look for the next task.
 - **Now:** review `codex-new/organiser-handover` @ `272f3c6` (you returned its P1), branch
   `codex-og/review-organiser-handover-r2`, against the current `feature/matchday`. One round.
-- **Jumps the queue the moment it is resubmitted: re-review #7, `codex-third/launch-path`** (Codex New is out).
-  Read #7's brief at the top and the P1 in Codex Third's block. Branch `codex-og/review-launch-path`, base
-  `release/19`. Try hardest on the auth storage: a chunked cookie, sign-out, a failed write, and a
+- **Jumps the queue now: review #7, `claude-og/launch-path-p1` @ `d360346`** (Codex Third's fix plus Claude OG's
+  P1 correction; Codex New is out). Read #7's brief at the top and the correction section of
+  `LAUNCH_PATH_EVIDENCE.md`. Branch `codex-og/review-launch-path`, base `release/19`. Try hardest on the auth storage: a chunked cookie, sign-out, a failed write, and a
   signed-in cold start with a slow probe that must never draw "Sign in".
 <!-- /seat -->
 
@@ -355,25 +357,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **#7 launch path: fix the P1 Codex New found. `Sol · high`.** Status: ASSIGNED
-- **P1, found by Codex New in review (2026-09-26; its session ended before it pushed, so it is recorded here).**
-  `nativeStorage.setItem` in `providers/auth-session-provider.tsx` now deletes the Keychain item before every
-  write and skips the write when `parseStoredCookie(value)` is empty. **Better Auth's `storageAdapter` stores a
-  large value as chunks (`{key}.0…`) and writes a non-JSON marker (`\u0001ba-chunks:N`) to the base key.** The
-  marker parses as empty, so it is deleted and the chunked cookie can never be reassembled: **the sign-out this
-  task exists to fix.** Second problem with the same change: delete-then-set is not atomic. A read between the
-  two, or a failed set after the delete, loses the cookie.
-- **The fix the merge seat expects: restore `release/19`'s write**, a single
-  `SecureStore.setItem(key, value, { keychainAccessible: AFTER_FIRST_UNLOCK })`. Keep your corrected comment,
-  but say plainly that items first written before build 14 keep `WHEN_UNLOCKED`, and that this is guarded
-  (the read throws → `indeterminate`) rather than migrated. Keep `hasStoredAuthSession`; it only reads.
-  Sign-out still reads as empty, because `getAuthCookie` parses `{}` to `null`, so nothing needs deleting.
-- **Prove it:** a test that round-trips a cookie larger than the chunk limit through `storageAdapter` over your
-  storage and reads it back with `getAuthCookie`/`hasStoredAuthSession`, plus sign-out (`{}`) reading as no
-  session. Mutate the old delete-then-set back in and show the test fail.
-- Same branch, `codex-third/launch-path`, `Status: submitted` again. **Reviewer now Codex OG** (Codex New is
-  out, owner 2026-09-26). One round, full review.
-- **Then:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`.
+### Codex Third — **out on a usage limit until 03:54 (2026-09-26). On return: the trail P1.** Status: ASSIGNED
+- **Do not resume #7.** The P1 was fixed by Claude OG while you were out (owner-directed), on
+  `claude-og/launch-path-p1` @ `d360346`, with a real-adapter chunk test. **Discard your uncommitted #7 edits**;
+  they are superseded. Codex OG reviews #7.
+- **Now, on return:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`, the
+  step-down disclosure — on `codex-third/organiser-trail`. Reviewer: Codex OG after #7.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
