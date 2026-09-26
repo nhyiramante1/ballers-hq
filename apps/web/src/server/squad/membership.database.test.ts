@@ -3,7 +3,15 @@ import { accounts, matches, squadMembers, squads, users, venues } from "@campus-
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { MAX_POPULAR_SQUADS, createSquad, joinSquad, listMySquads, popularSquads, searchSquads } from "./membership";
+import {
+  MAX_POPULAR_SQUADS,
+  createSquad,
+  findPublicSquadByHandle,
+  joinSquad,
+  listMySquads,
+  popularSquads,
+  searchSquads,
+} from "./membership";
 import { ApiError } from "../errors";
 
 /**
@@ -330,6 +338,60 @@ describe("squad membership against a real database", () => {
       await expect(listMySquads(harness.db, owner.id)).resolves.toEqual([
         expect.objectContaining({ id: squad.id, visibility: "private" }),
       ]);
+    });
+  });
+
+  describe("findPublicSquadByHandle", () => {
+    it("returns the exact public shape, including the live member count and assembled crest", async () => {
+      const owner = await seedUser("Link Owner");
+      const member = await seedUser("Link Member");
+      const squad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: {
+          name: "Link United",
+          crest: { id: "lion", primary: "crimson", secondary: "gold" },
+        },
+      });
+      await joinSquad(harness.db, { squadId: squad.id, userId: member.id });
+
+      await expect(findPublicSquadByHandle(harness.db, "link-united")).resolves.toEqual({
+        id: squad.id,
+        name: "Link United",
+        handle: "link-united",
+        memberCount: 2,
+        crest: { id: "lion", primary: "crimson", secondary: "gold" },
+      });
+    });
+
+    it("collapses private, archived, suspended and unknown handles to byte-identical output", async () => {
+      const owner = await seedUser("Closed Link Owner");
+      const privateSquad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Private Link" },
+      });
+      const archivedSquad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Archived Link" },
+      });
+      const suspendedSquad = await createSquad(harness.db, {
+        userId: owner.id,
+        input: { name: "Suspended Link" },
+      });
+      await harness.db.update(squads).set({ visibility: "private" })
+        .where(eq(squads.id, privateSquad.id));
+      await harness.db.update(squads).set({ archivedAt: new Date() })
+        .where(eq(squads.id, archivedSquad.id));
+      await harness.db.update(squads).set({ suspendedAt: new Date() })
+        .where(eq(squads.id, suspendedSquad.id));
+
+      const closed = await Promise.all([
+        "private-link",
+        "archived-link",
+        "suspended-link",
+        "unknown-link",
+      ].map(async (handle) => JSON.stringify(await findPublicSquadByHandle(harness.db, handle))));
+
+      expect(new Set(closed)).toEqual(new Set(["null"]));
     });
   });
 
