@@ -36,3 +36,21 @@ export const ORGANISER_STEPS: readonly HowItWorksStep[] = [
   { title: 'Squads say yes', body: 'Each squad’s captain accepts.' },
   { title: 'Report the score', body: 'It goes on the record.' },
 ] as const;
+
+/**
+ * **Home with nothing called yet — owner, 2026-09-26 (#12).** *"A basic graphic showing how the app
+ * works"* in place of the made-up example match, next to Call for a match. Three steps, the player's
+ * whole loop.
+ */
+export const PLAYER_STEPS: readonly HowItWorksStep[] = [
+  { title: 'Call a match', body: 'Pick a pitch and a time.' },
+  { title: 'Squad says in', body: 'It’s on once enough are in.' },
+  { title: 'Turn up', body: 'Check in at the pitch.' },
+] as const;
+
+/** Played this many, you know how it works: the owner's rule is that it must not nag regulars. */
+export const HOW_IT_WORKS_UNTIL_MATCHES = 3;
+
+export function showsPlayerHowItWorks(viewer: { matchesPlayed: number } | null): boolean {
+  return (viewer?.matchesPlayed ?? 0) < HOW_IT_WORKS_UNTIL_MATCHES;
+}
