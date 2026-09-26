@@ -31,4 +31,5 @@ Each material mutation failed its focused test before being restored:
 - Shared typecheck: clean.
 - Focused competition/contract/mock/shared-result tests: 4 files, 19 tests passed.
 - Home and away are treated symmetrically by the table and bracket fixtures; round-robin balance is asserted for odd and even fields, and the knockout test advances winners from both home and away sides.
-- Full repository typecheck and the single release gate are recorded after the final clean run.
+- Repository typecheck: all four package checks passed (shared, database, mobile, web; web route types generated first).
+- Single full release gate: collection parity passed at 293 files; 293 files / 3,118 tests passed in 154.28s.
