@@ -463,6 +463,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **Now (2026-09-26 day): build 20 screens on `claude-og/role-choice`** (base `feature/matchday`). Pushed:
+  `a1aeb1b` the role choice (*How will you use Calvin Ballers?* → setup → app; organisers' setup ends at
+  their name) and `a0b9ddf` the organising tabs (Fixtures · Competitions · Profile, `AppModeProvider`,
+  `HowItWorks`). Screenshots sent to the owner. **Needs C0** (`appModeChosen`, no gate) before it can merge;
+  the Competitions formats wait on C1. Next: create-competition, league table, bracket on C1's mock; then
+  #11 and #12. Native tab hiding (`NativeTabs.Trigger hidden`) needs an iOS check before build 20.
 - **2026-09-26 night: `release/19` @ `f95abe42` is ready to publish** — polish #1–#8 (squad links, sign-in look, launch path).
   Owner checks first: the account page look, `/s/{handle}` live on production, runtime version `ab386972…`.
   Forward-merged to `feature/matchday` @ `3ad0f21`: parity 290 files, fast 251 / 2,502, database 38 / 593.
