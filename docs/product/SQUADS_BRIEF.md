@@ -13,7 +13,7 @@ write still needs fresh owner approval.
 
 ## Outcome
 
-Real Ballers supports many independent groups without turning the app into one enormous
+Ballers HQ supports many independent groups without turning the app into one enormous
 people list. A player can create, discover, join, leave, and switch between squads. They see
 their combined match life on Home, then inspect one squad at a time in the Squad tab.
 

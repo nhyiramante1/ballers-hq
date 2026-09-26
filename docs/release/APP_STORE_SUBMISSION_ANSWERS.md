@@ -106,7 +106,7 @@ rather than to identify a device.
 
 ### App name (≤30 characters)
 
-**`Real Ballers`** — 12 characters. Matches `APP_NAME` in `config.ts`.
+**`Ballers HQ`** — 10 characters. Matches `APP_NAME` in `config.ts`.
 
 ### Subtitle (≤30 characters)
 
@@ -141,7 +141,7 @@ See who is actually coming before you head to the pitch. Call a ball, get RSVPs 
 ```
 Campus football, organised.
 
-Real Ballers is for the group chat that can never work out who is actually turning up. Call a ball, and everyone sees the same thing: the pitch, the time, and exactly how many people are in.
+Ballers HQ is for the group chat that can never work out who is actually turning up. Call a ball, and everyone sees the same thing: the pitch, the time, and exactly how many people are in.
 
 CALL A BALL
 Pick a venue, a kickoff time, and how many players you need. Your squad gets the call.
@@ -172,7 +172,7 @@ Send a link to anyone. They see the match, the venue and who is in, without need
 
 Free. No ads. No in-app purchases.
 
-Real Ballers is an independent app made by a student. It is not affiliated with, endorsed by, or sponsored by Calvin University.
+Ballers HQ is an independent app made by a student. It is not affiliated with, endorsed by, or sponsored by Calvin University.
 ```
 
 *1,667 characters.* The last line is the affiliation disclaimer — **the listing is where most people
@@ -253,7 +253,7 @@ both delegate to "the contact method on the support page", so all three resolve 
 
 ### Sign-In Information — **leave "Sign-in required" unchecked**
 
-The form asks for a **user name and password**. *Real Ballers has neither.* Authentication is
+The form asks for a **user name and password**. *Ballers HQ has neither.* Authentication is
 **Sign in with Apple and Google only** — `sign-in.tsx` offers those two and nothing else, and there
 is no email/password path anywhere in the product. There is no credential that could be typed into
 those boxes.
@@ -353,12 +353,12 @@ notes, guest names and ratings are all written by players, and nothing currently
 them, what you may do with them, or that you may remove them. Community standards says what is *not
 allowed*; it does not say who owns what.
 
-### Real Ballers and university affiliation
+### Ballers HQ and university affiliation
 
 **This is worth taking seriously and I am not a lawyer; treat the below as what to check rather than
 an answer.**
 
-The Real Ballers name does not use the university's name or imply sponsorship. The app still serves
+The Ballers HQ name does not use the university's name or imply sponsorship. The app still serves
 players around Calvin University, so its store copy and public site should continue to make the
 relationship clear without presenting the service as an official university product. Apple also
 reviews misleading affiliation under **Guideline 5.2.1**.
@@ -373,7 +373,7 @@ reviews misleading affiliation under **Guideline 5.2.1**.
    representation.
 3. **Read Calvin's trademark/licensing policy.** Most universities publish one and many permit
    student and unofficial use with conditions. That page is the fastest way to a real answer.
-4. **Ask them if university marks are ever introduced.** Real Ballers currently uses none, so any
+4. **Ask them if university marks are ever introduced.** Ballers HQ currently uses none, so any
    future logo, crest, or official visual language should trigger a fresh licensing review.
 
 The Build 20 rename changes the display name only. **`BUNDLE_ID` is permanent** once the app exists
