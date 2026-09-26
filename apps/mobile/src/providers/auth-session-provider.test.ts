@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
     storage: { getItem: (key: string) => string | null; setItem: (key: string, value: string) => unknown };
   }) => ({ id: 'expo' })),
   getItem: vi.fn<() => string | null>(() => null),
-  setItemAsync: vi.fn(async () => undefined),
+  setItem: vi.fn(),
   deleteItemAsync: vi.fn(async () => undefined),
   storedCookie: vi.fn<() => string | null>(() => null),
   parseStoredCookie: vi.fn<(cookie: string) => string>(() => ''),
@@ -30,7 +30,7 @@ vi.mock('@better-auth/expo/client', () => ({
 }));
 vi.mock('expo-secure-store', () => ({
   getItem: mocks.getItem,
-  setItemAsync: mocks.setItemAsync,
+  setItem: mocks.setItem,
   deleteItemAsync: mocks.deleteItemAsync,
   AFTER_FIRST_UNLOCK: 'after-first-unlock',
 }));
@@ -72,40 +72,29 @@ describe('mobile auth session', () => {
    * getting it wrong is silent until somebody's phone locks.
    */
   it('stores the session cookie so it survives a locked phone', async () => {
-    mocks.parseStoredCookie.mockReturnValue('better-auth.session_token=issued');
     await import('./auth-session-provider');
 
     const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
     await storage?.setItem('realballers_cookie', 'issued');
 
-    expect(mocks.deleteItemAsync).toHaveBeenCalledWith('realballers_cookie');
-    expect(mocks.setItemAsync).toHaveBeenCalledWith('realballers_cookie', 'issued', {
+    expect(mocks.setItem).toHaveBeenCalledWith('realballers_cookie', 'issued', {
       keychainAccessible: 'after-first-unlock',
     });
   });
 
-  it('deletes the stored item when Better Auth signs out with an empty cookie jar', async () => {
+  /**
+   * **#7 review, P1.** Nothing is deleted on the way in: Better Auth's chunk marker and its empty
+   * pre-chunk write both go to the base key, and a sign-out's `{}` is read as no session without
+   * removing anything. `auth-session-storage.test.ts` proves the chunked round trip end to end.
+   */
+  it('writes every value as Better Auth sends it, and deletes nothing', async () => {
     await import('./auth-session-provider');
     const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
 
-    await storage?.setItem('realballers_cookie', '{}');
+    for (const value of ['', '\u0001ba-chunks:2', '{}']) await storage?.setItem('realballers_cookie', value);
 
-    expect(mocks.deleteItemAsync).toHaveBeenCalledWith('realballers_cookie');
-    expect(mocks.setItemAsync).not.toHaveBeenCalled();
-  });
-
-  it('keeps Better Auth metadata that is not the cookie jar', async () => {
-    await import('./auth-session-provider');
-    const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
-
-    await storage?.setItem('realballers_session_data', '{"user":{"id":"u1"}}');
-
-    expect(mocks.deleteItemAsync).toHaveBeenCalledWith('realballers_session_data');
-    expect(mocks.setItemAsync).toHaveBeenCalledWith(
-      'realballers_session_data',
-      '{"user":{"id":"u1"}}',
-      { keychainAccessible: 'after-first-unlock' },
-    );
+    expect(mocks.setItem.mock.calls.map((call) => call[1])).toEqual(['', '\u0001ba-chunks:2', '{}']);
+    expect(mocks.deleteItemAsync).not.toHaveBeenCalled();
   });
 
   it('honours the configured API origin for local or preview environments', async () => {

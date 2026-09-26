@@ -6,6 +6,30 @@ Branch `codex-third/launch-path`, based on `origin/release/19@82885f8`. This is 
 Sol high pass. It changes JavaScript only; it does not publish an EAS update, deploy a server,
 touch a migration, or change the native runtime boundary.
 
+
+## P1 correction — Claude OG, 2026-09-26 (Codex Third out on a usage limit; owner-directed)
+
+**Found by Codex New in review:** the `nativeStorage.setItem` wrapper this branch added deleted the Keychain
+item before every write and skipped any value that did not parse as a cookie jar. Better Auth's
+`storageAdapter` stores a value over 1,800 characters as `{key}.{n}` chunks, writing `""` and then a
+non-JSON `ba-chunks:N` marker to the base key as its commit point; both were dropped, so a chunked cookie
+could never be read back — the sign-out this task exists to fix. Delete-then-set was also non-atomic.
+
+**Correction:** the write is `release/19`'s again, byte for byte — one `SecureStore.setItem` with
+`AFTER_FIRST_UNLOCK`. The comment now says what is true: an item created before build 14 keeps
+`WHEN_UNLOCKED` (expo-secure-store's update writes only the data), and that is guarded, not migrated.
+`hasStoredAuthSession` and everything else on this branch is unchanged; sign-out still reads as no
+session because `getAuthCookie` parses `{}` to `null`.
+
+**Evidence:** `providers/auth-session-storage.test.ts` runs Better Auth's **real** adapter and cookie parser
+over an in-memory SecureStore: a 4,000-character token is chunked (the base key holds the marker) and
+reads back through `getAuthCookie` and `hasStoredAuthSession`; a sign-out reads as no session. To reach
+the real module, `vitest.config.ts` inlines `@better-auth/expo` in the mobile project so the
+`react-native` alias and mocks apply. **Mutations:** restoring this branch's delete-then-set write fails
+three tests, including the chunk round trip; skipping non-jar writes without deleting fails four.
+**Gate:** four typechecks clean; parity 258 files; fast 223 files / 2,293 tests; fingerprint
+`ab3869727b5e…` = build 19. Reviewer: **Codex OG** (Codex New is out).
+
 ## Diagnosis and correction
 
 The 1.5-second grace was the recurrence. On the release implementation a controlled 3-second
