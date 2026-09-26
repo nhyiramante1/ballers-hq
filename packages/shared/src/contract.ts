@@ -536,6 +536,24 @@ export const matchSummarySchema = z.object({
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
+export const organizerTrailEntrySchema = z.object({
+  kind: z.enum([
+    "squad_accepted",
+    "squad_declined",
+    "result_reported",
+    "result_corrected",
+    "result_disputed",
+    "kickoff_changed",
+    "venue_changed",
+  ]),
+  occurredAt: isoDateTime,
+  /** Present only for the organiser or the selected contact already visible for that squad. */
+  actorName: z.string().min(1).nullable(),
+  /** Present for a squad action even when its actor is not the selected visible contact. */
+  squadName: z.string().min(1).nullable(),
+});
+export type OrganizerTrailEntry = z.infer<typeof organizerTrailEntrySchema>;
+
 export const matchDetailSchema = matchSummarySchema.extend({
   /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */
   organizerName: z.preprocess(
@@ -565,6 +583,11 @@ export const matchDetailSchema = matchSummarySchema.extend({
       home: z.array(organizerTeamSheetPlayerSchema).nullable(),
       away: z.array(organizerTeamSheetPlayerSchema).nullable(),
     }).nullable().optional(),
+  ),
+  /** A deliberately bounded fixture trail, visible only to the neutral organiser. */
+  organizerTrail: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.array(organizerTrailEntrySchema).nullable().optional(),
   ),
   headToHead: squadHeadToHeadSchema.nullable().optional(),
   players: z.array(matchPlayerSchema),
