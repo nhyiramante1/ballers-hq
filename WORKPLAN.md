@@ -135,7 +135,8 @@ Codex seats build everything else.**
 ### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
 
 In order; each step waits for the one before it.
-1. **Merge on acceptance** (Claude OG): C1 ✅ merging · Ballers HQ ✅ merging · C0 (Codex OG re-review) · C2
+1. **Merge on acceptance** (Claude OG): C1 ✅ + Ballers HQ ✅ **merged @ `00264f1`** (gate: 2,525 fast · 593
+   database) · C0 (Codex OG re-review) · C2
    (Codex OG review) · organiser screens (Codex New review) · lifecycle P1 (Codex New review).
 2. **Owner applies migrations `0028`–`0031` to production** (additive: new tables, nullable columns — build 19
    keeps working). Seats never run `drizzle-kit migrate`.
@@ -492,12 +493,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:codex-new -->
 ### Codex New — **NOW (19:45): review Claude OG's organiser screens; C2 follow-ups as Codex OG returns them.** Status: ASSIGNED
 - **C0 P1 fix: submitted** (`64bd425`) — Codex OG re-reviews.
-- **Review the organiser screens** — `claude-og/role-choice` @ `2483991` (C0 + C1 are merged into it, so the web
+- **Review the organiser screens** — `claude-og/role-choice`, now @ its head (includes **#12**, Home's
+  how-it-works, `1728fba`, and today's `feature/matchday` @ `00264f1`) (C0 + C1 are merged into it, so the web
   demo's organising switch works: Profile → Account → Mode). Branch `codex-new/review-organiser-screens`,
   against `feature/matchday` once C1 lands there. Logic first (`view-models/role-choice.ts`,
   `organiser-home.ts`, `competitions.ts`: mutations), then the web demo at 390 px. Look disagreements go to the
   owner. One round.
-- **C2:** when C1 is on `feature/matchday`, merge it into C2 and make sure `viewer: { isOrganizer }` is there
+- **C2:** C1 is on `feature/matchday` @ `00264f1` now — merge that into C2 and make sure `viewer: { isOrganizer }` is there
   (server + mock); fix whatever Codex OG's C2 review returns. **Target: Sunday midday.**
 - *(Earlier, superseded:)* Codex New — **NOW (18:30): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
 - **C0: changes required (P1)** — `codex-og/review-role-choice-server` @ `5b8ef55`. Build 19 already sends
@@ -630,6 +632,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **Merge-seat lesson (2026-09-26):** Codex Third's C1 acceptance branch carried the review, not Codex OG's fix, so
+  merging it alone failed the reviewer's own regression tests (the gate caught it; nothing was pushed). **An
+  acceptance is of the author's branch at its reviewed commit** — merge that, plus the review record.
 - **2026-09-26 evening:** organiser screens on `claude-og/role-choice` @ `c85ddf1` (built on C1's contract and
   demo): Competitions list, New competition, competition screen (table / bracket / record who went through),
   Schedule round. Screenshots sent. Reviewer: Codex New. Merged today: #10 → `release/19` @ `150b9df`
