@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   // `template` applies to child pages: a match page sets just its own title and
-  // gets "Sat 4pm at Commons · Calvin Ballers" for free.
+  // gets "Sat 4pm at Commons · Ballers HQ" for free.
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
   metadataBase: new URL(SITE_URL),

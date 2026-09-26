@@ -26,7 +26,7 @@ export default function CopyrightPage() {
     <PolicyShell
       eyebrow="Legal"
       title="Copyright"
-      updated="August 25, 2026"
+      updated="September 26, 2026"
       intro={`Who owns ${APP_NAME}, who owns what you write in it, and what to do if you think something here infringes your rights.`}
     >
       <PolicySection title={`The app itself`}>
@@ -87,7 +87,8 @@ export default function CopyrightPage() {
         <p>
           {APP_NAME} is an independent app made by a student. It is{" "}
           <strong>not affiliated with, endorsed by, or sponsored by Calvin University</strong>, and
-          it is not an official university service. The name describes who the app was built for.
+          it is not an official university service. {APP_NAME} is a standalone pickup-football
+          service; its name does not claim a connection to any school or institution.
         </p>
         <p>
           All university names, trademarks and logos belong to their owners. This app uses none of

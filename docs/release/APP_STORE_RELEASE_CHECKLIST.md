@@ -1,4 +1,4 @@
-# Calvin Ballers — public App Store release checklist
+# Ballers HQ — public App Store release checklist
 
 **Status:** **submitted to App Review 2026-08-26** — build 13 (commit `30403e7`), version 1.0.0,
 manual release selected. Apple's own estimate is up to 48 hours. This file stops being a plan for
@@ -97,7 +97,7 @@ Production check-ins require location verification.
 
 ## Gate 2 — minimum public-safety and moderation surface
 
-Calvin Ballers accepts and exposes user-created display names, squad names and guest names.
+Ballers HQ accepts and exposes user-created display names, squad names and guest names.
 Treat that as user-generated content for release planning. Before public submission:
 
 - [x] Filter objectionable content server-side at every name write boundary; client-only
@@ -368,7 +368,7 @@ than a crisis.
   broken binary.
 - [ ] Triage findings into server/web fixes, OTA-eligible JavaScript fixes only if an updates
   pipeline is deliberately added, and native changes requiring the next App Store version.
-- [ ] **Open `APP_STORE_URL` once the app is public and confirm it lands on Calvin Ballers.**
+- [ ] **Open `APP_STORE_URL` once the app is public and confirm it lands on Ballers HQ.**
   Set in Vercel 2026-09-11 as `https://apps.apple.com/app/id6802320742`. **It cannot resolve before
   release**, so today's only check is that the number matches the **Apple ID** on App Information.
   **CV-181's blocking screen is the one screen with no way out** — the app will not open a malformed

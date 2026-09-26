@@ -106,7 +106,7 @@ here since the web app is already on Vercel — and keep the page pointing at it
 ### The shape
 
 - **APK** lives at an immutable, versioned URL:
-  `…/calvin-ballers-android-1.0.0-<versionCode>.apk`
+  `…/real-ballers-android-1.0.0-<versionCode>.apk`
 - **Page** at `ball.nhyiramante.com/android` always points at the newest one.
 
 Never overwrite an APK at an existing URL — a cached old binary served under a new version number
@@ -118,7 +118,7 @@ is a genuinely confusing failure.
 - Download button
 - The **SHA-256 checksum**, so the tester can confirm the file is intact:
   ```bash
-  certutil -hashfile calvin-ballers-android-1.0.0-1.apk SHA256
+  certutil -hashfile real-ballers-android-1.0.0-1.apk SHA256
   ```
 - A plain warning that Android will ask permission to install unknown apps, and that this is
   expected

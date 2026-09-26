@@ -7,6 +7,12 @@ const checkInSeams = vi.hoisted(() => ({
   skipped: [] as boolean[],
 }));
 
+const ogRevealSeams = vi.hoisted(() => ({
+  seenByAccount: {} as Record<string, string>,
+  reads: [] as string[],
+  writes: [] as Array<[string, string]>,
+}));
+
 const screenStateSeams = vi.hoisted(() => ({
   updates: [] as unknown[],
 }));
@@ -95,8 +101,14 @@ vi.mock('@/hooks/use-blocked-ids', () => ({
 }));
 vi.mock('@/hooks/use-og-reveal-store', () => ({
   useOgRevealStore: () => ({
-    read: () => { throw new Error('OG reveal read ran during static render'); },
-    write: () => { throw new Error('OG reveal write ran during static render'); },
+    read: async (accountId: string) => {
+      ogRevealSeams.reads.push(accountId);
+      return ogRevealSeams.seenByAccount[accountId] ?? null;
+    },
+    write: async (accountId: string, revealedAt: string) => {
+      ogRevealSeams.writes.push([accountId, revealedAt]);
+      ogRevealSeams.seenByAccount[accountId] = revealedAt;
+    },
   }),
 }));
 vi.mock('@/view-models/check-in-location', async (importOriginal) => {
@@ -457,7 +469,7 @@ describe('mobile screen composition', () => {
       values: { matchHook },
     });
     expect(screen).toContain('Eastside Rovers');
-    expect(screen).toContain('on Calvin Ballers, so there');
+    expect(screen).toContain('on Ballers HQ, so there');
     expect(screen).toContain('no Eastside Rovers lineup on the app');
     expect(screen).toContain('Regenerate our lineup');
     expect(screen).not.toContain('Regenerate balanced lineup');
@@ -564,6 +576,113 @@ describe('mobile screen composition', () => {
 
     expect(markup).toContain('You are present');
     expect(markup).toContain(notice);
+  });
+
+  it('does not announce an OG badge that was already visible before this check-in', async () => {
+    checkInSeams.submit = null;
+    ogRevealSeams.seenByAccount = {};
+    ogRevealSeams.reads = [];
+    ogRevealSeams.writes = [];
+    const match = {
+      id: 'match-one',
+      venue: {
+        name: 'Civic Pitch',
+        latitude: 40.7128,
+        longitude: -74.006,
+        checkinRadiusM: 100,
+      },
+      players: [],
+    } as unknown as MatchDetail;
+    const checkedIn = {
+      ...match,
+      checkInVerificationSkipped: false,
+      players: [{ id: 'player-one', checkedInAt: '2026-09-26T09:52:00.000Z', attendance: 'present' }],
+    } as MatchDetail;
+    const alreadyVisible = {
+      ...player,
+      id: 'player-one',
+      isFoundingMember: true,
+      ogBadgeRevealedAt: '2026-09-26T09:50:00.000Z',
+    } as MyProfile;
+    const me = vi.fn().mockResolvedValue(alreadyVisible);
+    const checkInApi = Object.assign(Object.create(api) as typeof api, {
+      checkIn: async () => checkedIn,
+      me,
+    });
+    const push = vi.fn();
+    const originalPush = staticRouter.push;
+    staticRouter.push = push as unknown as typeof staticRouter.push;
+    try {
+      renderStaticScreen(CheckInScreen, {
+        api: checkInApi,
+        params: { id: 'match-one' },
+        pathname: '/check-in/match-one',
+        state: [match, false, false, null, false, null, null],
+      });
+      await (checkInSeams.submit as unknown as () => Promise<void>)();
+      await vi.waitFor(() => expect(me).toHaveBeenCalledTimes(2));
+
+      expect(push).not.toHaveBeenCalled();
+      expect(ogRevealSeams.writes).toEqual([]);
+    } finally {
+      staticRouter.push = originalPush;
+    }
+  });
+
+  it('announces only the check-in that changes the viewer from hidden to visible', async () => {
+    checkInSeams.submit = null;
+    ogRevealSeams.seenByAccount = {};
+    ogRevealSeams.reads = [];
+    ogRevealSeams.writes = [];
+    const match = {
+      id: 'match-one',
+      venue: {
+        name: 'Civic Pitch',
+        latitude: 40.7128,
+        longitude: -74.006,
+        checkinRadiusM: 100,
+      },
+      players: [],
+    } as unknown as MatchDetail;
+    const checkedIn = {
+      ...match,
+      checkInVerificationSkipped: false,
+      players: [{ id: 'player-one', checkedInAt: '2026-09-26T09:52:00.000Z', attendance: 'present' }],
+    } as MatchDetail;
+    const before = {
+      ...player,
+      id: 'player-one',
+      isFoundingMember: true,
+      ogBadgeRevealedAt: null,
+    } as MyProfile;
+    const after = {
+      ...before,
+      ogBadgeRevealedAt: '2026-09-26T09:52:00.000Z',
+    } as MyProfile;
+    const me = vi.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+    const checkInApi = Object.assign(Object.create(api) as typeof api, {
+      checkIn: async () => checkedIn,
+      me,
+    });
+    const push = vi.fn();
+    const originalPush = staticRouter.push;
+    staticRouter.push = push as unknown as typeof staticRouter.push;
+    try {
+      renderStaticScreen(CheckInScreen, {
+        api: checkInApi,
+        params: { id: 'match-one' },
+        pathname: '/check-in/match-one',
+        state: [match, false, false, null, false, null, null],
+      });
+      await (checkInSeams.submit as unknown as () => Promise<void>)();
+      await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/og-badge-reveal'));
+
+      expect(ogRevealSeams.writes).toEqual([
+        ['player-one', '2026-09-26T09:52:00.000Z'],
+      ]);
+    } finally {
+      staticRouter.push = originalPush;
+    }
   });
 
   it('renders player safety actions with the resolved block state', () => {

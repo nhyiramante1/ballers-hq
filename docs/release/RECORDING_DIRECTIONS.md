@@ -205,7 +205,7 @@ binary about to be submitted.
    screen is the proof.** Stopping at the confirmation shows an intent to delete, not a deletion.
 5. Tap **Done**. You land back on the entry screen, signed out.
 
-**What is destroyed is the Calvin Ballers account, not the Apple ID.** The Apple ID signs in again
+**What is destroyed is the Ballers HQ account, not the Apple ID.** The Apple ID signs in again
 fine — it just creates a new, empty account.
 
 ---

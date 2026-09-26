@@ -2,7 +2,7 @@ import { SITE_URL } from '@campus-ball/shared/config';
 import { routes, type MatchSummary } from '@campus-ball/shared/contract';
 import { isPastScheduledEnd } from '@campus-ball/shared/match-rules';
 // Moved to the shared package once the web public-match page needed the identical
-// string for "Open in Calvin Ballers" — see the docblock at the shared declaration.
+// string for "Open in Ballers HQ" — see the docblock at the shared declaration.
 // Re-exported so every existing import of `publicMatchUrl` from this file keeps working.
 import { publicMatchUrl } from '@campus-ball/shared/linking';
 export { publicMatchUrl } from '@campus-ball/shared/linking';
