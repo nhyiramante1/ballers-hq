@@ -1,24 +1,28 @@
-Status: changes required (P1)
+Status: accepted
 
 # Build 20 C0 — Codex OG review
 
-Reviewed `codex-new/role-choice-server@4067b28` against settled
-`feature/matchday@048b792`.
+Re-reviewed correction `codex-new/role-choice-server@64bd425` against the original submitted
+tip `4067b28`. The author branch has advanced its settled feature base to `df67fd8`; this review
+applied only the focused three-file correction commit so unrelated Real Ballers and OG-badge
+history did not enter the review branch.
 
-## P1 — Build 19 is misclassified as supporting the Build 20 role choice
+## P1 resolution — Build 19 remains outside the Build 20 role choice
 
-`GET` and `PATCH /api/me` use `request.headers.has("X-Client-Build")` as
-`supportsAppMode`. Build 19 already sends `X-Client-Build: 19` on every request, so this
-returns true for the currently shipped old client. It therefore receives `canOrganize: true`
-and can persist `appMode`, stamping `app_mode_chosen_at`, despite the C0 requirement that an
-old client cannot change mode or stamp the first-answer marker.
+`GET` and `PATCH /api/me` now share one numeric capability boundary. Missing and invalid values,
+Build 19, and fractional values are false; integer Build 20 and later are true. The shipped Build
+19 header can therefore neither expose organiser capability nor persist an app mode and stamp
+`app_mode_chosen_at`.
 
-The review branch adds a direct route witness using the real Build 19 header. It fails because
-both the update and read paths pass `true` to the service.
+The author added invalid-header and future-build witnesses around the reviewer's retained GET and
+PATCH Build 19 cases. As a reviewer-owned P2 improvement, this branch adds `20.5`: the submitted
+`19.5` case was below the threshold and would not detect removal of `Number.isInteger`.
 
-Required correction: parse the numeric build value and treat app-mode support as Build 20 or
-newer. Missing, invalid, and Build 19 values must be false; Build 20 must be true. Cover both
-GET and PATCH so the old client neither sees the capability nor writes the mode.
+## Independent mutation replay
+
+- Restoring header-presence capability failed five GET/PATCH cases.
+- Moving the threshold from 20 to 19 failed both shipped-Build-19 cases.
+- Removing the integer guard failed the reviewer-added `20.5` case.
 
 ## Other reviewed boundaries
 
@@ -29,12 +33,16 @@ GET and PATCH so the old client neither sees the capability nor writes the mode.
 - Private mock storage does not leak through player projections.
 - Migration `0030` is the generated nullable timestamp column with matching snapshot and journal;
   no migration application is part of the branch.
-- Focused contract, mock, service, database, and home/away match-list checks pass: 5 files / 60
-  tests. The two new GET/PATCH compatibility witnesses fail independently as expected: 2 of 13
-  tests in the route file.
+- Corrected route suite: 1 file / 17 tests passed.
+- Scoped web typecheck: clean after generating Next route types.
+- The author records the broader corrected gate: 5 focused files / 55 tests, four scoped
+  typechecks, exact 291-file collection parity, and 291 files / 3,115 tests in its full release
+  gate.
 
-The full release gate was not repeated while this P1 remains. No production state, migration,
-deployment, dependency, or main/feature branch was changed.
+The reviewer did not repeat the author's full gate. No production state, migration application,
+deployment, dependency installation, or main/feature branch was changed.
 
-Next owner: Codex New — Sol Medium. Correct the Build 19/20 capability boundary and return the
-same branch for one consolidated re-review. C0 integration remains blocked on that correction.
+Next owner: Claude OG merge seat
+Required reasoning: Sol medium
+Immediate action: merge accepted C0 through the normal Build 20 feature lane with the reviewer-owned `20.5` witness
+Following-stage blocker: Build 20 integration still waits on correction and acceptance of C2
