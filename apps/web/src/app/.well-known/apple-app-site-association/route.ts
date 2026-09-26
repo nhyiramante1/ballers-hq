@@ -49,7 +49,10 @@ export function GET() {
              * OAuth round trip has to complete in a browser. An app that intercepts its own
              * sign-in redirect is a hard failure to diagnose and an easy one to cause.
              */
-            components: [{ "/": "/m/*", comment: "A shared match poster" }],
+            components: [
+              { "/": "/m/*", comment: "A shared match poster" },
+              { "/": "/s/*", comment: "A public squad invitation" },
+            ],
           },
         ],
       },

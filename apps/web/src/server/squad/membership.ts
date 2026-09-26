@@ -159,6 +159,57 @@ export async function searchSquads(db: Db, query: string): Promise<SquadSearchRe
 }
 
 /**
+ * Resolves the public squad-link surface without first establishing whether a handle exists.
+ *
+ * The availability predicates belong in the same indexed lookup as the handle. A two-step
+ * "find, then decide" implementation would give private, archived and suspended squads a
+ * different control-flow path from an unknown handle, as well as making it easy for a later
+ * caller to publish a field from the rejected row. All four closed states therefore collapse
+ * to the same `null` value from one query.
+ */
+export async function findPublicSquadByHandle(
+  db: Db,
+  handle: string,
+): Promise<SquadSearchResult | null> {
+  /**
+   * **Read the link by the rule that made the handle** (reviewer, 2026-09-26). A handle is
+   * `normalizeSquadHandle(name)`, so a link typed or pasted as `/s/Link-United` or `/s/link%20united`
+   * still names `link-united`. The rule is idempotent on a real handle, and the answer is still one of
+   * two shapes, so this widens what opens without widening what can be learned.
+   */
+  const wanted = normalizeSquadHandle(handle);
+  const counts = liveMemberCounts(db);
+  const [row] = await db
+    .select({
+      id: squads.id,
+      name: squads.name,
+      handle: squads.normalizedHandle,
+      crest: squads.crest,
+      crestPrimary: squads.crestPrimary,
+      crestSecondary: squads.crestSecondary,
+      memberCount: sql<number>`coalesce(${counts.value}, 0)::int`,
+    })
+    .from(squads)
+    .leftJoin(counts, eq(counts.squadId, squads.id))
+    .where(and(
+      eq(squads.normalizedHandle, wanted),
+      eq(squads.visibility, "public"),
+      isNull(squads.archivedAt),
+      isNull(squads.suspendedAt),
+    ))
+    .limit(1);
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    memberCount: row.memberCount,
+    crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
+  };
+}
+
+/**
  * The `n` most popular public squads — CV-135, offered at orientation so someone does not
  * create a duplicate "Mandem FC" not knowing the real one already exists.
  *

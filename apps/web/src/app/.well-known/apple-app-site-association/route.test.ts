@@ -48,7 +48,7 @@ describe("apple-app-site-association", () => {
     const body = await GET().json();
     const paths = body.applinks.details[0].components.map((c: { "/": string }) => c["/"]);
 
-    expect(paths).toEqual(["/m/*"]);
+    expect(paths).toEqual(["/m/*", "/s/*"]);
     // The failure this prevents: claiming `/` hands the app the sign-in redirect, and an
     // app that intercepts its own OAuth round trip cannot complete it.
     expect(paths).not.toContain("/");
