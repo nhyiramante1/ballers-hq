@@ -1,6 +1,7 @@
 import { PROVISIONAL_MATCHES, type Position, type SquadVisibility } from "../types";
-import type { SquadCrestChoice } from "../contract";
+import type { Competition, CompetitionFixture, MatchResult, SquadCrestChoice } from "../contract";
 import { assignLineupSide, balanceLineup } from "../lineup";
+import { roundRobin } from "../competition";
 import type {
   SquadInvitation,
   MatchDetail,
@@ -107,6 +108,12 @@ export type MockSquad = {
   suspendedAt?: string | null;
 };
 
+export type MockCompetition = {
+  organizerUserId: string;
+  competition: Competition;
+  fixtures: CompetitionFixture[];
+};
+
 export type MockState = {
   /** Pending organiser offers are private workflow state, not part of the match wire shape. */
   organizerOffers?: Record<string, string>;
@@ -120,6 +127,7 @@ export type MockState = {
   players: MockPlayerFixture[];
   matches: MatchDetail[];
   squads: MockSquad[];
+  competitions?: MockCompetition[];
   /**
    * CV-77. Empty by default and that is the point: most people have no invitation waiting, so a
    * screen built against this mock sees the empty state unless a test seeds one.
@@ -264,6 +272,79 @@ export const FIXTURE_ANCHOR = new Date("2026-08-12T15:00:00.000Z");
 
 function fixtureId(group: number, item: number): string {
   return `${group}0000000-0000-4000-8000-${String(item).padStart(12, "0")}`;
+}
+
+function finalCompetitionResult(
+  outcome: MatchResult["outcome"], homeScore: number | null, awayScore: number | null,
+  forfeitedSide: MatchResult["forfeitedSide"] = null,
+): MatchResult {
+  return {
+    status: "final", reportClosesAt: "2026-09-01T12:00:00.000Z", revision: 1,
+    outcome, forfeitedSide, homeScore, awayScore,
+    reportedAt: "2026-09-01T12:00:00.000Z", challengeClosesAt: "2026-09-04T12:00:00.000Z",
+    disputeWindowOpen: false, disputedBySide: null, forfeitSuggestedFor: [],
+  };
+}
+
+function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: string, anchor: Date): MockCompetition[] {
+  const extra = [
+    [fixtureId(6, 90), "Caledonia City"],
+    [fixtureId(6, 91), "Heritage Athletic"],
+    [fixtureId(6, 92), "West End FC"],
+  ] as const;
+  const entrants = [...squads.slice(0, 5).map(squad => ({ id: squad.id, name: squad.name })),
+    ...extra.map(([id, name]) => ({ id, name }))];
+  const entry = (index: number) => ({
+    squadId: entrants[index]!.id, squadName: entrants[index]!.name, seed: index + 1,
+    status: "accepted" as const,
+  });
+  const kickoff = (days: number) => new Date(anchor.getTime() + days * 86_400_000).toISOString();
+  const leagueEntries = Array.from({ length: 6 }, (_, index) => entry(index));
+  const leagueFixtures = roundRobin(leagueEntries.map(row => row.squadId)).filter(row => row.round <= 2)
+    .map((pairing, index): CompetitionFixture => ({
+      matchId: fixtureId(4, 901 + index), slug: `review-league-${index + 1}`, round: pairing.round,
+      homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
+      kickoffAt: kickoff(-8 + index), venueName: "Test Pitch",
+      result: index === 0 ? finalCompetitionResult("draw", 1, 1)
+        : index === 1 ? finalCompetitionResult("away_win", null, null, "home")
+        : finalCompetitionResult("home_win", 2, 0),
+      counted: true, tiebreakWinnerSquadId: null,
+    }));
+
+  const cupEntries = Array.from({ length: 8 }, (_, index) => entry(index));
+  const quarterFinalSeeds = [[1, 8], [4, 5], [2, 7], [3, 6]] as const;
+  const quarterFinals = quarterFinalSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
+    matchId: fixtureId(4, 920 + index), slug: `review-cup-quarter-final-${index + 1}`, round: 1,
+    homeSquadId: cupEntries[homeSeed - 1]!.squadId, awaySquadId: cupEntries[awaySeed - 1]!.squadId,
+    kickoffAt: kickoff(-4 + index), venueName: "Test Pitch",
+    result: index === 1 ? finalCompetitionResult("draw", 2, 2) : finalCompetitionResult("home_win", 2, 0),
+    counted: true,
+    tiebreakWinnerSquadId: index === 1 ? cupEntries[4]!.squadId : null,
+  }));
+  const semiFinalSeeds = [[1, 5], [2, 3]] as const;
+  const semiFinals: CompetitionFixture[] = semiFinalSeeds.map((seeds, index) => {
+    const homeSeed = seeds[0];
+    const awaySeed = seeds[1];
+    return {
+      matchId: fixtureId(4, 930 + index), slug: `review-cup-semi-final-${index + 1}`, round: 2,
+      homeSquadId: cupEntries[homeSeed - 1]!.squadId, awaySquadId: cupEntries[awaySeed - 1]!.squadId,
+      kickoffAt: kickoff(3 + index), venueName: "Test Pitch", result: null, counted: false,
+      tiebreakWinnerSquadId: null,
+    };
+  });
+
+  return [
+    {
+      organizerUserId,
+      competition: { id: fixtureId(3, 901), name: "Calvin Autumn League", format: "league", status: "in_play", entries: leagueEntries },
+      fixtures: leagueFixtures,
+    },
+    {
+      organizerUserId,
+      competition: { id: fixtureId(3, 902), name: "Campus Cup", format: "knockout", status: "in_play", entries: cupEntries },
+      fixtures: [...quarterFinals, ...semiFinals],
+    },
+  ];
 }
 
 /**
@@ -1004,5 +1085,6 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       },
     });
   }
+  state.competitions = reviewCompetitions(state.squads, state.currentUserId, anchor);
   return state;
 }
