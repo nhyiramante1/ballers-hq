@@ -9,6 +9,7 @@ import {
   fixtureResultNote,
   fixtureScore,
   fixturesByRound,
+  kickoffLabel,
   nextRoundToSchedule,
   roundKickoffs,
   tieNeedsWinner,
@@ -158,5 +159,13 @@ describe('fixtures and results', () => {
       '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
     ]);
     expect(new Set(roundKickoffs('2026-10-03T18:00:00.000Z', 2, 0)).size).toBe(1);
+  });
+});
+
+describe('kickoff labels', () => {
+  it('reads times in the app’s zone, whatever zone the phone is in', () => {
+    // 20:00 UTC is 4:00 PM in Detroit (EDT) — the picker's zone.
+    expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'America/Detroit')).toMatch(/^4:00\s?PM$/);
+    expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'UTC')).toMatch(/^8:00\s?PM$/);
   });
 });

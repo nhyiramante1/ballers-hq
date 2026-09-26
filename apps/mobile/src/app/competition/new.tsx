@@ -129,6 +129,9 @@ export default function NewCompetitionScreen() {
         />
       </Field>
       <View style={styles.block}>
+        {query.trim().length < 2 && offered.length > 0 && (
+          <ThemedText type="small" themeColor="textSecondary">Popular squads — search to find any other.</ThemedText>
+        )}
         {offered.slice(0, 8).map((squad) => (
           <SquadRow key={squad.id} squad={squad} action="Add" disabled={pending || selected.length >= maximum}
             onPress={() => setSelected((current) => [...current, squad])} />

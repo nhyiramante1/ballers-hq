@@ -22,6 +22,7 @@ import {
   fixtureScore,
   fixturesByRound,
   formatName,
+  kickoffLabel,
   nextRoundToSchedule,
   squadName,
 } from '@/view-models/competitions';
@@ -102,7 +103,7 @@ export default function CompetitionScreen() {
       {tally.invited > 0 && (
         <View style={styles.block}>
           <ThemedText type="label" themeColor="textSecondary">
-            WAITING ON SQUADS · {tally.accepted + tally.declined} OF {tally.total} ANSWERED
+            INVITATIONS · {tally.accepted + tally.declined} OF {tally.total} ANSWERED
           </ThemedText>
           <EntryList detail={detail} />
           <ThemedText type="small" themeColor="textSecondary">
@@ -132,7 +133,6 @@ export default function CompetitionScreen() {
 
       {competition.format === 'knockout' && detail.bracket && detail.bracket.length > 0 && (
         <View style={styles.block}>
-          <ThemedText type="label" themeColor="textSecondary">BRACKET</ThemedText>
           <KnockoutBracket
             rounds={detail.bracket}
             fixtures={detail.fixtures}
@@ -166,7 +166,7 @@ export default function CompetitionScreen() {
 
 function EntryList({ detail }: { detail: CompetitionDetail }) {
   const theme = useTheme();
-  const mark = { accepted: '✓ In', declined: '✕ Declined', invited: '… Invited' } as const;
+  const mark = { accepted: '✓ In', declined: '✕ Out', invited: 'Waiting' } as const;
   return (
     <View style={[styles.list, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
       {detail.competition.entries.map((entry, index) => (
@@ -201,9 +201,7 @@ function NextRoundCard({ title, lines, label, onPress }: { title: string; lines:
 function FixtureRow({ detail, fixture }: { detail: CompetitionDetail; fixture: CompetitionFixture }) {
   const theme = useTheme();
   const note = fixtureResultNote(fixture);
-  const when = new Date(fixture.kickoffAt).toLocaleString(undefined, {
-    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-  });
+  const when = kickoffLabel(fixture.kickoffAt, 'date-time');
   const home = squadName(detail, fixture.homeSquadId);
   const away = squadName(detail, fixture.awaySquadId);
   return (

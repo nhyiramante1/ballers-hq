@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { tieNeedsWinner } from '@/view-models/competitions';
+import { kickoffLabel, tieNeedsWinner } from '@/view-models/competitions';
 
 type Tie = KnockoutRound['ties'][number];
 
@@ -33,24 +33,33 @@ export function KnockoutBracket({
   onRecordWinner: (matchId: string, winnerSquadId: string) => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rounds}>
-      {rounds.map((round) => (
-        <View key={round.round} style={styles.round}>
-          <ThemedText type="label" themeColor="textSecondary">{round.name.toUpperCase()}</ThemedText>
-          {round.ties.map((tie, index) => (
-            <TieCard
-              key={`${round.round}-${tie.matchId ?? index}`}
-              tie={tie}
-              firstRound={round.round === rounds[0]?.round}
-              fixture={tie.matchId ? fixtures.find((fixture) => fixture.matchId === tie.matchId) ?? null : null}
-              canRecordWinner={canRecordWinner}
-              pending={tie.matchId !== null && tie.matchId === pendingMatchId}
-              onRecordWinner={onRecordWinner}
-            />
-          ))}
-        </View>
-      ))}
-    </ScrollView>
+    <View style={styles.wrap}>
+      {rounds.length > 2 && (
+        <ThemedText type="small" themeColor="textSecondary">Swipe across for the later rounds →</ThemedText>
+      )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rounds}>
+        {rounds.map((round) => (
+          <View key={round.round} style={styles.round}>
+            <ThemedText type="label" themeColor="textSecondary">{round.name.toUpperCase()}</ThemedText>
+            {/* Each round shares the tallest round's height and spreads its ties evenly, so every tie
+                sits level with the two it is fed by — the shape that makes it read as a bracket. */}
+            <View style={styles.ties}>
+              {round.ties.map((tie, index) => (
+                <TieCard
+                  key={`${round.round}-${tie.matchId ?? index}`}
+                  tie={tie}
+                  firstRound={round.round === rounds[0]?.round}
+                  fixture={tie.matchId ? fixtures.find((fixture) => fixture.matchId === tie.matchId) ?? null : null}
+                  canRecordWinner={canRecordWinner}
+                  pending={tie.matchId !== null && tie.matchId === pendingMatchId}
+                  onRecordWinner={onRecordWinner}
+                />
+              ))}
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -90,7 +99,7 @@ function TieCard({
       )}
       {fixture && !fixture.result?.outcome && (
         <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-          {new Date(fixture.kickoffAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} · {fixture.venueName}
+          {kickoffLabel(fixture.kickoffAt, 'day-time')} · {fixture.venueName}
         </ThemedText>
       )}
       {fixture && !fixture.counted && fixture.result?.outcome && (
@@ -157,9 +166,11 @@ function isWinner(tie: Tie, side: KnockoutSide | null): boolean {
 }
 
 const styles = StyleSheet.create({
-  rounds: { gap: Spacing.compact, paddingRight: Spacing.three },
-  round: { width: 168, gap: Spacing.two, justifyContent: 'center' },
-  tie: { gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two },
+  wrap: { gap: Spacing.two },
+  rounds: { gap: Spacing.compact, paddingRight: Spacing.three, alignItems: 'stretch' },
+  round: { width: 168, gap: Spacing.two },
+  ties: { flex: 1, justifyContent: 'space-around', gap: Spacing.two },
+  tie: { minHeight: 96, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two },
   tieRule: { height: StyleSheet.hairlineWidth },
   side: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 24 },
   sideName: { flex: 1 },

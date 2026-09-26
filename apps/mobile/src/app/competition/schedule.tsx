@@ -16,7 +16,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
-import { nextRoundToSchedule, roundKickoffs, STAGGER_CHOICES } from '@/view-models/competitions';
+import { kickoffLabel, nextRoundToSchedule, roundKickoffs, STAGGER_CHOICES } from '@/view-models/competitions';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { defaultKickoffParts, kickoffIsoFromParts } from '@/view-models/match';
 
@@ -73,7 +73,6 @@ export default function ScheduleRoundScreen() {
 
   const startIso = kickoffIsoFromParts(kickoff, TIMEZONE);
   const kickoffs = startIso ? roundKickoffs(startIso, next.pairings.length, staggerMin) : [];
-  const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   const ready = startIso !== null && venueId !== null && !pending;
 
   async function schedule() {
@@ -137,7 +136,7 @@ export default function ScheduleRoundScreen() {
         <ThemedText type="label" themeColor="textSecondary">{next.pairings.length} FIXTURE{next.pairings.length === 1 ? '' : 'S'}</ThemedText>
         {next.pairings.map((pairing, index) => (
           <View key={`${pairing.homeSquadId}-${pairing.awaySquadId}`} style={styles.pairing}>
-            <ThemedText type="smallBold" style={styles.time}>{kickoffs[index] ? timeLabel(kickoffs[index]!) : '—'}</ThemedText>
+            <ThemedText type="smallBold" style={styles.time}>{kickoffs[index] ? kickoffLabel(kickoffs[index]!, 'time') : '—'}</ThemedText>
             <ThemedText type="small" numberOfLines={1} style={styles.teams}>{pairing.homeName} v {pairing.awayName}</ThemedText>
           </View>
         ))}

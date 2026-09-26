@@ -1,4 +1,5 @@
 import { COMPETITION_LIMITS, roundRobin } from '@campus-ball/shared/competition';
+import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type {
   Competition,
   CompetitionDetail,
@@ -155,4 +156,19 @@ export const STAGGER_CHOICES = [
 export function roundKickoffs(startIso: string, count: number, staggerMin: number): string[] {
   const start = new Date(startIso).getTime();
   return Array.from({ length: count }, (_, index) => new Date(start + index * staggerMin * 60_000).toISOString());
+}
+
+/**
+ * **Kickoff words, in the app's zone — never the device's.** The kickoff picker writes times in
+ * `TIMEZONE` (as Arrange does), so every label here reads them back in the same zone. Formatting
+ * with the device's zone showed "4:00 PM" in the picker and "8:00 PM" in the fixture list on any
+ * phone outside it — found in the design pass.
+ */
+export function kickoffLabel(iso: string, style: 'time' | 'day-time' | 'date-time', timeZone: string = TIMEZONE): string {
+  const options: Intl.DateTimeFormatOptions = style === 'time'
+    ? { hour: 'numeric', minute: '2-digit' }
+    : style === 'day-time'
+      ? { weekday: 'short', hour: 'numeric', minute: '2-digit' }
+      : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone }).format(new Date(iso));
 }
