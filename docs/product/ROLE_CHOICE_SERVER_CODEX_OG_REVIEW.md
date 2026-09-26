@@ -30,7 +30,7 @@ GET and PATCH so the old client neither sees the capability nor writes the mode.
 - Migration `0030` is the generated nullable timestamp column with matching snapshot and journal;
   no migration application is part of the branch.
 - Focused contract, mock, service, database, and home/away match-list checks pass: 5 files / 60
-  tests. The new compatibility witness fails as expected: 1 file / 1 of 12 tests.
+  tests. The two new GET/PATCH compatibility witnesses fail as expected.
 
 The full release gate was not repeated while this P1 remains. No production state, migration,
 deployment, dependency, or main/feature branch was changed.

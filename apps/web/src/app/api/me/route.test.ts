@@ -101,7 +101,7 @@ describe("PATCH /api/me", () => {
     expect(update.mock.calls[0]?.[2]).toBe(false);
   });
 
-  it("does not treat the shipped Build 19 identification header as app-mode support", async () => {
+  it("does not let the shipped Build 19 identification header write account mode", async () => {
     await PATCH(new Request("https://ball.example/api/me", {
       method: "PATCH",
       body: JSON.stringify({ appMode: "organizing" }),
@@ -109,7 +109,9 @@ describe("PATCH /api/me", () => {
     }));
 
     expect(update.mock.calls[0]?.[2]).toBe(false);
+  });
 
+  it("does not expose app-mode capability to the shipped Build 19 client", async () => {
     await GET(new Request("https://ball.example/api/me", {
       headers: { "X-Client-Build": "19" },
     }));
