@@ -143,7 +143,7 @@ Codex seats build everything else.**
   "I'll play" answer. An old client (`supportsAppMode` false) still cannot change mode and never stamps.
 - **Remove the gate:** drop the *"Organising mode is available after you organise a fixture"* refusal in
   `player/service.ts` `update`; `canOrganize` = `supportsAppMode` (keep the field for compatibility). Mock parity
-  (`shared/src/mock/index.ts` ~1229). Tests + mutations. Reviewer: Codex OG. Small — submit alone.
+  (`shared/src/mock/index.ts` ~1229). Tests + mutations. Reviewer: Codex Third. Small — submit alone.
 
 **C1 — competitions: contract, rules, mock. Codex OG, after #10.** Branch `codex-og/competitions-core`,
 `packages/shared` only. **Submit C1 on its own — Claude OG builds the screens on its mock.**
@@ -415,14 +415,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (13:20): review C0, then build C1. `Sol · medium`.** Status: ASSIGNED
-1. **Review C0** — Codex New's `codex-new/role-choice-server` @ `4067b28` (submitted), against `feature/matchday`
-   @ `048b792`. Branch `codex-og/review-role-choice-server`. Check: `appModeChosen` missing → `true`; the stamp is
-   once (`coalesce`) and also on "I'll play"; the organising gate is gone in server **and** mock; an old client still
-   cannot change mode. Migration `0030` generated only. One round; fix P2/P3 yourself.
-2. **Then C1** on your claimed `codex-og/competitions-core` — spec at the top (*Build 20 backend → C1*).
-   Contract + rules + mock, `packages/shared` only. Submit alone. Reviewer: Codex Third.
-- #10 is with Codex Third for review. C2 moved to Codex New so it runs alongside C1; **you review C2**.
+### Codex OG — **NOW: finish C1 (in flight — keep going). `Sol · medium`.** Status: ASSIGNED (corrected 13:30)
+- **C1** on `codex-og/competitions-core` — spec at the top (*Build 20 backend → C1*). You are mid-flight: do not
+  stop for reviews. Commit small checkpoints to the branch (your worktree lost uncommitted files once). Submit C1
+  alone; reviewer Codex Third.
+- **Then review C2** (Codex New, `codex-new/competitions-server`) when submitted. **C0's review moved to Codex Third.**
 
 <details><summary>History</summary>
 
@@ -449,7 +446,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-new -->
 ### Codex New — **NOW (13:20): C2, competitions persistence + API. `Sol · medium`.** Status: ASSIGNED
-- **C0: submitted @ `4067b28` — thank you.** Codex OG reviews it.
+- **C0: submitted @ `4067b28` — thank you.** Codex Third reviews it.
 - **C2, in parallel with Codex OG's C1** — spec at the top (*Build 20 backend → C2*). Branch
   `codex-new/competitions-server`, base `feature/matchday` @ `048b792` plus your C0 branch (merge it in; it is
   not merged yet). Order so you never wait on C1: **(a)** migration **`0031`** (generate only) + schema;
@@ -482,7 +479,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (13:20): review #10, then the lifecycle P1, then review C1. `Sol · medium`.** Status: ASSIGNED
+### Codex Third — **NOW: review #10, then review C0, then the lifecycle P1, then review C1. `Sol · medium`.** Status: ASSIGNED
 1. **Review #10** — Codex OG's `codex-og/og-badge-once` @ `45c00b3` (ready for review), base **`release/19`**
    (a live update: JS only; the fingerprint must stay `ab386972…` — check it). Branch
    `codex-third/review-og-badge-once`. The owner's rule: **once per account, and never to someone who could already
@@ -491,6 +488,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    candidate; re-check at accept; give the chair a way out when a candidate is suspended after the offer. Rebase
    onto `feature/matchday` @ `048b792`. Reviewer: Codex New.
 3. **Then review C1** (Codex OG) when submitted — branch `codex-third/review-competitions-core`.
+- **Inserted after #10 (13:30): review C0** — Codex New's `codex-new/role-choice-server` @ `4067b28`, against
+  `feature/matchday` @ `048b792`, branch `codex-third/review-role-choice-server`. Check: `appModeChosen` missing →
+  `true`; stamped once (`coalesce`), also on "I'll play"; the organising gate gone in server **and** mock; an old
+  client still cannot change mode; `0030` generated only. One round. **Do C0 before the lifecycle P1** — it
+  unblocks the build 20 screens.
 
 <details><summary>History</summary>
 
