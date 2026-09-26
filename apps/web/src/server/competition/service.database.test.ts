@@ -16,6 +16,7 @@ import { ApiError } from "../errors";
 import { createCompetitionService } from "./service";
 import { createMatchService } from "../match/service";
 import { archiveSquad } from "../squad/maintenance";
+import { leaveSquad } from "../squad/leave";
 import { setSquadSuspension } from "../moderation/service";
 
 describe("competition invitations against a real database", () => {
@@ -278,13 +279,13 @@ describe("competition invitations against a real database", () => {
     });
   });
 
-  it("cancels an unplayed competition fixture when either squad is archived or suspended", async () => {
+  it("cancels unplayed competition fixtures on last-member leave, archive, and suspension", async () => {
     const organizer = await seedUser("Organizer");
-    const invited = await seedInvites(3, organizer.id);
+    const invited = await seedInvites(4, organizer.id);
     const venue = await seedVenue();
     const competitionService = createCompetitionService(harness.db);
     const created = await competitionService.create({
-      name: "Lifecycle League", format: "league",
+      name: "Lifecycle Cup", format: "knockout",
       squadIds: invited.map(({ squad }) => squad.id),
     }, organizer.id);
     const responseAt = new Date("2026-09-26T18:00:00.000Z");
@@ -304,20 +305,29 @@ describe("competition invitations against a real database", () => {
       homeResponse: { at: responseAt, by: invited[home]!.owner.id },
       awayResponse: { at: responseAt, by: invited[away]!.owner.id },
     });
-    const archivedFixture = await createFixture(0, 1);
-    await archiveSquad(harness.db, {
+    const leavingFixture = await createFixture(0, 1);
+    const archivedFixture = await createFixture(1, 2);
+    const suspendedFixture = await createFixture(2, 3);
+    await leaveSquad(harness.db, {
       squadId: invited[0]!.squad.id,
-      ownerId: invited[0]!.owner.id,
+      userId: invited[0]!.owner.id,
+      now: new Date("2026-09-26T18:30:00.000Z"),
+    });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, leavingFixture.id)))[0])
+      .toMatchObject({ status: "cancelled", cancelledAt: expect.any(Date) });
+
+    await archiveSquad(harness.db, {
+      squadId: invited[1]!.squad.id,
+      ownerId: invited[1]!.owner.id,
       now: new Date("2026-09-26T19:00:00.000Z"),
     });
     expect((await harness.db.select().from(matches).where(eq(matches.id, archivedFixture.id)))[0])
       .toMatchObject({ status: "cancelled", cancelledAt: expect.any(Date) });
 
-    const suspendedFixture = await createFixture(1, 2);
     vi.stubEnv("MODERATION_OPERATOR_USER_IDS", organizer.id);
     await setSquadSuspension(harness.db, {
       operatorId: organizer.id,
-      squadId: invited[2]!.squad.id,
+      squadId: invited[3]!.squad.id,
       input: { suspended: true, reason: "Competition safety" },
       now: new Date("2026-09-26T20:00:00.000Z"),
     });
