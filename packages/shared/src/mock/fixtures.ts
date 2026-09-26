@@ -16,6 +16,8 @@ import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
 import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
 export type MockPlayerFixture = PlayerSummary & {
+  /** Private moderation state; absent legacy fixtures are active. */
+  suspendedAt?: string | null;
   appMode?: "playing" | "organizing";
   lineupViewMode?: "both" | "ours";
   lineupViewRevision?: number;

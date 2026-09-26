@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, events, matchPlayers, matches, squadMembers, squads, userBlocks, users, venues } from "@campus-ball/db";
+import {
+  accounts, events, matchPlayers, matches, profiles, squadMembers, squads, userBlocks, users, venues,
+} from "@campus-ball/db";
 
 import { createMatchService } from "./service";
 import { deleteAccount } from "../account/delete";
@@ -26,6 +28,10 @@ describe("organiser handover", () => {
     }
     await harness.db.insert(accounts).values([candidate, bystander].map(person => ({
       id: crypto.randomUUID(), userId: person.id, accountId: crypto.randomUUID(), providerId: "google",
+    })));
+    await harness.db.insert(profiles).values(people.map(person => ({
+      userId: person.id,
+      displayName: person.name,
     })));
     const [venue] = await harness.db.insert(venues).values({ name: "Handover pitch", area: "Test", lat: 1, lng: 1 }).returning();
     const [home, away] = await harness.db.insert(squads).values([
@@ -62,6 +68,8 @@ describe("organiser handover", () => {
     const service = createMatchService(harness.db);
     const offered = await service.offerOrganizer(f.match.id, { organizerId: f.candidate.id }, f[chair].id);
     expect(offered.viewer.canOfferOrganizer).toBe(false);
+    await expect(service.offerOrganizer(f.match.id, { organizerId: f.bystander.id }, f[chair].id))
+      .rejects.toMatchObject({ code: "validation_failed" });
     const candidateView = await service.get(f.match.id, f.candidate.id);
     expect(candidateView.viewer).toMatchObject({ canAcceptOrganizerOffer: true, isOrganizer: false });
 
@@ -155,6 +163,38 @@ describe("organiser handover", () => {
     await service.offerOrganizer(f.match.id, { organizerId: f.candidate.id }, f.homeOwner.id);
     await expect(service.get(f.match.id, f.bystander.id)).rejects.toMatchObject({ code: "not_found" });
     await expect(service.acceptOrganizerOffer(f.match.id, f.bystander.id)).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("rejects a suspended candidate without occupying the organiser-offer slot", async () => {
+    const f = await seed();
+    const service = createMatchService(harness.db);
+    await harness.db.update(profiles).set({ suspendedAt: new Date() })
+      .where(eq(profiles.userId, f.candidate.id));
+
+    await expect(service.offerOrganizer(f.match.id, { organizerId: f.candidate.id }, f.homeOwner.id))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(stored?.organizerOfferUserId).toBeNull();
+  });
+
+  it("rechecks a suspended offered candidate and lets the chair replace the stale offer", async () => {
+    const f = await seed();
+    const service = createMatchService(harness.db);
+    await service.offerOrganizer(f.match.id, { organizerId: f.candidate.id }, f.homeOwner.id);
+    await harness.db.update(profiles).set({ suspendedAt: new Date() })
+      .where(eq(profiles.userId, f.candidate.id));
+
+    await expect(service.get(f.match.id, f.candidate.id)).resolves.toMatchObject({
+      viewer: { canAcceptOrganizerOffer: false },
+    });
+    await expect(service.acceptOrganizerOffer(f.match.id, f.candidate.id))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    await expect(service.get(f.match.id, f.homeOwner.id)).resolves.toMatchObject({
+      viewer: { canOfferOrganizer: true },
+    });
+    await service.offerOrganizer(f.match.id, { organizerId: f.bystander.id }, f.homeOwner.id);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(stored?.organizerOfferUserId).toBe(f.bystander.id);
   });
 
   it("closes handover across cancellation, suspension, and later membership", async () => {

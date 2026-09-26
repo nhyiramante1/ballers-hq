@@ -32,8 +32,15 @@ describe("organiser handover mock parity", () => {
   it("offers only from the home chair and keeps the offer private", async () => {
     const f = fixture();
     f.state.currentUserId = f.owner.id;
-    const offered = await createMockApi(f.state).offerOrganizer(f.match.id, { organizerId: f.candidate.id });
+    const api = createMockApi(f.state);
+    const offered = await api.offerOrganizer(f.match.id, { organizerId: f.candidate.id });
     expect(offered.viewer.canOfferOrganizer).toBe(false);
+    const replacement = f.state.players.find((player) =>
+      player.id !== f.candidate.id && player.id !== f.owner.id && player.id !== f.awayOwner.id &&
+      !f.home.memberIds.includes(player.id) && !f.away.memberIds.includes(player.id));
+    if (!replacement) throw new Error("Missing replacement organiser");
+    await expect(api.offerOrganizer(f.match.id, { organizerId: replacement.id }))
+      .rejects.toMatchObject({ code: "validation_failed" });
 
     f.state.currentUserId = f.awayOwner.id;
     await expect(createMockApi(f.state).offerOrganizer(f.match.id, { organizerId: f.candidate.id }))
@@ -50,6 +57,42 @@ describe("organiser handover mock parity", () => {
       organizerId: f.candidate.id, hostId: f.owner.id,
       viewer: { isOrganizer: true, canStepDownOrganizer: true },
     });
+  });
+
+  it("rejects a suspended candidate without occupying the organiser-offer slot", async () => {
+    const f = fixture();
+    f.state.currentUserId = f.owner.id;
+    f.candidate.suspendedAt = f.state.now.toISOString();
+
+    await expect(createMockApi(f.state).offerOrganizer(
+      f.match.id, { organizerId: f.candidate.id },
+    )).rejects.toMatchObject({ code: "validation_failed" });
+    expect(f.state.organizerOffers?.[f.match.id]).toBeUndefined();
+  });
+
+  it("rechecks a suspended offered candidate and lets the chair replace the stale offer", async () => {
+    const f = fixture();
+    f.state.organizerOffers = { [f.match.id]: f.candidate.id };
+    f.candidate.suspendedAt = f.state.now.toISOString();
+    f.state.currentUserId = f.candidate.id;
+
+    const suspendedCandidateApi = createMockApi(f.state);
+    await expect(suspendedCandidateApi.getMatch(f.match.id)).resolves.toMatchObject({
+      viewer: { canAcceptOrganizerOffer: false },
+    });
+    await expect(suspendedCandidateApi.acceptOrganizerOffer(f.match.id))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    f.state.currentUserId = f.owner.id;
+    const replacement = f.state.players.find((player) =>
+      player.id !== f.candidate.id && player.id !== f.owner.id && player.id !== f.awayOwner.id &&
+      !f.home.memberIds.includes(player.id) && !f.away.memberIds.includes(player.id));
+    if (!replacement) throw new Error("Missing replacement organiser");
+    await expect(createMockApi(f.state).getMatch(f.match.id)).resolves.toMatchObject({
+      viewer: { canOfferOrganizer: true },
+    });
+    await expect(createMockApi(f.state).offerOrganizer(
+      f.match.id, { organizerId: replacement.id },
+    )).resolves.toMatchObject({ viewer: { canOfferOrganizer: false } });
   });
 
   it("clears an offer to a deleted account without changing the fixture", async () => {
