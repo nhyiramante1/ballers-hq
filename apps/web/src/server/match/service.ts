@@ -75,6 +75,7 @@ import { loadSquadMatchAuthority } from "./authority";
 import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
 import { suggestSquadOpponents as loadSquadOpponentSuggestions } from "./opponent-suggestions";
+import { loadOrganizerFixtureSquads } from "./organizer-fixture";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -1547,24 +1548,20 @@ export function createMatchService(db: Db = getDb()): MatchService {
 
       await db.transaction(async (tx) => {
         const sideIds = [input.homeSquadId, input.awaySquadId].sort();
-        const sides = await tx.select().from(squads)
-          .where(inArray(squads.id, sideIds))
-          .orderBy(asc(squads.id))
-          .for("update");
+        const sides = asOrganizer
+          ? await loadOrganizerFixtureSquads(tx, sideIds, userId)
+          : await tx.select().from(squads)
+              .where(inArray(squads.id, sideIds))
+              .orderBy(asc(squads.id))
+              .for("update");
         const home = sides.find((squad) => squad.id === input.homeSquadId);
         const away = sides.find((squad) => squad.id === input.awaySquadId);
         if (!home || home.archivedAt !== null || home.suspendedAt !== null) {
           throw new ApiError("squad_not_found", "Home squad not found");
         }
-        const memberships = await tx.select({ squadId: squadMembers.squadId })
+        const memberships = asOrganizer ? [] : await tx.select({ squadId: squadMembers.squadId })
           .from(squadMembers)
-          .where(and(
-            eq(squadMembers.userId, userId),
-            inArray(squadMembers.squadId, sideIds),
-          ));
-        if (asOrganizer && memberships.length > 0) {
-          throw new ApiError("validation_failed", "An organiser cannot belong to either squad in this match");
-        }
+          .where(and(eq(squadMembers.userId, userId), inArray(squadMembers.squadId, sideIds)));
         if (!asOrganizer && !memberships.some((membership) => membership.squadId === home.id)) {
           throw new ApiError("not_a_squad_member", "Join the home squad before calling this match");
         }
