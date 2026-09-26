@@ -52,12 +52,15 @@ type ActionButtonProps = PressableProps & {
   label: string;
   tone?: 'primary' | 'secondary' | 'warning' | 'danger' | 'dangerSoft';
   icon?: ActionButtonIcon;
+  /** Keep a disabled control visually steady when nearby status copy explains why it cannot be pressed. */
+  dimWhenDisabled?: boolean;
 };
 
 export function ActionButton({
   label,
   tone = 'primary',
   icon,
+  dimWhenDisabled = true,
   disabled,
   accessibilityState,
   style,
@@ -111,7 +114,7 @@ export function ActionButton({
         styles.button,
         { backgroundColor },
         outlined && { borderWidth: 1, borderColor: theme.border },
-        (state.pressed || disabled) && styles.dimmed,
+        (state.pressed || (disabled && dimWhenDisabled)) && styles.dimmed,
         typeof style === 'function' ? style(state) : style,
       ]}
       {...props}>

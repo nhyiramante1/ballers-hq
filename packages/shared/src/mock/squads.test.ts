@@ -72,6 +72,13 @@ describe("listMySquads", () => {
     ]);
   });
 
+  it("does not recover a suspended squad through the member-only list", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.suspendedAt = seed.now.toISOString();
+
+    await expect(createMockApi(seed).listMySquads()).resolves.toEqual([]);
+  });
+
   /**
    * `isOwner` is viewer-relative, so the same squad answers differently to two people. That
    * is the point of carrying it on the wire rather than shipping an `ownerId` for each
@@ -154,6 +161,13 @@ describe("searchSquads", () => {
     const publicSeed = createFixtureState();
     publicSeed.squads[0]!.visibility = "public";
     await expect(createMockApi(publicSeed).searchSquads("riverside")).resolves.toHaveLength(1);
+  });
+
+  it("hides a suspended squad exactly as the production discovery query does", async () => {
+    const seed = createFixtureState();
+    seed.squads[0]!.suspendedAt = seed.now.toISOString();
+
+    await expect(createMockApi(seed).searchSquads("riverside")).resolves.toEqual([]);
   });
 });
 
