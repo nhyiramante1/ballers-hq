@@ -64,6 +64,7 @@ native directory and the autolinking config.
 | An open match stayed stale while live lineup changes landed | `app/match/[id].tsx`, `hooks/use-match.ts`, `view-models/live-match.ts` | During a match, the existing screen now polls the existing match read every 20 seconds and marks a newly observed lineup revision; JavaScript-only and compatible with the deployed server. Ported by Codex OG; Codex Third fixed a false "Lineup updated" after your own save. |
 | A button's first tap only closed the keyboard | `components/ui/screen.tsx` and every nested scroll view inside a form | `keyboardShouldPersistTaps="handled"`, owner-approved 2026-09-25; Codex OG added the kickoff time wheel and the squad-selector sheet the author missed. |
 | The account page, grouped: Sign out by your name, settings in titled groups, help as rows, Delete last | `app/account.tsx`, `components/account/*` | Owner-requested redesign, 2026-09-25; behaviour unchanged. Codex OG kept Sign out reachable when the profile fails to load. **The look is the owner's to approve before publishing.** |
+| Squad invite links for public squads: **Share invite link** on Invite, and `/s/{handle}` opens Join or "You're in" | `squad/invite.tsx`, `app/s/[handle].tsx`, `lib/share-squad.ts` | Owner-requested 2026-09-25: nobody could be sent a link to join. Reviewed by Codex New. **Publish only once `https://ball.nhyiramante.com/s/{a public handle}` shows the squad page** (web half merged to `main` at `c9ff765`); before that, every shared link lands on a missing page. |
 
 ## Already out
 
