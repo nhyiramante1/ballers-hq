@@ -1,3 +1,4 @@
+import { APP_NAME } from '@campus-ball/shared/config';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -21,7 +22,7 @@ import { useTheme } from '@/hooks/use-theme';
 export default function CompetitionsTab() {
   return (
     <Screen>
-      <ThemedText type="caption" themeColor="primary">CALVIN BALLERS · ORGANISING</ThemedText>
+      <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>
       <ThemedText type="section" accessibilityRole="header">Competitions</ThemedText>
       <ThemedText themeColor="textSecondary">
         Run a league or a knockout between squads. The table and the bracket fill in from the results you

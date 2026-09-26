@@ -1,3 +1,4 @@
+import { APP_NAME } from '@campus-ball/shared/config';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -31,7 +32,7 @@ export function FixturesHome() {
 
   return (
     <Screen>
-      <ThemedText type="caption" themeColor="primary">CALVIN BALLERS · ORGANISING</ThemedText>
+      <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>
       <View style={styles.titleRow}>
         <ThemedText type="section" accessibilityRole="header" style={styles.title}>Fixtures</ThemedText>
         {hasAnyFixture(sections) && (

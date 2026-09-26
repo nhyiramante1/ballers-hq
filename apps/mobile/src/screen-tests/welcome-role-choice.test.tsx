@@ -3,6 +3,7 @@
  * shown on the same screen. A card only selects; the button commits, and stays shut until a card is
  * picked, so nobody's mode is set by a stray tap.
  */
+import { APP_NAME } from '@campus-ball/shared/config';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -54,7 +55,7 @@ function tagFor(markup: string, label: RegExp): string {
 describe('the role choice', () => {
   it('asks the question with both answers and neither picked', () => {
     const markup = render(null);
-    expect(markup).toContain('How will you use Calvin Ballers?');
+    expect(markup).toContain(`How will you use ${APP_NAME}?`);
     expect(tagFor(markup, /I’ll play/)).toContain('aria-checked="false"');
     expect(tagFor(markup, /I’ll organise/)).toContain('aria-checked="false"');
   });
