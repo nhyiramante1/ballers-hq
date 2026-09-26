@@ -93,6 +93,7 @@ function ExperienceRoot() {
               <Stack.Screen name="entry" />
               <Stack.Screen name="sign-in" />
               <Stack.Screen name="match/[id]" />
+              <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
               <Stack.Screen name="onboarding" />
               <Stack.Screen name="create" options={{ presentation: 'modal' }} />
               <Stack.Screen name="report" options={{ presentation: 'modal' }} />

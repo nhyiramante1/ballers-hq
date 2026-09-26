@@ -20,6 +20,7 @@ import {
   type SocialProvider,
 } from '@/view-models/sign-in';
 import { needsOnboarding } from '@/view-models/onboarding';
+import { needsRoleChoice } from '@/view-models/role-choice';
 
 /**
  * Signing in, on the phone.
@@ -82,6 +83,11 @@ export default function SignInScreen() {
     }
     try {
       const profile = await api.me();
+      // The role choice before setup: what setup asks depends on the answer.
+      if (needsRoleChoice(profile)) {
+        router.replace('/welcome');
+        return;
+      }
       if (needsOnboarding(profile.onboardingVersion)) {
         router.replace('/onboarding');
         return;

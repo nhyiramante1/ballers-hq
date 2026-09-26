@@ -5,9 +5,10 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTourStore } from '@/hooks/use-tour-store';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { needsOnboarding } from '@/view-models/onboarding';
+import { needsRoleChoice } from '@/view-models/role-choice';
 import { needsTour } from '@/view-models/tour';
 
-const EXCLUDED = new Set(['/entry', '/sign-in', '/onboarding', '/tour']);
+const EXCLUDED = new Set(['/entry', '/sign-in', '/welcome', '/onboarding', '/tour']);
 
 /**
  * Shows the feature walkthrough to anyone who has finished setup and has not seen the
@@ -41,7 +42,7 @@ export function TourRedirect() {
     Promise.all([api.me(), store.read()])
       .then(([profile, seenVersion]) => {
         if (!active) return;
-        if (needsOnboarding(profile.onboardingVersion)) return;
+        if (needsRoleChoice(profile) || needsOnboarding(profile.onboardingVersion)) return;
         if (needsTour(seenVersion)) router.replace('/tour');
       })
       .catch(() => {

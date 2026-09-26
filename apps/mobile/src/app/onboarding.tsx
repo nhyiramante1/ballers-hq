@@ -25,6 +25,7 @@ import {
 import {
   canCompleteOnboarding,
   needsOnboarding,
+  onboardingStepCount,
   onboardingStepNumber,
   type OnboardingStep,
 } from '@/view-models/onboarding';
@@ -74,6 +75,9 @@ export default function OnboardingScreen() {
     return () => { active = false; };
   }, [api]);
 
+  const mode = profile?.appMode ?? 'playing';
+  const organising = mode === 'organizing';
+
   async function saveIdentity() {
     if (!profile || !form || profileFormErrors(form).length > 0) return;
     setPending(true);
@@ -84,6 +88,10 @@ export default function OnboardingScreen() {
         const saved = await api.updateProfile(update);
         setProfile(saved);
         setForm(profileFormFrom(saved));
+      }
+      if (organising) {
+        await completeSetup();
+        return;
       }
       setStep('squad');
     } catch (cause) {
@@ -154,20 +162,24 @@ export default function OnboardingScreen() {
   }
 
   async function finish() {
-    if (!canCompleteOnboarding(squads.length)) return;
+    if (!canCompleteOnboarding(squads.length, mode)) return;
     setPending(true);
     setError(null);
     try {
-      await api.updateProfile({ onboardingVersion: CURRENT_ONBOARDING_VERSION });
-      // CV-102. Straight to the tour rather than Home — "shown once after setup completes
-      // (first entry to the app, before Home)," per the brief. The tour screen itself
-      // routes home when it finishes or is skipped, so this account never lands on Home
-      // with the walkthrough still owed to it.
-      router.replace('/tour');
+      await completeSetup();
     } catch (cause) {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not finish setup.');
       setPending(false);
     }
+  }
+
+  async function completeSetup() {
+    await api.updateProfile({ onboardingVersion: CURRENT_ONBOARDING_VERSION });
+    // CV-102. Straight to the tour rather than Home — "shown once after setup completes
+    // (first entry to the app, before Home)," per the brief. The tour screen itself
+    // routes home when it finishes or is skipped, so this account never lands on Home
+    // with the walkthrough still owed to it.
+    router.replace('/tour');
   }
 
   const fieldStyle = {
@@ -176,16 +188,19 @@ export default function OnboardingScreen() {
     backgroundColor: theme.backgroundElement,
   };
   const formErrors = form ? profileFormErrors(form) : [];
+  const stepCount = onboardingStepCount(mode);
 
   return (
     <Screen>
       <View style={styles.progressHeading}>
         <ThemedText type="caption" themeColor="primary">
-          SETUP · {onboardingStepNumber(step)} OF 2
+          SETUP · {onboardingStepNumber(step)} OF {stepCount}
         </ThemedText>
         <View style={styles.progressTrack}>
           <View style={[styles.progressPart, { backgroundColor: theme.primary }]} />
-          <View style={[styles.progressPart, { backgroundColor: step === 'squad' ? theme.primary : theme.border }]} />
+          {stepCount === 2 && (
+            <View style={[styles.progressPart, { backgroundColor: step === 'squad' ? theme.primary : theme.border }]} />
+          )}
         </View>
       </View>
 
@@ -195,9 +210,11 @@ export default function OnboardingScreen() {
       {!loading && step === 'identity' && form && (
         <>
           <View style={styles.heading}>
-            <ThemedText type="title">Set up your player</ThemedText>
+            <ThemedText type="title">{organising ? 'Set up your profile' : 'Set up your player'}</ThemedText>
             <ThemedText themeColor="textSecondary">
-              This is how squadmates will recognise you. Your first selected position is your preferred position.
+              {organising
+                ? 'Squads see this name on the fixtures you run. Positions only matter if you play too.'
+                : 'This is how squadmates will recognise you. Your first selected position is your preferred position.'}
             </ThemedText>
           </View>
           <ProfileFields
@@ -208,7 +225,7 @@ export default function OnboardingScreen() {
             onTogglePosition={(position) => setForm({ ...form, positions: togglePosition(form.positions, position) })}
           />
           <ActionButton
-            label={pending ? 'Saving…' : 'Continue to squads'}
+            label={pending ? 'Saving…' : organising ? 'Finish setup' : 'Continue to squads'}
             disabled={pending || formErrors.length > 0}
             onPress={() => { void saveIdentity(); }}
           />
