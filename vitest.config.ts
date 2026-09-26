@@ -76,6 +76,10 @@ export default defineConfig({
           name: "mobile-fast",
           include: ["apps/mobile/src/**/*.test.{ts,tsx}"],
           exclude,
+          // Transformed rather than loaded by Node, so the `react-native` alias above and a test's
+          // `vi.mock`s reach its imports. `auth-session-storage.test.ts` runs Better Auth's real
+          // chunking storage adapter (#7 review, P1); loaded raw, it pulls React Native's Flow source.
+          server: { deps: { inline: [/@better-auth\/expo/] } },
           sequence: { groupOrder: 0 },
         },
       },
