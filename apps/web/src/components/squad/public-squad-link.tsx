@@ -1,4 +1,5 @@
 import { CREST_COLOUR_HEX } from "@campus-ball/shared";
+import { APP_NAME } from "@campus-ball/shared/config";
 import { initialsFor } from "@campus-ball/shared/avatar";
 import type { SquadSearchResult } from "@campus-ball/shared/contract";
 import { crestPlate } from "@campus-ball/shared/squad";
@@ -53,7 +54,7 @@ export function PublicSquadLink({
     <main className="mx-auto flex min-h-[80vh] w-full max-w-xl flex-col justify-center gap-6 px-5 py-12 sm:px-8">
       <div className="flex items-center gap-2 text-primary">
         <BallMark size={24} />
-        <span className="label-caps text-primary">Calvin Ballers</span>
+        <span className="label-caps text-primary">{APP_NAME}</span>
       </div>
       <section className="flex flex-col items-center gap-5 rounded-2xl border border-border bg-panel p-7 text-center shadow-sm sm:p-9">
         <SquadCrest squad={squad} />
@@ -61,7 +62,7 @@ export function PublicSquadLink({
           <p className="label-caps">Squad invitation</p>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{squad.name}</h1>
           <p className="text-foreground-muted">
-            {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"} · Join them on Calvin Ballers.
+            {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"} · Join them on {APP_NAME}.
           </p>
         </div>
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
@@ -91,7 +92,7 @@ export function ClosedSquadLink() {
       <BallMark size={34} className="text-foreground-muted" />
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">This squad link isn&apos;t open</h1>
       <p className="text-foreground-muted">
-        Ask the squad to share an active public invitation, or open Calvin Ballers to find another squad.
+        Ask the squad to share an active public invitation, or open {APP_NAME} to find another squad.
       </p>
     </main>
   );

@@ -361,6 +361,9 @@ describe("squad membership against a real database", () => {
         memberCount: 2,
         crest: { id: "lion", primary: "crimson", secondary: "gold" },
       });
+      // A hand-typed or re-cased link reads by the rule that made the handle.
+      await expect(findPublicSquadByHandle(harness.db, "Link-United")).resolves.toMatchObject({ id: squad.id });
+      await expect(findPublicSquadByHandle(harness.db, "link united")).resolves.toMatchObject({ id: squad.id });
     });
 
     it("collapses private, archived, suspended and unknown handles to byte-identical output", async () => {
@@ -389,6 +392,8 @@ describe("squad membership against a real database", () => {
         "archived-link",
         "suspended-link",
         "unknown-link",
+        "Private-Link",
+        "---",
       ].map(async (handle) => JSON.stringify(await findPublicSquadByHandle(harness.db, handle))));
 
       expect(new Set(closed)).toEqual(new Set(["null"]));

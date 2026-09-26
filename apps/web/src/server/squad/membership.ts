@@ -171,6 +171,13 @@ export async function findPublicSquadByHandle(
   db: Db,
   handle: string,
 ): Promise<SquadSearchResult | null> {
+  /**
+   * **Read the link by the rule that made the handle** (reviewer, 2026-09-26). A handle is
+   * `normalizeSquadHandle(name)`, so a link typed or pasted as `/s/Link-United` or `/s/link%20united`
+   * still names `link-united`. The rule is idempotent on a real handle, and the answer is still one of
+   * two shapes, so this widens what opens without widening what can be learned.
+   */
+  const wanted = normalizeSquadHandle(handle);
   const counts = liveMemberCounts(db);
   const [row] = await db
     .select({
@@ -185,7 +192,7 @@ export async function findPublicSquadByHandle(
     .from(squads)
     .leftJoin(counts, eq(counts.squadId, squads.id))
     .where(and(
-      eq(squads.normalizedHandle, handle),
+      eq(squads.normalizedHandle, wanted),
       eq(squads.visibility, "public"),
       isNull(squads.archivedAt),
       isNull(squads.suspendedAt),
