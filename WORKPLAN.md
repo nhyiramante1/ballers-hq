@@ -124,8 +124,69 @@ Codex seats build everything else.**
 - **First-open must not overwhelm:** the role choice and the refreshed intro (polish #11) are designed together.
 - **Formats, kept basic:** a **single match** that reports a result (exists), a **league** (a points table:
   win 3, draw 1, loss 0), and a **tournament** (knockout). No extras. Later: the app organising results itself.
-- **Next:** Claude OG posts the screen proposal; the owner approves the flow; then the backend for competitions
-  (league table from reported results, knockout advancement) is dispatched to a seat.
+- **Flow approved by the owner 2026-09-26:** (1) after sign-in, one screen — *"How will you use Calvin Ballers?"*
+  — **I'll play** / **I'll organise**, with *"switch any time in Account → Mode"*, then ≤3 intro cards for that
+  mode (folds in #11); (2) organising swaps the tabs to **Fixtures · Competitions · Profile**; (3) Competitions →
+  New: **Single match / League / Knockout** → invite squads → schedule; (4) league screen = table (P W D L GD Pts)
+  + fixtures/results; (5) knockout screen = bracket by round, a drawn tie needs the organiser to record a winner;
+  (6) results use the **existing** report/confirm flow — the table and bracket are computed, nothing new to report.
+  **Every existing account is asked once** on its first open of build 20 (one tap; organising is new to everyone).
+
+### Build 20 backend — base `feature/matchday` (never `release/19`: new migrations)
+
+**C0 — the role choice, server side. Codex New.** Branch `codex-new/role-choice-server`.
+- Migration **`0030`**: `profiles.app_mode_chosen_at timestamptz NULL` (no backfill: null = not asked yet).
+  Generate only: `DATABASE_URL="postgresql://generate-only@localhost/none" pnpm -s exec drizzle-kit generate --name app_mode_choice` in `packages/db`.
+- `MyProfile.appModeChosen: boolean` — contract preprocess **missing → `true`**, so a client never forces the
+  screen off a server that does not know about it.
+- `updateProfile({ appMode })` stamps `app_mode_chosen_at` **once** (`coalesce`), including a `playing` → `playing`
+  "I'll play" answer. An old client (`supportsAppMode` false) still cannot change mode and never stamps.
+- **Remove the gate:** drop the *"Organising mode is available after you organise a fixture"* refusal in
+  `player/service.ts` `update`; `canOrganize` = `supportsAppMode` (keep the field for compatibility). Mock parity
+  (`shared/src/mock/index.ts` ~1229). Tests + mutations. Reviewer: Codex OG. Small — submit alone.
+
+**C1 — competitions: contract, rules, mock. Codex OG, after #10.** Branch `codex-og/competitions-core`,
+`packages/shared` only. **Submit C1 on its own — Claude OG builds the screens on its mock.**
+- Contract: `CompetitionFormat = 'league' | 'knockout'` (a single match is the existing organiser fixture — no
+  competition row). `Competition { id, name, format, status: 'inviting' | 'scheduled' | 'in_play' | 'finished',
+  entries }`, `CompetitionEntry { squadId, squadName, seed, status: 'invited' | 'accepted' | 'declined' }`,
+  `CompetitionFixture { matchId, slug, round, homeSquadId, awaySquadId, kickoffAt, venueName, result | null,
+  counted, tiebreakWinnerSquadId | null }`, `LeagueTableRow { position, squadId, squadName, played, won, drawn,
+  lost, goalsFor, goalsAgainst, goalDifference, points }`, `KnockoutRound { round, name, ties: { home, away,
+  matchId, winnerSquadId }[] }` (null side = bye or not yet known), `CompetitionDetail { competition, fixtures,
+  table?, bracket? }`.
+- Pure rules (`shared/src/competition.ts`):
+  - **Counted result** = the rule the match module already uses for a confirmed result (reported, challenge
+    window closed, not disputed). **Find it and reuse it** — no second definition.
+  - `leagueTable`: win 3, draw 1, loss 0. Forfeit: forfeiting side L, the other W, no goals; both forfeited: both
+    L. Order: Pts, GD, GF, then name; fully equal rows share a position (1, 2, 2, 4).
+  - `roundRobin(squadIds)`: circle method, a bye for an odd count, every pair once, home/away balanced, deterministic.
+  - `knockoutBracket(seeds, fixtures)`: pad to the next power of two, byes to the top seeds; a counted win
+    advances; a counted **draw** advances only `tiebreakWinnerSquadId`. Names: Final, Semi-finals,
+    Quarter-finals, Round of N.
+  - Limits: league 3–12 squads, knockout 4–16.
+- Mock: a 6-squad league two rounds in (one draw, one forfeit) and an 8-squad knockout (quarter-finals done, one
+  drawn tie resolved, semi-finals scheduled), plus mock API methods named as C2's endpoints below. Web-demo
+  reachable. Tests + mutations. Reviewer: Codex New.
+
+**C2 — competitions: persistence + API. Codex OG, after C1 is accepted.** Branch `codex-og/competitions-server`.
+- Migration **`0031`** (after C0's `0030` is merged — rebase if needed): `competitions` (id, organizer_user_id,
+  name 2–60, format, status, created_at, finished_at, cancelled_at); `competition_entries` (competition_id
+  cascade, squad_id, seed, invited_at, accepted_at, declined_at, responded_by; unique pair); on `matches`:
+  `competition_id`, `competition_round`, `tiebreak_winner_squad_id` (check: only on a `draw` result).
+- API: `POST /api/competitions` {name, format, squadIds} → invites through the **same** path as an organiser
+  fixture invitation; `POST /api/competitions/:id/entries/:squadId/respond`; `POST /api/competitions/:id/schedule`
+  {round, fixtures[{kickoffAt, venueId}]} — the server makes the pairings (league: `roundRobin` once every invite
+  is answered, declines dropped; knockout: the next round once the previous one's winners are all known) and
+  creates each fixture through the existing organiser-fixture path, **squad acceptance carried from the entry**
+  (no per-match accept); `POST /api/matches/:id/tiebreak` {winnerSquadId} (the organiser, a counted drawn
+  knockout tie only); `GET /api/competitions` (organising + my squads' entries), `GET /api/competitions/:id`
+  → `CompetitionDetail` computed with C1's rules.
+- Lifecycle: reuse §5a. A squad archived or suspended mid-competition: its unplayed fixtures are cancelled, its
+  counted results stay in the table. Mock parity, database tests. Reviewer: Codex New.
+
+**Claude OG — the screens,** on C0/C1's mock: role choice + Account → Mode first, then the organising tabs, then
+create competition, league table, bracket.
 
 **Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
 The merge seat counted in a shallow cloud clone, where three commits at the clone's cut-off looked like
@@ -363,6 +424,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   name which of (a)/(b)/(c) it is, then fix. The owner's rule: **the popup appears once per account, and never to
   someone who could already see their badge.** No server change unless you prove it is needed, and say so first.
   Evidence doc, mutations, screenshots. Reviewer: Codex New.
+- **Next: C1, then C2 — the competitions backend** (build 20 section above; owner approved the flow). Submit C1
+  alone first: Claude OG's screens wait on its contract and mock. Also review C0 for Codex New when it lands.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
@@ -374,7 +437,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Now: re-review the trail fix, `codex-third/organiser-trail` @ `e812c12`** ("clear organiser trail on step-down"),
   branch `codex-new/review-organiser-trail-r2`, against `feature/matchday` @ `3ad0f21`. You returned its P1;
   check the fix closes it and that nothing else is named after a step-down or handover. One round.
-- **Then:** the lifecycle audit correction when Codex Third submits it.
+- **Then: C0, the role choice server side** (build 20 section above; small, submit alone). **Reviews come
+  first when they arrive:** the lifecycle audit correction (Codex Third), C1 (Codex OG), #10 (Codex OG).
 - *(Was:)* review `codex-third/organiser-lifecycle-audit` @ `50005c1`, branch `codex-new/review-lifecycle-audit`,
   against the current `feature/matchday` (@ `3ad0f21`, which now carries the handover and `0029`). Rule 7 is
   the point of that branch: for each lifecycle it claims to cover — deletion, cancellation, suspension, decline,
