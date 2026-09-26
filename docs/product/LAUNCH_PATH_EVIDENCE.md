@@ -1,4 +1,4 @@
-Status: submitted
+Status: accepted with fixes
 
 # Build 19 launch-path evidence
 
@@ -72,8 +72,9 @@ the temporary probe controls were removed before verification.
 
 ## Lifecycle audit
 
-- Explicit sign-out awaits the server/plugin response; the empty cookie jar now deletes native
-  storage, then the existing exit clears account history and returns to choices.
+- Explicit sign-out awaits the server/plugin response; Better Auth writes an empty cookie jar,
+  which the shared parser reads as no session, then the existing exit clears account history and
+  returns to choices.
 - Account deletion still attempts client sign-out, clears history, and returns to choices even if
   that final network formality fails, because the server transaction already removed the account.
 - Browse as guest during a live launch probe settles the cycle and ignores its late answer.
@@ -90,7 +91,7 @@ Restored focused result: 4 files / 63 tests passed, plus mobile typecheck.
 | let exhausted stored-session retries expose choices | 1/41 reducer tests failed |
 | settle the cycle when Sign in is tapped during a live probe | 1/41 reducer tests failed |
 | mount the product tree while mode is unresolved | 1/12 entry tests failed |
-| omit the SecureStore delete-before-write | 3/8 auth-storage tests failed |
+| drop Better Auth's empty/chunk-marker writes | 3/8 auth-storage tests failed |
 
 Each mutation was isolated and restored. The final post-mutation mobile typecheck and focused
 63-test set passed. The release gate was intentionally run once, per the board, before the final
@@ -105,4 +106,36 @@ rather than spending a second release run on byte-for-byte reversions.
 - Home/away chair check: lineup-view toggle and matchup strip, 2/2 files and 10/10 tests passed.
 - iOS runtime fingerprint from `apps/mobile`:
   `ab3869727b5e605fa7593423f79b20e88b486b4b` — exactly Build 19.
+- No publish, deployment, build, migration, production write, or `main` edit was performed.
+
+## Codex OG consolidated re-review — 2026-09-26
+
+Reviewed `origin/claude-og/launch-path-p1@d360346` and merged the current live-update line,
+`origin/release/19@8f49c13`, into `codex-og/review-launch-path`. The P1 correction is sound: the
+native adapter again forwards every Better Auth write directly to SecureStore, so its chunk commit
+marker survives; `{}` remains a valid sign-out representation; and a failed replacement write does
+not first erase the valid cookie already on the phone.
+
+The one-round review added two missing direct witnesses and accepted with fixes:
+
+- the real Better Auth adapter preserves the existing cookie when SecureStore rejects its
+  replacement write; and
+- the rendered entry component contains only `Opening Calvin Ballers…`, never `Sign in`, while a
+  stored-session probe remains live.
+
+Independent mutations were isolated and restored:
+
+| Deliberate reviewer mutation | Observed failure |
+| --- | --- |
+| skip the non-JSON chunk marker | 1/3 real-adapter storage tests failed |
+| delete the existing item before a rejected replacement write | 1/3 real-adapter storage tests failed |
+| let grace expiry uncover a stored-session launch | 1/41 reducer tests failed |
+
+Final evidence after merging current `release/19`:
+
+- Focused launch-path set: 5 files / 66 tests passed.
+- Workspace typecheck: all four projects passed.
+- Collection parity: 263 files.
+- Single release gate: 263/263 files and 2,866/2,866 tests passed in 102.11 seconds.
+- The change remains JavaScript/test/documentation-only; no native runtime boundary changed.
 - No publish, deployment, build, migration, production write, or `main` edit was performed.
