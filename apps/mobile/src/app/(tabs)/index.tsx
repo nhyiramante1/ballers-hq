@@ -17,11 +17,22 @@ import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { orderMatches, playedOnLabel, recentMatches, statusLabel } from '@/view-models/match';
 import { matchAwaitingRating } from '@/view-models/rating';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
+import { FixturesHome } from '@/components/organiser/fixtures-home';
+import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 import { homeTitle } from '@/view-models/home-title';
 
-export default function HomeScreen() {
+/**
+ * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
+ * playing shows Home. A wrapper rather than an early return inside `HomeScreen`, so switching mode
+ * swaps whole components instead of changing which hooks one component calls.
+ */
+export default function FirstTab() {
+  return useAppMode().appMode === 'organizing' ? <FixturesHome /> : <HomeScreen />;
+}
+
+function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh } = useMatches();

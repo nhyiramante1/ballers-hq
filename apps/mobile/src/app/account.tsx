@@ -39,6 +39,7 @@ import { isSignedOut } from '@/view-models/sign-in';
 import { modeName, modeSwitchCopy, modeSwitchRefusal, showsModeSwitch } from '@/view-models/app-mode-switch';
 import { postSessionNavigation } from '@/view-models/experience-entry';
 import { ClientUpdateGateScreen } from '@/components/client-update-gate';
+import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 
 /**
@@ -63,6 +64,7 @@ export default function AccountScreen() {
   const api = useMatchApi();
   const authClient = useAuthClient();
   const { mode, returnToChoices } = useExperienceMode();
+  const { setAppMode } = useAppMode();
   const theme = useTheme();
   // Read, not owned. §11's theme seam: this screen consumes the mechanism and must not
   // edit it. `persists` is the same question `ThemeToggle` asks itself — see the section
@@ -223,7 +225,9 @@ export default function AccountScreen() {
     setModeSaving(true);
     setError(null);
     try {
-      setPlayer(await api.updateProfile({ appMode: target }));
+      const saved = await api.updateProfile({ appMode: target });
+      setPlayer(saved);
+      setAppMode(saved.appMode ?? target);
     } catch (cause) {
       if (isSignedOut(cause)) { leaveToChoices(); return; }
       /**

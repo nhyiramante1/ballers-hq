@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppMode } from '@/providers/app-mode-provider';
 import {
   ROLE_OPTIONS,
   ROLE_SWITCH_PATH,
@@ -33,6 +34,7 @@ import {
 export default function WelcomeScreen() {
   const api = useMatchApi();
   const theme = useTheme();
+  const { setAppMode } = useAppMode();
   const [selected, setSelected] = useState<AppMode | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export default function WelcomeScreen() {
     setError(null);
     try {
       const profile = await api.updateProfile({ appMode: selected });
+      setAppMode(profile.appMode ?? selected);
       router.replace(roleChoiceDestination(profile.onboardingVersion));
     } catch {
       setError('That didn’t save. Check your connection and try again.');

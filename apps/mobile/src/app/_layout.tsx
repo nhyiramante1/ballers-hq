@@ -11,6 +11,7 @@ import { ExperienceEntry } from '@/components/experience-entry';
 import { ClientUpdateGate } from '@/components/client-update-gate';
 import { OnboardingRedirect } from '@/components/onboarding-redirect';
 import { TourRedirect } from '@/components/tour-redirect';
+import { AppModeProvider } from '@/providers/app-mode-provider';
 import { UpdateRuntime } from '@/components/update-runtime';
 import { AuthSessionProvider } from '@/providers/auth-session-provider';
 import { ExperienceModeProvider, useExperienceMode } from '@/providers/experience-mode-provider';
@@ -74,7 +75,7 @@ function ExperienceRoot() {
           aria-hidden={entryOverlayVisible}
           accessibilityElementsHidden={entryOverlayVisible}
           importantForAccessibility={entryOverlayVisible ? 'no-hide-descendants' : 'auto'}>
-          {productTreeVisible && mode !== null && <MatchApiProvider key={mode}>
+          {productTreeVisible && mode !== null && <MatchApiProvider key={mode}><AppModeProvider>
             {/* CB-14. Renders nothing; it exists so device registration runs once per app
                 launch, inside the provider whose API it needs. */}
             {mode === 'real' && (
@@ -99,7 +100,7 @@ function ExperienceRoot() {
               <Stack.Screen name="report" options={{ presentation: 'modal' }} />
               <Stack.Screen name="og-badge-reveal" options={{ presentation: 'modal' }} />
             </Stack>
-          </MatchApiProvider>}
+          </AppModeProvider></MatchApiProvider>}
         </View>
         {entryOverlayVisible && (
           <View style={styles.entryLayer}>
