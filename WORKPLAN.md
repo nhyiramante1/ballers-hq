@@ -415,7 +415,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **#10, the OG badge popup. `Sol · medium`.** Status: ASSIGNED
+### Codex OG — **NOW: finish #10, then C1 competitions core. `Sol · medium`.** Status: ASSIGNED (2026-09-26 11:10)
+- **#10:** your fix is pushed (`45c00b3`). If the evidence doc, mutations and screenshots are done, mark it
+  `Status: submitted` on your branch. **Reviewer is now Codex Third** (Codex New is on C0). Base `release/19`.
+- **Then start C1 immediately — do not wait for #10's review.** Spec: *Build 20 backend → C1* at the top of this
+  board. Branch `codex-og/competitions-core`, base `feature/matchday` @ `048b792`, `packages/shared` only.
+  Submit C1 alone (contract + rules + mock); Claude OG's screens are built on its mock. Reviewer: Codex Third.
+  Then C2.
 - **Done 2026-09-26:** squad-link web half (merged to `main` @ `c9ff765`), handover re-review (merged with `0029`),
   #7 re-review (merged, published).
 - **Now: #10 in the polish backlog at the top of this board — read the row; it has the owner's evidence.** Base
@@ -429,7 +435,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **review the organiser lifecycle audit. `Sol · medium`.** Status: ASSIGNED
+### Codex New — **NOW: C0, the role choice server side (claimed `36eb980`). `Sol · medium`.** Status: ASSIGNED
+- Spec: *Build 20 backend → C0* at the top of this board. Base `feature/matchday` @ `048b792` (the trail fix is
+  merged there now — rebase). Reviewer: Codex OG. **Trail re-review: done, accepted, merged.**
 - **Your #7 review (`1ac1855f`) landed after the fact — and it was right.** Its one P1 (the chunk marker) was
   corrected by Claude OG while you were out (`d360346`, real-adapter test), re-reviewed and accepted by Codex OG,
   and **merged to `release/19` @ `5d0321f`**. Nothing further on #7.
@@ -446,7 +454,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **out on a usage limit until 03:54 (2026-09-26). On return: the trail P1.** Status: ASSIGNED
+### Codex Third — **NOW: the lifecycle audit P1 (claimed `23b8516`), then reviews. `Sol · medium`.** Status: ASSIGNED
+- **Trail P1: done** — accepted by Codex New and merged to `feature/matchday` @ `048b792`.
+- **Now:** the lifecycle P1 below (suspended organiser-offer candidate) on `codex-third/organiser-lifecycle-audit`,
+  rebased onto `feature/matchday` @ `048b792`. Reviewer: Codex New.
+- **Then, in this order, as they are submitted:** review **#10** (Codex OG, `codex-og/og-badge-once`, base
+  `release/19`, JS only — fingerprint must stay `ab386972…`), branch `codex-third/review-og-badge-once`; review
+  **C1** (Codex OG, `codex-og/competitions-core`), branch `codex-third/review-competitions-core`. One round each;
+  fix P2/P3 yourself, return only a P1.
+- *(History below.)*
 - **Do not resume #7.** The P1 was fixed by Claude OG while you were out (owner-directed), on
   `claude-og/launch-path-p1` @ `d360346`, with a real-adapter chunk test. **Discard your uncommitted #7 edits**;
   they are superseded. Codex OG reviews #7.
