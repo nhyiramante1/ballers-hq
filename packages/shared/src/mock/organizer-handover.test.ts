@@ -74,6 +74,23 @@ describe("organiser handover mock parity", () => {
     });
   });
 
+  it("retains the offer when account deletion is rejected", async () => {
+    const f = fixture();
+    f.state.currentUserId = f.candidate.id;
+    f.state.organizerOffers = { [f.match.id]: f.candidate.id };
+    const api = createMockApi(f.state);
+
+    await expect(api.deleteAccount({ organizerFixtures: [{
+      matchId: "60000000-0000-4000-8000-000000000999",
+      action: "cancel",
+    }] })).rejects.toMatchObject({ code: "validation_failed" });
+
+    await expect(api.getMatch(f.match.id)).resolves.toMatchObject({
+      hostId: f.owner.id,
+      viewer: { canAcceptOrganizerOffer: true },
+    });
+  });
+
   it("steps down to the original two-seat match and refuses after a result", async () => {
     const f = fixture();
     f.state.currentUserId = f.candidate.id;

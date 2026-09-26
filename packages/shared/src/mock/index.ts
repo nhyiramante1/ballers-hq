@@ -3732,13 +3732,6 @@ export function createMockApi(
       const cancelled: DeleteAccountOutcome["cancelled"] = [];
       const organizerResolutions = new Map(input.organizerFixtures.map((entry) => [entry.matchId, entry]));
 
-      // Mirrors the server transaction: an offer to an identity that is being tombstoned no
-      // longer occupies the fixture's single handover slot. Accepted organiser seats are a
-      // separate lifecycle and are intentionally untouched here.
-      for (const [matchId, offeredUserId] of Object.entries(organizerOffers)) {
-        if (offeredUserId === me) delete organizerOffers[matchId];
-      }
-
       for (const match of state.matches) {
         if (match.hostId !== me) continue;
         if (!acceptsMatchActions(match.status) && !(match.organizerId === me && match.status === "draft")) {
@@ -3861,6 +3854,15 @@ export function createMockApi(
 
       if (organizerResolutions.size > 0) {
         throw new ApiClientError("validation_failed", "An organiser-fixture choice named an unavailable fixture");
+      }
+
+      // Mirrors the server transaction: an offer to an identity that is being tombstoned no
+      // longer occupies the fixture's single handover slot. Keep this after every validation
+      // that can reject deletion: unlike the database transaction, this in-memory mock has no
+      // rollback, so clearing it earlier would consume the offer on a failed deletion.
+      // Accepted organiser seats are a separate lifecycle and are intentionally untouched.
+      for (const [matchId, offeredUserId] of Object.entries(organizerOffers)) {
+        if (offeredUserId === me) delete organizerOffers[matchId];
       }
 
       // Leaves every future roster; finished ones keep the row, which is the whole argument
