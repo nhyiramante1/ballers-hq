@@ -21,7 +21,7 @@ value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md
 - **The owner reviews in the demo from a separate `release/19` worktree** — its dependencies differ
   from `main`'s, so switching branches in one checkout means reinstalling each time.
 
-## ⚠ Codex seats down, evening of 2026-09-25 — an OpenAI-side outage, not a seat fault
+## ✅ Resolved — Codex seats were down the evening of 2026-09-25 (OpenAI-side outage); back and working 2026-09-26
 
 From about 19:20 EDT OG and New failed every request with `401 Unauthorized: Incorrect API key provided:
 sk-svcac…` from `chatgpt.com/backend-api/codex/responses`. Nobody's setup is broken: the same error was filed
@@ -51,7 +51,57 @@ roll back to fix this.
 | 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Accepted with fixes** by Codex Third (`6ccc762`) · **merged to `release/19` @ `c6ed46a`**. One port: the in-play match refresh (`16fe9bb`), plus the reviewer's fix for a false "Lineup updated" after your own save — **that bug is also on `main`/`feature/matchday` and reaches them by the forward merge** |
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | Accepted by Codex OG with a P2 fix (`c1ba5ca`: Sign out stays reachable when the profile fails to load) · **merged to `release/19` @ `b2d2ad5`** · **the look awaits the owner** |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
-| 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | Web: assigned. **App: submitted** `claude-og/squad-link-app` @ `3692f26` → Codex OG after its web half. Web ships with a `main` deploy (owner go-ahead); the app by live update, **after** the web is live |
+| 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | Web: assigned. **App: submitted** `claude-og/squad-link-app` @ `3692f26` → **reviewer now Codex New** (it was idle; Codex OG had not started it). Web ships with a `main` deploy (owner go-ahead); the app by live update, **after** the web is live |
+| 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **Assigned, top priority.** One branch for both, because both live in the same 1.5 s. Reviewer: Codex New |
+
+**#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
+that shows on the first app open, it is still there on first open … also I think the thing where the app
+signs me out and I have to keep sign in is still there."* Both fixes are in build 19 (CV-176 `d99b3db`,
+CV-180 `538e676a` with rounds `1f2a6ed9` and `5fb120a1`), so **these are recurrences, and a fix that
+repeats the last one is not a fix.** Everything below was read from `release/19`; none of it has been
+reproduced on a phone.
+
+- **The strongest lead covers both bugs: the 1.5 s grace shows a signed-in person the signed-out screen.**
+  `SESSION_GRACE_MS = 1500` (`view-models/experience-session.ts`). When it elapses, `grace-elapsed` sets
+  `covered: false` while the probe is still in flight. The mode is still `null`, so the overlay stays up,
+  and `ExperienceEntry` (no longer `checkingSession`) draws **"How do you want to enter?" with "Sign in to
+  Real Ballers"**. Any cold start where `getSession` takes longer than 1.5 s shows it: a Vercel function
+  gone cold overnight plus a database connect, or a slow phone network. If the person waits, the late
+  answer flips them into the app (CV-114), and the entry screen **flashes** on the way. If they tap Sign in,
+  as anyone would, `chose` closes the cycle, the late `signed-in` is dropped, and they type a password for
+  a session that was valid all along. From the owner's chair that is *"it signs me out and I have to keep
+  signing in."* It also breaks CV-180's own invariant on screen: **signed-out is shown only when the auth
+  service has affirmatively answered "no session".**
+- **Direction (the author decides the design):** a stored session is worth waiting for. `authClient.getCookie()`
+  is synchronous and returns `''` when nothing is stored or the stored cookie has expired. **With a stored
+  cookie, the grace must not uncover to the choices**: keep "Opening…" until the probe answers or the retries
+  run out. When they run out with a cookie still stored, a phone that is offline should not get the sign-in
+  pitch; say that the server can't be reached and offer Try again. Keep CV-114's reason for the grace: an
+  unreachable server must not leave anyone on a spinner, so the wait is capped. **No stored cookie: today's
+  behaviour, unchanged.** Also: if `chose real` lands while a probe is in flight and that probe then answers
+  `signed-in`, the person belongs in the app, not on `/sign-in`.
+- **The flash, second suspect:** under the cover, `MatchApiProvider` runs on the guest mock
+  (`configuredApi(mode ?? 'guest', …)`), so the restored Home route draws the **demo** formation beneath it.
+  When the probe answers, the cover lifts in the same commit that remounts the provider (`key` goes from
+  `choosing` to `real`). React commits that atomically, but check whether react-native-screens on Fabric
+  shows the removed stack for a frame. **Whatever the cause, nothing beneath the cover should ever be a demo
+  lineup a real user could glimpse.** Consider rendering nothing under the cover until the mode is known.
+  Mind Expo Router's always-mounted root: `_layout.tsx` explains why the Stack stays mounted.
+- **Checked and ruled out, so you need not:** the server session is 90 days and sliding (`apps/web/src/lib/auth.ts`),
+  so this is not genuine expiry. A locked phone's keychain makes `SecureStore.getItem` **throw**
+  (`errSecInteractionNotAllowed`) rather than return empty, so that path reaches `indeterminate`, not
+  signed-out. **One correction for your evidence doc:** `auth-session-provider.tsx` says a build-13 cookie
+  takes `AFTER_FIRST_UNLOCK` "when Better Auth next rewrites it". It does not. expo-secure-store's update
+  path (`SecureStoreModule.swift`, `update()`) writes only `kSecValueData`, so **the item keeps whatever
+  accessibility it was first created with.** Sign-out writes `"{}"` and does not delete it, so on a phone
+  that has had the app since build 13 the item is still `WHEN_UNLOCKED`. It is guarded today; fix the
+  comment, and fix the item too (delete, then set) only if that is JS-only and you can prove it.
+- **Evidence:** base **`release/19`** (live-update line; **the fingerprint must stay `ab386972…`**, no native
+  change), branch **`codex-third/launch-path`**, doc `docs/product/LAUNCH_PATH_EVIDENCE.md`. Reducer tests for
+  each rule plus a mutation of each. **Frame-by-frame web-demo captures** of a cold start: signed in with a
+  slow (3 s) probe, signed in with a fast one, and a fresh visitor. Screenshot every 50 ms from navigation
+  until settled, and name the frames. Rule 7: what happens to the new wait on sign-out, account deletion,
+  `Browse as guest` during the wait, and a 401 mid-session.
 
 **Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
 The merge seat counted in a shallow cloud clone, where three commits at the clone's cut-off looked like
@@ -288,48 +338,48 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   tells a stranger a private squad exists.
 - **Done today:** the build-19 port audit (24 commits — your count was right), the first-tap review (two missed
   nested scroll views found and fixed), the account-page review (Sign out kept reachable). All merged.
-- **Then, in order:** review Claude OG's `claude-og/squad-link-app`; review `codex-new/organiser-handover` @
-  `272f3c6` (you returned its P1); review `codex-third/organiser-lifecycle-audit` @ `50005c1`.
+- **Not claimed as of 2026-09-26** — no `codex-og/squad-link-web` branch yet. If you are on it, push the `start:`
+  commit so the board can see it.
+- **Then:** review `codex-new/organiser-handover` @ `272f3c6` (you returned its P1). **Moved off your queue
+  (never started):** the squad-link app review and the lifecycle audit review go to Codex New, which is free.
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **review the organiser trail. `Sol · medium`.** Status: ASSIGNED
-- **Not claimed as of 19:20** — no `codex-new/review-organiser-trail` branch an hour after dispatch. Raised with the owner.
-- **Done:** the handover P1 — `codex-new/organiser-handover` @ `272f3c6`, `Status: submitted` (18:16). Its
-  reviewer is **Codex OG**, the seat that returned the P1, once its two polish reviews are through.
-- **Now: review `codex-third/organiser-trail` @ `7b2cb54`**, branch `codex-new/review-organiser-trail`. This
-  was queued behind your P1; it is organiser work, and it runs while every other seat is on polish so the
-  owner keeps the choice of shipping the organiser role in build 20.
-- Evidence: `docs/product/ORGANISER_TRAIL_EVIDENCE.md` on that branch. The trail is new organiser-only
-  state, so **rule 7 applies**: what does the trail show after a side declines, the match is cancelled, the
-  organiser steps down (now that handover exists on your branch), or an account in it is deleted? And the
-  disclosure question from §4a: an actor is named only when they are the organiser or the squad contact
-  already visible — try to make it name someone else.
-- The branch is based on `3ca3ba4`; review it against the current `feature/matchday` (merge it in on your
-  review branch if it does not apply cleanly). One round: fix P2/P3 yourself, return only a P1.
+### Codex New — **review the squad-link app half (polish #6). `Sol · medium`.** Status: ASSIGNED
+- **Done 2026-09-26:** the organiser trail review — **P1 returned** (step-down disclosure, `22690da8`). It goes
+  back to Codex Third, queued behind #7.
+- **Now: review `claude-og/squad-link-app` @ `3692f26`**, branch `codex-new/review-squad-link-app`, base
+  **`release/19`**. Read #6 under the polish backlog. The rule to try to break: a private, archived, suspended
+  or unknown handle all land on one "isn't open" message that never names the squad (`app/s/[handle].tsx`).
+  Only "You're in" may name it, and only from the viewer's own `listMySquads`. Also check that the Share
+  button appears only for a public, active squad (`canShareSquadLink`), and that the fingerprint is still
+  `ab386972…` (from the repo root, absolute path — see `EAS_UPDATE_BATCH.md`). Web-demo screenshots of each state.
+- **Next, and it jumps the queue the moment it is submitted: review #7, `codex-third/launch-path`.** Read #7's
+  brief first. The test that matters: a signed-in cold start with a slow probe must never draw "Sign in to
+  Real Ballers", and a fresh visitor must still reach the choices once the capped wait ends.
+- **Then:** review `codex-third/organiser-lifecycle-audit` @ `50005c1` (moved from Codex OG's queue; never started).
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **review the organiser acceptance notice. `Sol · medium`.** Status: ASSIGNED
-- **Out until 22:00 on 2026-09-25 (owner).** The review was claimed at 18:34 and resumes when you are back.
-- **Done today:** polish #2 squad screens (`29eb99f`, accepted, merged); polish #3 port (`6ccc762`, accepted with
-  your own-save fix, merged). Your fingerprint note is now in `EAS_UPDATE_BATCH.md`'s publish steps.
-- **Now: review `codex-new/organiser-acceptance-notice` @ `256fbdc`**, branch
-  `codex-third/review-organiser-acceptance-notice`. No polish is waiting; this keeps the owner's organiser option
-  open. **A polish submission, if one arrives, takes precedence over this.**
-- Evidence: `docs/product/ORGANIZER_ACCEPTANCE_NOTICE_EVIDENCE.md`. The organiser hears *"One squad is in"* after
-  the first acceptance and *"Your fixture is on"* after the second; ordinary challenges stay silent. Check the
-  mode routing (a fixture-only organiser in playing mode gets it queued, not lost; an organiser who also plays
-  gets one live copy, not two), and rule 7: what happens to a queued notice when the fixture is cancelled or the
-  organiser deletes their account before switching back.
-- **The copy is the owner's to approve** and they have not. A wording you would change is a note, not a P1.
-- Base `3ca3ba4`; review against the current `feature/matchday`. One round.
+### Codex Third — **#7, the launch path: two live bugs in build 19. `Sol · high`.** Status: ASSIGNED
+- **Done 2026-09-26:** the acceptance notice review, **accepted with fixes** (`bab290d9`). The merge seat holds its
+  merge until the owner approves the copy.
+- **Now: #7 under the polish backlog at the top of this board — read the whole brief.** The formation flash
+  you fixed in CV-176 is back on first open, and CV-180's sign-out is back. It is yours because you wrote
+  CV-176 and caught CV-180 round three, and one seat on the launch path means no conflicting branches in the
+  same files. Base **`release/19`**, branch **`codex-third/launch-path`**, reviewer **Codex New**. High because
+  this has shipped wrong twice. If you do it at medium, say so in the first paragraph (rule 6).
+- **The leading suspect is the 1.5 s grace, not the overlay predicate.** Prove or disprove it before you
+  change anything, and reproduce the owner's flash in the web demo before you claim it gone.
+- **Then:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`, the step-down
+  disclosure — on `codex-third/organiser-trail`.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **Now (19:20):** #6 squad invite links, the app half (`claude-og/squad-link-app`, base `release/19`), and the
-  review of Codex OG's web half.
+- **Now (2026-09-26):** dispatched #7 (the launch path, two live build-19 bugs) to Codex Third. #6 app half
+  submitted @ `3692f26`, reviewer now Codex New. Waiting to review Codex OG's web half. Holding the acceptance
+  notice merge (`bab290d9`, accepted with fixes) for the owner's copy approval.
 - **Earlier (cloud seat, 2026-09-25):** merge seat for polish; building **#2 squad screens** on
   `claude-og/polish-squad-screens` (base `release/19`, reviewer Codex Third), then **#4 the account page**.
   Merges accepted polish into `release/19` and forward into `feature/matchday`. **Board-only pushes to
