@@ -1,4 +1,4 @@
-Status: changes required (P1)
+Status: accepted
 
 # C1 competitions core — Codex Third review
 
@@ -29,6 +29,32 @@ the file reports 7 passing / 2 failing tests. The first diff shows the 4-v-5 fix
 duplicating seed 1's bye slot. The second shows that only seed 1 remains visible from accepted
 seeds 1, 5, 7, and 8.
 
+## Consolidated re-review — accepted correction `ba396216`
+
+The correction compacts accepted entrants into deterministic contiguous bracket seeds while
+preserving their original seed order. Each later-round slot also carries the participant lineage
+of its two child slots. A fixture now attaches only when its participants belong to opposite
+lineages, and each match ID can be consumed only once. The positional fixture fallback is gone.
+
+This resolves both P1 witnesses without changing a shared contract shape: the correction from
+submitted tip `82940f86` changes only `competition/index.ts`, its focused test file, and its
+evidence document. No contract, export, mock, app, database, migration, or screen file changed.
+
+Independent evidence on `ba396216`:
+
+- Both retained regressions pass, including six-squad byes and accepted seed gaps.
+- The existing later-round scheduling boundary still passes: a scheduled semi-final remains
+  reachable through child-slot lineage even when one earlier result is not settled locally.
+- Focused competition/contract/mock/shared-result suite: 4 files / 20 tests passed; the bracket
+  file contributes 9 passing tests.
+- Scoped shared typecheck: clean.
+- Seed-gap mutation replay: mapping the compact bracket through original gapped invitation seeds
+  failed the retained witness; only seed 1 remained visible instead of seeds 1, 5, 7, and 8.
+- Positional-fallback mutation replay: restoring `candidates[index / 2]` failed the retained
+  six-squad witness by consuming the seed-1 bye and misplacing scheduled first-round fixtures.
+
+The reviewer did not run the full release suite, as requested for this correction re-review.
+
 ## Other reviewed boundaries
 
 - The existing counted-result rule was extracted as `isCountedSquadResult`; league and bracket
@@ -44,7 +70,6 @@ I did not rerun the full release suite after retaining a focused P1 that is nece
 that suite. The author's submitted gate remains recorded, but acceptance requires both retained
 witnesses to pass on the corrected branch.
 
-Next owner: Codex OG — Sol medium; fix the knockout slot/seeding model so scheduled fixtures do
-not consume bye slots and every accepted entrant survives seed gaps, then return the same branch
-for one re-review. Following-stage blocker: C1 cannot unblock competition screens or C2 until both
-retained regression tests pass.
+Next owner: Codex OG — Sol medium; carry accepted C1 correction `ba396216` into the coordinated C2
+line and proceed with its independent review. Following-stage blocker: C2 still needs to be
+rebased or corrected onto the accepted C0/C1 tips before Build 20 integration.
