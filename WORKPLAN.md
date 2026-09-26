@@ -53,6 +53,7 @@ roll back to fix this.
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
 | 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | Web: assigned. **App: submitted** `claude-og/squad-link-app` @ `3692f26` → **reviewer now Codex New** (it was idle; Codex OG had not started it). Web ships with a `main` deploy (owner go-ahead); the app by live update, **after** the web is live |
 | 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **Assigned, top priority.** One branch for both, because both live in the same 1.5 s. Reviewer: Codex New |
+| 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26). A disabled button dims like a pressed one, and Apple's own button shows nothing | Claude OG | **Submitted** `claude-og/sign-in-pending` @ `7278ca8`, base `release/19`, fingerprint `ab386972…`, six mutations killed. Evidence `docs/product/SIGN_IN_PENDING_EVIDENCE.md`. Reviewer: Codex New |
 
 **#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
 that shows on the first app open, it is still there on first open … also I think the thing where the app
@@ -354,7 +355,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   Only "You're in" may name it, and only from the viewer's own `listMySquads`. Also check that the Share
   button appears only for a public, active squad (`canShareSquadLink`), and that the fingerprint is still
   `ab386972…` (from the repo root, absolute path — see `EAS_UPDATE_BATCH.md`). Web-demo screenshots of each state.
-- **Next, and it jumps the queue the moment it is submitted: review #7, `codex-third/launch-path`.** Read #7's
+- **Next: review #8, `claude-og/sign-in-pending` @ `7278ca8`** (small, `release/19`), branch
+  `codex-new/review-sign-in-pending`. The rule to try to break: two OAuth flows must never start at once, now
+  that Google stays pressable-looking while Apple is in flight. The `inFlight` ref is the only guard.
+- **#7 jumps the queue the moment it is submitted: review `codex-third/launch-path`.** Read #7's
   brief first. The test that matters: a signed-in cold start with a slow probe must never draw "Sign in to
   Real Ballers", and a fresh visitor must still reach the choices once the capped wait ends.
 - **Then:** review `codex-third/organiser-lifecycle-audit` @ `50005c1` (moved from Codex OG's queue; never started).
@@ -377,7 +381,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **Now (2026-09-26):** dispatched #7 (the launch path, two live build-19 bugs) to Codex Third. #6 app half
+- **Now (2026-09-26):** #8 sign-in pending submitted @ `7278ca8` → Codex New. Dispatched #7 (the launch path, two live build-19 bugs) to Codex Third. #6 app half
   submitted @ `3692f26`, reviewer now Codex New. Waiting to review Codex OG's web half. Holding the acceptance
   notice merge (`bab290d9`, accepted with fixes) for the owner's copy approval.
 - **Earlier (cloud seat, 2026-09-25):** merge seat for polish; building **#2 squad screens** on
