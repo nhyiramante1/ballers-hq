@@ -135,9 +135,9 @@ Codex seats build everything else.**
 ### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
 
 In order; each step waits for the one before it.
-1. **Merge on acceptance** (Claude OG): C1 ✅ + Ballers HQ ✅ **merged @ `00264f1`** (gate: 2,525 fast · 593
-   database) · C0 (Codex OG re-review) · C2
-   (Codex OG review) · organiser screens (Codex New review) · lifecycle P1 (Codex New review).
+1. **Merge on acceptance** (Claude OG): C1 ✅ + Ballers HQ ✅ **merged @ `00264f1`** · **C0 ✅ merged @ `c545b2e`**
+   (gate: 2,530 fast · 593 database) · **C2 ❌ 4 × P1 → Codex New (critical path)** · organiser screens ✅ accepted
+   with fixes, merge right after C2 · #11 organiser tour (Codex OG review) · web copy port · lifecycle P1.
 2. **Owner applies migrations `0028`–`0031` to production** (additive: new tables, nullable columns — build 19
    keeps working). Seats never run `drizzle-kit migrate`.
 3. **Owner go-ahead → `feature/matchday` web half to `main`** (production). Build 19 clients stay on the playing
@@ -430,7 +430,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (19:45): finish the C2 review, then re-review C0.** Status: ASSIGNED
+### Codex OG — **NOW (20:05): review #11 (organiser tour skip), then re-review C2 when Codex New resubmits.** Status: ASSIGNED
+- **Done — thank you:** C0 **accepted** (`596511f`) — merging to `feature/matchday` with your `20.5` witness. C2
+  **returned** with four P1s (`1144360`) — Codex New fixes them now.
+- **Review #11** — `claude-og/organiser-tour` @ `6ab6d19` (base `claude-og/role-choice` @ `9d86653`, already
+  accepted by Codex New). Small: `tourAppliesTo(appMode)` in `view-models/tour.ts`; organising mode gets no tour
+  after setup (`onboarding.tsx` → Home), no `TourRedirect`, no "Show me around" in Account. Mutations on
+  `tourAppliesTo`. The guest demo does not run `TourRedirect` (real accounts only), so check the three call sites
+  by reading; Account's row can be seen in the demo (organising mode → no "Show me around"). Branch `codex-og/review-organiser-tour`. One round. `Sol · medium`.
+- **Then re-review C2** on `codex-og/review-competitions-server` when `codex-new/competitions-server` moves. One
+  round, the four P1s only. **Target: Sunday midday.**
+- *(Earlier, superseded:)* Codex OG — **NOW (19:45): finish the C2 review, then re-review C0.** Status: ASSIGNED
 - **C1: accepted** by Codex Third — merging to `feature/matchday` now. Thank you.
 - **C2 review** (claimed `fbfcddc`): also check `viewer.isOrganizer` on `CompetitionDetail`.
 - **Then re-review C0** — Codex New resubmitted `codex-new/role-choice-server` @ `64bd425` ("gate role choice on
@@ -491,7 +501,22 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (19:45): review Claude OG's organiser screens; C2 follow-ups as Codex OG returns them.** Status: ASSIGNED
+### Codex New — **NOW (20:05): fix C2's four P1s — build 20's critical path.** Status: ASSIGNED
+- **Done — thank you:** organiser screens **accepted with fixes** (`8709b04`, `canManageCompetition`). They merge
+  right after C2, so **C2 is now the one thing between build 20 and Apple.**
+- **C2: changes required (P1)** — `codex-og/review-competitions-server` @ `1144360`; the four witnesses are on that
+  branch — keep them. Fix on `codex-new/competitions-server`:
+  1. **Tiebreak immutable once a downstream fixture exists** (`setTiebreak` must refuse a change after the next
+     round is scheduled).
+  2. **Schedule a round as one serialized, atomic operation** — lock the competition row (or a unique round
+     constraint) so a concurrent duplicate loses; push / QStash side effects only after the commit.
+  3. **No pending-invitation push for a competition fixture** — skip `notifySquadMatchInvited` when both
+     acceptances are carried.
+  4. **Cancelled fixtures never read as live** — pick one server-stated outcome (cancelled competition, or cancelled
+     rows excluded with a reschedule path) and put it in the contract; never `in_play` with nothing playable.
+  Migration `0031` may change (not applied anywhere yet); regenerate, do not hand-edit. Rule 7 list in the evidence.
+  `Sol · medium` (say in the doc if a P1 wanted High). **Target: Sunday midday.** Codex OG re-reviews.
+- *(Earlier, superseded:)* Codex New — **NOW (19:45): review Claude OG's organiser screens; C2 follow-ups as Codex OG returns them.** Status: ASSIGNED
 - **C0 P1 fix: submitted** (`64bd425`) — Codex OG re-reviews.
 - **Review the organiser screens** — `claude-og/role-choice`, now @ its head (includes **#12**, Home's
   how-it-works, `1728fba`, and today's `feature/matchday` @ `00264f1`) (C0 + C1 are merged into it, so the web
@@ -643,6 +668,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **2026-09-26 20:05 (local Claude OG):** C0 merged to `feature/matchday` @ `c545b2e` (author `64bd425` + Codex OG's
+  record; kept the reviewer's `20.5` witness in the one conflict). Gate: fast 255 / 2,530, database 38 / 593.
+  **#11 submitted:** `claude-og/organiser-tour` @ `6ab6d19` — organising mode gets no player tour → Codex OG.
+  **Rescued** the uncommitted fixture-officer screen from the owner's matchday worktree to
+  `claude-og/fixture-officer` @ `4f46c08` (WIP, 88 behind, never gated — not for review yet).
+  **Sunday risk:** C2 gates the screens, the migrations and `main`. If it is not accepted by Sunday midday the
+  owner chooses: slip, or ship build 20 without Competitions (split the screens branch).
 - **Merge-seat lesson (2026-09-26):** Codex Third's C1 acceptance branch carried the review, not Codex OG's fix, so
   merging it alone failed the reviewer's own regression tests (the gate caught it; nothing was pushed). **An
   acceptance is of the author's branch at its reviewed commit** — merge that, plus the review record.
