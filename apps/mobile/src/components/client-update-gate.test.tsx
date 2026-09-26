@@ -53,7 +53,7 @@ describe('the blocked state', () => {
   it('offers exactly one way forward', () => {
     const dialog = screen({ gate: 'blocked' });
 
-    expect(dialog.title).toContain('Update Real Ballers to continue');
+    expect(dialog.title).toContain('Update Ballers HQ to continue');
     expect(labels(dialog)).toEqual(['Update app']);
   });
 
@@ -75,7 +75,7 @@ describe('the nudge state', () => {
   it('offers the update and a way to wave it away', () => {
     const dialog = screen({ gate: 'nudge' });
 
-    expect(dialog.title).toContain('A newer Real Ballers is ready');
+    expect(dialog.title).toContain('A newer Ballers HQ is ready');
     expect(labels(dialog)).toEqual(['Not now', 'Update app']);
   });
 
@@ -104,7 +104,7 @@ describe('when there is nowhere to send anybody', () => {
     const dialog = screen({ updateUrl: null });
 
     expect(dialog.message).toContain('search for');
-    expect(dialog.message).toContain('Real Ballers');
+    expect(dialog.message).toContain('Ballers HQ');
   });
 });
 
@@ -114,7 +114,7 @@ describe('when there is nowhere to send anybody', () => {
  */
 describe('when the store refuses to open', () => {
   const failed = () => screen({
-    updateError: 'Could not open the app store. Search for Real Ballers on your device.',
+    updateError: 'Could not open the app store. Search for Ballers HQ on your device.',
   });
 
   it('says so, as an alert', () => {
