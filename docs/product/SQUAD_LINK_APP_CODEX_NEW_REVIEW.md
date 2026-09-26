@@ -9,7 +9,7 @@ Status: accepted with fixes
 
 ## Outcome
 
-Accepted after one reviewer-owned P2 parity correction. The production path keeps private,
+Accepted after reviewer-owned P2 mock-parity and P3 link-normalization corrections. The production path keeps private,
 archived, suspended and unknown non-member handles behind the same closed response; only a squad
 returned by the viewer's member-only list can be named as “You're in”. Share remains limited to a
 public, non-archived squad loaded from that same production list.
@@ -24,6 +24,11 @@ The real server excludes suspended squads from both `listMySquads` and `searchSq
 not. That drift could make the demo name a suspended member squad or offer its public link even
 though production would hide it. The mock now applies the server's suspension boundary to both
 lookups, with direct regression witnesses in `mock/squads.test.ts`.
+
+The mobile link resolver previously trimmed and lowercased a raw path but did not apply the canonical
+handle normalization used by squad creation and the web resolver. A path such as `/s/Link United`
+therefore opened on web but not in the app. `linkHandle` now delegates to `normalizeSquadHandle`,
+with direct coverage for spaces and punctuation as well as case and padding.
 
 ## Boundary evidence
 
@@ -54,11 +59,15 @@ paths; it does not represent a native change in this tree.
 
 ## Validation
 
-- Focused squad-link plus mock parity: **4 files / 54 tests passed**.
+- Initial focused squad-link plus mock parity: **4 files / 54 tests passed**. After the dispatch
+  correction, the directly affected link, screen and shared-normalizer checks passed **3 files / 60 tests**.
 - Collection parity: **260 files**, exact.
-- Reviewer-owned release run: **260 files / 2,844 tests passed** in **138.73 s**.
+- Final post-correction reviewer-owned release run: **260 files / 2,844 tests passed** in **141.58 s**.
 - Shared, database, web and mobile TypeScript checks: passed. The clean web worktree first generated
-  its local Next route types with `next typegen`; no build ran.
+  its local Next route types with `next typegen`; no build ran. The final correction was followed by
+  a clean mobile compiler check. The literal root `pnpm typecheck` retry did not enter compilation
+  because pnpm correctly refused to mutate a dependency junction outside this worktree; it is not
+  counted as validation.
 - `git diff --check`: clean.
 - One earlier dependency-junction attempt collected 105 files as zero-test module-resolution
   failures and is explicitly invalid, excluded from release evidence, and not described as a gate.
