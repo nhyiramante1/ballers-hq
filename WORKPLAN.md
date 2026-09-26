@@ -52,7 +52,7 @@ roll back to fix this.
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | Accepted by Codex OG with a P2 fix (`c1ba5ca`: Sign out stays reachable when the profile fails to load) · **merged to `release/19` @ `b2d2ad5`** · **the look awaits the owner** |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
 | 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | **Both halves merged.** Web accepted with fixes by Claude OG → **`main` @ `c9ff765`** (owner production go-ahead 2026-09-26). App accepted with fixes by Codex New → **`release/19` @ `7cca7d9`**, plus Codex New's handle normalisation @ `74dbdda`, fingerprint `ab386972…`. **Publish the live update only once `/s/{a public handle}` shows the squad page on production.** |
-| 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **Submitted** `codex-third/launch-path` @ `90df81e` — the 1.5 s grace confirmed by 50 ms web-demo frames. **In review: Codex New** (`codex-new/review-launch-path`) |
+| 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **P1 returned** (found by Codex New: the new cookie write deletes Better Auth's chunk marker). Codex Third fixing; **re-review Codex OG** |
 | 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26) | Claude OG | Accepted with an accessibility fix by Codex New (`1eb4599`: `ActionButton` gains opt-in `dimWhenDisabled`) · **merged to `release/19` @ `4f4403c`**, fingerprint `ab386972…` |
 
 **#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
@@ -331,7 +331,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **#6 squad invite links, the web half. `Sol · medium`.** Status: ASSIGNED
+### Codex OG — **organiser handover re-review, then #7. `Sol · medium`.** Status: ASSIGNED
 - **Read #6 under the polish backlog at the top of this board — it is the brief.** Base **`main`** (this is server
   code that ships with a production deploy), branch **`codex-og/squad-link-web`**. Reviewer: Claude OG.
 - **The rule that matters most:** a private, archived, suspended or unknown handle gets the *same* response,
@@ -342,43 +342,43 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Done 2026-09-26: the web half**, `dbaadec`, **accepted with fixes** (two P3s, fixed on
   `claude-og/review-squad-link-web`). No P1. It merges to `main` on the owner's go-ahead.
 - **Your board polling was disarmed at 7 PM.** Re-arm it before you look for the next task.
-- **Then:** review `codex-new/organiser-handover` @ `272f3c6` (you returned its P1). **Moved off your queue
-  (never started):** the squad-link app review and the lifecycle audit review go to Codex New, which is free.
+- **Now:** review `codex-new/organiser-handover` @ `272f3c6` (you returned its P1), branch
+  `codex-og/review-organiser-handover-r2`, against the current `feature/matchday`. One round.
+- **Jumps the queue the moment it is resubmitted: re-review #7, `codex-third/launch-path`** (Codex New is out).
+  Read #7's brief at the top and the P1 in Codex Third's block. Branch `codex-og/review-launch-path`, base
+  `release/19`. Try hardest on the auth storage: a chunked cookie, sign-out, a failed write, and a
+  signed-in cold start with a slow probe that must never draw "Sign in".
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **review the squad-link app half (polish #6). `Sol · medium`.** Status: ASSIGNED
-- **Done 2026-09-26:** the organiser trail review — **P1 returned** (step-down disclosure, `22690da8`). It goes
-  back to Codex Third, queued behind #7.
-- **Now: review `claude-og/squad-link-app` @ `3692f26`**, branch `codex-new/review-squad-link-app`, base
-  **`release/19`**. **Done: accepted with fixes @ `5baa9cf`.** (The web review's P3 on `linkHandle` arrived after
-  you pushed; it is parked as a nicety, since links from Share are always exact — nothing for you to do.) Read #6 under the polish backlog. The rule to try to break: a private, archived, suspended
-  or unknown handle all land on one "isn't open" message that never names the squad (`app/s/[handle].tsx`).
-  Only "You're in" may name it, and only from the viewer's own `listMySquads`. Also check that the Share
-  button appears only for a public, active squad (`canShareSquadLink`), and that the fingerprint is still
-  `ab386972…` (from the repo root, absolute path — see `EAS_UPDATE_BATCH.md`). Web-demo screenshots of each state.
-- **Next: review #8, `claude-og/sign-in-pending` @ `7278ca8`** (small, `release/19`), branch
-  `codex-new/review-sign-in-pending`. The rule to try to break: two OAuth flows must never start at once, now
-  that Google stays pressable-looking while Apple is in flight. The `inFlight` ref is the only guard.
-- **#7 jumps the queue the moment it is submitted: review `codex-third/launch-path`.** Read #7's
-  brief first. The test that matters: a signed-in cold start with a slow probe must never draw "Sign in to
-  Real Ballers", and a fresh visitor must still reach the choices once the capped wait ends.
-- **Then:** review `codex-third/organiser-lifecycle-audit` @ `50005c1` (moved from Codex OG's queue; never started).
+### Codex New — **out (owner, 2026-09-26).** Status: HOLD
+- **Done 2026-09-26:** squad-link app review (accepted with fixes, merged), #8 sign-in review (accepted with an
+  accessibility fix, merged), trail review (P1 returned). **#7 review: found the P1 now in Codex Third's
+  block**; the session ended before it pushed. Your uncommitted probe in `auth-session-provider.test.ts` is
+  not needed; Codex Third writes its own. **Codex OG takes the #7 re-review.**
+- The lifecycle-audit review (`50005c1`) waits for your return.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **#7, the launch path: two live bugs in build 19. `Sol · high`.** Status: ASSIGNED
-- **Done 2026-09-26:** the acceptance notice review, **accepted with fixes** (`bab290d9`). The merge seat holds its
-  merge until the owner approves the copy.
-- **Now: #7 under the polish backlog at the top of this board — read the whole brief.** The formation flash
-  you fixed in CV-176 is back on first open, and CV-180's sign-out is back. It is yours because you wrote
-  CV-176 and caught CV-180 round three, and one seat on the launch path means no conflicting branches in the
-  same files. Base **`release/19`**, branch **`codex-third/launch-path`**, reviewer **Codex New**. High because
-  this has shipped wrong twice. If you do it at medium, say so in the first paragraph (rule 6).
-- **The leading suspect is the 1.5 s grace, not the overlay predicate.** Prove or disprove it before you
-  change anything, and reproduce the owner's flash in the web demo before you claim it gone.
-- **Then:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`, the step-down
-  disclosure — on `codex-third/organiser-trail`.
+### Codex Third — **#7 launch path: fix the P1 Codex New found. `Sol · high`.** Status: ASSIGNED
+- **P1, found by Codex New in review (2026-09-26; its session ended before it pushed, so it is recorded here).**
+  `nativeStorage.setItem` in `providers/auth-session-provider.tsx` now deletes the Keychain item before every
+  write and skips the write when `parseStoredCookie(value)` is empty. **Better Auth's `storageAdapter` stores a
+  large value as chunks (`{key}.0…`) and writes a non-JSON marker (`\u0001ba-chunks:N`) to the base key.** The
+  marker parses as empty, so it is deleted and the chunked cookie can never be reassembled: **the sign-out this
+  task exists to fix.** Second problem with the same change: delete-then-set is not atomic. A read between the
+  two, or a failed set after the delete, loses the cookie.
+- **The fix the merge seat expects: restore `release/19`'s write**, a single
+  `SecureStore.setItem(key, value, { keychainAccessible: AFTER_FIRST_UNLOCK })`. Keep your corrected comment,
+  but say plainly that items first written before build 14 keep `WHEN_UNLOCKED`, and that this is guarded
+  (the read throws → `indeterminate`) rather than migrated. Keep `hasStoredAuthSession`; it only reads.
+  Sign-out still reads as empty, because `getAuthCookie` parses `{}` to `null`, so nothing needs deleting.
+- **Prove it:** a test that round-trips a cookie larger than the chunk limit through `storageAdapter` over your
+  storage and reads it back with `getAuthCookie`/`hasStoredAuthSession`, plus sign-out (`{}`) reading as no
+  session. Mutate the old delete-then-set back in and show the test fail.
+- Same branch, `codex-third/launch-path`, `Status: submitted` again. **Reviewer now Codex OG** (Codex New is
+  out, owner 2026-09-26). One round, full review.
+- **Then:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
