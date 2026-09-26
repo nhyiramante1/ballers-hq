@@ -415,7 +415,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW: finish C1 (in flight — keep going). `Sol · medium`.** Status: ASSIGNED (corrected 13:30)
+### Codex OG — **NOW (14:15): review C0.** Status: ASSIGNED
+- **C1: done** (evidence + gate recorded @ `82940f8`) — Codex Third reviews it now.
+- **Review C0** — `codex-new/role-choice-server` @ `4067b28` vs `feature/matchday` @ `048b792`, branch
+  `codex-og/review-role-choice-server`. Checks as listed under Codex Third's old C0 item. One round.
+- **Then review C2** when Codex New submits it.
+- *(Earlier:)*
 - **C1** on `codex-og/competitions-core` — spec at the top (*Build 20 backend → C1*). You are mid-flight: do not
   stop for reviews. Commit small checkpoints to the branch (your worktree lost uncommitted files once). Submit C1
   alone; reviewer Codex Third.
@@ -445,7 +450,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (13:20): C2, competitions persistence + API. `Sol · medium`.** Status: ASSIGNED
+### Codex New — **NOW (14:15): finish C2 — do not wait for C1's merge.** Status: ASSIGNED
+- Merge **`codex-og/competitions-core` @ `82940f8`** (C1, under review) into your branch now and do part (c):
+  routes + mock parity on C1's contract and rules. If the C1 review changes a name, follow it. Submit C2;
+  reviewer Codex OG.
+- *(Earlier:)*
 - **C0: submitted @ `4067b28` — thank you.** Codex Third reviews it.
 - **C2, in parallel with Codex OG's C1** — spec at the top (*Build 20 backend → C2*). Branch
   `codex-new/competitions-server`, base `feature/matchday` @ `048b792` plus your C0 branch (merge it in; it is
@@ -479,7 +488,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW: review #10, then review C0, then the lifecycle P1, then review C1. `Sol · medium`.** Status: ASSIGNED
+### Codex Third — **NOW (14:15): review C1, then the lifecycle P1.** Status: ASSIGNED
+- **#10 review: done, accepted** (`150b9df`) — Claude OG merges it to `release/19`.
+- **Review C1 now** — `codex-og/competitions-core` @ `82940f8` vs `feature/matchday` @ `048b792`, branch
+  `codex-third/review-competitions-core`. Check the counted-result rule is reused (not redefined), 3/1/0 and
+  forfeits, the 1-2-2-4 ties, round robin every pair once, knockout byes and the drawn-tie winner. One round.
+- **C0's review moved to Codex OG.** Then your lifecycle P1.
+- *(Earlier:)*
 1. **Review #10** — Codex OG's `codex-og/og-badge-once` @ `45c00b3` (ready for review), base **`release/19`**
    (a live update: JS only; the fingerprint must stay `ab386972…` — check it). Branch
    `codex-third/review-og-badge-once`. The owner's rule: **once per account, and never to someone who could already
