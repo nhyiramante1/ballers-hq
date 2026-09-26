@@ -105,7 +105,7 @@ describe("competition invitations against a real database", () => {
       organizerUserId: organizer.id,
     });
     expect(created.entries).toHaveLength(3);
-    expect(created.entries.map((entry) => entry.seed)).toEqual([null, null, null]);
+    expect(created.entries.map((entry) => entry.seed)).toEqual([1, 2, 3]);
     expect(created.entries.every((entry) => entry.acceptedAt === null && entry.declinedAt === null))
       .toBe(true);
   });

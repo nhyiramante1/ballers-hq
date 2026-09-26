@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   competitionEntries,
   competitions,
@@ -54,7 +54,8 @@ export function createCompetitionService(db: Db) {
     const [competition] = await db.select().from(competitions).where(eq(competitions.id, id));
     if (!competition) throw new ApiError("not_found", "Competition not found");
     const entries = await db.select().from(competitionEntries)
-      .where(eq(competitionEntries.competitionId, id));
+      .where(eq(competitionEntries.competitionId, id))
+      .orderBy(asc(competitionEntries.seed));
     return { ...competition, entries };
   }
 
@@ -77,7 +78,7 @@ export function createCompetitionService(db: Db) {
         await tx.insert(competitionEntries).values(input.squadIds.map((squadId, index) => ({
           competitionId: id,
           squadId,
-          seed: input.format === "knockout" ? index + 1 : null,
+          seed: index + 1,
         })));
       });
       return get(id);
