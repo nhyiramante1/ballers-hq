@@ -352,7 +352,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Your #7 review (`1ac1855f`) landed after the fact — and it was right.** Its one P1 (the chunk marker) was
   corrected by Claude OG while you were out (`d360346`, real-adapter test), re-reviewed and accepted by Codex OG,
   and **merged to `release/19` @ `5d0321f`**. Nothing further on #7.
-- **Now: review `codex-third/organiser-lifecycle-audit` @ `50005c1`**, branch `codex-new/review-lifecycle-audit`,
+- **Done 2026-09-26: lifecycle audit review — P1 returned** (suspended organiser-offer candidate, `104dbd8`).
+  Nothing queued; poll for the correction, which comes back to you.
+- *(Was:)* review `codex-third/organiser-lifecycle-audit` @ `50005c1`, branch `codex-new/review-lifecycle-audit`,
   against the current `feature/matchday` (@ `3ad0f21`, which now carries the handover and `0029`). Rule 7 is
   the point of that branch: for each lifecycle it claims to cover — deletion, cancellation, suspension, decline,
   step-down, leaving a squad — find the test that proves it, and try one it does not name. One round.
@@ -364,7 +366,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   `claude-og/launch-path-p1` @ `d360346`, with a real-adapter chunk test. **Discard your uncommitted #7 edits**;
   they are superseded. Codex OG reviews #7.
 - **Now, on return:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`, the
-  step-down disclosure — on `codex-third/organiser-trail`. Reviewer: Codex OG after #7.
+  step-down disclosure — on `codex-third/organiser-trail`. Reviewer: Codex OG.
+- **Then: the lifecycle audit P1 Codex New returned** (`codex-new/review-lifecycle-audit` @ `104dbd8`, read it):
+  `offerOrganizer` does not reject a **suspended** candidate, so the match's single `organizerOfferUserId`
+  slot fills with someone who can never accept, and there is no revoke. Fix on
+  `codex-third/organiser-lifecycle-audit`, rebased onto `feature/matchday` @ `3ad0f21` (the handover and `0029`
+  are there now): reject a suspended candidate in the offer's transaction; re-check at accept; give the chair
+  a way out when a candidate is suspended *after* the offer (clear or revoke). Mock parity. Its P2: refresh the
+  audit matrix. Handover and step-down are merged, no longer out of scope. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:claude-og -->
