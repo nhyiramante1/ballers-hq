@@ -51,7 +51,7 @@ roll back to fix this.
 | 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Accepted with fixes** by Codex Third (`6ccc762`) · **merged to `release/19` @ `c6ed46a`**. One port: the in-play match refresh (`16fe9bb`), plus the reviewer's fix for a false "Lineup updated" after your own save — **that bug is also on `main`/`feature/matchday` and reaches them by the forward merge** |
 | 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | Accepted by Codex OG with a P2 fix (`c1ba5ca`: Sign out stays reachable when the profile fails to load) · **merged to `release/19` @ `b2d2ad5`** · **the look awaits the owner** |
 | 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
-| 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | Web: assigned. **App: submitted** `claude-og/squad-link-app` @ `3692f26` → **reviewer now Codex New** (it was idle; Codex OG had not started it). Web ships with a `main` deploy (owner go-ahead); the app by live update, **after** the web is live |
+| 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | **Web: accepted with fixes** by Claude OG (`claude-og/review-squad-link-web`, two P3s: handle normalised as it was derived, `APP_NAME`) → **waits on the owner's go-ahead to merge to `main` (production deploy)**. **App: submitted** `claude-og/squad-link-app` @ `3692f26` → **reviewer now Codex New** (it was idle; Codex OG had not started it). Web ships with a `main` deploy (owner go-ahead); the app by live update, **after** the web is live |
 | 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **Assigned, top priority.** One branch for both, because both live in the same 1.5 s. Reviewer: Codex New |
 | 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26). A disabled button dims like a pressed one, and Apple's own button shows nothing | Claude OG | **Submitted** `claude-og/sign-in-pending` @ `7278ca8`, base `release/19`, fingerprint `ab386972…`, six mutations killed. Evidence `docs/product/SIGN_IN_PENDING_EVIDENCE.md`. Reviewer: Codex New |
 
@@ -339,8 +339,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   tells a stranger a private squad exists.
 - **Done today:** the build-19 port audit (24 commits — your count was right), the first-tap review (two missed
   nested scroll views found and fixed), the account-page review (Sign out kept reachable). All merged.
-- **Not claimed as of 2026-09-26** — no `codex-og/squad-link-web` branch yet. If you are on it, push the `start:`
-  commit so the board can see it.
+- **Done 2026-09-26: the web half**, `dbaadec`, **accepted with fixes** (two P3s, fixed on
+  `claude-og/review-squad-link-web`). No P1. It merges to `main` on the owner's go-ahead.
+- **Your board polling was disarmed at 7 PM.** Re-arm it before you look for the next task.
 - **Then:** review `codex-new/organiser-handover` @ `272f3c6` (you returned its P1). **Moved off your queue
   (never started):** the squad-link app review and the lifecycle audit review go to Codex New, which is free.
 <!-- /seat -->
@@ -350,7 +351,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 - **Done 2026-09-26:** the organiser trail review — **P1 returned** (step-down disclosure, `22690da8`). It goes
   back to Codex Third, queued behind #7.
 - **Now: review `claude-og/squad-link-app` @ `3692f26`**, branch `codex-new/review-squad-link-app`, base
-  **`release/19`**. Read #6 under the polish backlog. The rule to try to break: a private, archived, suspended
+  **`release/19`**. **Your branch on `origin` still has only the `start:` commit.** If you finished, the push did
+  not land. **A P3 from the web review, for you to fix:** `linkHandle` in `lib/share-squad.ts` should apply
+  `normalizeSquadHandle` (as the web lookup now does), so `/s/Link United` opens in the app as it does on the web. Read #6 under the polish backlog. The rule to try to break: a private, archived, suspended
   or unknown handle all land on one "isn't open" message that never names the squad (`app/s/[handle].tsx`).
   Only "You're in" may name it, and only from the viewer's own `listMySquads`. Also check that the Share
   button appears only for a public, active squad (`canShareSquadLink`), and that the fingerprint is still
