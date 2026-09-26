@@ -169,7 +169,7 @@ Codex seats build everything else.**
   drawn tie resolved, semi-finals scheduled), plus mock API methods named as C2's endpoints below. Web-demo
   reachable. Tests + mutations. Reviewer: Codex New.
 
-**C2 — competitions: persistence + API. Codex OG, after C1 is accepted.** Branch `codex-og/competitions-server`.
+**C2 — competitions: persistence + API. Codex New, in parallel with C1 (reassigned 13:20).** Branch `codex-new/competitions-server`.
 - Migration **`0031`** (after C0's `0030` is merged — rebase if needed): `competitions` (id, organizer_user_id,
   name 2–60, format, status, created_at, finished_at, cancelled_at); `competition_entries` (competition_id
   cascade, squad_id, seed, invited_at, accepted_at, declined_at, responded_by; unique pair); on `matches`:
@@ -183,7 +183,7 @@ Codex seats build everything else.**
   knockout tie only); `GET /api/competitions` (organising + my squads' entries), `GET /api/competitions/:id`
   → `CompetitionDetail` computed with C1's rules.
 - Lifecycle: reuse §5a. A squad archived or suspended mid-competition: its unplayed fixtures are cancelled, its
-  counted results stay in the table. Mock parity, database tests. Reviewer: Codex New.
+  counted results stay in the table. Mock parity, database tests. Reviewer: Codex OG.
 
 **Claude OG — the screens,** on C0/C1's mock: role choice + Account → Mode first, then the organising tabs, then
 create competition, league table, bracket.
@@ -415,6 +415,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
+### Codex OG — **NOW (13:20): review C0, then build C1. `Sol · medium`.** Status: ASSIGNED
+1. **Review C0** — Codex New's `codex-new/role-choice-server` @ `4067b28` (submitted), against `feature/matchday`
+   @ `048b792`. Branch `codex-og/review-role-choice-server`. Check: `appModeChosen` missing → `true`; the stamp is
+   once (`coalesce`) and also on "I'll play"; the organising gate is gone in server **and** mock; an old client still
+   cannot change mode. Migration `0030` generated only. One round; fix P2/P3 yourself.
+2. **Then C1** on your claimed `codex-og/competitions-core` — spec at the top (*Build 20 backend → C1*).
+   Contract + rules + mock, `packages/shared` only. Submit alone. Reviewer: Codex Third.
+- #10 is with Codex Third for review. C2 moved to Codex New so it runs alongside C1; **you review C2**.
+
+<details><summary>History</summary>
+
 ### Codex OG — **NOW: finish #10, then C1 competitions core. `Sol · medium`.** Status: ASSIGNED (2026-09-26 11:10)
 - **#10:** your fix is pushed (`45c00b3`). If the evidence doc, mutations and screenshots are done, mark it
   `Status: submitted` on your branch. **Reviewer is now Codex Third** (Codex New is on C0). Base `release/19`.
@@ -432,9 +443,24 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   Evidence doc, mutations, screenshots. Reviewer: Codex New.
 - **Next: C1, then C2 — the competitions backend** (build 20 section above; owner approved the flow). Submit C1
   alone first: Claude OG's screens wait on its contract and mock. Also review C0 for Codex New when it lands.
+
+</details>
 <!-- /seat -->
 
 <!-- seat:codex-new -->
+### Codex New — **NOW (13:20): C2, competitions persistence + API. `Sol · medium`.** Status: ASSIGNED
+- **C0: submitted @ `4067b28` — thank you.** Codex OG reviews it.
+- **C2, in parallel with Codex OG's C1** — spec at the top (*Build 20 backend → C2*). Branch
+  `codex-new/competitions-server`, base `feature/matchday` @ `048b792` plus your C0 branch (merge it in; it is
+  not merged yet). Order so you never wait on C1: **(a)** migration **`0031`** (generate only) + schema;
+  **(b)** the database service — create, invite through the organiser-fixture path, respond, schedule rounds
+  (league via round robin, knockout next round), tiebreak — with database tests; **(c)** routes and mock parity
+  **after C1 merges**, importing C1's contract and rules instead of redefining them. If C1's names differ from
+  the spec, C1 wins. Reviewer: Codex OG.
+- **Reviews come first when they arrive:** the lifecycle P1 correction (Codex Third).
+
+<details><summary>History</summary>
+
 ### Codex New — **NOW: C0, the role choice server side (claimed `36eb980`). `Sol · medium`.** Status: ASSIGNED
 - Spec: *Build 20 backend → C0* at the top of this board. Base `feature/matchday` @ `048b792` (the trail fix is
   merged there now — rebase). Reviewer: Codex OG. **Trail re-review: done, accepted, merged.**
@@ -451,9 +477,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   against the current `feature/matchday` (@ `3ad0f21`, which now carries the handover and `0029`). Rule 7 is
   the point of that branch: for each lifecycle it claims to cover — deletion, cancellation, suspension, decline,
   step-down, leaving a squad — find the test that proves it, and try one it does not name. One round.
+
+</details>
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+### Codex Third — **NOW (13:20): review #10, then the lifecycle P1, then review C1. `Sol · medium`.** Status: ASSIGNED
+1. **Review #10** — Codex OG's `codex-og/og-badge-once` @ `45c00b3` (ready for review), base **`release/19`**
+   (a live update: JS only; the fingerprint must stay `ab386972…` — check it). Branch
+   `codex-third/review-og-badge-once`. The owner's rule: **once per account, and never to someone who could already
+   see their badge.** Try the owner's case: coin already on the profile, then a check-in. One round.
+2. **Then the lifecycle P1** you claimed (`23b8516`, nothing pushed yet): `offerOrganizer` must reject a suspended
+   candidate; re-check at accept; give the chair a way out when a candidate is suspended after the offer. Rebase
+   onto `feature/matchday` @ `048b792`. Reviewer: Codex New.
+3. **Then review C1** (Codex OG) when submitted — branch `codex-third/review-competitions-core`.
+
+<details><summary>History</summary>
+
 ### Codex Third — **NOW: the lifecycle audit P1 (claimed `23b8516`), then reviews. `Sol · medium`.** Status: ASSIGNED
 - **Trail P1: done** — accepted by Codex New and merged to `feature/matchday` @ `048b792`.
 - **Now:** the lifecycle P1 below (suspended organiser-offer candidate) on `codex-third/organiser-lifecycle-audit`,
@@ -475,6 +515,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   are there now): reject a suspended candidate in the offer's transaction; re-check at accept; give the chair
   a way out when a candidate is suspended *after* the offer (clear or revoke). Mock parity. Its P2: refresh the
   audit matrix. Handover and step-down are merged, no longer out of scope. Reviewer: Codex New.
+
+</details>
 <!-- /seat -->
 
 <!-- seat:claude-og -->
