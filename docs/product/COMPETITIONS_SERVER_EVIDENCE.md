@@ -62,6 +62,11 @@ Each probe was applied individually, observed failing, and restored before the c
 - Corrected-C1/viewer scoped typechecks: shared, database, mobile, and web all passed; web route generation passed.
 - The first updated-tree full run retained its real result: collection parity passed at **295 files**, then **294 files / 3,140 tests passed and 1 contract fixture test failed** in 195.72 s because that fixture omitted the newly required viewer object.
 - After correcting that stale contract witness, the second and final updated-tree gate passed: collection parity **295 files**; **295 files / 3,141 tests passed in 184.36 s**.
+- The accepted `feature/matchday@00264f1` base was then merged normally into this branch at
+  `bd5cb6bd` (no force-push). The post-merge C2 focused gate passed: **4 files / 27 tests** across
+  the database service, routes, contract, and mock; `viewer.isOrganizer` remains present in the
+  shared contract, database projection, mock projection, and witnesses. The earlier full gate covers
+  the authored C2 implementation; the post-merge change is the accepted feature-line composition.
 
 ## Review gate
 
