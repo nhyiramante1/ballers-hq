@@ -71,6 +71,36 @@ describe('knockoutBracket', () => {
     expect(bracket[0]!.ties.filter(tie => tie.winnerSquadId !== null).map(tie => tie.winnerSquadId)).toEqual([uuid(1), uuid(2)]);
   });
 
+  it('keeps seeded byes distinct from played first-round fixtures', () => {
+    const fixtures = [
+      fixture(1, 1, 4, 5, result('away_win', 0, 1)),
+      fixture(2, 1, 3, 6, result('home_win', 2, 0)),
+    ];
+
+    const firstRound = knockoutBracket(entries(6), fixtures)[0]!.ties;
+
+    expect(firstRound).toEqual([
+      { home: expect.objectContaining({ squadId: uuid(1) }), away: null, matchId: null, winnerSquadId: uuid(1) },
+      { home: expect.objectContaining({ squadId: uuid(4) }), away: expect.objectContaining({ squadId: uuid(5) }), matchId: uuid(101), winnerSquadId: uuid(5) },
+      { home: expect.objectContaining({ squadId: uuid(2) }), away: null, matchId: null, winnerSquadId: uuid(2) },
+      { home: expect.objectContaining({ squadId: uuid(3) }), away: expect.objectContaining({ squadId: uuid(6) }), matchId: uuid(102), winnerSquadId: uuid(3) },
+    ]);
+  });
+
+  it('keeps every accepted squad when declined entries leave seed gaps', () => {
+    const acceptedSeeds = new Set([1, 5, 7, 8]);
+    const withDeclines = entries(8).map(entry => ({
+      ...entry,
+      status: acceptedSeeds.has(entry.seed) ? 'accepted' as const : 'declined' as const,
+    }));
+
+    const firstRound = knockoutBracket(withDeclines, [])[0]!.ties;
+    const visibleSquads = firstRound.flatMap(tie => [tie.home?.squadId, tie.away?.squadId])
+      .filter((squadId): squadId is string => squadId !== undefined);
+
+    expect(new Set(visibleSquads)).toEqual(new Set([uuid(1), uuid(5), uuid(7), uuid(8)]));
+  });
+
   it('advances counted winners and only resolves draws with a tiebreak', () => {
     const fixtures = [
       fixture(1, 1, 1, 8, result('draw', 1, 1), true, uuid(8)),
