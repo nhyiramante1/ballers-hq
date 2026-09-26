@@ -50,6 +50,7 @@ export const build18PublicMatchSchema = z.object({ ...oldPublicShape, counts: ma
 const {
   supportsSquadMatchSettings: _supportsSettings, lineupViewMode: _lineupMode,
   lineupViewRevision: _lineupRevision, allowCrossSquadRatings: _ratingConsent,
+  appModeChosen: _appModeChosen,
   ...oldProfileShape
 } = myProfileSchema.shape;
 export const build18MyProfileSchema = z.object(oldProfileShape);

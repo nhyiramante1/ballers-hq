@@ -1,0 +1,1 @@
+ALTER TABLE "profiles" ADD COLUMN "app_mode_chosen_at" timestamp with time zone;

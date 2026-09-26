@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { myProfileSchema } from "../contract";
 import { createFixtureState, createMockApi } from "./index";
 
 describe("mock account mode", () => {
-  it("defaults existing accounts to playing mode without advertising an unavailable switch", async () => {
+  it("offers either mode until the account makes its first explicit choice", async () => {
     const api = createMockApi();
-    await expect(api.me()).resolves.toMatchObject({ appMode: "playing", canOrganize: false });
+    await expect(api.me()).resolves.toMatchObject({
+      appMode: "playing", appModeChosen: false, canOrganize: true,
+    });
+    const first = await api.updateProfile({ appMode: "playing" });
+    expect(first).toMatchObject({ appMode: "playing", appModeChosen: true, canOrganize: true });
+    const legacy = { ...first } as Record<string, unknown>;
+    delete legacy["appModeChosen"];
+    expect(myProfileSchema.parse(legacy).appModeChosen).toBe(true);
   });
 
-  it("refuses organising mode until the account owns an organiser fixture", async () => {
-    const api = createMockApi();
-    await expect(api.updateProfile({ appMode: "organizing" }))
-      .rejects.toMatchObject({ code: "forbidden" });
-  });
-
-  it("persists an eligible switch and filters the match list to organiser fixtures", async () => {
+  it("persists an organising choice once and filters the match list to organiser fixtures", async () => {
     const state = createFixtureState();
     const fixture = state.matches[0];
     const ordinary = state.matches[1];
@@ -24,7 +26,11 @@ describe("mock account mode", () => {
     const api = createMockApi(state);
 
     await expect(api.updateProfile({ appMode: "organizing" }))
-      .resolves.toMatchObject({ appMode: "organizing", canOrganize: true });
+      .resolves.toMatchObject({ appMode: "organizing", appModeChosen: true, canOrganize: true });
+    const chosenAt = state.players.find(player => player.id === state.currentUserId)?.appModeChosenAt;
+    await api.updateProfile({ appMode: "playing" });
+    expect(state.players.find(player => player.id === state.currentUserId)?.appModeChosenAt).toBe(chosenAt);
+    await api.updateProfile({ appMode: "organizing" });
     await expect(api.listMatches()).resolves.toEqual([
       expect.objectContaining({ id: fixture.id }),
     ]);
@@ -33,7 +39,10 @@ describe("mock account mode", () => {
   it("keeps private mode state off public player projections", async () => {
     const state = createFixtureState();
     state.players[0]!.appMode = "organizing";
+    state.players[0]!.appModeChosenAt = state.now.toISOString();
     const api = createMockApi(state);
     expect(await api.getPlayer(state.players[0]!.id)).not.toHaveProperty("appMode");
+    expect(await api.getPlayer(state.players[0]!.id)).not.toHaveProperty("appModeChosen");
+    expect(await api.getPlayer(state.players[0]!.id)).not.toHaveProperty("appModeChosenAt");
   });
 });
