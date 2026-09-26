@@ -1,5 +1,6 @@
 import { TabList, TabSlot, Tabs, TabTrigger, type TabListProps, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { APP_NAME } from '@campus-ball/shared/config';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -39,7 +40,7 @@ function CustomTabList(props: TabListProps) {
   // split across two rows at an arbitrary place. Grouping them makes the only possible
   // break the one between identity and controls, which is the meaningful seam, and it
   // needs no width threshold to go stale.
-  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText><View style={styles.controls}>{props.children}</View></ThemedView></View>;
+  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>{APP_NAME}</ThemedText><View style={styles.controls}>{props.children}</View></ThemedView></View>;
 }
 
 const styles = StyleSheet.create({

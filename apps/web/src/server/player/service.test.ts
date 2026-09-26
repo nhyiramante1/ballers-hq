@@ -111,6 +111,7 @@ describe("player projection", () => {
       jerseyNo: 8,
       matchNotificationsEnabled: true,
       appMode: "playing" as const,
+      appModeChosenAt: null,
       lineupViewMode: "both" as const,
       lineupViewRevision: 0,
       allowCrossSquadRatings: false,
@@ -178,7 +179,7 @@ describe("player projection", () => {
   it("excludes the synthetic demo account from the registered squad", () => {
     const views = [
       { userId: USER_ID, userName: "Real player", userImage: null, profile: null },
-      { userId: DEMO_HOST_ID, userName: "Campus Ball Demo", userImage: null, profile: null },
+      { userId: DEMO_HOST_ID, userName: "Real Ballers Demo", userImage: null, profile: null },
     ];
 
     expect(toPlayerSummaries(views, new Map()).map((player) => player.id)).toEqual([USER_ID]);

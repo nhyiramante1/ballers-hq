@@ -147,8 +147,10 @@ export const profiles = pgTable("profiles", {
   /** Private item-10 default; never add it to a public player projection. */
   lineupViewMode: text("lineup_view_mode").$type<"both" | "ours">().notNull().default("both"),
   lineupViewRevision: integer("lineup_view_revision").notNull().default(0),
-  /** Server-owned product mode. The merge seat generates the additive migration. */
+  /** Server-owned product mode. */
   appMode: text("app_mode").$type<"playing" | "organizing">().notNull().default("playing"),
+  /** First explicit answer to the build-20 role choice; null means this account has not been asked. */
+  appModeChosenAt: timestamp("app_mode_chosen_at", { withTimezone: true }),
 
   /**
    * Who may see this person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.

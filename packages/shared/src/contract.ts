@@ -121,7 +121,9 @@ export const myProfileSchema = playerSummarySchema.extend({
   onboardingVersion: z.number().int().nonnegative(),
   /** Stored by the server; an older response safely means the existing playing experience. */
   appMode: z.preprocess(value => value === undefined ? "playing" : value, appModeSchema.optional()),
-  /** The switch is noise until this account has actually organised a fixture. */
+  /** Missing means an older server that cannot persist the answer, so never force its client prompt. */
+  appModeChosen: z.preprocess(value => value === undefined ? true : value, z.boolean().optional()),
+  /** New app-mode clients may always choose either surface. */
   canOrganize: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
 });
 export type MyProfile = z.infer<typeof myProfileSchema>;

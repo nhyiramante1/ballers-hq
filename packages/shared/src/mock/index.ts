@@ -1330,13 +1330,12 @@ export function createMockApi(
   function privateProfileForCurrentViewer(): MyProfile {
     const player = state.players.find(candidate => candidate.id === state.currentUserId);
     if (!player) throw new ApiClientError("unauthorized", "No signed-in player");
-    const { history: _history, ...summaryPlayer } = player;
-    const canOrganize = player.appMode === "organizing" ||
-      state.matches.some(match => match.organizerId === state.currentUserId);
+    const { history: _history, appModeChosenAt: _appModeChosenAt, ...summaryPlayer } = player;
     return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
       lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0,
       allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
-      appMode: player.appMode ?? "playing", canOrganize });
+      appMode: player.appMode ?? "playing", appModeChosen: player.appModeChosenAt != null,
+      canOrganize: true });
   }
 
   function generatedLineup(match: MatchDetail): SaveLineupInput["assignments"] {
@@ -3270,11 +3269,8 @@ export function createMockApi(
         player.onboardingVersion = update.onboardingVersion;
       }
       if (update.appMode !== undefined) {
-        if (update.appMode === "organizing" &&
-            !state.matches.some(match => match.organizerId === state.currentUserId)) {
-          throw new ApiClientError("forbidden", "Organising mode is available after you organise a fixture");
-        }
         player.appMode = update.appMode;
+        player.appModeChosenAt ??= state.now.toISOString();
       }
       return privateProfileForCurrentViewer();
     },
@@ -3383,6 +3379,7 @@ export function createMockApi(
         lineupViewMode: _lineupViewMode,
         lineupViewRevision: _lineupViewRevision,
         appMode: _appMode,
+        appModeChosenAt: _appModeChosenAt,
         ...summary
       } = player;
       return copy(summary);
@@ -3416,6 +3413,7 @@ export function createMockApi(
             lineupViewMode: _lineupViewMode,
             lineupViewRevision: _lineupViewRevision,
             appMode: _appMode,
+            appModeChosenAt: _appModeChosenAt,
             ...player
           }) => player));
       }
@@ -3432,6 +3430,7 @@ export function createMockApi(
           lineupViewMode: _lineupViewMode,
           lineupViewRevision: _lineupViewRevision,
           appMode: _appMode,
+          appModeChosenAt: _appModeChosenAt,
           ...player
         }) => player),
       );

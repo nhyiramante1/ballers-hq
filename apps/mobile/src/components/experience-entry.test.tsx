@@ -45,7 +45,7 @@ describe('ExperienceEntry action hierarchy', () => {
   it('renders exactly one primary entrance', () => {
     const output = buttons(ExperienceEntry());
     expect(output.map((button) => [button.props.label, button.props.tone])).toEqual([
-      ['Sign in to Calvin Ballers', undefined],
+      ['Sign in to Real Ballers', undefined],
       ['Browse the demo app', 'secondary'],
     ]);
     expect(output.filter((button) => button.props.tone !== 'secondary')).toHaveLength(1);
@@ -63,7 +63,7 @@ describe('ExperienceEntry action hierarchy', () => {
     experience.checkingSession = true;
 
     expect(buttons(ExperienceEntry()).map((element) => element.props.label)).toEqual([
-      'Opening Calvin Ballers…',
+      'Opening Real Ballers…',
     ]);
   });
 });

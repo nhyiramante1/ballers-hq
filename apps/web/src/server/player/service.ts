@@ -287,6 +287,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           lineupViewMode: profiles.lineupViewMode,
           lineupViewRevision: profiles.lineupViewRevision,
           appMode: profiles.appMode,
+          appModeChosenAt: profiles.appModeChosenAt,
         })
           .from(profiles)
           .where(eq(profiles.userId, playerId)),
@@ -305,9 +306,8 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         // A pre-CV-181 client is always served the playing world, even if another device
         // has switched this account. That is the installed-client compatibility contract.
         appMode: supportsAppMode ? row.appMode : "playing",
-        canOrganize: supportsAppMode && (row.appMode === "organizing" ||
-          (await db.select({ id: matches.id }).from(matches)
-            .where(eq(matches.organizerUserId, playerId)).limit(1)).length > 0),
+        appModeChosen: row.appModeChosenAt !== null,
+        canOrganize: supportsAppMode,
       };
     },
 
@@ -328,14 +328,13 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       if (input.appMode !== undefined && !supportsAppMode) {
         throw new ApiError("forbidden", "This app version cannot change account mode");
       }
-      if (input.appMode === "organizing") {
-        const [fixture] = await db.select({ id: matches.id }).from(matches)
-          .where(eq(matches.organizerUserId, playerId)).limit(1);
-        if (!fixture) {
-          throw new ApiError("forbidden", "Organising mode is available after you organise a fixture");
-        }
-      }
       const patch = profilePatch(input);
+      const persistedPatch = input.appMode === undefined
+        ? patch
+        : {
+            ...patch,
+            appModeChosenAt: sql<Date>`coalesce(${profiles.appModeChosenAt}, now())`,
+          };
 
       /**
        * An empty body is valid — every field is optional — and means "change nothing". Writing
@@ -365,7 +364,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           if (!locked) return 0;
           const updated = await tx
             .update(profiles)
-            .set({ ...patch, updatedAt: new Date() })
+            .set({ ...persistedPatch, updatedAt: new Date() })
             .where(eq(profiles.userId, playerId))
             .returning({ userId: profiles.userId });
           return updated.length;
@@ -374,7 +373,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       } else {
         const updated = await db
           .update(profiles)
-          .set({ ...patch, updatedAt: new Date() })
+          .set({ ...persistedPatch, updatedAt: new Date() })
           .where(eq(profiles.userId, playerId))
           .returning({ userId: profiles.userId });
         if (updated.length !== 1) throw new ApiError("not_found", "Player not found");

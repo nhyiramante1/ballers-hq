@@ -1,5 +1,6 @@
 import type { SquadMember } from '@campus-ball/shared/contract';
 import type { TeamMode } from '@campus-ball/shared';
+import { APP_NAME } from '@campus-ball/shared/config';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
@@ -319,7 +320,7 @@ export default function MatchDetailScreen() {
         {awaySquad === null && match.title != null && <ThemedText type="title">{match.title}</ThemedText>}
         {match.opponentName != null && (
           <ThemedText type="small" themeColor="textSecondary">
-            {`${match.opponentName} isn't on Calvin Ballers, so there's no invitation or away lineup, and this match won't count toward your squad's record.`}
+            {`${match.opponentName} isn't on ${APP_NAME}, so there's no invitation or away lineup, and this match won't count toward your squad's record.`}
           </ThemedText>
         )}
         {!venueNeedsSaying(match) && (
