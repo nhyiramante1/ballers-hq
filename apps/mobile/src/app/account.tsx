@@ -1,5 +1,6 @@
 import type { MyProfile, UserBlock } from '@campus-ball/shared/contract';
 import {
+  APP_NAME,
   COMMUNITY_STANDARDS_URL,
   COPYRIGHT_URL,
   PRIVACY_URL,
@@ -597,7 +598,7 @@ export default function AccountScreen() {
             ['Blocked', { gate: 'blocked' as const, updateUrl: 'https://apps.apple.com/app/id0000000000' }],
             ['Blocked · no store link', { gate: 'blocked' as const, updateUrl: null }],
             ['Nudge', { gate: 'nudge' as const, updateUrl: 'https://apps.apple.com/app/id0000000000' }],
-            ['Nudge · the store refused', { gate: 'nudge' as const, updateUrl: 'https://apps.apple.com/app/id0000000000', updateError: 'Could not open the App Store. Search for Calvin Ballers instead.' }],
+            ['Nudge · the store refused', { gate: 'nudge' as const, updateUrl: 'https://apps.apple.com/app/id0000000000', updateError: `Could not open the App Store. Search for ${APP_NAME} instead.` }],
           ] as const).map(([label, props]) => (
             <SettingsRow key={label} title={label} onPress={() => setUpdatePreview(props)} />
           ))}

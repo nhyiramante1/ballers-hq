@@ -457,7 +457,7 @@ describe('mobile screen composition', () => {
       values: { matchHook },
     });
     expect(screen).toContain('Eastside Rovers');
-    expect(screen).toContain('on Calvin Ballers, so there');
+    expect(screen).toContain('on Real Ballers, so there');
     expect(screen).toContain('no Eastside Rovers lineup on the app');
     expect(screen).toContain('Regenerate our lineup');
     expect(screen).not.toContain('Regenerate balanced lineup');

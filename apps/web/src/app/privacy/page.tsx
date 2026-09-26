@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { APP_NAME } from "@campus-ball/shared/config";
 
 import { PolicySection, PolicyShell } from "@/components/legal/policy-shell";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How Calvin Ballers collects, uses, shares, retains, and deletes information.",
+  description: `How ${APP_NAME} collects, uses, shares, retains, and deletes information.`,
 };
 
 export default function PrivacyPage() {
@@ -12,7 +13,7 @@ export default function PrivacyPage() {
     <PolicyShell
       eyebrow="Privacy"
       title="Privacy policy"
-      intro="This explains what Calvin Ballers records, why it is needed, what becomes public, and what happens when you delete your account."
+      intro={`This explains what ${APP_NAME} records, why it is needed, what becomes public, and what happens when you delete your account.`}
     >
       <PolicySection title="Information you provide">
         <ul className="flex list-disc flex-col gap-2 pl-5">
@@ -32,7 +33,7 @@ export default function PrivacyPage() {
           saved in the database. The audit record keeps the rounded distance, reported accuracy,
           venue radius, check-in time, and whether distance enforcement was bypassed for testing.
         </p>
-        <p><strong>Calvin Ballers does not request or use background location.</strong></p>
+        <p><strong>{APP_NAME} does not request or use background location.</strong></p>
       </PolicySection>
 
       <PolicySection title="Device and technical information">
@@ -72,7 +73,7 @@ export default function PrivacyPage() {
           <li>Review feedback, reproduce reported bugs, and improve the product.</li>
           <li>Diagnose failures, protect the service, and meet legal obligations.</li>
         </ul>
-        <p>Calvin Ballers does not sell personal information.</p>
+        <p>{APP_NAME} does not sell personal information.</p>
       </PolicySection>
 
       <PolicySection title="Service providers">
@@ -117,7 +118,7 @@ export default function PrivacyPage() {
 
       <PolicySection title="Children and changes">
         <p>
-          Calvin Ballers is intended for college and adult pickup-football groups and is not
+          {APP_NAME} is intended for college and adult pickup-football groups and is not
           directed to children under 13. If information from a child is believed to have been
           submitted, contact support. Material policy changes will be posted here with a new
           effective date.

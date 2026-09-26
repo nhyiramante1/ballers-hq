@@ -1,4 +1,5 @@
 import type { MatchStatus } from "@campus-ball/shared";
+import { APP_NAME } from "@campus-ball/shared/config";
 import { zonedParts, zonedWallTimeToUtc } from "@campus-ball/shared/time";
 
 export const DEMO_MATCH_ID = "40000000-0000-4000-8000-000000000001";
@@ -7,7 +8,7 @@ export const DEMO_MATCH_HREF = `/m/${DEMO_MATCH_SLUG}`;
 export const DEMO_VENUE_ID = "30000000-0000-4000-8000-000000000001";
 export const DEMO_HOST_ID = "50000000-0000-4000-8000-000000000001";
 export const DEMO_HOST_EMAIL = "demo-host@campus-ball.invalid";
-export const DEMO_HOST_NAME = "Campus Ball Demo";
+export const DEMO_HOST_NAME = `${APP_NAME} Demo`;
 
 export function isDemoMatchSlug(slug: string): boolean {
   return slug === DEMO_MATCH_SLUG;

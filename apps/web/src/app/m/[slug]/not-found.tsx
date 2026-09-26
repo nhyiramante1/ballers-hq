@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { APP_NAME } from "@campus-ball/shared/config";
 import { Button } from "@/components/ui/button";
 import { BallMark } from "@/components/brand/ball-mark";
 
@@ -13,7 +14,7 @@ export default function MatchNotFound() {
         This link may be old, or the match was cancelled.
       </p>
       <Link href="/" className="w-fit">
-        <Button variant="secondary">Back to Calvin Ballers</Button>
+        <Button variant="secondary">Back to {APP_NAME}</Button>
       </Link>
     </main>
   );
