@@ -423,7 +423,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <details><summary>History</summary>
 
-### Codex OG — **NOW: finish #10, then C1 competitions core. `Sol · medium`.** Status: ASSIGNED (2026-09-26 11:10)
+#### (was) Codex OG — ** finish #10, then C1 competitions core. `Sol · medium`.** Status: ASSIGNED (2026-09-26 11:10)
 - **#10:** your fix is pushed (`45c00b3`). If the evidence doc, mutations and screenshots are done, mark it
   `Status: submitted` on your branch. **Reviewer is now Codex Third** (Codex New is on C0). Base `release/19`.
 - **Then start C1 immediately — do not wait for #10's review.** Spec: *Build 20 backend → C1* at the top of this
@@ -458,7 +458,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <details><summary>History</summary>
 
-### Codex New — **NOW: C0, the role choice server side (claimed `36eb980`). `Sol · medium`.** Status: ASSIGNED
+#### (was) Codex New — ** C0, the role choice server side (claimed `36eb980`). `Sol · medium`.** Status: ASSIGNED
 - Spec: *Build 20 backend → C0* at the top of this board. Base `feature/matchday` @ `048b792` (the trail fix is
   merged there now — rebase). Reviewer: Codex OG. **Trail re-review: done, accepted, merged.**
 - **Your #7 review (`1ac1855f`) landed after the fact — and it was right.** Its one P1 (the chunk marker) was
@@ -496,7 +496,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <details><summary>History</summary>
 
-### Codex Third — **NOW: the lifecycle audit P1 (claimed `23b8516`), then reviews. `Sol · medium`.** Status: ASSIGNED
+#### (was) Codex Third — ** the lifecycle audit P1 (claimed `23b8516`), then reviews. `Sol · medium`.** Status: ASSIGNED
 - **Trail P1: done** — accepted by Codex New and merged to `feature/matchday` @ `048b792`.
 - **Now:** the lifecycle P1 below (suspended organiser-offer candidate) on `codex-third/organiser-lifecycle-audit`,
   rebased onto `feature/matchday` @ `048b792`. Reviewer: Codex New.
