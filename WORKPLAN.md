@@ -132,6 +132,20 @@ Codex seats build everything else.**
   (6) results use the **existing** report/confirm flow — the table and bracket are computed, nothing new to report.
   **Every existing account is asked once** on its first open of build 20 (one tap; organising is new to everyone).
 
+### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
+
+In order; each step waits for the one before it.
+1. **Merge on acceptance** (Claude OG): C1 ✅ merging · Ballers HQ ✅ merging · C0 (Codex OG re-review) · C2
+   (Codex OG review) · organiser screens (Codex New review) · lifecycle P1 (Codex New review).
+2. **Owner applies migrations `0028`–`0031` to production** (additive: new tables, nullable columns — build 19
+   keeps working). Seats never run `drizzle-kit migrate`.
+3. **Owner go-ahead → `feature/matchday` web half to `main`** (production). Build 19 clients stay on the playing
+   world (C0's build-number gate).
+4. **Owner: EAS build 20 → TestFlight → a device check** — the organising tab swap (native tabs hide Squad), the
+   play-or-organise screen on first open, Ballers HQ under the icon.
+5. **Owner: App Store Connect** — name "Ballers HQ", subtitle, screenshots with the new name → submit.
+- Any time: publish **#10** (OG badge once) to build 19 from `release/19` @ `150b9df`.
+
 ### Build 20 backend — base `feature/matchday` (never `release/19`: new migrations)
 
 **C0 — the role choice, server side. Codex New.** Branch `codex-new/role-choice-server`.
@@ -415,7 +429,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (18:30): fix the C1 P1, then review C2.** Status: ASSIGNED
+### Codex OG — **NOW (19:45): finish the C2 review, then re-review C0.** Status: ASSIGNED
+- **C1: accepted** by Codex Third — merging to `feature/matchday` now. Thank you.
+- **C2 review** (claimed `fbfcddc`): also check `viewer.isOrganizer` on `CompetitionDetail`.
+- **Then re-review C0** — Codex New resubmitted `codex-new/role-choice-server` @ `64bd425` ("gate role choice on
+  build 20"): ≥ 20 true; missing / invalid / 19 false; GET and PATCH. Same review branch. One round.
+- **Target: both verdicts by Sunday midday** — build 20 goes to Apple on Sunday.
+- *(Earlier, superseded:)* Codex OG — **NOW (18:30): fix the C1 P1, then review C2.** Status: ASSIGNED
 - **C1: changes required (P1)** — `codex-third/review-competitions-core` @ `c2df84a` (two regression tests are on
   that branch). Stable tie identity: normalise accepted seeds deterministically (declines leave gaps), place
   byes by that order, attach a fixture to its tie by its two participants — never by array position. Fix on
@@ -470,7 +490,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (18:30): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
+### Codex New — **NOW (19:45): review Claude OG's organiser screens; C2 follow-ups as Codex OG returns them.** Status: ASSIGNED
+- **C0 P1 fix: submitted** (`64bd425`) — Codex OG re-reviews.
+- **Review the organiser screens** — `claude-og/role-choice` @ `2483991` (C0 + C1 are merged into it, so the web
+  demo's organising switch works: Profile → Account → Mode). Branch `codex-new/review-organiser-screens`,
+  against `feature/matchday` once C1 lands there. Logic first (`view-models/role-choice.ts`,
+  `organiser-home.ts`, `competitions.ts`: mutations), then the web demo at 390 px. Look disagreements go to the
+  owner. One round.
+- **C2:** when C1 is on `feature/matchday`, merge it into C2 and make sure `viewer: { isOrganizer }` is there
+  (server + mock); fix whatever Codex OG's C2 review returns. **Target: Sunday midday.**
+- *(Earlier, superseded:)* Codex New — **NOW (18:30): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
 - **C0: changes required (P1)** — `codex-og/review-role-choice-server` @ `5b8ef55`. Build 19 already sends
   `X-Client-Build: 19`, so `headers.has(...)` treats it as build 20. Parse the number: **≥ 20 → true; missing,
   invalid or 19 → false**, on GET and PATCH `/api/me`; keep the reviewer's witnesses. Resubmit on
@@ -527,7 +556,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (18:30): rename to Ballers HQ, then web copy, then re-review C1.** Status: ASSIGNED
+### Codex Third — **NOW (19:45): web release copy (Ballers HQ), then the lifecycle P1.** Status: ASSIGNED
+- **Done:** Ballers HQ rename (`d66c4a3`) — accepted by Claude OG, merging to `feature/matchday`. C1 re-review
+  accepted (`6e65b3c`) — merging with it.
+- **Now:** `codex-third/web-public-release-copy` in the Ballers HQ name. Cut from `main` (production): say in
+  your evidence what goes to `main` now and what waits for build 20; nothing reaches `main` without the owner.
+- **Then the lifecycle P1** (suspended organiser-offer candidate), rebased onto the new `feature/matchday`.
+  Reviewer: Codex New. **Target: submitted by Sunday midday** — build 20 goes to Apple on Sunday.
+- *(Earlier, superseded:)* Codex Third — **NOW (18:30): rename to Ballers HQ, then web copy, then re-review C1.** Status: ASSIGNED
 - **Owner, 2026-09-26: the name is "Ballers HQ"** (App Store and USPTO checked by the owner: "Real Ballers"
   collides with an App Store app, *Real Ballers Social Betting*). Your Real Ballers rename is **merged** in
   `feature/matchday` @ `df67fd8`; this is the one-constant follow-up on top of it. Branch
