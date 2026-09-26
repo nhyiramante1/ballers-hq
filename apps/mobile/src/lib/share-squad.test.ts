@@ -25,9 +25,11 @@ describe('squad invite links', () => {
     expect(resolveSquadLink('fc', [row('mandem-fc')])).toBeNull();
   });
 
-  it('reads a handle however it arrived — case and padding', () => {
+  it('reads a handle however it arrived — case, padding, spaces and punctuation', () => {
     expect(linkHandle('  Mandem-FC ')).toBe('mandem-fc');
     expect(resolveSquadLink('MANDEM-FC', [row('mandem-fc')])?.handle).toBe('mandem-fc');
+    expect(linkHandle(' Link United! ')).toBe('link-united');
+    expect(resolveSquadLink('Link United!', [row('link-united')])?.handle).toBe('link-united');
   });
 
   it('shares a message that carries the link itself', () => {

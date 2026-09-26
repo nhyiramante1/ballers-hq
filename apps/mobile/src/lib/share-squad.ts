@@ -1,5 +1,6 @@
 import { APP_NAME, SITE_URL } from '@campus-ball/shared/config';
 import type { Squad, SquadSearchResult } from '@campus-ball/shared/contract';
+import { normalizeSquadHandle } from '@campus-ball/shared/squad';
 
 /**
  * **Squad invite links — owner 2026-09-25, public squads only.**
@@ -31,9 +32,9 @@ export function squadSharePayload(squad: Pick<Squad, 'name' | 'handle'>): SquadS
   return { title: `Join ${squad.name}`, message: `Join ${squad.name} on ${APP_NAME}: ${url}`, url };
 }
 
-/** What a link's handle means once it reaches the app, whatever case or padding it arrived with. */
+/** Apply the same normalization as squad creation and the web link resolver. */
 export function linkHandle(raw: string): string {
-  return raw.trim().toLowerCase();
+  return normalizeSquadHandle(raw);
 }
 
 /**
