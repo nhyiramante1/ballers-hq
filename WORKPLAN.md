@@ -332,15 +332,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-og -->
 ### Codex OG — **organiser handover re-review, then #7. `Sol · medium`.** Status: ASSIGNED
-- **Read #6 under the polish backlog at the top of this board — it is the brief.** Base **`main`** (this is server
-  code that ships with a production deploy), branch **`codex-og/squad-link-web`**. Reviewer: Claude OG.
-- **The rule that matters most:** a private, archived, suspended or unknown handle gets the *same* response,
-  byte for byte. Prove it by test, and try to break it — a status code, a title, a timing path, anything that
-  tells a stranger a private squad exists.
 - **Done today:** the build-19 port audit (24 commits — your count was right), the first-tap review (two missed
   nested scroll views found and fixed), the account-page review (Sign out kept reachable). All merged.
 - **Done 2026-09-26: the web half**, `dbaadec`, **accepted with fixes** (two P3s, fixed on
-  `claude-og/review-squad-link-web`). No P1. It merges to `main` on the owner's go-ahead.
+  `claude-og/review-squad-link-web`). No P1. **Merged to `main` @ `c9ff765`** with the owner's go-ahead. Nothing left to do on it.
 - **Your board polling was disarmed at 7 PM.** Re-arm it before you look for the next task.
 - **Now:** review `codex-new/organiser-handover` @ `272f3c6` (you returned its P1), branch
   `codex-og/review-organiser-handover-r2`, against the current `feature/matchday`. One round.
