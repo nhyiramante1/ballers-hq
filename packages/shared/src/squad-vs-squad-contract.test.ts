@@ -32,6 +32,7 @@ describe("squad-vs-squad additive contract", () => {
       organizerSquadContacts: null,
       organizerCheckInCounts: null,
       organizerTeamSheets: null,
+      organizerTrail: null,
       awaySquad: null,
       opponentResponse: null,
       viewer: {
@@ -190,6 +191,7 @@ describe("squad-vs-squad additive contract", () => {
       organizerName: null,
       organizerSquadContacts: null,
       organizerCheckInCounts: null,
+      organizerTrail: null,
       awaySquad: { id: away.id },
       opponentResponse: { status: "pending", respondedAt: null },
       teamMode: "none",
@@ -237,6 +239,7 @@ describe("squad-vs-squad additive contract", () => {
         away: { displayName: expect.any(String) },
       },
       organizerCheckInCounts: { home: 0, away: 0 },
+      organizerTrail: [],
       homeSquadResponse: { status: "pending" },
       opponentResponse: { status: "pending" },
       viewer: { isOrganizer: true, canManageMatch: true, canEditLineup: false, rsvp: null },
@@ -320,6 +323,84 @@ describe("squad-vs-squad additive contract", () => {
         organizerTeamSheets: null,
       });
     }
+  });
+
+  it("projects only the bounded mock trail to the organiser", async () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    const arranged = state.matches.find((match) => match.organizerId != null);
+    const home = arranged && state.squads.find((squad) => squad.id === arranged.squad.id);
+    const away = arranged?.awaySquad && state.squads.find((squad) => squad.id === arranged.awaySquad?.id);
+    if (!arranged?.organizerId || !home || !away) throw new Error("Missing organiser trail fixture");
+    const homeContact = state.players.find((player) => player.id === home.createdBy);
+    const awayContact = state.players.find((player) => player.id === away.createdBy);
+    if (!homeContact || !awayContact) throw new Error("Missing squad contacts");
+    arranged.status = "filling";
+    arranged.homeSquadResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    arranged.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+    const start = "2028-01-09T01:00:00.000Z";
+    state.organizerTrailEvents = [
+      { matchId: arranged.id, kind: "match.opponent_declined", userId: awayContact.id,
+        payload: { squadId: away.id }, createdAt: "2028-01-09T01:00:01.000Z" },
+      // Deliberately inserted second: the mock must preserve production's chronological projection.
+      { matchId: arranged.id, kind: "match.opponent_accepted", userId: home.memberIds[1] ?? null,
+        payload: { squadId: home.id }, createdAt: start },
+      { matchId: arranged.id, kind: "match.result_reported", userId: arranged.organizerId,
+        payload: { representedSide: "organizer" }, createdAt: "2028-01-09T01:00:02.000Z" },
+      { matchId: arranged.id, kind: "match.result_disputed", userId: homeContact.id,
+        payload: { representedSide: "home" }, createdAt: "2028-01-09T01:00:03.000Z" },
+      { matchId: arranged.id, kind: "match.kickoff_changed", userId: arranged.organizerId,
+        payload: null, createdAt: "2028-01-09T01:00:04.000Z" },
+      { matchId: arranged.id, kind: "rsvp.in", userId: home.memberIds[1] ?? null,
+        payload: { displayName: "Must not leak" }, createdAt: "2028-01-09T01:00:05.000Z" },
+      { matchId: arranged.id, kind: "lineup.updated", userId: homeContact.id,
+        payload: null, createdAt: "2028-01-09T01:00:06.000Z" },
+    ];
+
+    state.currentUserId = arranged.organizerId;
+    expect((await createMockApi(state).getMatch(arranged.id)).organizerTrail).toEqual([
+      { kind: "squad_accepted", occurredAt: start, actorName: null, squadName: home.name },
+      { kind: "squad_declined", occurredAt: "2028-01-09T01:00:01.000Z",
+        actorName: expect.any(String), squadName: away.name },
+      { kind: "result_reported", occurredAt: "2028-01-09T01:00:02.000Z",
+        actorName: expect.any(String), squadName: null },
+      { kind: "result_disputed", occurredAt: "2028-01-09T01:00:03.000Z",
+        actorName: expect.any(String), squadName: home.name },
+      { kind: "kickoff_changed", occurredAt: "2028-01-09T01:00:04.000Z",
+        actorName: expect.any(String), squadName: null },
+    ]);
+
+    const ordinaryMember = home.memberIds.find((id) => id !== home.createdBy);
+    if (!ordinaryMember) throw new Error("Missing ordinary member");
+    for (const viewerId of [home.createdBy, away.createdBy, ordinaryMember]) {
+      state.currentUserId = viewerId;
+      await expect(createMockApi(state).getMatch(arranged.id)).resolves.toMatchObject({ organizerTrail: null });
+    }
+  });
+
+  it("appends an organiser's mock result report to the same trail read", async () => {
+    const state = createReviewFixtureState(new Date("2028-01-09T06:00:00.000Z"));
+    const arranged = state.matches.find((match) => match.organizerId != null);
+    if (!arranged?.organizerId) throw new Error("Missing organiser result fixture");
+    arranged.status = "completed";
+    arranged.kickoffAt = "2028-01-09T02:00:00.000Z";
+    arranged.homeSquadResponse = { status: "accepted", respondedAt: "2028-01-08T12:00:00.000Z" };
+    arranged.opponentResponse = { status: "accepted", respondedAt: "2028-01-08T12:00:00.000Z" };
+    arranged.result = null;
+    state.currentUserId = arranged.organizerId;
+    state.organizerTrailEvents = [];
+    const api = createMockApi(state);
+
+    await api.reportMatchResult(arranged.id, {
+      kind: "outcome",
+      expectedRevision: 0,
+      outcome: "draw",
+    });
+    expect((await api.getMatch(arranged.id)).organizerTrail).toEqual([{
+      kind: "result_reported",
+      occurredAt: state.now.toISOString(),
+      actorName: expect.any(String),
+      squadName: null,
+    }]);
   });
 
   it("rejects unusable mock opponents without creating the wrong ordinary match", async () => {

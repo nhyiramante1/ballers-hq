@@ -55,6 +55,12 @@ import type {
   UpdateSquadVisibilityInput,
   UserBlock,
   Venue,
+  Competition,
+  CompetitionDetail,
+  CreateCompetitionInput,
+  RespondCompetitionEntryInput,
+  ScheduleCompetitionRoundInput,
+  CompetitionTiebreakInput,
 } from "../contract";
 import {
   submitFeedbackInput,
@@ -73,7 +79,12 @@ import {
   updateMatchDetailsInput,
   pitchClashInput,
   offerOrganizerInput,
+  createCompetitionInput,
+  respondCompetitionEntryInput,
+  scheduleCompetitionRoundInput,
+  competitionTiebreakInput,
 } from "../contract";
+import { knockoutBracket, leagueTable, roundRobin } from "../competition";
 import { matchTitle } from "../match-title";
 import { canChallengeMatchResult, canReportMatchResult } from "../match-result-authority";
 import { containsObjectionableName, containsObjectionableText } from "../moderation/text";
@@ -116,13 +127,15 @@ import {
   fixtureVenues,
   type MockPlayerFixture,
   type MockLineupNotification,
+  type MockOrganizerTrailEvent,
   type MockPushToken,
   type MockRating,
   type MockSquad,
   type MockState,
+  type MockCompetition,
 } from "./fixtures";
 
-export type { MockLineupNotification, MockPushToken, MockRating, MockState } from "./fixtures";
+export type { MockCompetition, MockLineupNotification, MockOrganizerTrailEvent, MockPushToken, MockRating, MockState } from "./fixtures";
 export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./fixtures";
 
 /*
@@ -141,6 +154,17 @@ export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
+  /** C1 mock-first endpoints; required once C2's HTTP implementation lands. */
+  listCompetitions?(): Promise<Competition[]>;
+  getCompetition?(competitionId: string): Promise<CompetitionDetail>;
+  createCompetition?(input: CreateCompetitionInput): Promise<CompetitionDetail>;
+  respondCompetitionEntry?(
+    competitionId: string, squadId: string, input: RespondCompetitionEntryInput,
+  ): Promise<CompetitionDetail>;
+  scheduleCompetitionRound?(
+    competitionId: string, input: ScheduleCompetitionRoundInput,
+  ): Promise<CompetitionDetail>;
+  setCompetitionTiebreak?(matchId: string, input: CompetitionTiebreakInput): Promise<CompetitionDetail>;
   checkPitchClashes(input: PitchClashInput): Promise<PitchClash[]>;
   getMatch(matchId: string, sideSquadId?: string): Promise<MatchDetail>;
   /**
@@ -389,6 +413,7 @@ function cloneState(seed: MockState): MockState {
     resultReportedBy: { ...(seed.resultReportedBy ?? {}) },
     lineupNotifications: copy(seed.lineupNotifications ?? []),
     lineupPreferences: copy(seed.lineupPreferences ?? []),
+    organizerTrailEvents: copy(seed.organizerTrailEvents ?? []),
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
     checkInGeofenceBypass: seed.checkInGeofenceBypass,
@@ -409,6 +434,7 @@ function cloneState(seed: MockState): MockState {
       })),
     })),
     matches: copy(seed.matches),
+    competitions: copy(seed.competitions ?? []),
     // Copied rather than shared: `registerPushToken` mutates these in place, and a seed
     // reused across two `createMockApi` calls would otherwise carry one's registrations
     // into the other.
@@ -910,6 +936,7 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const competitions = state.competitions ??= [];
   const organizerOffers = state.organizerOffers ??= {};
   const organizerSettings = new Map<string, {
     home?: { minPlayers: number; sharesLineup: boolean };
@@ -917,9 +944,86 @@ export function createMockApi(
   }>();
   let idCounter = 0;
 
+  const trailKind = (kind: string): NonNullable<MatchDetail["organizerTrail"]>[number]["kind"] | null => ({
+    "match.opponent_accepted": "squad_accepted",
+    "match.opponent_declined": "squad_declined",
+    "match.result_reported": "result_reported",
+    "match.result_corrected": "result_corrected",
+    "match.result_disputed": "result_disputed",
+    "match.kickoff_changed": "kickoff_changed",
+    "match.venue_changed": "venue_changed",
+  } as Record<string, NonNullable<MatchDetail["organizerTrail"]>[number]["kind"]>)[kind] ?? null;
+
+  function recordOrganizerTrailEvent(event: Omit<MockOrganizerTrailEvent, "createdAt">): void {
+    (state.organizerTrailEvents ??= []).push({ ...event, createdAt: state.now.toISOString() });
+  }
+
+  function organizerTrail(match: MatchDetail): MatchDetail["organizerTrail"] {
+    if (match.organizerId !== state.currentUserId || !match.awaySquad) return null;
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    const away = state.squads.find((squad) => squad.id === match.awaySquad?.id);
+    const contactFor = (squad: MockSquad | undefined) => {
+      if (!squad) return null;
+      const ownerId = squad.memberIds.find((id) => mockSquadRole(squad, id) === "owner");
+      const managerId = squad.memberIds.find((id) => mockSquadRole(squad, id) === "manager");
+      const profile = state.players.find((player) => player.id === (ownerId ?? managerId));
+      return profile ? { userId: profile.id, displayName: footballDisplayName(profile) } : null;
+    };
+    const homeContact = contactFor(home);
+    const awayContact = contactFor(away);
+    const organizer = state.players.find((player) => player.id === match.organizerId);
+    return (state.organizerTrailEvents ?? []).filter((event) => event.matchId === match.id)
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+      .flatMap((event): NonNullable<MatchDetail["organizerTrail"]> => {
+        const kind = trailKind(event.kind);
+        if (kind === null) return [];
+        const payloadSquadId = typeof event.payload?.squadId === "string" ? event.payload.squadId : null;
+        const representedSide = event.payload?.representedSide === "home" || event.payload?.representedSide === "away"
+          ? event.payload.representedSide
+          : null;
+        const squadId = payloadSquadId ?? (representedSide === "home"
+          ? match.squad.id
+          : representedSide === "away" ? match.awaySquad!.id : null);
+        const contact = squadId === match.squad.id ? homeContact
+          : squadId === match.awaySquad!.id ? awayContact : null;
+        return [{
+          kind,
+          occurredAt: event.createdAt,
+          actorName: event.userId === match.organizerId
+            ? organizer ? footballDisplayName(organizer) : null
+            : contact?.userId === event.userId ? contact.displayName : null,
+          squadName: squadId === match.squad.id ? match.squad.name
+            : squadId === match.awaySquad!.id ? match.awaySquad!.name : null,
+        }];
+      });
+  }
+
   function createId(): string {
     idCounter += 1;
     return `90000000-0000-4000-8000-${String(idCounter).padStart(12, "0")}`;
+  }
+
+  function maySeeCompetition(row: MockCompetition): boolean {
+    if (row.organizerUserId === state.currentUserId) return true;
+    return row.competition.entries.some(entry => entry.status !== "declined" &&
+      state.squads.find(squad => squad.id === entry.squadId)?.memberIds.includes(state.currentUserId));
+  }
+
+  function findCompetition(competitionId: string): MockCompetition {
+    const row = competitions.find(candidate => candidate.competition.id === competitionId);
+    if (!row || !maySeeCompetition(row)) throw new ApiClientError("not_found", "Competition not found");
+    return row;
+  }
+
+  function competitionDetail(row: MockCompetition): CompetitionDetail {
+    const accepted = row.competition.entries.filter(entry => entry.status === "accepted");
+    return copy({
+      competition: row.competition,
+      fixtures: row.fixtures,
+      ...(row.competition.format === "league"
+        ? { table: leagueTable(row.competition.entries, row.fixtures) }
+        : { bracket: accepted.length >= 4 ? knockoutBracket(row.competition.entries, row.fixtures) : [] }),
+    });
   }
 
   function aggregateRows(): SquadResultRow[] {
@@ -1180,6 +1284,7 @@ export function createMockApi(
     });
     const detail = copy({
       ...match,
+      organizerTrail: organizerTrail(canonical),
       headToHead: context.viewerSquadId && opponent
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
         : null,
@@ -1538,6 +1643,100 @@ export function createMockApi(
           ))),
         ),
       );
+    },
+
+    async listCompetitions() {
+      return copy(competitions.filter(maySeeCompetition).map(row => row.competition));
+    },
+
+    async getCompetition(competitionId) {
+      return competitionDetail(findCompetition(competitionId));
+    },
+
+    async createCompetition(input) {
+      const parsed = createCompetitionInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose valid competition squads");
+      refuseObjectionableName(parsed.data.name, "Competition name");
+      const selected = parsed.data.squadIds.map(squadId => state.squads.find(squad => squad.id === squadId));
+      if (selected.some(squad => !squad || squad.archivedAt !== null || squad.suspendedAt != null)) {
+        throw new ApiClientError("validation_failed", "Choose available squads");
+      }
+      const row: MockCompetition = {
+        organizerUserId: state.currentUserId,
+        competition: {
+          id: createId(), name: parsed.data.name, format: parsed.data.format, status: "inviting",
+          entries: selected.map((squad, index) => ({
+            squadId: squad!.id, squadName: squad!.name, seed: index + 1, status: "invited",
+          })),
+        },
+        fixtures: [],
+      };
+      competitions.push(row);
+      return competitionDetail(row);
+    },
+
+    async respondCompetitionEntry(competitionId, squadId, input) {
+      const parsed = respondCompetitionEntryInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose accept or decline");
+      const row = findCompetition(competitionId);
+      const squad = state.squads.find(candidate => candidate.id === squadId);
+      const entry = row.competition.entries.find(candidate => candidate.squadId === squadId);
+      if (!squad || !entry) throw new ApiClientError("not_found", "Competition entry not found");
+      const role = mockSquadRole(squad, state.currentUserId);
+      if (!squad.memberIds.includes(state.currentUserId) || (role !== "owner" && role !== "manager")) {
+        throw new ApiClientError("forbidden", "Only a squad owner or manager can answer");
+      }
+      if (entry.status !== "invited") throw new ApiClientError("validation_failed", "This invitation was already answered");
+      entry.status = parsed.data.accept ? "accepted" : "declined";
+      return competitionDetail(row);
+    },
+
+    async scheduleCompetitionRound(competitionId, input) {
+      const parsed = scheduleCompetitionRoundInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose valid round fixtures");
+      const row = findCompetition(competitionId);
+      if (row.organizerUserId !== state.currentUserId) throw new ApiClientError("forbidden", "Only the organiser can schedule");
+      if (row.competition.entries.some(entry => entry.status === "invited")) {
+        throw new ApiClientError("validation_failed", "Every squad must answer before scheduling");
+      }
+      const accepted = row.competition.entries.filter(entry => entry.status === "accepted");
+      const pairings = row.competition.format === "league"
+        ? roundRobin(accepted.map(entry => entry.squadId)).filter(pairing => pairing.round === parsed.data.round)
+        : knockoutBracket(row.competition.entries, row.fixtures).find(round => round.round === parsed.data.round)?.ties
+          .filter(tie => tie.home !== null && tie.away !== null && tie.matchId === null)
+          .map(tie => ({ homeSquadId: tie.home!.squadId, awaySquadId: tie.away!.squadId })) ?? [];
+      if (pairings.length !== parsed.data.fixtures.length) {
+        throw new ApiClientError("validation_failed", "Supply one time and venue for every tie");
+      }
+      pairings.forEach((pairing, index) => {
+        const schedule = parsed.data.fixtures[index]!;
+        const venue = fixtureVenues.find(candidate => candidate.id === schedule.venueId);
+        if (!venue) throw new ApiClientError("validation_failed", "Choose a valid venue");
+        const matchId = createId();
+        row.fixtures.push({
+          matchId, slug: `competition-${matchId}`, round: parsed.data.round,
+          homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
+          kickoffAt: schedule.kickoffAt, venueName: venue.name, result: null, counted: false,
+          tiebreakWinnerSquadId: null,
+        });
+      });
+      row.competition.status = "scheduled";
+      return competitionDetail(row);
+    },
+
+    async setCompetitionTiebreak(matchId, input) {
+      const parsed = competitionTiebreakInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose a valid winner");
+      const row = competitions.find(candidate => candidate.fixtures.some(fixture => fixture.matchId === matchId));
+      if (!row || !maySeeCompetition(row)) throw new ApiClientError("not_found", "Competition fixture not found");
+      if (row.organizerUserId !== state.currentUserId) throw new ApiClientError("forbidden", "Only the organiser can resolve a tie");
+      const fixture = row.fixtures.find(candidate => candidate.matchId === matchId)!;
+      if (row.competition.format !== "knockout" || !fixture.counted || fixture.result?.outcome !== "draw" ||
+          (parsed.data.winnerSquadId !== fixture.homeSquadId && parsed.data.winnerSquadId !== fixture.awaySquadId)) {
+        throw new ApiClientError("validation_failed", "Choose a squad from a counted knockout draw");
+      }
+      fixture.tiebreakWinnerSquadId = parsed.data.winnerSquadId;
+      return competitionDetail(row);
     },
 
     async getMatch(matchId, sideSquadId) {
@@ -1949,6 +2148,12 @@ export function createMockApi(
       } else {
         match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
       }
+      recordOrganizerTrailEvent({
+        kind: "match.opponent_accepted",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { squadId: respondingSquadId },
+      });
       return copy(updated(match));
     },
 
@@ -1993,6 +2198,12 @@ export function createMockApi(
       if (isHome) match.homeSquadResponse = { status: "declined", respondedAt: state.now.toISOString() };
       else match.opponentResponse = { status: "declined", respondedAt: state.now.toISOString() };
       if (match.organizerId != null) match.status = "cancelled";
+      recordOrganizerTrailEvent({
+        kind: "match.opponent_declined",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { squadId: respondingSquadId },
+      });
       return copy(updated(match));
     },
 
@@ -2153,6 +2364,12 @@ export function createMockApi(
         forfeitSuggestedFor: match.result?.forfeitSuggestedFor ?? [],
       };
       (state.resultReportedBy ??= {})[match.id] = state.currentUserId;
+      recordOrganizerTrailEvent({
+        kind: revision === 0 ? "match.result_reported" : "match.result_corrected",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { representedSide: organizerUserId === null ? "home" : "organizer" },
+      });
       return copy(updated(match));
     },
 
@@ -2214,6 +2431,12 @@ export function createMockApi(
       }
       match.result = { ...result, status: "disputed", revision: result.revision + 1,
         disputedBySide: represented.side };
+      recordOrganizerTrailEvent({
+        kind: "match.result_disputed",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { representedSide: represented.side },
+      });
       return copy(updated(match));
     },
 

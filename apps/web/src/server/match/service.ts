@@ -37,6 +37,7 @@ import type {
   MatchRole,
   MatchSummary,
   OfferOrganizerInput,
+  OrganizerTrailEntry,
   PlayerSummary,
   SquadSearchResult,
   SquadOpponentSuggestion,
@@ -101,6 +102,25 @@ async function assertOrganizerHandoverSquadsAvailable(
   ));
   if (active.length !== 2) throw new ApiError("not_found", "Match not found");
 }
+const ORGANIZER_TRAIL_EVENT_KINDS = [
+  "match.opponent_accepted",
+  "match.opponent_declined",
+  "match.result_reported",
+  "match.result_corrected",
+  "match.result_disputed",
+  "match.kickoff_changed",
+  "match.venue_changed",
+] as const;
+
+const organizerTrailKind = (kind: string): OrganizerTrailEntry["kind"] | null => ({
+  "match.opponent_accepted": "squad_accepted",
+  "match.opponent_declined": "squad_declined",
+  "match.result_reported": "result_reported",
+  "match.result_corrected": "result_corrected",
+  "match.result_disputed": "result_disputed",
+  "match.kickoff_changed": "kickoff_changed",
+  "match.venue_changed": "venue_changed",
+} as Record<string, OrganizerTrailEntry["kind"]>)[kind] ?? null;
 
 export function projectMatchResult(
   match: typeof matches.$inferSelect,
@@ -488,6 +508,83 @@ async function loadDetail(
   const [awaySquad] = base.match.awaySquadId === null
     ? []
     : await db.select().from(squads).where(eq(squads.id, base.match.awaySquadId));
+  const trailAwaySquadId = base.match.awaySquadId;
+  const organizerTrail = !authority.isOrganizer || trailAwaySquadId === null
+    ? null
+    : await (async (): Promise<OrganizerTrailEntry[]> => {
+        const controllerRows = await db.select({
+          squadId: squadMembers.squadId,
+          userId: squadMembers.userId,
+          role: squadMembers.role,
+          joinedAt: squadMembers.joinedAt,
+          userName: users.name,
+          profileName: profiles.displayName,
+          nickname: profiles.nickname,
+          suspendedAt: profiles.suspendedAt,
+        })
+          .from(squadMembers)
+          .innerJoin(users, eq(users.id, squadMembers.userId))
+          .leftJoin(profiles, eq(profiles.userId, squadMembers.userId))
+          .where(and(
+            inArray(squadMembers.squadId, [base.match.squadId, trailAwaySquadId]),
+            inArray(squadMembers.role, ["owner", "manager"]),
+          ))
+          .orderBy(asc(squadMembers.joinedAt), asc(squadMembers.userId));
+        const contactFor = (squadId: string) => {
+          const eligible = controllerRows.filter((row) =>
+            row.squadId === squadId && row.suspendedAt === null);
+          const contact = eligible.find((row) => row.role === "owner")
+            ?? eligible.find((row) => row.role === "manager");
+          return contact
+            ? {
+                userId: contact.userId,
+                displayName: footballDisplayName({
+                  displayName: contact.profileName ?? contact.userName,
+                  nickname: contact.nickname,
+                }),
+              }
+            : null;
+        };
+        const homeContact = contactFor(base.match.squadId);
+        const awayContact = contactFor(trailAwaySquadId);
+        const eventRows = await db.select({
+          id: events.id,
+          kind: events.kind,
+          userId: events.userId,
+          payload: events.payload,
+          createdAt: events.createdAt,
+        }).from(events).where(and(
+          eq(events.matchId, matchId),
+          inArray(events.kind, [...ORGANIZER_TRAIL_EVENT_KINDS]),
+        )).orderBy(asc(events.createdAt), asc(events.id));
+        return eventRows.flatMap((event): OrganizerTrailEntry[] => {
+          const kind = organizerTrailKind(event.kind);
+          if (kind === null) return [];
+          const payload = event.payload !== null && typeof event.payload === "object"
+            ? event.payload as Record<string, unknown>
+            : {};
+          const payloadSquadId = typeof payload.squadId === "string" ? payload.squadId : null;
+          const representedSide = payload.representedSide === "home" || payload.representedSide === "away"
+            ? payload.representedSide
+            : null;
+          const squadId = payloadSquadId ?? (representedSide === "home"
+            ? base.match.squadId
+            : representedSide === "away" ? trailAwaySquadId : null);
+          const contact = squadId === base.match.squadId
+            ? homeContact
+            : squadId === trailAwaySquadId ? awayContact : null;
+          return [{
+            kind,
+            occurredAt: event.createdAt.toISOString(),
+            actorName: event.userId === base.match.organizerUserId
+              ? organizerName
+              : contact?.userId === event.userId ? contact.displayName : null,
+            squadName: squadId === base.match.squadId
+              ? base.squad.name
+              : squadId === trailAwaySquadId ? awaySquad?.name ?? "Away squad" : null,
+          }];
+        });
+      })();
   const challengeAuthority = base.match.organizerUserId !== null &&
       options.supportsTwoSidedResultDisputes === false
     ? { controlsHome: false, controlsAway: authority.controlsAway }
@@ -808,6 +905,7 @@ async function loadDetail(
       )
     : null;
   const detail: MatchDetail = {
+    organizerTrail,
     organizerName,
     organizerSquadContacts,
     organizerCheckInCounts,
@@ -1684,6 +1782,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         organizerSquadContacts: null,
         organizerCheckInCounts: null,
         organizerTeamSheets: null,
+        // Authority ends inside the transaction. Never carry the pre-write organiser-only trail
+        // across that boundary, even though the former organiser no longer has GET visibility.
+        organizerTrail: null,
         organizerId: null,
         homeSquadResponse: null,
         status: prior.status === "draft" ? "filling" : prior.status,

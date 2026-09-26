@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, matchPlayers, matches, squadMembers, squads, userBlocks, users, venues } from "@campus-ball/db";
+import { accounts, events, matchPlayers, matches, squadMembers, squads, userBlocks, users, venues } from "@campus-ball/db";
 
 import { createMatchService } from "./service";
 import { deleteAccount } from "../account/delete";
@@ -189,6 +189,21 @@ describe("organiser handover", () => {
     const service = createMatchService(harness.db);
     await service.offerOrganizer(f.match.id, { organizerId: f.candidate.id }, f.homeOwner.id);
     await service.acceptOrganizerOffer(f.match.id, f.candidate.id);
+    const trailAt = new Date("2026-09-25T12:30:00.000Z");
+    await harness.db.insert(events).values({
+      matchId: f.match.id,
+      kind: "match.kickoff_changed",
+      userId: f.candidate.id,
+      createdAt: trailAt,
+    });
+    await expect(service.get(f.match.id, f.candidate.id)).resolves.toMatchObject({
+      organizerTrail: [{
+        kind: "kickoff_changed",
+        occurredAt: trailAt.toISOString(),
+        actorName: f.candidate.name,
+        squadName: null,
+      }],
+    });
     const steppedDown = await service.stepDownOrganizer(f.match.id, f.candidate.id);
     expect(steppedDown).toMatchObject({ organizerId: null, hostId: f.homeOwner.id });
     expect(steppedDown.viewer.isOrganizer).toBe(false);
@@ -197,9 +212,11 @@ describe("organiser handover", () => {
       organizerSquadContacts: null,
       organizerCheckInCounts: null,
       organizerTeamSheets: null,
+      organizerTrail: null,
     });
+    await expect(service.get(f.match.id, f.candidate.id)).rejects.toMatchObject({ code: "not_found" });
     const homeView = await service.get(f.match.id, f.homeOwner.id);
-    expect(homeView.viewer.canManageMatch).toBe(true);
+    expect(homeView).toMatchObject({ organizerTrail: null, viewer: { canManageMatch: true } });
 
     await harness.db.update(matches).set({
       organizerUserId: f.candidate.id,
