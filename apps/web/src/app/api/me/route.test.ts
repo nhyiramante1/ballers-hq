@@ -111,7 +111,7 @@ describe("PATCH /api/me", () => {
     expect(update.mock.calls[0]?.[2]).toBe(false);
   });
 
-  it.each(["not-a-build", "19.5"])(
+  it.each(["not-a-build", "19.5", "20.5"])(
     "does not treat invalid build header %s as app-mode capable",
     async (build) => {
       await PATCH(new Request("https://ball.example/api/me", {
