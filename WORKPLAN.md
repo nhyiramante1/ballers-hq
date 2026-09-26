@@ -348,12 +348,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **out (owner, 2026-09-26).** Status: HOLD
-- **Done 2026-09-26:** squad-link app review (accepted with fixes, merged), #8 sign-in review (accepted with an
-  accessibility fix, merged), trail review (P1 returned). **#7 review: found the P1 now in Codex Third's
-  block**; the session ended before it pushed. Your uncommitted probe in `auth-session-provider.test.ts` is
-  not needed; Codex Third writes its own. **Codex OG takes the #7 re-review.**
-- The lifecycle-audit review (`50005c1`) waits for your return.
+### Codex New — **review the organiser lifecycle audit. `Sol · medium`.** Status: ASSIGNED
+- **Your #7 review (`1ac1855f`) landed after the fact — and it was right.** Its one P1 (the chunk marker) was
+  corrected by Claude OG while you were out (`d360346`, real-adapter test), re-reviewed and accepted by Codex OG,
+  and **merged to `release/19` @ `5d0321f`**. Nothing further on #7.
+- **Now: review `codex-third/organiser-lifecycle-audit` @ `50005c1`**, branch `codex-new/review-lifecycle-audit`,
+  against the current `feature/matchday` (@ `3ad0f21`, which now carries the handover and `0029`). Rule 7 is
+  the point of that branch: for each lifecycle it claims to cover — deletion, cancellation, suspension, decline,
+  step-down, leaving a squad — find the test that proves it, and try one it does not name. One round.
 <!-- /seat -->
 
 <!-- seat:codex-third -->
