@@ -21,13 +21,12 @@
  * phone, or worse, could be read as "never shown" after a reinstall and permanently hide a
  * badge that should already be visible.
  *
- * **The field does not exist yet**, so every function here is written the same way
- * `showsFoundingBadge` was: a loosely-typed, optional-field parameter rather than
- * `MyProfile` itself, so a real fetched profile can be passed in today and everything
- * degrades to "not revealed" until the contract amendment lands — never to "unknown, so
- * show it".
+ * The comparison stays on a small profile-shaped interface rather than coupling this pure
+ * transition rule to a screen or transport. Missing eligibility or reveal data always
+ * degrades to "do not announce" — never to "unknown, so show it".
  *
- * **`id` is required here, deliberately, even though nothing below reads it.** A type whose
+ * **`id` is required here, deliberately.** Besides anchoring this structural type to a real
+ * profile, it proves the before/after snapshots belong to the same account. A type whose
  * properties are *all* optional is a "weak type" to the compiler, and TypeScript refuses to
  * assign a real, unrelated object to a weak type with zero properties in common — the exact
  * wall CV-110's own `showsFoundingBadge` hit when wired against a real `PlayerSummary`. `id`
@@ -46,15 +45,16 @@ export function ogRevealedAt(profile: OgRevealProfile | null | undefined): strin
 }
 
 /**
- * True once, for a given revealed instant, on the device that has not already shown it.
+ * True only for the same account's hidden-to-visible transition caused by this check-in.
  *
  * `lastShownRevealedAt` is whatever this device last persisted (see `og-reveal-store.ts`).
- * Comparing against the instant itself, rather than a boolean "have I shown it", is what
- * makes a lost or cleared store degrade to *showing the popup again* rather than *hiding a
- * badge forever* — the safer of the two failure directions for a celebration screen.
+ * The before snapshot is the critical guard: clearing local storage or installing a live
+ * update must not congratulate somebody who could already see their badge. The persisted
+ * instant is a second, account-scoped guard against replaying the same transition.
  */
 export function shouldShowOgRevealPopup(
-  profile: OgRevealProfile | null | undefined,
+  beforeCheckIn: OgRevealProfile | null | undefined,
+  afterCheckIn: OgRevealProfile | null | undefined,
   lastShownRevealedAt: string | null,
 ): boolean {
   /**
@@ -68,8 +68,10 @@ export function shouldShowOgRevealPopup(
    * Two functions answering one question in different ways is the exact shape `showsFoundingBadge`
    * warns about. They now agree by construction.
    */
-  if (profile?.isFoundingMember !== true) return false;
-  const revealedAt = ogRevealedAt(profile);
+  if (beforeCheckIn?.id !== afterCheckIn?.id) return false;
+  if (beforeCheckIn?.isFoundingMember === true && ogRevealedAt(beforeCheckIn) !== null) return false;
+  if (afterCheckIn?.isFoundingMember !== true) return false;
+  const revealedAt = ogRevealedAt(afterCheckIn);
   if (revealedAt === null) return false;
   return revealedAt !== lastShownRevealedAt;
 }

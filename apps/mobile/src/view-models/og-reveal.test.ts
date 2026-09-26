@@ -9,11 +9,7 @@ describe('ogRevealedAt', () => {
     ).toBe('2026-08-24T00:00:00.000Z');
   });
 
-  /**
-   * **The case that decides the rollout, same shape as `showsFoundingBadge`'s.** Every profile
-   * in the app is missing this field until the contract amendment ships. Absent must mean
-   * "not revealed", never "unknown, so pop the celebration".
-   */
+  /** Absent must mean "not revealed", never "unknown, so pop the celebration". */
   it('treats an absent, null or missing field as not revealed', () => {
     expect(ogRevealedAt({ id: 'p1' })).toBeNull();
     expect(ogRevealedAt({ id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: null })).toBeNull();
@@ -26,6 +22,7 @@ describe('shouldShowOgRevealPopup', () => {
   it('fires the first time a revealed instant has never been shown on this device', () => {
     expect(
       shouldShowOgRevealPopup(
+        { id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: null },
         { id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z' },
         null,
       ),
@@ -35,6 +32,7 @@ describe('shouldShowOgRevealPopup', () => {
   it('does not fire again once this device has already shown that exact instant', () => {
     expect(
       shouldShowOgRevealPopup(
+        { id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: null },
         { id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z' },
         '2026-08-24T00:00:00.000Z',
       ),
@@ -49,20 +47,25 @@ describe('shouldShowOgRevealPopup', () => {
   it('fires again if the stored instant does not match the server one', () => {
     expect(
       shouldShowOgRevealPopup(
+        { id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: null },
         { id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z' },
         '2020-01-01T00:00:00.000Z',
       ),
     ).toBe(true);
   });
 
-  it('never fires while the field is absent — inert until the contract amendment lands', () => {
-    expect(shouldShowOgRevealPopup({ id: 'p1' }, null)).toBe(false);
-    expect(shouldShowOgRevealPopup({ id: 'p1', isFoundingMember: true }, null)).toBe(false);
+  it('never fires while the reveal field is absent', () => {
+    expect(shouldShowOgRevealPopup({ id: 'p1' }, { id: 'p1' }, null)).toBe(false);
+    expect(shouldShowOgRevealPopup(
+      { id: 'p1', isFoundingMember: true },
+      { id: 'p1', isFoundingMember: true },
+      null,
+    )).toBe(false);
   });
 
   it('survives a missing player rather than throwing while a screen is still loading', () => {
-    expect(shouldShowOgRevealPopup(null, null)).toBe(false);
-    expect(shouldShowOgRevealPopup(undefined, null)).toBe(false);
+    expect(shouldShowOgRevealPopup(null, null, null)).toBe(false);
+    expect(shouldShowOgRevealPopup(undefined, undefined, null)).toBe(false);
   });
 });
 
@@ -76,6 +79,7 @@ describe('shouldShowOgRevealPopup and eligibility', () => {
   it('stays silent for a stamped profile that is no longer a founding member', () => {
     expect(
       shouldShowOgRevealPopup(
+        { id: 'p1', isFoundingMember: false, ogBadgeRevealedAt: null },
         { id: 'p1', isFoundingMember: false, ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z' },
         null,
       ),
@@ -84,7 +88,29 @@ describe('shouldShowOgRevealPopup and eligibility', () => {
 
   it('stays silent when the server sends no eligibility at all', () => {
     expect(
-      shouldShowOgRevealPopup({ id: 'p1', ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z' }, null),
+      shouldShowOgRevealPopup(
+        { id: 'p1', ogBadgeRevealedAt: null },
+        { id: 'p1', ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z' },
+        null,
+      ),
     ).toBe(false);
+  });
+
+  it('stays silent when the badge was already visible before this check-in', () => {
+    const alreadyVisible = {
+      id: 'p1',
+      isFoundingMember: true,
+      ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z',
+    };
+
+    expect(shouldShowOgRevealPopup(alreadyVisible, alreadyVisible, null)).toBe(false);
+  });
+
+  it('stays silent when the before and after profiles are not the same account', () => {
+    expect(shouldShowOgRevealPopup(
+      { id: 'p1', isFoundingMember: true, ogBadgeRevealedAt: null },
+      { id: 'p2', isFoundingMember: true, ogBadgeRevealedAt: '2026-08-24T00:00:00.000Z' },
+      null,
+    )).toBe(false);
   });
 });
