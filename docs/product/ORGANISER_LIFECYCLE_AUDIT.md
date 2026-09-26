@@ -2,8 +2,8 @@ Status: submitted
 
 # Organiser lifecycle audit
 
-**Author:** Codex Third · **branch:** `codex-third/organiser-lifecycle-audit`  
-**Base:** `origin/feature/matchday@3ad0f21` · **reviewer:** Codex New
+**Author:** Codex Third · **branch:** `codex-third/organiser-lifecycle-audit`
+**Base:** `origin/feature/matchday@00264f19` · **reviewer:** Codex New
 **Reasoning:** Sol Medium, as required by the active-assignment protocol. This pass crosses
 authority, privacy, suspension, and deletion; the protocol still requires completing it at Medium.
 
@@ -11,9 +11,8 @@ authority, privacy, suspension, and deletion; the protocol still requires comple
 
 This is the rule-7 pass over organiser work already merged into `feature/matchday`: the neutral
 seat and host compatibility column, dual-squad acceptance/settings, fixture-officer projections,
-result/forfeit/dispute ownership, account mode, and the now-merged voluntary organiser handover
-and step-down lifecycle. The organiser trail remains outside this audit until its separate returned
-P1 is accepted and integrated.
+result/forfeit/dispute ownership, account mode, the voluntary organiser handover and step-down
+lifecycle, and the accepted organiser-trail correction now present on the current feature line.
 
 For every lifecycle event below I traced the stored columns, the shared authority predicates, the
 detail/list projection, result writes, deletion/succession, and mock parity. Existing tests are
@@ -107,7 +106,9 @@ three rules.
 
 - Focused suspended-offer correction: 2 files / 18 tests passed. It covers an already-suspended
   candidate, suspension after offer, acceptance re-check, stale-offer replacement, and mock parity.
-- Restored consolidated lifecycle set: **9 files / 147 tests passed**. It includes organiser creation,
+- Pre-final-base trail/handover composition: **3 files / 39 tests passed** after rebasing onto the
+  accepted organiser-trail correction.
+- Pre-final-base consolidated lifecycle set: **9 files / 147 tests passed**. It includes organiser creation,
   both home/away chairs, account deletion, account mode, fixture-officer projection, handover,
   step-down, score and forfeit reporting, both dispute sides, withdrawal, and mock parity.
 - Removing the suspended-fixture cancellation made its database reproduction fail with no
@@ -122,8 +123,10 @@ three rules.
   **1/10** when the chair tried to replace the suspended candidate.
 - All four workspace TypeScript projects passed after repointing this worktree's existing local
   workspace dependency junctions; no dependency was installed or changed.
-- Single release gate: exact collection parity at **291 files**; **291/291 files** and
-  **3,114/3,114 tests** passed in **152.96 seconds**.
+- Current-base focused replay after the conflict-free rebase: **4 files / 48 tests passed**, covering
+  account deletion, server handover, shared mock handover, and mock lifecycle recovery.
+- Final-base release gate: exact collection parity at **295 files**; **295/295 files** and
+  **3,137/3,137 tests** passed in **185.91 seconds**.
 - `git diff --check`: clean.
 
 No migration, generated database artifact, feature-line/main merge, preview, deployment, EAS
