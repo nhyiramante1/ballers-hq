@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { matches, profiles, squads, users, venues } from "@campus-ball/db";
+import { profiles, users } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
@@ -128,43 +128,33 @@ describe("profile updates against a real database", () => {
     expect(row?.matchNotificationsEnabled).toBe(false);
   });
 
-  it("stores mode only for an eligible marked organiser and masks it from an unmarked client", async () => {
+  it("lets a marked client choose either mode and stamps the first answer exactly once", async () => {
     const userId = await seedPlayer();
     const service = createPlayerService(harness.db);
     expect(await service.getMine(userId, true)).toMatchObject({
-      appMode: "playing", canOrganize: false,
+      appMode: "playing", appModeChosen: false, canOrganize: true,
     });
-    await expect(service.update(userId, { appMode: "organizing" }, true))
-      .rejects.toMatchObject({ code: "forbidden" });
     await expect(service.update(userId, { appMode: "playing" }, false))
       .rejects.toMatchObject({ code: "forbidden" });
+    expect((await harness.db.select({ chosenAt: profiles.appModeChosenAt }).from(profiles)
+      .where(eq(profiles.userId, userId)))[0]?.chosenAt).toBeNull();
 
-    const [squad] = await harness.db.insert(squads).values({
-      name: "Organised", normalizedHandle: `organised-${crypto.randomUUID().slice(0, 8)}`,
-      createdBy: userId,
-    }).returning();
-    const [venue] = await harness.db.insert(venues).values({
-      name: "Mode Field", area: "Calvin University", lat: 42.93, lng: -85.58,
-    }).returning();
-    if (!squad || !venue) throw new Error("Failed to seed organiser eligibility");
-    await harness.db.insert(matches).values({
-      slug: `mode-${crypto.randomUUID().slice(0, 8)}`,
-      squadId: squad.id,
-      hostId: userId,
-      organizerUserId: userId,
-      venueId: venue.id,
-      kickoffAt: new Date(Date.now() + 3_600_000),
-      durationMin: 90,
-      minPlayers: 5,
-    });
-
+    expect(await service.update(userId, { appMode: "playing" }, true))
+      .toMatchObject({ appMode: "playing", appModeChosen: true, canOrganize: true });
+    const firstChosenAt = (await harness.db.select({ chosenAt: profiles.appModeChosenAt }).from(profiles)
+      .where(eq(profiles.userId, userId)))[0]?.chosenAt;
+    expect(firstChosenAt).toBeInstanceOf(Date);
     expect(await service.update(userId, { appMode: "organizing" }, true))
-      .toMatchObject({ appMode: "organizing", canOrganize: true });
+      .toMatchObject({ appMode: "organizing", appModeChosen: true, canOrganize: true });
     expect(await service.getMine(userId, false))
-      .toMatchObject({ appMode: "playing", canOrganize: false });
-    const [stored] = await harness.db.select({ appMode: profiles.appMode }).from(profiles)
+      .toMatchObject({ appMode: "playing", appModeChosen: true, canOrganize: false });
+    const [stored] = await harness.db.select({
+      appMode: profiles.appMode,
+      chosenAt: profiles.appModeChosenAt,
+    }).from(profiles)
       .where(eq(profiles.userId, userId));
     expect(stored?.appMode).toBe("organizing");
+    expect(stored?.chosenAt).toEqual(firstChosenAt);
   });
 
   it("defaults opponent-rating consent off and persists opt-in and opt-out", async () => {

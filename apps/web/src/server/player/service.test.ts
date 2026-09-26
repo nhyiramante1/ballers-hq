@@ -111,6 +111,7 @@ describe("player projection", () => {
       jerseyNo: 8,
       matchNotificationsEnabled: true,
       appMode: "playing" as const,
+      appModeChosenAt: null,
       lineupViewMode: "both" as const,
       lineupViewRevision: 0,
       allowCrossSquadRatings: false,
