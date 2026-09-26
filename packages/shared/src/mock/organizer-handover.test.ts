@@ -94,11 +94,23 @@ describe("organiser handover mock parity", () => {
   it("steps down to the original two-seat match and refuses after a result", async () => {
     const f = fixture();
     f.state.currentUserId = f.candidate.id;
-    f.match.organizerId = f.candidate.id;
-    f.match.homeSquadResponse = { status: "accepted", respondedAt: f.state.now.toISOString() };
-    await expect(createMockApi(f.state).stepDownOrganizer(f.match.id)).resolves.toMatchObject({
-      organizerId: null, hostId: f.owner.id, viewer: { isOrganizer: false },
+    f.state.organizerOffers = { [f.match.id]: f.candidate.id };
+    f.state.organizerTrailEvents = [{
+      matchId: f.match.id,
+      kind: "match.kickoff_changed",
+      userId: f.candidate.id,
+      payload: null,
+      createdAt: f.state.now.toISOString(),
+    }];
+    const api = createMockApi(f.state);
+    await expect(api.acceptOrganizerOffer(f.match.id)).resolves.toMatchObject({
+      organizerTrail: [{ kind: "kickoff_changed" }],
     });
+    await expect(api.stepDownOrganizer(f.match.id)).resolves.toMatchObject({
+      organizerId: null, organizerTrail: null, hostId: f.owner.id, viewer: { isOrganizer: false },
+    });
+    await expect(api.getMatch(f.match.id)).rejects.toMatchObject({ code: "not_found" });
+    f.match.organizerId = f.candidate.id;
     f.match.result = { status: "pending", reportClosesAt: "2026-09-27T12:00:00Z", revision: 1,
       outcome: "draw", forfeitedSide: null, homeScore: null, awayScore: null,
       reportedAt: f.state.now.toISOString(), challengeClosesAt: "2026-09-27T12:00:00Z",

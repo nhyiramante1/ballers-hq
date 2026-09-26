@@ -1782,6 +1782,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         organizerSquadContacts: null,
         organizerCheckInCounts: null,
         organizerTeamSheets: null,
+        // Authority ends inside the transaction. Never carry the pre-write organiser-only trail
+        // across that boundary, even though the former organiser no longer has GET visibility.
+        organizerTrail: null,
         organizerId: null,
         homeSquadResponse: null,
         status: prior.status === "draft" ? "filling" : prior.status,
