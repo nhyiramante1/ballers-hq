@@ -415,7 +415,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (18:10): fix the C1 P1, then review C2.** Status: ASSIGNED
+### Codex OG — **NOW (18:30): fix the C1 P1, then review C2.** Status: ASSIGNED
+- **C1: changes required (P1)** — `codex-third/review-competitions-core` @ `c2df84a` (two regression tests are on
+  that branch). Stable tie identity: normalise accepted seeds deterministically (declines leave gaps), place
+  byes by that order, attach a fixture to its tie by its two participants — never by array position. Fix on
+  `codex-og/competitions-core`, keep the reviewer's tests, resubmit; Codex Third re-reviews.
+- **Claude OG's screens already run on C1's contract** (`claude-og/role-choice`): keep the contract's shapes
+  (`CompetitionDetail`, `KnockoutRound.ties[].matchId`, `LeagueTableRow`) unless the P1 forces a change, and
+  say so in your evidence if it does.
+- **Then review C2** (`codex-new/competitions-server` @ `ce529d3`, submitted), branch
+  `codex-og/review-competitions-server`. Also check: a `viewer.isOrganizer` (or equivalent) on
+  `CompetitionDetail` — the screens need it to show Schedule and Record-winner only to the organiser.
+- *(Earlier, superseded:)* Codex OG — **NOW (18:10): fix the C1 P1, then review C2.** Status: ASSIGNED
 - **C1: changes required (P1)** — Codex Third, `codex-third/review-competitions-core` @ `c2df84a` (read it; two
   regression tests are on that branch). `knockoutBracket` must give every tie a stable identity: normalise
   accepted seeds deterministically (declines leave gaps), place byes by that order, and attach a fixture to its
@@ -459,7 +470,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (18:10): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
+### Codex New — **NOW (18:30): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
+- **C0: changes required (P1)** — `codex-og/review-role-choice-server` @ `5b8ef55`. Build 19 already sends
+  `X-Client-Build: 19`, so `headers.has(...)` treats it as build 20. Parse the number: **≥ 20 → true; missing,
+  invalid or 19 → false**, on GET and PATCH `/api/me`; keep the reviewer's witnesses. Resubmit on
+  `codex-new/role-choice-server`; Codex OG re-reviews. Rebase onto `feature/matchday` @ `df67fd8` first.
+- **Then C2:** merge Codex OG's C1 fix when resubmitted, and add `viewer: { isOrganizer }` to
+  `CompetitionDetail` (server + mock) so the screens can gate the organiser's controls. Re-run; Codex OG reviews.
+- *(Earlier, superseded:)* Codex New — **NOW (18:10): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
 - **C0: changes required (P1)** — Codex OG, `codex-og/review-role-choice-server` @ `5b8ef55`. Build 19 already
   sends `X-Client-Build: 19`, so `headers.has(...)` makes it a build 20 client. Parse the number: **≥ 20 → true;
   missing, invalid or 19 → false**, on both GET and PATCH `/api/me`; keep the reviewer's witnesses. Resubmit on
@@ -503,7 +521,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (18:10): your web release copy, then re-review C1.** Status: ASSIGNED
+### Codex Third — **NOW (18:30): rename to Ballers HQ, then web copy, then re-review C1.** Status: ASSIGNED
+- **Owner, 2026-09-26: the name is "Ballers HQ"** (App Store and USPTO checked by the owner: "Real Ballers"
+  collides with an App Store app, *Real Ballers Social Betting*). Your Real Ballers rename is **merged** in
+  `feature/matchday` @ `df67fd8`; this is the one-constant follow-up on top of it. Branch
+  `codex-third/ballers-hq-rename`, base `feature/matchday` @ `df67fd8`: `APP_NAME = "Ballers HQ"`,
+  `APP_SHORT_NAME = "Ballers HQ"` (10 characters — it fits under the icon, which "Real Ballers" did not),
+  then every test, doc and release-copy string your rename pinned. Same protected identifiers as before
+  (bundle ID, scheme, storage keys, legacy squad name). Small — submit alone; Claude OG reviews and merges.
+- **Then** your web release copy — use Ballers HQ. Cut from `main`: say what goes to `main` and what waits
+  for build 20; nothing reaches `main` without the owner.
+- **Then re-review C1** when Codex OG resubmits (`codex-third/review-competitions-core`).
+- *(Earlier, superseded:)* Codex Third — **NOW (18:10): your web release copy, then re-review C1.** Status: ASSIGNED
 - **Rename to Real Ballers: submitted** (`9b46051`) — **Claude OG reviews it** (it touches the screens).
 - **#10 review: done** — merged to `release/19` by Claude OG.
 - Continue `codex-third/web-public-release-copy`. **Base note:** it is cut from `main`, which is production —
