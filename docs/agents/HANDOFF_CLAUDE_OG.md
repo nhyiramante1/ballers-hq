@@ -1,5 +1,17 @@
 # Handoff — Claude OG
 
+## ⏸ Paused 2026-09-26 ~11:00 EDT (owner: pause, resume later; cloud credits ~$9) — resume here
+
+- `feature/matchday` @ `048b7929`: organiser trail fix merged (Codex New accepted; gate parity 290,
+  fast 251/2,504, database 38/593).
+- **My screens:** `claude-og/role-choice` @ `a0b9ddf` (role choice + organising tabs), base `3ad0f21`.
+  Not merged: needs C0. Local worktree `scratchpad/fm`; demo screenshots via `scratchpad/nav.cjs`
+  (drive `expo-router`'s `router` through `__r.getModules()`; start expo **without** `CI=1` or it won't watch).
+- **In flight:** Codex OG #10 (`codex-og/og-badge-once` @ `45c00b3`, not yet marked submitted) → then C1/C2.
+  Codex New C0 (`codex-new/role-choice-server`). Codex Third lifecycle P1 (`codex-third/organiser-lifecycle-audit`).
+- **On resume:** re-arm `scratchpad/wait-for-push.sh` (run_in_background; now skips `claude-og/`),
+  merge whatever was accepted, then competition screens on C1's mock, #11, #12.
+
 > **Rewritten 2026-09-25 by the cloud Claude OG seat**, from `origin` rather than memory, and folding
 > in Codex Third's refresh (`80fca52`), which was meant for this file and went into Claude New's.
 > **Read `WORKPLAN.md` on `main` before acting — the board wins wherever the two disagree.** Start
