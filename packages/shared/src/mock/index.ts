@@ -154,17 +154,17 @@ export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
-  /** C1 mock-first endpoints; required once C2's HTTP implementation lands. */
-  listCompetitions?(): Promise<Competition[]>;
-  getCompetition?(competitionId: string): Promise<CompetitionDetail>;
-  createCompetition?(input: CreateCompetitionInput): Promise<CompetitionDetail>;
-  respondCompetitionEntry?(
+  /** C1/C2 competition endpoints, implemented by both the mock and HTTP adapters. */
+  listCompetitions(): Promise<Competition[]>;
+  getCompetition(competitionId: string): Promise<CompetitionDetail>;
+  createCompetition(input: CreateCompetitionInput): Promise<CompetitionDetail>;
+  respondCompetitionEntry(
     competitionId: string, squadId: string, input: RespondCompetitionEntryInput,
   ): Promise<CompetitionDetail>;
-  scheduleCompetitionRound?(
+  scheduleCompetitionRound(
     competitionId: string, input: ScheduleCompetitionRoundInput,
   ): Promise<CompetitionDetail>;
-  setCompetitionTiebreak?(matchId: string, input: CompetitionTiebreakInput): Promise<CompetitionDetail>;
+  setCompetitionTiebreak(matchId: string, input: CompetitionTiebreakInput): Promise<CompetitionDetail>;
   checkPitchClashes(input: PitchClashInput): Promise<PitchClash[]>;
   getMatch(matchId: string, sideSquadId?: string): Promise<MatchDetail>;
   /**

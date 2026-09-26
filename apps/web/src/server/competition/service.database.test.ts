@@ -10,6 +10,7 @@ import {
   venues,
 } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
+import { roundRobin } from "@campus-ball/shared/competition";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../errors";
@@ -98,16 +99,12 @@ describe("competition invitations against a real database", () => {
       squadIds: invited.map(({ squad }) => squad.id),
     }, organizer.id);
 
-    expect(created).toMatchObject({
-      name: "Fall League",
-      format: "league",
-      status: "inviting",
-      organizerUserId: organizer.id,
+    expect(created.competition).toMatchObject({
+      name: "Fall League", format: "league", status: "inviting",
     });
-    expect(created.entries).toHaveLength(3);
-    expect(created.entries.map((entry) => entry.seed)).toEqual([1, 2, 3]);
-    expect(created.entries.every((entry) => entry.acceptedAt === null && entry.declinedAt === null))
-      .toBe(true);
+    expect(created.competition.entries).toHaveLength(3);
+    expect(created.competition.entries.map((entry) => entry.seed)).toEqual([1, 2, 3]);
+    expect(created.competition.entries.every((entry) => entry.status === "invited")).toBe(true);
   });
 
   it("preserves knockout invitation order as deterministic seeds", async () => {
@@ -118,7 +115,7 @@ describe("competition invitations against a real database", () => {
       format: "knockout",
       squadIds: invited.map(({ squad }) => squad.id),
     }, organizer.id);
-    expect(created.entries.map((entry) => [entry.squadId, entry.seed])).toEqual(
+    expect(created.competition.entries.map((entry) => [entry.squadId, entry.seed])).toEqual(
       invited.map(({ squad }, index) => [squad.id, index + 1]),
     );
   });
@@ -190,22 +187,22 @@ describe("competition invitations against a real database", () => {
     const secondAt = new Date("2026-09-26T18:01:00.000Z");
     const finalAt = new Date("2026-09-26T18:02:00.000Z");
 
-    expect((await service.respond(created.id, invited[0]!.squad.id,
-      { response: "accepted" }, invited[0]!.owner.id, firstAt)).status).toBe("inviting");
-    expect((await service.respond(created.id, invited[1]!.squad.id,
-      { response: "declined" }, invited[1]!.owner.id, secondAt)).status).toBe("inviting");
-    const active = await service.respond(created.id, invited[2]!.squad.id,
-      { response: "accepted" }, invited[2]!.owner.id, finalAt);
+    expect((await service.respond(created.competition.id, invited[0]!.squad.id,
+      { accept: true }, invited[0]!.owner.id, firstAt)).competition.status).toBe("inviting");
+    expect((await service.respond(created.competition.id, invited[1]!.squad.id,
+      { accept: false }, invited[1]!.owner.id, secondAt)).competition.status).toBe("inviting");
+    const active = await service.respond(created.competition.id, invited[2]!.squad.id,
+      { accept: true }, invited[2]!.owner.id, finalAt);
 
-    expect(active.status).toBe("active");
-    expect(active.entries).toEqual(expect.arrayContaining([
-      expect.objectContaining({ squadId: invited[0]!.squad.id, acceptedAt: firstAt,
-        respondedBy: invited[0]!.owner.id }),
-      expect.objectContaining({ squadId: invited[1]!.squad.id, declinedAt: secondAt,
-        respondedBy: invited[1]!.owner.id }),
+    expect(active.competition.status).toBe("inviting");
+    expect(active.competition.entries).toEqual(expect.arrayContaining([
+      expect.objectContaining({ squadId: invited[0]!.squad.id, status: "accepted" }),
+      expect.objectContaining({ squadId: invited[1]!.squad.id, status: "declined" }),
     ]));
-    await expectCode(service.respond(created.id, invited[0]!.squad.id,
-      { response: "declined" }, invited[0]!.owner.id), "validation_failed");
+    expect(await service.list(invited[1]!.owner.id)).toHaveLength(0);
+    expect(await service.list(organizer.id)).toHaveLength(1);
+    await expectCode(service.respond(created.competition.id, invited[0]!.squad.id,
+      { accept: false }, invited[0]!.owner.id), "validation_failed");
   });
 
   it("refuses an outsider and a controller of an inactive squad without recording a response", async () => {
@@ -217,12 +214,15 @@ describe("competition invitations against a real database", () => {
       name: "Guarded League", format: "league",
       squadIds: invited.map(({ squad }) => squad.id),
     }, organizer.id);
-    await expectCode(service.respond(created.id, invited[0]!.squad.id,
-      { response: "accepted" }, outsider.id), "forbidden");
+    await harness.db.insert(squadMembers).values({
+      squadId: invited[0]!.squad.id, userId: outsider.id, role: "member",
+    });
+    await expectCode(service.respond(created.competition.id, invited[0]!.squad.id,
+      { accept: true }, outsider.id), "forbidden");
     await harness.db.update(squads).set({ archivedAt: new Date() })
       .where(eq(squads.id, invited[0]!.squad.id));
-    await expectCode(service.respond(created.id, invited[0]!.squad.id,
-      { response: "accepted" }, invited[0]!.owner.id), "forbidden");
+    await expectCode(service.respond(created.competition.id, invited[0]!.squad.id,
+      { accept: true }, invited[0]!.owner.id), "forbidden");
     const [entry] = await harness.db.select().from(competitionEntries)
       .where(eq(competitionEntries.squadId, invited[0]!.squad.id));
     expect(entry).toMatchObject({ acceptedAt: null, declinedAt: null, respondedBy: null });
@@ -240,8 +240,8 @@ describe("competition invitations against a real database", () => {
     const responses = [];
     for (const [index, invite] of invited.entries()) {
       const at = new Date(`2026-09-26T18:0${index}:00.000Z`);
-      await competitionService.respond(created.id, invite.squad.id,
-        { response: "accepted" }, invite.owner.id, at);
+      await competitionService.respond(created.competition.id, invite.squad.id,
+        { accept: true }, invite.owner.id, at);
       responses.push({ at, by: invite.owner.id });
     }
 
@@ -257,7 +257,7 @@ describe("competition invitations against a real database", () => {
       notes: null,
       asOrganizer: true,
     }, organizer.id, {
-      competitionId: created.id,
+      competitionId: created.competition.id,
       round: 1,
       homeResponse: responses[0]!,
       awayResponse: responses[1]!,
@@ -269,7 +269,7 @@ describe("competition invitations against a real database", () => {
     });
     const [stored] = await harness.db.select().from(matches).where(eq(matches.id, detail.id));
     expect(stored).toMatchObject({
-      competitionId: created.id,
+      competitionId: created.competition.id,
       competitionRound: 1,
       homeSquadAcceptedAt: responses[0]!.at,
       awaySquadAcceptedAt: responses[1]!.at,
@@ -277,6 +277,133 @@ describe("competition invitations against a real database", () => {
       awayMinPlayers: 2,
       minPlayers: 4,
     });
+    await expectCode(createMatchService(harness.db).stepDownOrganizer(detail.id, organizer.id),
+      "validation_failed");
+    expect((await harness.db.select().from(matches).where(eq(matches.id, detail.id)))[0]?.organizerUserId)
+      .toBe(organizer.id);
+  });
+
+  it("schedules the exact league round from accepted entries and exposes it to participating squads", async () => {
+    const organizer = await seedUser("Organizer");
+    const outsider = await seedUser("Outsider");
+    const invited = await seedInvites(4, organizer.id);
+    const venues = [await seedVenue(), await seedVenue()];
+    const service = createCompetitionService(harness.db);
+    const created = await service.create({
+      name: "Round League", format: "league", squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    for (const invite of invited) {
+      await service.respond(created.competition.id, invite.squad.id,
+        { accept: true }, invite.owner.id, new Date("2026-09-26T18:00:00.000Z"));
+    }
+    const kickoff = new Date(Date.now() + 24 * 60 * 60_000);
+    const detail = await service.schedule(created.competition.id, {
+      round: 1,
+      fixtures: venues.map((venue, index) => ({
+        venueId: venue.id,
+        kickoffAt: new Date(kickoff.getTime() + index * 2 * 60 * 60_000).toISOString(),
+      })),
+    }, organizer.id);
+
+    expect(detail.competition.status).toBe("scheduled");
+    expect(detail.fixtures).toHaveLength(2);
+    expect(detail.fixtures.every(fixture => fixture.round === 1 && fixture.counted === false)).toBe(true);
+    expect(detail.fixtures.map(({ homeSquadId, awaySquadId }) => ({ homeSquadId, awaySquadId })))
+      .toEqual(roundRobin(invited.map(({ squad }) => squad.id))
+        .filter(pairing => pairing.round === 1)
+        .map(({ homeSquadId, awaySquadId }) => ({ homeSquadId, awaySquadId })));
+    const stored = await harness.db.select().from(matches)
+      .where(eq(matches.competitionId, created.competition.id));
+    expect(stored).toHaveLength(2);
+    expect(stored.every(match => match.homeSquadAcceptedAt !== null &&
+      match.awaySquadAcceptedAt !== null && match.status === "filling")).toBe(true);
+    expect(await service.list(organizer.id)).toHaveLength(1);
+    expect(await service.list(invited[0]!.owner.id)).toHaveLength(1);
+    expect(await service.list(outsider.id)).toHaveLength(0);
+    await expectCode(service.schedule(created.competition.id, {
+      round: 1, fixtures: venues.map(venue => ({ venueId: venue.id, kickoffAt: kickoff.toISOString() })),
+    }, organizer.id), "validation_failed");
+  });
+
+  it("requires complete responses, organiser authority, and one schedule per pairing", async () => {
+    const organizer = await seedUser("Organizer");
+    const outsider = await seedUser("Outsider");
+    const invited = await seedInvites(3, organizer.id);
+    const venue = await seedVenue();
+    const service = createCompetitionService(harness.db);
+    const created = await service.create({
+      name: "Guarded Schedule", format: "league", squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    const oneFixture = { round: 1, fixtures: [{
+      venueId: venue.id, kickoffAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+    }] };
+    await expectCode(service.schedule(created.competition.id, oneFixture, organizer.id), "validation_failed");
+    for (const invite of invited) {
+      await service.respond(created.competition.id, invite.squad.id, { accept: true }, invite.owner.id);
+    }
+    await expectCode(service.schedule(created.competition.id, oneFixture, outsider.id), "forbidden");
+    await expectCode(service.schedule(created.competition.id,
+      { ...oneFixture, fixtures: [] }, organizer.id), "validation_failed");
+    await expectCode(service.schedule(created.competition.id, {
+      ...oneFixture,
+      fixtures: [{ ...oneFixture.fixtures[0]!, venueId: crypto.randomUUID() }],
+    }, organizer.id), "validation_failed");
+    expect(await harness.db.select().from(matches)).toHaveLength(0);
+  });
+
+  it("advances counted knockout winners and requires a counted draw tiebreak", async () => {
+    const organizer = await seedUser("Organizer");
+    const outsider = await seedUser("Outsider");
+    const invited = await seedInvites(4, organizer.id);
+    const venues = [await seedVenue(), await seedVenue()];
+    const service = createCompetitionService(harness.db);
+    const created = await service.create({
+      name: "Tiebreak Cup", format: "knockout", squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    for (const invite of invited) {
+      await service.respond(created.competition.id, invite.squad.id, { accept: true }, invite.owner.id);
+    }
+    const kickoff = new Date(Date.now() + 24 * 60 * 60_000);
+    const quarter = await service.schedule(created.competition.id, {
+      round: 1,
+      fixtures: venues.map((venue, index) => ({
+        venueId: venue.id,
+        kickoffAt: new Date(kickoff.getTime() + index * 2 * 60 * 60_000).toISOString(),
+      })),
+    }, organizer.id);
+    const decided = quarter.fixtures[0]!;
+    const drawn = quarter.fixtures[1]!;
+    const countedAt = new Date("2026-09-26T18:00:00.000Z");
+    await harness.db.update(matches).set({
+      resultOutcome: "home_win", resultReportedAt: new Date("2026-09-20T18:00:00.000Z"),
+      resultReportedBy: organizer.id, resultChallengeClosesAt: countedAt, resultRevision: 1,
+    }).where(eq(matches.id, decided.matchId));
+    await harness.db.update(matches).set({
+      resultOutcome: "draw", resultReportedAt: new Date("2026-09-20T18:00:00.000Z"),
+      resultReportedBy: organizer.id, resultChallengeClosesAt: countedAt, resultRevision: 1,
+    }).where(eq(matches.id, drawn.matchId));
+    const afterCounted = new Date("2026-09-26T18:00:00.001Z");
+
+    await expectCode(service.setTiebreak(drawn.matchId,
+      { winnerSquadId: drawn.homeSquadId }, outsider.id, afterCounted), "forbidden");
+    await expectCode(service.setTiebreak(drawn.matchId,
+      { winnerSquadId: crypto.randomUUID() }, organizer.id, afterCounted), "validation_failed");
+    await expectCode(service.setTiebreak(drawn.matchId,
+      { winnerSquadId: drawn.homeSquadId }, organizer.id,
+      new Date(countedAt.getTime() - 1)), "validation_failed");
+    const resolved = await service.setTiebreak(drawn.matchId,
+      { winnerSquadId: drawn.awaySquadId }, organizer.id, afterCounted);
+    expect(resolved.fixtures.find(fixture => fixture.matchId === drawn.matchId)?.tiebreakWinnerSquadId)
+      .toBe(drawn.awaySquadId);
+
+    const final = await service.schedule(created.competition.id, {
+      round: 2,
+      fixtures: [{ venueId: venues[0]!.id,
+        kickoffAt: new Date(kickoff.getTime() + 48 * 60 * 60_000).toISOString() }],
+    }, organizer.id);
+    const finalFixture = final.fixtures.find(fixture => fixture.round === 2)!;
+    expect(new Set([finalFixture.homeSquadId, finalFixture.awaySquadId]))
+      .toEqual(new Set([decided.homeSquadId, drawn.awaySquadId]));
   });
 
   it("cancels unplayed competition fixtures on last-member leave, archive, and suspension", async () => {
@@ -290,8 +417,8 @@ describe("competition invitations against a real database", () => {
     }, organizer.id);
     const responseAt = new Date("2026-09-26T18:00:00.000Z");
     for (const invite of invited) {
-      await competitionService.respond(created.id, invite.squad.id,
-        { response: "accepted" }, invite.owner.id, responseAt);
+      await competitionService.respond(created.competition.id, invite.squad.id,
+        { accept: true }, invite.owner.id, responseAt);
     }
     const createFixture = (home: number, away: number) => createMatchService(harness.db).createSquadMatch({
       homeSquadId: invited[home]!.squad.id,
@@ -301,7 +428,7 @@ describe("competition invitations against a real database", () => {
       durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
       asOrganizer: true,
     }, organizer.id, {
-      competitionId: created.id, round: 1,
+      competitionId: created.competition.id, round: 1,
       homeResponse: { at: responseAt, by: invited[home]!.owner.id },
       awayResponse: { at: responseAt, by: invited[away]!.owner.id },
     });
@@ -346,8 +473,8 @@ describe("competition invitations against a real database", () => {
     }, organizer.id);
     const responseAt = new Date("2026-09-20T18:00:00.000Z");
     for (const invite of invited) {
-      await competitionService.respond(created.id, invite.squad.id,
-        { response: "accepted" }, invite.owner.id, responseAt);
+      await competitionService.respond(created.competition.id, invite.squad.id,
+        { accept: true }, invite.owner.id, responseAt);
     }
     const fixture = await createMatchService(harness.db).createSquadMatch({
       homeSquadId: invited[0]!.squad.id, awaySquadId: invited[1]!.squad.id,
@@ -355,7 +482,7 @@ describe("competition invitations against a real database", () => {
       durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
       asOrganizer: true,
     }, organizer.id, {
-      competitionId: created.id, round: 1,
+      competitionId: created.competition.id, round: 1,
       homeResponse: { at: responseAt, by: invited[0]!.owner.id },
       awayResponse: { at: responseAt, by: invited[1]!.owner.id },
     });

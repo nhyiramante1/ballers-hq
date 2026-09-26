@@ -1796,6 +1796,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         if (!match || match.organizerUserId !== userId) {
           throw new ApiError("forbidden", "Only the organiser can step down");
         }
+        if (match.competitionId !== null) {
+          throw new ApiError("validation_failed", "A competition organiser cannot step down from one fixture");
+        }
         await assertOrganizerHandoverSquadsAvailable(tx, match);
         if (match.cancelledAt !== null || match.resultRevision > 0) {
           throw new ApiError("validation_failed", "An organiser cannot step down after cancellation or a result");

@@ -22,6 +22,8 @@ import {
   squadOpponentSuggestionSchema,
   userBlockSchema,
   venueSchema,
+  competitionSchema,
+  competitionDetailSchema,
   type CheckInInput,
   type AddPlayerInput,
   type ClaimRoleInput,
@@ -45,6 +47,10 @@ import {
   type UpdateMatchDetailsInput,
   type UpdateSquadVisibilityInput,
   type SubmitFeedbackInput,
+  type CreateCompetitionInput,
+  type RespondCompetitionEntryInput,
+  type ScheduleCompetitionRoundInput,
+  type CompetitionTiebreakInput,
 } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import type { ZodType } from 'zod';
@@ -218,6 +224,21 @@ export function createHttpMatchApi({
 
 
   return {
+    listCompetitions: () => request(routes.competitions, competitionSchema.array()),
+    getCompetition: (competitionId: string) =>
+      request(routes.competition(encodeURIComponent(competitionId)), competitionDetailSchema),
+    createCompetition: (input: CreateCompetitionInput) =>
+      post(routes.competitions, input, competitionDetailSchema),
+    respondCompetitionEntry: (competitionId: string, squadId: string,
+      input: RespondCompetitionEntryInput) => post(
+        routes.respondCompetitionEntry(encodeURIComponent(competitionId), encodeURIComponent(squadId)),
+        input,
+        competitionDetailSchema,
+      ),
+    scheduleCompetitionRound: (competitionId: string, input: ScheduleCompetitionRoundInput) =>
+      post(routes.scheduleCompetitionRound(encodeURIComponent(competitionId)), input, competitionDetailSchema),
+    setCompetitionTiebreak: (matchId: string, input: CompetitionTiebreakInput) =>
+      post(routes.competitionTiebreak(encodeURIComponent(matchId)), input, competitionDetailSchema),
     listMatches: () => request(routes.matches, matchSummarySchema.array()),
     // Added alongside the mock's `listVenues` so both implementations satisfy MatchApi.
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
