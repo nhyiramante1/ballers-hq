@@ -3,6 +3,7 @@ import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/moc
 import { describe, expect, it } from 'vitest';
 
 import {
+  canManageCompetition,
   competitionStatusLabel,
   competitionSubtitle,
   createCompetitionProblem,
@@ -52,6 +53,22 @@ function drawn(counted: boolean): CompetitionFixture['result'] {
     challengeClosesAt: '2026-10-04T20:00:00.000Z',
   } as CompetitionFixture['result'];
 }
+
+describe('competition authority', () => {
+  it('uses explicit competition ownership instead of account mode for organiser controls', async () => {
+    const detail = await demo('league');
+    const participant = { ...detail, viewer: { isOrganizer: false } } as CompetitionDetail & { viewer: { isOrganizer: boolean } };
+    const organizer = { ...detail, viewer: { isOrganizer: true } } as CompetitionDetail & { viewer: { isOrganizer: boolean } };
+    expect(canManageCompetition(participant, 'organizing')).toBe(false);
+    expect(canManageCompetition(organizer, 'playing')).toBe(true);
+  });
+
+  it('keeps the C1-only mock inspectable until C2 adds viewer ownership', async () => {
+    const detail = await demo('league');
+    expect(canManageCompetition(detail, 'organizing')).toBe(true);
+    expect(canManageCompetition(detail, 'playing')).toBe(false);
+  });
+});
 
 describe('competition words', () => {
   it('names each status the way an organiser would say it', () => {

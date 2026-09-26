@@ -16,7 +16,8 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
-import { kickoffLabel, nextRoundToSchedule, roundKickoffs, STAGGER_CHOICES } from '@/view-models/competitions';
+import { useAppMode } from '@/providers/app-mode-provider';
+import { canManageCompetition, kickoffLabel, nextRoundToSchedule, roundKickoffs, STAGGER_CHOICES } from '@/view-models/competitions';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { defaultKickoffParts, kickoffIsoFromParts } from '@/view-models/match';
 
@@ -30,6 +31,7 @@ import { defaultKickoffParts, kickoffIsoFromParts } from '@/view-models/match';
  */
 export default function ScheduleRoundScreen() {
   const api = useMatchApi();
+  const { appMode } = useAppMode();
   const theme = useTheme();
   const { id, round } = useLocalSearchParams<{ id: string; round: string }>();
   const [detail, setDetail] = useState<CompetitionDetail | null>(null);
@@ -62,6 +64,15 @@ export default function ScheduleRoundScreen() {
   }
 
   const next = nextRoundToSchedule(detail);
+  if (!canManageCompetition(detail, appMode)) {
+    return (
+      <Screen pinnedHeader={<BackButton />}>
+        <ThemedText type="section">Organizer access required</ThemedText>
+        <ThemedText themeColor="textSecondary">Only the organizer of this competition can schedule its rounds.</ThemedText>
+      </Screen>
+    );
+  }
+
   if (!next || String(next.round) !== round) {
     return (
       <Screen pinnedHeader={<BackButton />}>
