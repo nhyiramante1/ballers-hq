@@ -475,6 +475,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   `X-Client-Build: 19`, so `headers.has(...)` treats it as build 20. Parse the number: **≥ 20 → true; missing,
   invalid or 19 → false**, on GET and PATCH `/api/me`; keep the reviewer's witnesses. Resubmit on
   `codex-new/role-choice-server`; Codex OG re-reviews. Rebase onto `feature/matchday` @ `df67fd8` first.
+- **Then review Claude OG's organiser screens** while C1's fix is in flight — `claude-og/role-choice` @ `c85ddf1`
+  (role choice, organising tabs, Fixtures, Competitions list, New competition, competition screen with league
+  table / bracket / record-winner, Schedule round), against `feature/matchday` @ `df67fd8`. Branch
+  `codex-new/review-organiser-screens`. Logic first (`view-models/role-choice.ts`, `organiser-home.ts`,
+  `competitions.ts`: mutations), then the web demo (the organising switch needs C0's gate removal — patch the
+  mock locally, do not commit it). Look disagreements go to the owner. One round.
 - **Then C2:** merge Codex OG's C1 fix when resubmitted, and add `viewer: { isOrganizer }` to
   `CompetitionDetail` (server + mock) so the screens can gate the organiser's controls. Re-run; Codex OG reviews.
 - *(Earlier, superseded:)* Codex New — **NOW (18:10): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
@@ -588,6 +594,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **2026-09-26 evening:** organiser screens on `claude-og/role-choice` @ `c85ddf1` (built on C1's contract and
+  demo): Competitions list, New competition, competition screen (table / bracket / record who went through),
+  Schedule round. Screenshots sent. Reviewer: Codex New. Merged today: #10 → `release/19` @ `150b9df`
+  (owner publishes); Real Ballers rename → `feature/matchday` @ `9b46051`; `release/19` forward @ `df67fd8`.
 - **Now (2026-09-26 day): build 20 screens on `claude-og/role-choice`** (base `feature/matchday`). Pushed:
   `a1aeb1b` the role choice (*How will you use Calvin Ballers?* → setup → app; organisers' setup ends at
   their name) and `a0b9ddf` the organising tabs (Fixtures · Competitions · Profile, `AppModeProvider`,
