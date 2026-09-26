@@ -5,18 +5,22 @@
  * Same shape as `tour-store.ts` and for the same reasons: no React or React Native imports,
  * so the comparison in `og-reveal.ts` is testable without a renderer, and the platform
  * adapters are the only thing that knows where the value lives. The one difference is the
- * stored value itself — a server ISO timestamp (an identity to compare against) rather than
- * a version counter — because `og-reveal.ts` needs to tell "never shown" apart from
- * "shown, but for a different reveal", which a boolean cannot.
+ * stored value itself — an account-scoped server ISO timestamp (an identity to compare
+ * against) rather than a version counter. Account scoping keeps a sign-out/sign-in cycle
+ * from making one person's reveal marker stand in for another's.
  */
 
 /** Namespaced so it cannot collide with `tour-store.ts`'s key or anything else on the origin. */
 export const OG_REVEAL_SEEN_KEY = 'campus-ball.og-reveal-shown-at';
 
 export interface OgRevealStore {
-  /** The revealed-at instant this device has already shown the popup for, or `null` if never. */
-  read(): Promise<string | null>;
-  write(revealedAt: string): Promise<void>;
+  /** The revealed-at instant shown for this account on this device, or `null` if never. */
+  read(accountId: string): Promise<string | null>;
+  write(accountId: string, revealedAt: string): Promise<void>;
+}
+
+export function ogRevealSeenKey(accountId: string): string {
+  return `${OG_REVEAL_SEEN_KEY}.${accountId}`;
 }
 
 /**
@@ -31,16 +35,16 @@ export function createWebOgRevealStore(storage: {
   setItem(key: string, value: string): void;
 }): OgRevealStore {
   return {
-    async read() {
+    async read(accountId) {
       try {
-        return storage.getItem(OG_REVEAL_SEEN_KEY);
+        return storage.getItem(ogRevealSeenKey(accountId));
       } catch {
         return null;
       }
     },
-    async write(revealedAt) {
+    async write(accountId, revealedAt) {
       try {
-        storage.setItem(OG_REVEAL_SEEN_KEY, revealedAt);
+        storage.setItem(ogRevealSeenKey(accountId), revealedAt);
       } catch {
         // The popup will simply re-offer itself next launch. Never worth taking the app down.
       }
@@ -53,16 +57,16 @@ import type { SecureStoreLike } from './secure-store-types';
 
 export function createSecureStoreOgRevealStore(secureStore: SecureStoreLike): OgRevealStore {
   return {
-    async read() {
+    async read(accountId) {
       try {
-        return await secureStore.getItemAsync(OG_REVEAL_SEEN_KEY);
+        return await secureStore.getItemAsync(ogRevealSeenKey(accountId));
       } catch {
         return null;
       }
     },
-    async write(revealedAt) {
+    async write(accountId, revealedAt) {
       try {
-        await secureStore.setItemAsync(OG_REVEAL_SEEN_KEY, revealedAt);
+        await secureStore.setItemAsync(ogRevealSeenKey(accountId), revealedAt);
       } catch {
         // Same degrade as the web adapter: holds for the session, gone on restart.
       }
@@ -71,14 +75,16 @@ export function createSecureStoreOgRevealStore(secureStore: SecureStoreLike): Og
 }
 
 /** Session-only fallback — reached only when neither Web Storage nor a keychain exists. */
-export function createMemoryOgRevealStore(initial: string | null = null): OgRevealStore {
-  let current = initial;
+export function createMemoryOgRevealStore(
+  initial: Readonly<Record<string, string>> = {},
+): OgRevealStore {
+  const current = { ...initial };
   return {
-    async read() {
-      return current;
+    async read(accountId) {
+      return current[accountId] ?? null;
     },
-    async write(revealedAt) {
-      current = revealedAt;
+    async write(accountId, revealedAt) {
+      current[accountId] = revealedAt;
     },
   };
 }
