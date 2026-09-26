@@ -54,8 +54,12 @@ roll back to fix this.
 | 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | **Both halves merged.** Web accepted with fixes by Claude OG → **`main` @ `c9ff765`** (owner production go-ahead 2026-09-26). App accepted with fixes by Codex New → **`release/19` @ `7cca7d9`**, plus Codex New's handle normalisation @ `74dbdda`, fingerprint `ab386972…`. **Publish the live update only once `/s/{a public handle}` shows the squad page on production.** |
 | 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **Accepted** by Codex OG (tests added, `afd339e`) · **merged to `release/19` @ `5d0321f`**, fingerprint `ab386972…` · forward to `feature/matchday` @ `3ad0f21` |
 | 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26) | Claude OG | Accepted with an accessibility fix by Codex New (`1eb4599`: `ActionButton` gains opt-in `dimWhenDisabled`) · **merged to `release/19` @ `4f4403c`**, fingerprint `ab386972…` |
-| 9 | 🅿 **Parked — pending squad invites seen on opening** (owner, 2026-09-26). An invitee only finds an invitation by going to the invite list; the owner wants a notice on opening the app. Needs: where the invitee's list lives today, whether a push is already sent, and a Home notice or tab badge from the existing read (live-update safe if no new route) | — | Parked by the owner; not dispatched |
-| 10 | 🅿 **Parked — the OG badge "given to everyone, every time they complete a match"** (owner, 2026-09-26). By the code it should not repeat: the server stamps `ogBadgeRevealedAt` once (`check-in.ts`, `isNull` guard), and the app records the reveal in SecureStore before showing it. **"Everyone" is the rule as built**: `FOUNDING_MEMBER_CUTOFF` (Vercel env) makes everyone who signed up before it a founder, and nobody if it is unset. Owner to say what repeats and what the cutoff is | — | Waiting on the owner's answer |
+| — | **Published to build 19 by the owner, 2026-09-26** (confirmed: squad links work on prod and in the app): #1–#8, `release/19` @ `f95abe42` | owner | ✅ shipped |
+| 9 | 🅿 **Pending squad invites seen on opening** (owner, 2026-09-26). An invitee finds an invitation only on the invite list; the owner wants a notice when the app opens | — | Parked |
+| 10 | 🔴 **The OG popup says "You've earned the OG badge" to someone already wearing it** (owner, 2026-09-26, screenshots: the coin was on the profile at 9:50; checking in to a new test match at 9:52 fired the popup). Server stamps `ogBadgeRevealedAt` once (`check-in.ts`, `isNull`); the app records "shown" in SecureStore before showing. **Find which is true:** (a) the coin is drawn from `isFoundingMember` alone while the popup waits for the stamp, so the first check-in after the badge shipped congratulates someone who has worn it for days; (b) the "shown" record does not persist, so it fires on every check-in; (c) something else. **Fix JS-only** (live update): the popup appears at most once per account, and never to someone the badge was already visible to. | **Codex OG** | Assigned |
+| 11 | **The app intro/tour is out of date** (owner): new screenshots, accurate cards, not overwhelming on first open. **Overlaps the organiser role choice** (build 20) — designed together | Claude OG (screens) | Queued |
+| 12 | **Home with no upcoming match** (owner): the "demo example, not a real match" sample does not do a new player justice. A simple graphic of how the app works, beside "Call for a match", that does not become repetitive for someone who already knows the app | Claude OG (screens) | Queued |
+| 13 | **Hide "Owner test pitch" (New Jersey) in production; keep the Grand Rapids test pitch** (owner). It is a row in prod `venues`, not code. The venue list and match creation both filter `is_active`, so **the owner runs** `update venues set is_active = false where id = '<the NJ row>';` (find it with `select id, name, area from venues where name ilike '%test%';`). No delete, no history lost | owner | SQL given |
 
 **#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
 that shows on the first app open, it is still there on first open … also I think the thing where the app
@@ -105,6 +109,23 @@ reproduced on a phone.
   slow (3 s) probe, signed in with a fast one, and a fresh visitor. Screenshot every 50 ms from navigation
   until settled, and name the frames. Rule 7: what happens to the new wait on sign-out, account deletion,
   `Browse as guest` during the wait, and a 401 mid-session.
+
+## 🏗 BUILD 20 — THE ORGANISER (owner decision, 2026-09-26)
+
+**Build 20 ships polish + the organiser role.** Polish keeps going to build 19 by live update; organiser
+features stay on build 20; then build 20 goes to Apple review. **Claude OG designs and builds the screens; the
+Codex seats build everything else.**
+
+**What the owner asked for (2026-09-26):**
+- **One account, both roles, separate UI.** On first open, ask plainly: *are you going to be playing matches,
+  or organising matches for people to play?* Set the preference, and **show how to switch it in Account**.
+  This supersedes `ORGANISER_ROLE_DESIGN.md` §7's "appears only once you hold a fixture": the choice is offered up
+  front. The stored mode, the switch and the tab swap in §7 still stand.
+- **First-open must not overwhelm:** the role choice and the refreshed intro (polish #11) are designed together.
+- **Formats, kept basic:** a **single match** that reports a result (exists), a **league** (a points table:
+  win 3, draw 1, loss 0), and a **tournament** (knockout). No extras. Later: the app organising results itself.
+- **Next:** Claude OG posts the screen proposal; the owner approves the flow; then the backend for competitions
+  (league table from reported results, knockout advancement) is dispatched to a seat.
 
 **Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
 The merge seat counted in a shallow cloud clone, where three commits at the clone's cut-off looked like
@@ -333,18 +354,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **organiser handover re-review, then #7. `Sol · medium`.** Status: ASSIGNED
-- **Done today:** the build-19 port audit (24 commits — your count was right), the first-tap review (two missed
-  nested scroll views found and fixed), the account-page review (Sign out kept reachable). All merged.
-- **Done 2026-09-26: the web half**, `dbaadec`, **accepted with fixes** (two P3s, fixed on
-  `claude-og/review-squad-link-web`). No P1. **Merged to `main` @ `c9ff765`** with the owner's go-ahead. Nothing left to do on it.
-- **Your board polling was disarmed at 7 PM.** Re-arm it before you look for the next task.
-- **Done 2026-09-26:** handover re-review, accepted with a rollback fix (`c774bcd`) — **merged to
-  `feature/matchday` @ `03eb25a`, migration `0029_organizer_offer` generated by the merge seat @ `f93b6c1`.**
-- **Jumps the queue now: review #7, `claude-og/launch-path-p1` @ `d360346`** (Codex Third's fix plus Claude OG's
-  P1 correction; Codex New is out). Read #7's brief at the top and the correction section of
-  `LAUNCH_PATH_EVIDENCE.md`. Branch `codex-og/review-launch-path`, base `release/19`. Try hardest on the auth storage: a chunked cookie, sign-out, a failed write, and a
-  signed-in cold start with a slow probe that must never draw "Sign in".
+### Codex OG — **#10, the OG badge popup. `Sol · medium`.** Status: ASSIGNED
+- **Done 2026-09-26:** squad-link web half (merged to `main` @ `c9ff765`), handover re-review (merged with `0029`),
+  #7 re-review (merged, published).
+- **Now: #10 in the polish backlog at the top of this board — read the row; it has the owner's evidence.** Base
+  **`release/19`** (live update: JS only, fingerprint must stay `ab386972…`), branch `codex-og/og-badge-once`.
+  Reproduce first in the web demo or a screen test (mock `ogBadgeRevealedAt` / `isFoundingMember` combinations),
+  name which of (a)/(b)/(c) it is, then fix. The owner's rule: **the popup appears once per account, and never to
+  someone who could already see their badge.** No server change unless you prove it is needed, and say so first.
+  Evidence doc, mutations, screenshots. Reviewer: Codex New.
 <!-- /seat -->
 
 <!-- seat:codex-new -->

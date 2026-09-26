@@ -5,6 +5,24 @@
 > **Read `WORKPLAN.md` on `main` before acting — the board wins wherever the two disagree.** Start
 > with its top section, **🧽 POLISH FIRST**.
 
+## ⏱ State at 2026-09-26 10:00 EDT — read this first after a compaction
+
+- **Live update published by the owner (confirmed 2026-09-26: squad links work on prod and in the app).**
+  `release/19` @ `f95abe42` = polish #1–#8, including #7 (launch path: stored session → "Opening…" until the
+  server answers) and #8 (sign-in look). Web half of squad links is on `main` @ `c9ff765`.
+- **`feature/matchday` @ `3ad0f21`** = organiser line + everything on `release/19`. Migrations `0028`, `0029`
+  generated, **not applied to prod**. Gate there: parity 290, fast 251 / 2,502, database 38 / 593.
+- **Owner decision 2026-09-26: build 20 = polish + the organiser role.** Polish keeps shipping to 19 by live
+  update; organiser features stay on build 20. **Claude OG builds the screens** (owner: "Claude gets screens
+  right"); the three Codex seats do everything else. The board's "BUILD 20 — THE ORGANISER" section has the plan.
+- **Budget:** cloud credit is short until the owner's weekly reset at **18:00 EDT 2026-09-26**. Dispatch to
+  seats; keep this seat's turns few; build screens after the reset or in a compacted session.
+- **Mechanics learned tonight:** watch pushes with `scratchpad/wait-for-push.sh` via Bash `run_in_background`
+  (one wake per push; ignores `board:` commits on `main`); never `pkill -f` a pattern in your own command line
+  (it kills your shell, exit 144); `@better-auth/expo` is inlined in the mobile vitest project so tests can run
+  its real storage adapter; merge-seat migrations: `DATABASE_URL=… pnpm -s exec drizzle-kit generate --name x`
+  in `packages/db` (no DB touched).
+
 ## Who you are, and who else is running
 
 **Claude OG: lead, board and merge seat.** You write the dispatch, integrate accepted work, and keep the
