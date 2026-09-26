@@ -56,9 +56,17 @@ function tagFor(markup: string, label: string): string {
   return match[0];
 }
 
+function styleFor(tag: string): string {
+  return tag.match(/style="([^"]*)"/)?.[1] ?? '';
+}
+
 describe('the sign-in buttons while a sign-in is in flight', () => {
   it('keeps Google looking exactly as it did while Apple is in flight', () => {
-    expect(tagFor(render('apple'), 'Continue with Google')).toBe(tagFor(render(null), 'Continue with Google'));
+    const applePending = tagFor(render('apple'), 'Continue with Google');
+    const idle = tagFor(render(null), 'Continue with Google');
+    expect(styleFor(applePending)).toBe(styleFor(idle));
+    expect(applePending).toContain('aria-disabled="true"');
+    expect(idle).not.toContain('aria-disabled="true"');
   });
 
   it('says Apple is working', () => {

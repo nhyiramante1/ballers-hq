@@ -121,15 +121,17 @@ export default function SignInScreen() {
           looks like theirs and not like ours — deliberately.
 
           Prominence parity still holds and still matters: both are full width and 48 tall,
-          and Apple renders first. Both disable while either is in flight, because two
+          and Apple renders first. Both are unavailable while either is in flight, because two
           concurrent OAuth flows overwrite each other's `state` and would open two browsers
-          over the app. */}
+          over the app. Google opts out of the disabled dim while Apple is working. */}
       <AppleSignInButton disabled={pending !== null || localBrowserPreview} onPress={() => signIn('apple')} />
-      {/* Dimmed only while Google itself is in flight; while Apple is, it keeps its look and
-          ignores presses (`inFlight`). See `socialButtonDimmed`. */}
+      {/* Dimmed only while Google itself is in flight; while Apple is, it keeps its look but is
+          disabled for touch and assistive technology. `inFlight` still guards two taps arriving
+          before this state commits. See `socialButtonDimmed`. */}
       <ActionButton
         label={pending === 'google' ? 'Opening…' : PROVIDER_LABEL.google}
-        disabled={googleDimmed || localBrowserPreview}
+        disabled={pending !== null || localBrowserPreview}
+        dimWhenDisabled={googleDimmed || localBrowserPreview}
         onPress={() => signIn('google')}
       />
       {status && (

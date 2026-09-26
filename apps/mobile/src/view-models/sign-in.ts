@@ -89,10 +89,9 @@ export const PROVIDER_LABEL: Record<SocialProvider, string> = {
  * `ActionButton` draws `disabled` with the same dim as a press, and Apple's button is drawn by Apple
  * and shows nothing. So pressing Apple dimmed only Google, which read as Google having been pressed.
  *
- * So a button dims only while its own sign-in is in flight. The other one keeps its look and the
- * screen ignores its press (`inFlight` in `app/sign-in.tsx`), and `socialSignInStatus` says why.
- * It is not marked disabled for screen readers: `Pressable` lets an explicit `disabled={false}`
- * override `aria-disabled` on native and web alike, and the status line is announced instead.
+ * So a button dims only while its own sign-in is in flight. The other one keeps its look while
+ * remaining disabled for touch and assistive technology, and `socialSignInStatus` says why.
+ * `inFlight` in `app/sign-in.tsx` still closes the pre-render window in which two taps can land.
  */
 export function socialButtonDimmed(provider: SocialProvider, pending: SocialProvider | null): boolean {
   return pending === provider;
