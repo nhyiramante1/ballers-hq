@@ -18,6 +18,27 @@ import { matchScheduledEnd } from '@campus-ball/shared/match-rules';
  */
 export const LIVE_REFRESH_MS = 20_000;
 
+export type LiveLineupRevisionSource = 'focus' | 'manual' | 'notification' | 'live' | 'mutation';
+
+/**
+ * Remembers the newest lineup revision and distinguishes somebody else's live change from one the
+ * viewer just made. A mutation must advance the baseline too; otherwise the next poll would report
+ * the viewer's own save as "Lineup updated just now".
+ */
+export function createLiveLineupRevisionTracker() {
+  let seenRevision: number | null = null;
+
+  return {
+    observe(source: LiveLineupRevisionSource, revision: number): boolean {
+      const changedByLivePoll = source === 'live'
+        && seenRevision !== null
+        && revision !== seenRevision;
+      seenRevision = revision;
+      return changedByLivePoll;
+    },
+  };
+}
+
 /** Kept short so a real change is visible, and never claims freshness the screen does not have. */
 const JUST_NOW_MS = 90_000;
 

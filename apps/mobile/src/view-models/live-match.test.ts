@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { LIVE_REFRESH_MS, liveRefreshMs, liveUpdateNotice } from './live-match';
+import {
+  LIVE_REFRESH_MS,
+  createLiveLineupRevisionTracker,
+  liveRefreshMs,
+  liveUpdateNotice,
+} from './live-match';
 
 const KICKOFF = '2026-09-22T18:00:00.000Z';
 const match = (over: Partial<{ kickoffAt: string; durationMin: number; status: string }> = {}) => ({
@@ -50,5 +55,23 @@ describe('liveUpdateNotice across a mocked seam', () => {
   it('says nothing when the hook did not supply a timestamp at all', () => {
     expect(liveUpdateNotice(undefined, new Date())).toBeNull();
     expect(liveUpdateNotice(new Date('nonsense'), new Date())).toBeNull();
+  });
+});
+
+describe('createLiveLineupRevisionTracker', () => {
+  it('does not report the viewer own mutation on the next live poll', () => {
+    const tracker = createLiveLineupRevisionTracker();
+
+    expect(tracker.observe('focus', 4)).toBe(false);
+    expect(tracker.observe('mutation', 5)).toBe(false);
+    expect(tracker.observe('live', 5)).toBe(false);
+  });
+
+  it('reports a new revision first observed by a live poll', () => {
+    const tracker = createLiveLineupRevisionTracker();
+
+    expect(tracker.observe('focus', 4)).toBe(false);
+    expect(tracker.observe('live', 5)).toBe(true);
+    expect(tracker.observe('live', 5)).toBe(false);
   });
 });

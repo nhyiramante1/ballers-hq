@@ -29,12 +29,17 @@ export type JerseyFace = {
    * **One line, never two.** Two prompts stacked on one shirt turns a piece of identity into a
    * chore list the first time someone opens their profile. When both the nickname and the number
    * are absent the prompts collapse into one; when exactly one is missing it names that one.
+   *
+   * **Only ever on your own shirt — owner 2026-09-25.** Every prompt speaks to the shirt's owner
+   * ("your shirt"), and nobody else can act on it. On a squadmate's shirt it read as an instruction
+   * to the viewer; theirs shows exactly as it is.
    */
   prompt: string | null;
 };
 
 export function jerseyFace(
   player: Pick<PlayerSummary, 'displayName' | 'nickname' | 'jerseyNo'>,
+  { isOwn }: { isOwn: boolean },
 ): JerseyFace {
   const hasNickname = player.nickname !== null && player.nickname.trim() !== '';
   const hasNumber = player.jerseyNo !== null;
@@ -46,7 +51,9 @@ export function jerseyFace(
   const signature = hasNickname ? player.displayName : null;
 
   let prompt: string | null = null;
-  if (!hasNickname && !hasNumber) {
+  if (!isOwn) {
+    prompt = null;
+  } else if (!hasNickname && !hasNumber) {
     prompt = 'Add a nickname and number to finish your shirt';
   } else if (!hasNickname) {
     prompt = 'Add a nickname for the back of your shirt';

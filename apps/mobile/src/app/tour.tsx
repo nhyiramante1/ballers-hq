@@ -253,7 +253,7 @@ function PreviewContents({ kind }: { kind: TourPreviewKind }) {
     return (
       <Highlight>
         <View style={styles.jerseyPreview}>
-          <JerseyCard player={TOUR_PLAYER} />
+          <JerseyCard player={TOUR_PLAYER} isOwn />
         </View>
       </Highlight>
     );

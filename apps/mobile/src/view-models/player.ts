@@ -136,12 +136,21 @@ export function squadShowRateCopy(player: Pick<PlayerSummary, 'badge' | 'showRat
  * One line for the top of the squad screen. Counts the players you can actually rely
  * on rather than just the headcount, which is the same distinction the match screens
  * make between "confirmed" and "likely".
+ *
+ * **The total is `Squad.memberCount`, never `players.length` — owner 2026-09-25: the header said
+ * 9 members and this line said 8 players.** `players` is the privacy-filtered roster (someone who
+ * blocked you, or a suspended profile, is not in it), so its length cannot be the squad's size;
+ * `squad/manage.tsx` settled that rule and this line had not followed it. "Members" matches the
+ * selector above it, so the two read as the same number because they are.
+ *
+ * **No "0 always show".** A count of nobody is not information, and on a new squad it read as a
+ * verdict. The clause appears once somebody has earned it.
  */
-export function squadSummary(players: PlayerSummary[]): string {
-  if (players.length === 0) return 'No players yet';
+export function squadSummary(players: PlayerSummary[], memberCount: number): string {
+  if (memberCount === 0) return 'No players yet';
   const dependable = players.filter((player) => player.badge === 'always').length;
-  const noun = players.length === 1 ? 'player' : 'players';
-  return `${players.length} ${noun} · ${dependable} always show`;
+  const total = `${memberCount} ${memberCount === 1 ? 'member' : 'members'}`;
+  return dependable > 0 ? `${total} · ${dependable} always ${dependable === 1 ? 'shows' : 'show'}` : total;
 }
 
 export function punctualityCopy(minutes: number | null): string {

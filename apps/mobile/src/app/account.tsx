@@ -13,6 +13,7 @@ import { Linking, StyleSheet, Switch, View } from 'react-native';
 import { ProfileFields } from '@/components/account/profile-fields';
 import { BlockedPlayersSection } from '@/components/account/blocked-players-section';
 import { AccountActionButton } from '@/components/account/account-action-button';
+import { SettingsGroup, SettingsRow } from '@/components/account/settings-group';
 import {
   accountControls,
   profileFormErrors,
@@ -348,22 +349,55 @@ export default function AccountScreen() {
     );
   }
 
+  /*
+    **The page, grouped by what each setting is about — owner 2026-09-25.** It had grown one
+    oversized card per switch, each titled twice (a caption and a heading), a loud Sign out in the
+    middle of the page, and five full-width buttons for links. Now: who you are and signing out at the
+    top, your details, then Notifications, Privacy, Matches, Appearance, Help — rows in titled groups —
+    and deleting the account last and alone. Behaviour is unchanged; every control calls what it
+    called before.
+  */
+  const switchColours = (on: boolean) => ({
+    trackColor: { false: theme.backgroundSelected, true: theme.primary },
+    thumbColor: on ? theme.onPrimary : theme.textSecondary,
+  });
+
   return (
     <Screen>
       <View style={styles.pinnedRow}>
         <BackButton />
       </View>
 
-      <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
-
-      {player && (
+      <View style={styles.heading}>
+        <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
         <View style={styles.identity}>
-          <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="md" />
-          {/* Named, because "sign out" without saying out of what is a question the screen
-              should not make anyone answer from memory — and more so once a person can be
-              in more than one squad. */}
-          <ThemedText type="section">{player.displayName}</ThemedText>
+          {player ? (
+            <>
+            <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="md" />
+            {/* Named, because "sign out" without saying out of what is a question the screen
+                should not make anyone answer from memory — and more so once a person can be
+                in more than one squad. Beside the name for the same reason. */}
+            <ThemedText type="section" style={styles.identityName} numberOfLines={1}>{player.displayName}</ThemedText>
+            </>
+          ) : (
+            // A failed profile read must not trap the session: the old page always kept Sign out.
+            <ThemedText type="section" style={styles.identityName}>Account</ThemedText>
+          )}
+          {/* No confirmation, on the owner's instruction: signing out is reversible. Kept well
+              away from Delete account, which is at the other end of the page (CV-57). */}
+          <AccountActionButton
+            action="signOut"
+            label={pending ? 'Signing out…' : 'Sign out'}
+            disabled={controls.signOutDisabled}
+            onPress={signOut}
+          />
         </View>
+      </View>
+
+      {error && (
+        <ThemedText accessibilityRole="alert" themeColor="warning">
+          {error}
+        </ThemedText>
       )}
 
       {form && player && (
@@ -393,180 +427,81 @@ export default function AccountScreen() {
         </>
       )}
 
-      {/* No confirmation, on the owner's instruction and for a reason worth keeping: signing
-          out is reversible and dressing it as though it were not would make the dialog that
-          *should* stop someone — deleting an account — indistinguishable from routine. */}
-      <AccountActionButton
-        action="signOut"
-        label={pending ? 'Signing out…' : 'Sign out'}
-        disabled={controls.signOutDisabled}
-        onPress={signOut}
-      />
-
-      {error && (
-        <ThemedText accessibilityRole="alert" themeColor="warning">
-          {error}
-        </ThemedText>
-      )}
-
       {/*
         **The mode switch, above the notification controls because it governs them — owner, §7.**
-
-        *"I think mode switch is what I want"*, and the decision it settles is that one account holds
-        both roles rather than splitting into two logins. So it sits with identity, not in a menu.
-
-        **It is absent for almost everybody.** `canOrganize` is the server's answer, and §7 is
-        explicit that everybody else's app stays exactly what it is today — which is what stops this
-        becoming noise for the players who will never organise anything.
-
-        **Switching states what goes quiet and what does not, together.** A missed at-risk match is
-        invisible until somebody's evening collapses; that is the one failure this feature could cause
-        and never be blamed for, so the promise is on screen at the moment of choosing.
+        One account holds both roles, so it sits with identity rather than in a menu. **Absent for
+        almost everybody:** `canOrganize` is the server's answer, and everybody else's app stays
+        exactly what it is. Switching says what goes quiet and what does not, together, at the moment
+        of choosing — a missed at-risk match is the one failure this feature could cause.
       */}
       {player && showsModeSwitch(player) && (() => {
-        const mode = player.appMode ?? 'playing';
-        const copy = modeSwitchCopy(mode);
+        const current = player.appMode ?? 'playing';
+        const copy = modeSwitchCopy(current);
         return (
-          <View style={styles.help}>
-            <ThemedText type="caption" themeColor="primary">MODE</ThemedText>
-            <ThemedText type="section">{`${modeName(mode)} mode`}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">{copy.goesQuiet}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">{copy.keeps}</ThemedText>
-            <ActionButton
-              label={modeSaving ? 'Switching…' : copy.label}
-              tone="secondary"
-              disabled={modeSaving || saving || pending}
-              onPress={() => { void switchMode(copy.target); }}
-            />
-          </View>
+          <SettingsGroup title="MODE">
+            <SettingsRow title={`${modeName(current)} mode`} detail={copy.goesQuiet}>
+              <ThemedText type="small" themeColor="textSecondary">{copy.keeps}</ThemedText>
+              <ActionButton
+                label={modeSaving ? 'Switching…' : copy.label}
+                tone="secondary"
+                disabled={modeSaving || saving || pending}
+                onPress={() => { void switchMode(copy.target); }}
+              />
+            </SettingsRow>
+          </SettingsGroup>
         );
       })()}
 
       {player && (
-        <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-          <View style={styles.notificationCopy}>
-            <ThemedText type="caption" themeColor="primary">MATCH NOTIFICATIONS</ThemedText>
-            <ThemedText type="section">Keep me updated</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              New balls, lock status, lineups, cancellations, and kickoff reminders.
-            </ThemedText>
-          </View>
-          <Switch
-            accessibilityLabel="Match notifications"
-            accessibilityHint="Receive important match updates and kickoff reminders"
-            value={player.matchNotificationsEnabled}
-            disabled={saving || pending}
-            onValueChange={(value) => void setMatchNotifications(value)}
-            trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
-            thumbColor={player.matchNotificationsEnabled ? theme.onPrimary : theme.textSecondary}
+        <SettingsGroup title="NOTIFICATIONS">
+          <SettingsRow
+            title="Match updates"
+            detail="New balls, lock status, lineups, cancellations, and kickoff reminders."
+            trailing={(
+              <Switch
+                accessibilityLabel="Match notifications"
+                accessibilityHint="Receive important match updates and kickoff reminders"
+                value={player.matchNotificationsEnabled}
+                disabled={saving || pending}
+                onValueChange={(value) => void setMatchNotifications(value)}
+                {...switchColours(player.matchNotificationsEnabled)}
+              />
+            )}
           />
-        </View>
+        </SettingsGroup>
       )}
 
       {player && (
-        <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-          <View style={styles.notificationCopy}>
-            <ThemedText type="caption" themeColor="primary">CROSS-SQUAD RATINGS</ThemedText>
-            <ThemedText type="section">Let opponents rate me</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Opponents' ratings count toward your player rating. Their names are shown with the other raters after the rating window closes.
-            </ThemedText>
-          </View>
-          <Switch
-            accessibilityLabel="Cross-squad ratings"
-            accessibilityHint="Let opponents submit ratings that count toward your player rating"
-            value={player.allowCrossSquadRatings}
-            disabled={saving || pending}
-            onValueChange={(value) => void setCrossSquadRatings(value)}
-            trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
-            thumbColor={player.allowCrossSquadRatings ? theme.onPrimary : theme.textSecondary}
+        <SettingsGroup title="PRIVACY">
+          <SettingsRow
+            title="Public profile"
+            detail="When off, only squadmates can find or open your profile. Shared match links show others only your first name."
+            trailing={(
+              <Switch
+                accessibilityLabel="Public profile"
+                accessibilityHint="Let players outside your squads find and open your profile"
+                value={player.visibility === 'public'}
+                disabled={saving || pending}
+                onValueChange={(value) => void setProfileVisibility(value)}
+                {...switchColours(player.visibility === 'public')}
+              />
+            )}
           />
-        </View>
-      )}
-
-      {player?.supportsSquadMatchSettings && (
-        <View style={[styles.notificationCard, styles.lineupViewCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-          <View style={styles.notificationCopy}>
-            <ThemedText type="caption" themeColor="primary">LINEUP VIEW</ThemedText>
-            <ThemedText type="section">When both squads share lineups</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Show me both squads or only ours by default. You can still change one match at a time.
-            </ThemedText>
-          </View>
-          <View accessibilityRole="radiogroup" style={styles.lineupViewChoices}>
-            {([
-              ['both', 'Both squads'],
-              ['ours', 'Only ours'],
-            ] as const).map(([mode, label]) => {
-              const selected = (player.lineupViewMode ?? 'both') === mode;
-              return (
-                <ActionButton
-                  key={mode}
-                  // Owner, 2026-09-15: the selected choice is the green box, as on the match screen, not a check mark.
-                  label={label}
-                  tone={selected ? 'primary' : 'secondary'}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`${label}${selected ? ', selected' : ''}`}
-                  accessibilityState={{ checked: selected }}
-                  style={styles.lineupViewChoice}
-                  disabled={saving || pending}
-                  onPress={() => { void setDefaultLineupView(mode); }}
-                />
-              );
-            })}
-          </View>
-        </View>
-      )}
-
-      {player && (
-        <View style={[styles.notificationCard, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-          <View style={styles.notificationCopy}>
-            <ThemedText type="caption" themeColor="primary">PROFILE VISIBILITY</ThemedText>
-            <ThemedText type="section">Public profile</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              When off, only squadmates can find or open your profile. Shared match links show others only your first name.
-            </ThemedText>
-          </View>
-          <Switch
-            accessibilityLabel="Public profile"
-            accessibilityHint="Let players outside your squads find and open your profile"
-            value={player.visibility === 'public'}
-            disabled={saving || pending}
-            onValueChange={(value) => void setProfileVisibility(value)}
-            trackColor={{ false: theme.backgroundSelected, true: theme.primary }}
-            thumbColor={player.visibility === 'public' ? theme.onPrimary : theme.textSecondary}
+          <SettingsRow
+            title="Let opponents rate me"
+            detail="Opponents' ratings count toward your player rating. Their names are shown with the other raters after the rating window closes."
+            trailing={(
+              <Switch
+                accessibilityLabel="Cross-squad ratings"
+                accessibilityHint="Let opponents submit ratings that count toward your player rating"
+                value={player.allowCrossSquadRatings}
+                disabled={saving || pending}
+                onValueChange={(value) => void setCrossSquadRatings(value)}
+                {...switchColours(player.allowCrossSquadRatings)}
+              />
+            )}
           />
-        </View>
-      )}
-
-      {/*
-        CV-51. The theme control's home. `app-tabs.web.tsx` was the only thing mounting
-        `ThemeToggle`, and React Native never resolves a `.web.tsx` on a phone, so light
-        mode was built, persisted and unreachable from the device.
-
-        **Gated on `persists`, and that gate is currently closed on native.** The toggle
-        already hides itself when a choice would not survive a restart, so mounting it
-        alone would have added an "APPEARANCE" heading with nothing beneath it — a stranded
-        label is worse than the missing control it advertises. The section appears when the
-        preference can actually be stored, which is true on Expo web today and becomes true
-        on device the moment `createDefaultThemeStore` learns about `expo-secure-store`.
-
-        **So this commit does not by itself put light mode on the owner's phone**, and the
-        register row stays open saying so. See the CV-51 board entry: `expo-secure-store` is
-        already a dependency and already used by `auth-session-provider.tsx`, but
-        `lib/theme-store.ts` still falls back to the session-only store — and that file is
-        the theme *mechanism*, which §11 assigns to Claude New.
-      */}
-      {themePersists && (
-        <View style={styles.appearance}>
-          <ThemedText type="caption" themeColor="primary">APPEARANCE</ThemedText>
-          <View style={styles.appearanceRow}>
-            {/* Named, because the mark alone says which theme you are in and not what the
-                row is for. The toggle carries its own spoken label for the state. */}
-            <ThemedText themeColor="textSecondary">Theme</ThemedText>
-            <ThemeToggle />
-          </View>
-        </View>
+        </SettingsGroup>
       )}
 
       {player && (
@@ -579,35 +514,94 @@ export default function AccountScreen() {
         />
       )}
 
-      {/*
-        **The update dialogs, on a screen that can never show them for real — owner, 2026-09-23:**
-        "I would love to observe those screens functionality once merged somehow". CV-181's gate only
-        fires on a native launch against a server policy, so neither the browser demo nor an
-        up-to-date phone will ever draw it. This previews the real component with made-up props.
+      {player?.supportsSquadMatchSettings && (
+        <SettingsGroup title="MATCHES">
+          <SettingsRow
+            title="When both squads share lineups"
+            detail="Show me both squads or only ours by default. You can still change one match at a time.">
+            <View accessibilityRole="radiogroup" style={styles.lineupViewChoices}>
+              {([
+                ['both', 'Both squads'],
+                ['ours', 'Only ours'],
+              ] as const).map(([mode, label]) => {
+                const selected = (player.lineupViewMode ?? 'both') === mode;
+                return (
+                  <ActionButton
+                    key={mode}
+                    // Owner, 2026-09-15: the selected choice is the green box, as on the match screen, not a check mark.
+                    label={label}
+                    tone={selected ? 'primary' : 'secondary'}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${label}${selected ? ', selected' : ''}`}
+                    accessibilityState={{ checked: selected }}
+                    style={styles.lineupViewChoice}
+                    disabled={saving || pending}
+                    onPress={() => { void setDefaultLineupView(mode); }}
+                  />
+                );
+              })}
+            </View>
+          </SettingsRow>
+        </SettingsGroup>
+      )}
 
-        **Demo only.** `mode === 'guest'` is the same gate the fictional-data chip uses, so it cannot
-        appear on anybody's real account.
+      {/*
+        CV-51. The theme control's home on a phone. Gated on `persists`: the toggle hides itself
+        when a choice would not survive a restart, and a group with nothing in it is a stranded
+        label, worse than the missing control it advertises.
+      */}
+      {themePersists && (
+        <SettingsGroup title="APPEARANCE">
+          <SettingsRow title="Theme" trailing={<ThemeToggle />} />
+        </SettingsGroup>
+      )}
+
+      {/*
+        **Owner, 2026-09-23: somewhere to say what is wrong.** *"the app is fresh and there may just
+        be things I don't notice in testing."* Above Help and policies deliberately: those are pages
+        to read, this is the one control on the screen that answers back.
+      */}
+      <SettingsGroup title="SOMETHING WRONG?">
+        <SettingsRow title="Report a bug or ask for something" onPress={() => router.push('/feedback')} />
+      </SettingsGroup>
+
+      {/*
+        CV-102 and the policy pages. Rows rather than five full-width buttons: these are places to
+        go, read rarely, and each weighed as much as Save. `?replay=1` tells the tour to return here
+        rather than to Home when it finishes. Copyright last — the one reached for least.
+      */}
+      <SettingsGroup title="HELP & POLICIES">
+        <SettingsRow
+          title="Show me around"
+          accessibilityLabel="Replay the feature walkthrough"
+          onPress={() => router.push('/tour?replay=1' as never)}
+        />
+        <SettingsRow title="Support" accessibilityRole="link" onPress={() => { void openExternal(SUPPORT_URL); }} />
+        <SettingsRow title="Privacy policy" accessibilityRole="link" onPress={() => { void openExternal(PRIVACY_URL); }} />
+        <SettingsRow title="Community standards" accessibilityRole="link" onPress={() => { void openExternal(COMMUNITY_STANDARDS_URL); }} />
+        <SettingsRow title="Copyright" accessibilityRole="link" onPress={() => { void openExternal(COPYRIGHT_URL); }} />
+      </SettingsGroup>
+
+      {/*
+        **Demo only** — `mode === 'guest'`, the gate the fictional-data chip uses, so neither section
+        can appear on a real account. The update dialogs (owner, 2026-09-23: "I would love to observe
+        those screens") only fire on a native launch against a server policy, so the demo previews the
+        real component with made-up props. The organiser entry exists because `/arrange` has no other
+        way in until the mode switch gives it a home.
       */}
       {mode === 'guest' && (
-        <View style={styles.help}>
-          <ThemedText type="caption" themeColor="primary">UPDATE DIALOGS · DEMO</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            What an out-of-date app sees. The blocked one cannot be dismissed — not by the backdrop, not by the back button.
-          </ThemedText>
+        <SettingsGroup
+          title="UPDATE DIALOGS · DEMO"
+          footnote="What an out-of-date app sees. The blocked one cannot be dismissed — not by the backdrop, not by the back button.">
           {([
             ['Blocked', { gate: 'blocked' as const, updateUrl: 'https://apps.apple.com/app/id0000000000' }],
             ['Blocked · no store link', { gate: 'blocked' as const, updateUrl: null }],
             ['Nudge', { gate: 'nudge' as const, updateUrl: 'https://apps.apple.com/app/id0000000000' }],
             ['Nudge · the store refused', { gate: 'nudge' as const, updateUrl: 'https://apps.apple.com/app/id0000000000', updateError: 'Could not open the App Store. Search for Calvin Ballers instead.' }],
           ] as const).map(([label, props]) => (
-            <ActionButton
-              key={label}
-              label={label}
-              tone="secondary"
-              onPress={() => setUpdatePreview(props)}
-            />
+            <SettingsRow key={label} title={label} onPress={() => setUpdatePreview(props)} />
           ))}
-        </View>
+        </SettingsGroup>
       )}
       {updatePreview !== null && (
         <ClientUpdateGateScreen
@@ -616,110 +610,24 @@ export default function AccountScreen() {
           onDismiss={() => setUpdatePreview(null)}
         />
       )}
-
-      {/*
-        **The organiser screens, before the seat has a way in — owner, 2026-09-23:** *"how do I see
-        screens you built"*. Arranging a fixture lives in organising mode, and the mode switch is
-        still being built, so until it lands `/arrange` has no entry point on any tab and a typed
-        URL cannot reach it either: experience mode is held in memory, so a reload returns to the
-        entry screen.
-
-        **Demo only**, the same `mode === 'guest'` gate as the dialogs above, and it goes when the
-        mode switch gives these screens their real home.
-      */}
       {mode === 'guest' && (
-        <View style={styles.help}>
-          <ThemedText type="caption" themeColor="primary">ORGANISER SCREENS · DEMO</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            Being built now. A neutral organiser arranges a fixture between two squads and does not play in it.
-          </ThemedText>
-          <ActionButton label="Arrange a fixture" tone="secondary" onPress={() => router.push('/arrange')} />
-        </View>
+        <SettingsGroup
+          title="ORGANISER SCREENS · DEMO"
+          footnote="Being built now. A neutral organiser arranges a fixture between two squads and does not play in it.">
+          <SettingsRow title="Arrange a fixture" onPress={() => router.push('/arrange')} />
+        </SettingsGroup>
       )}
 
       {/*
-        **Owner, 2026-09-23: somewhere to say what is wrong.** *"the app is fresh and there may just
-        be things I don't notice in testing."* Above Help and policies deliberately: those are pages
-        to read, this is the one control on the screen that answers back.
-      */}
-      <View style={styles.help}>
-        <ThemedText type="caption" themeColor="primary">SOMETHING WRONG?</ThemedText>
-        <ActionButton
-          label="Report a bug or ask for something"
-          tone="secondary"
-          onPress={() => router.push('/feedback')}
-        />
-      </View>
-
-      <View style={styles.help}>
-        <ThemedText type="caption" themeColor="primary">HELP &amp; POLICIES</ThemedText>
-        {/*
-          CV-102. Unconditional, unlike the APPEARANCE section above — this always has
-          something to open, where ThemeToggle hides when a choice would not persist.
-          `?replay=1` tells the tour screen to return here rather than to Home when it
-          finishes, so replaying from Account does not strand you on the home screen.
-        */}
-        <ActionButton
-          label="Show me around"
-          tone="secondary"
-          accessibilityLabel="Replay the feature walkthrough"
-          onPress={() => router.push('/tour?replay=1' as never)}
-        />
-        <ActionButton
-          label="Support"
-          tone="secondary"
-          onPress={() => { void openExternal(SUPPORT_URL); }}
-        />
-        <ActionButton
-          label="Privacy policy"
-          tone="secondary"
-          onPress={() => { void openExternal(PRIVACY_URL); }}
-        />
-        <ActionButton
-          label="Community standards"
-          tone="secondary"
-          onPress={() => { void openExternal(COMMUNITY_STANDARDS_URL); }}
-        />
-        {/*
-          Last of the four, because it is the one somebody reaches for least often — and present at
-          all because the app is built on what players write. The site page states who owns that;
-          leaving it only on the website would mean the answer exists where nobody thinks to look.
-        */}
-        <ActionButton
-          label="Copyright"
-          tone="secondary"
-          onPress={() => { void openExternal(COPYRIGHT_URL); }}
-        />
-      </View>
-
-      {/*
-        CV-57. **Account deletion, which this comment has been promising since CB-31** — it said
-        the list below was empty because deletion "needs the endpoint from QUESTIONS.md §5b".
-        The endpoint landed in `f145bf2` and the contract entry in `9f6cc7f`, so the reason
-        expired and the control replaces the note about its absence.
-
-        Last on the screen and separated from the rest, because it is the one thing here that
-        cannot be undone. Sign-out sits above it and the two must not be adjacent peers — §5b's
-        decision is immediate deletion with no grace period, which makes a mis-tap unrecoverable
-        in a way nothing else on this screen is.
-
-        It routes rather than acting: the destructive step is behind a screen that names the
-        four consequences, which is what "immediate" was decided *with* rather than despite.
-
-        Match notification preferences now live above as a first-class setting. The stored
-        field and partial profile endpoint already existed; this screen was the missing seam.
+        CV-57. Account deletion — last on the screen and on its own, because it is the one thing here
+        that cannot be undone. It routes rather than acting: the destructive step is behind a screen
+        that names the consequences, which is what "immediate" was decided *with* rather than despite.
+        `danger` (CV-80): a control whose own caption says irreversible keeps the strongest tier.
       */}
       <View style={styles.danger}>
         <ThemedText type="caption" themeColor="textSecondary">
           Deleting your account removes your name from this squad. It cannot be undone.
         </ThemedText>
-        {/*
-          **`danger` — CV-80, kept at full weight on 2026-08-19 rather than softened to match
-          "Cancel this ball".** This only opens the flow, and the caption directly above it
-          already says the thing cannot be undone. A control whose own label says irreversible
-          should not share a colour with "Try again" — and unlike calling a ball off, there is
-          no coming back from this one, so it keeps the tier "Yes, call it off" moved off.
-        */}
         <AccountActionButton
           action="deleteAccount"
           label="Delete account"
@@ -731,26 +639,12 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  danger: { gap: Spacing.one, marginTop: Spacing.two },
+  danger: { gap: Spacing.one, marginTop: Spacing.three },
   pinnedRow: { flexDirection: 'row' },
+  heading: { gap: Spacing.one },
   identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  appearance: { gap: Spacing.one },
-  help: { gap: Spacing.one, marginTop: Spacing.two },
-  // `space-between` so the control sits at the trailing edge, where every other tappable
-  // thing on a settings row lives, rather than crowding the word it belongs to.
-  appearanceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  notificationCard: {
-    minHeight: 104,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderWidth: 1,
-    borderRadius: 16,
-  },
-  notificationCopy: { flex: 1, gap: Spacing.one },
-  lineupViewCard: { flexDirection: 'column', alignItems: 'stretch' },
+  // Takes the room left over, so a long name truncates rather than pushing Sign out off the row.
+  identityName: { flex: 1, minWidth: 0 },
   lineupViewChoices: { flexDirection: 'row', gap: Spacing.one },
   lineupViewChoice: { flex: 1 },
 });

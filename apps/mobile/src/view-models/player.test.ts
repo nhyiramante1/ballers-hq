@@ -80,12 +80,26 @@ describe('player card and squad presentation', () => {
   // Asserted exhaustively and negatively on purpose. The value of a positive-only
   it('summarises dependable players, not just headcount', () => {
     const values = [player('Ama', 'always'), player('Kojo', 'always'), player('Kofi', 'flaky')];
-    expect(squadSummary(values)).toBe('3 players · 2 always show');
+    expect(squadSummary(values, 3)).toBe('3 members · 2 always show');
+    expect(squadSummary([player('Ama', 'always'), player('Kofi', 'flaky')], 2)).toBe('2 members · 1 always shows');
   });
 
-  it('handles an empty squad and a single player without broken grammar', () => {
-    expect(squadSummary([])).toBe('No players yet');
-    expect(squadSummary([player('Ama', 'flaky')])).toBe('1 player · 0 always show');
+  it('takes the squad total from the membership count, not the privacy-filtered roster', () => {
+    // Owner 2026-09-25, Mandem FC: the selector said 9 members and this line said 8 players. The
+    // roster omits whoever blocked the viewer or is suspended, so its length is not the squad.
+    const visible = Array.from({ length: 8 }, (_, index) => player(`P${index}`, 'flaky'));
+    expect(squadSummary(visible, 9)).toBe('9 members');
+  });
+
+  it('says nothing about dependability until somebody has earned it', () => {
+    // "0 always show" on a new squad read as a verdict, and it is not information.
+    expect(squadSummary([player('Ama', 'flaky'), player('Kojo', 'new')], 2)).toBe('2 members');
+    expect(squadSummary([player('Ama', 'flaky')], 1)).not.toContain('always');
+  });
+
+  it('handles an empty squad and a single member without broken grammar', () => {
+    expect(squadSummary([], 0)).toBe('No players yet');
+    expect(squadSummary([player('Ama', 'flaky')], 1)).toBe('1 member');
   });
 
   it('labels a new player as having no history rather than being unreliable', () => {

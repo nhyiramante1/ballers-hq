@@ -251,7 +251,7 @@ function DatePane({ value, timeZone, onPick }: { value: KickoffParts; timeZone: 
 
   return (
     <View style={styles.pane}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.strip}>
         {quickDays.map((day, index) => {
           const selected = compareCalendarDays(day, value) === 0;
           const top = index === 0 ? 'Today' : index === 1 ? 'Tmrw' : dayFormat(day, { weekday: 'short' });
@@ -453,6 +453,7 @@ function Wheel<T extends number | string>({
       style={styles.wheel}>
       <Animated.ScrollView
         ref={scroll}
+        keyboardShouldPersistTaps="handled"
         contentOffset={{ x: 0, y: selectedIndex * ROW }}
         onLayout={() => scroll.current?.scrollTo({ y: settled.current * ROW, animated: false })}
         onScroll={onScroll}

@@ -1,0 +1,117 @@
+/**
+ * **The Squad tab's actions, proved at the screen — owner 2026-09-25.**
+ *
+ * The header had Invite, Find and Manage, and Invite and Manage opened the same screen. Now: Invite
+ * (its own screen) and a gear for Manage; joining or starting a squad lives on the squad card, which
+ * is always shown once there is a squad; with no squad, neither header action is offered and one
+ * "Join or start a squad" action is. This replaces the Squad tab's half of CV-95's source guard,
+ * which asserted the card was *hidden* at one squad — the opposite of what the owner now wants.
+ */
+import type { Squad } from '@campus-ball/shared/contract';
+import { createMockApi } from '@campus-ball/shared/mock';
+import { describe, expect, it, vi } from 'vitest';
+
+const { nothing } = vi.hoisted(() => ({ nothing: () => null }));
+
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  const { takeStaticScreenState } = await import('@/test-support/static-screen-state');
+  const useState = ((initial: unknown) => {
+    const next = takeStaticScreenState();
+    return next.overridden ? [next.value, () => {}] : actual.useState(initial);
+  }) as typeof actual.useState;
+  return { ...actual, useState };
+});
+
+vi.mock('expo-image', () => ({ Image: nothing }));
+vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
+vi.mock('expo-blur', () => ({ BlurView: nothing }));
+vi.mock('expo-router', async () => {
+  const { staticRouter, useStaticRouteParams, useStaticPathname } = await import('@/test-support/screen-render');
+  return {
+    router: staticRouter,
+    useLocalSearchParams: useStaticRouteParams,
+    usePathname: useStaticPathname,
+    useFocusEffect: () => {},
+  };
+});
+vi.mock('@/hooks/use-match-api', async () => {
+  const { useStaticMatchApi } = await import('@/test-support/screen-render');
+  return { useMatchApi: useStaticMatchApi };
+});
+vi.mock('@/providers/experience-mode-provider', async () => {
+  const { useStaticExperienceMode } = await import('@/test-support/screen-render');
+  return { useExperienceMode: useStaticExperienceMode };
+});
+vi.mock('@/lib/selected-squad-store', () => ({ readSelectedSquad: vi.fn(), writeSelectedSquad: vi.fn() }));
+vi.mock('@/components/ui/loading-ball', () => ({ CenteredLoadingScreen: nothing, LoadingBall: nothing }));
+vi.mock('@/components/squad/squad-next-match', () => ({ SquadNextMatch: nothing }));
+vi.mock('@/components/player/player-badge', () => ({ PlayerBadge: nothing }));
+
+import SquadScreen from '@/app/(tabs)/squad';
+import { renderStaticScreen, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
+
+const initial = USE_INITIAL_SCREEN_STATE;
+const api = createMockApi();
+
+/** The mock viewer's real squad, plus a second made from it for the several-squads case. */
+async function squads(): Promise<Squad[]> {
+  const [first] = await api.listMySquads();
+  if (!first) throw new Error('the mock viewer needs a squad');
+  return [first, { ...first, id: `${first.id}-second`, name: 'Second Squad FC', handle: 'second-squad-fc' }];
+}
+
+/**
+ * State in declaration order: `useBlockedIds`'s set, then members, matches, mine, selectedId,
+ * viewerId, view, showAllUpcoming, showAllRecent, loading, error, signedOut, refreshing.
+ */
+function render(mine: Squad[], selectedId: string | null) {
+  return renderStaticScreen(SquadScreen, {
+    api,
+    pathname: '/squad',
+    state: [
+      initial,
+      [], [], mine, selectedId, initial,
+      'overview', initial, initial,
+      false, initial, initial, initial,
+    ],
+  });
+}
+
+describe('the Squad tab header and squad card', () => {
+  it('offers Invite and a Manage gear, and no Find, when you have a squad', async () => {
+    const [one] = await squads();
+    const markup = render([one!], one!.id);
+
+    expect(markup).toContain('>Invite<');
+    expect(markup).toContain('aria-label="Manage this squad"');
+    expect(markup).not.toContain('>Find<');
+    expect(markup).not.toContain('>Manage<');
+  });
+
+  it('shows the squad card at one squad, leading to join or start rather than a switch', async () => {
+    const [one] = await squads();
+    const markup = render([one!], one!.id);
+
+    expect(markup).toContain(one!.name);
+    expect(markup).toContain('Join or start');
+    expect(markup).not.toContain('>Change<');
+  });
+
+  it('keeps Change for several squads', async () => {
+    const mine = await squads();
+    const markup = render(mine, mine[0]!.id);
+
+    expect(markup).toContain('>Change<');
+    expect(markup).not.toContain('>Join or start<');
+  });
+
+  it('offers only "Join or start a squad" when you have none', () => {
+    const markup = render([], null);
+
+    // The button's own label — the sentence above it also begins "Join or start a squad".
+    expect(markup).toMatch(/>Join or start a squad</);
+    expect(markup).not.toContain('>Invite<');
+    expect(markup).not.toContain('aria-label="Manage this squad"');
+  });
+});

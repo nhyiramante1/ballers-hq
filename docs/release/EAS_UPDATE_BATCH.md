@@ -4,11 +4,31 @@ Owner, 2026-09-23: *"lets hold on to that eas update so if there is anything els
 eas update."* Each publish is a reload for everybody who has the app open, and a separate thing to
 watch afterwards, so fixes accumulate here and go out together.
 
-**Publishing is the owner's.** From `apps/mobile`:
+**Publishing is the owner's, and only from `release/19`.** From `apps/mobile` on a checkout of
+that branch:
 
 ```
 npx eas-cli@latest update --channel production --message "<what is in it>"
 ```
+
+**Before confirming, check the runtime version it prints is `ab3869727b5e605fa7593423f79b20e88b486b4b`**
+— build 19's. Any other value reaches no installed phone.
+
+**Run `pnpm install` in the `release/19` checkout first**, and keep that checkout separate from `main`'s.
+The fingerprint reads the installed packages: a `node_modules` left over from `main` still holds
+`expo-application` and `expo-blur`, and a `release/19` source tree on top of it prints the wrong runtime
+version (Codex Third measured this in its review, 2026-09-25).
+
+### Why `release/19` and not `main` — measured 2026-09-25
+
+The runtime version is the native fingerprint (`runtimeVersion: { policy: "fingerprint" }`). When the
+matchday line merged to `main` at `f691e5a` it brought CV-181's native modules (`expo-blur`,
+`expo-application`), so `main` now fingerprints to `175416a0…` and `feature/matchday` the same. **An
+update published from either reaches nobody on build 19.** `release/19` starts at `e04e2fa` — the last
+`main` commit with build 19's native configuration and the exact JavaScript the 22 Sep update put on
+phones — and fingerprints to `ab386972…`, build 19's own value. Computed with `@expo/fingerprint`
+from the repository root, the way EAS does; `diffFingerprints` against `main` names only `expo-blur`'s
+native directory and the autolinking config.
 
 ## What must be true of anything on this list
 
@@ -18,14 +38,25 @@ npx eas-cli@latest update --channel production --message "<what is in it>"
 - **A fix, not a feature.** Repairing behaviour that already shipped is what over-the-air updates are
   for. New capability — the organiser role above all — goes through review as build 20.
 - **Safe for a client that has not updated**, because that is exactly who receives it.
-- **Merged and gated on `feature/matchday` first.** Nothing is published from a branch.
+- **Nothing native, and nothing that imports a module build 19 lacks** (`expo-blur`,
+  `expo-application`). The fingerprint check above catches the first; only review catches the second,
+  and on a phone it is a crash, not an error.
+- **Works against the production server as deployed**, which is `main`. No new route or field.
+- **Merged and gated on `release/19` first, then merged forward** into `feature/matchday` so build 20
+  carries it too.
 
 ## Waiting
 
 | Fix | Where | Why it matters to somebody on 19 |
 |---|---|---|
-| **A squad lineup could not be saved once the opponent had one** | `apps/web` + shared | **Server-side, and it is why this batch matters.** Build 19's editor sends an *own-side* save; the server read an omitted opposing player as a proposed change, so a normal save failed with `lineup_conflict` as soon as the other squad had a lineup. The editor fix that sidesteps it went out on 22 Sep, so anybody who has opened the app since is already clear — this closes it for everyone else. Found by Codex OG reviewing an audit that had claimed the opposite. |
 | The last control could not clear the tab bar | `components/ui/screen.tsx` | Scrolling screens reserved the bar's height but not the home-indicator inset it floats above, so the final control — Account on the profile tab — sat about a home indicator short of reachable. Dragging revealed it; letting go hid it again. Owner-reported on the installed build. |
+| The squad header said 9 members and the list said 8 players · 0 always show | `(tabs)/squad.tsx`, `view-models/player.ts` | Every total now comes from the membership count; the "always show" clause only appears when somebody has earned it. Owner-reported 2026-09-25. |
+| A squadmate's shirt said "Set a number to show it here"; the signature floated mid-shirt without a number | `components/player/jersey-card.tsx`, `view-models/jersey.ts` | Prompts only on your own shirt; the number's slot is kept so the signature always sits at the bottom. Owner-reported 2026-09-25. |
+| The keyboard covered the field being typed in | `components/ui/screen.tsx` | `automaticallyAdjustKeyboardInsets` on the shared ScrollView — React Native's own native code, present in build 19. Owner-reported on "Start a squad", 2026-09-25. |
+| Squad screens simplified: Invite and a gear; Manage as settings; join or start on the squad card; Start a squad above Find | `(tabs)/squad.tsx`, `squad/invite.tsx`, `squad/manage.tsx`, `squads.tsx`, `squad-selector.tsx` | Owner-requested 2026-09-25: Invite and Manage opened one screen, and nothing said you could start a squad. Accepted by Codex Third. |
+| An open match stayed stale while live lineup changes landed | `app/match/[id].tsx`, `hooks/use-match.ts`, `view-models/live-match.ts` | During a match, the existing screen now polls the existing match read every 20 seconds and marks a newly observed lineup revision; JavaScript-only and compatible with the deployed server. Ported by Codex OG; Codex Third fixed a false "Lineup updated" after your own save. |
+| A button's first tap only closed the keyboard | `components/ui/screen.tsx` and every nested scroll view inside a form | `keyboardShouldPersistTaps="handled"`, owner-approved 2026-09-25; Codex OG added the kickoff time wheel and the squad-selector sheet the author missed. |
+| The account page, grouped: Sign out by your name, settings in titled groups, help as rows, Delete last | `app/account.tsx`, `components/account/*` | Owner-requested redesign, 2026-09-25; behaviour unchanged. Codex OG kept Sign out reachable when the profile fails to load. **The look is the owner's to approve before publishing.** |
 
 ## Already out
 

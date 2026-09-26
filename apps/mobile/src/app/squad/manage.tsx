@@ -1,7 +1,7 @@
-import type { PlayerSummary, Squad, SquadMember, SquadPendingInvitation } from '@campus-ball/shared/contract';
+import type { Squad, SquadMember } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -117,23 +117,16 @@ export default function ManageSquadScreen() {
   const [squad, setSquad] = useState<Squad | null>(null);
   const [mine, setMine] = useState<Squad[]>([]);
   const [members, setMembers] = useState<SquadMember[]>([]);
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PlayerSummary[]>([]);
-  const [pendingInvitations, setPendingInvitations] = useState<SquadPendingInvitation[]>([]);
-  const [searched, setSearched] = useState(false);
-  const [searching, setSearching] = useState(false);
   /**
-   * **Opened directly by the squad tab's Invite action — CV-128.** Inviting lived only inside
-   * this screen, behind a button labelled Manage, so the one action that grows a squad was
-   * filed under administration. The `invite=1` parameter lets that entry point land on the
-   * panel itself rather than on a screen where it still has to be found.
-   *
-   * Initial state only. `chooseSquad` still closes it when the viewer switches squads, which is
-   * right — the panel would otherwise be open against a different roster than the one it opened
-   * for.
+   * **Inviting moved to `/squad/invite` — owner 2026-09-25.** CV-128's `invite=1` opened this
+   * screen with its invite panel already showing, so Invite and Manage were two doors into one
+   * room. Anything still holding the old link lands on the new screen instead of a Manage page
+   * with no panel on it.
    */
   const { invite: inviteParam } = useLocalSearchParams<{ invite?: string }>();
-  const [showInvites, setShowInvites] = useState(inviteParam === '1');
+  useEffect(() => {
+    if (inviteParam === '1') router.replace('/squad/invite' as never);
+  }, [inviteParam]);
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [squadName, setSquadName] = useState('');
@@ -146,15 +139,11 @@ export default function ManageSquadScreen() {
   const [loading, setLoading] = useState(true);
 
   const loadSquad = useCallback(async (selected: Squad) => {
-    const [roster, invitations] = await Promise.all([
-      api.listSquadMembers(selected.id),
-      api.listSquadPendingInvitations(selected.id),
-    ]);
+    const roster = await api.listSquadMembers(selected.id);
     setSquad(selected);
     setSquadName(selected.name);
     setCrestDraft(selected.crest);
     setMembers(roster);
-    setPendingInvitations(invitations);
   }, [api]);
 
   const load = useCallback(async () => {
@@ -176,10 +165,9 @@ export default function ManageSquadScreen() {
   async function chooseSquad(squadId: string) {
     const selected = mine.find((candidate) => candidate.id === squadId);
     if (!selected) return;
-    setNotice(null); setError(null); setShowInvites(false); setConfirmRemove(null);
+    setNotice(null); setError(null); setConfirmRemove(null);
     setShowAllMembers(false);
     setShowArchive(false); setArchiveAcknowledged(false);
-    setQuery(''); setResults([]); setSearched(false);
     await writeSelectedSquad(squadId);
     try { await loadSquad(selected); }
     catch (caught) {
@@ -189,11 +177,6 @@ export default function ManageSquadScreen() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  const memberIds = useMemo(() => new Set(members.map((member) => member.player.id)), [members]);
-  const invitedIds = useMemo(
-    () => new Set(pendingInvitations.map((invitation) => invitation.invitee.id)),
-    [pendingInvitations],
-  );
   const foregroundState = manageSquadForegroundState({
     loading,
     hasSquad: squad !== null,
@@ -202,29 +185,6 @@ export default function ManageSquadScreen() {
 
   if (foregroundState === 'loading') {
     return <CenteredLoadingScreen label="Loading squad…" />;
-  }
-
-  async function search() {
-    const term = query.trim();
-    setSearched(true); setNotice(null); setError(null);
-    if (term.length < 2) { setResults([]); return; }
-    setSearching(true);
-    try { setResults(await api.searchPlayers(term)); }
-    catch (caught) {
-      setError(caught instanceof ApiClientError ? caught.message : 'Could not search for players.');
-    } finally { setSearching(false); }
-  }
-
-  async function invite(player: PlayerSummary) {
-    if (!squad) return;
-    setPending(true); setError(null); setNotice(null);
-    try {
-      await api.inviteToSquad(squad.id, player.id);
-      setPendingInvitations(await api.listSquadPendingInvitations(squad.id));
-      setNotice(`Invitation sent to ${player.displayName}.`);
-    } catch (caught) {
-      setError(caught instanceof ApiClientError ? caught.message : 'Could not send that invitation.');
-    } finally { setPending(false); }
   }
 
   async function changeRole(member: SquadMember) {
@@ -389,96 +349,11 @@ export default function ManageSquadScreen() {
               <ThemedText type="small" themeColor="textSecondary">Every squad member can invite.</ThemedText>
             </View>
             <ActionButton
-              label={showInvites ? 'Close' : 'Invite'}
+              label="Invite"
               tone="secondary"
-              onPress={() => setShowInvites((shown) => !shown)}
+              onPress={() => router.push('/squad/invite' as never)}
             />
           </View>
-          {showInvites && (
-            <View style={[styles.invitePanel, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-              <View style={styles.copy}>
-                <ThemedText type="smallBold">Find a player</ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Search by display name or Snapchat handle. Invitations wait for the player to accept.
-                </ThemedText>
-              </View>
-              <View style={styles.searchRow}>
-                <TextInput
-                  accessibilityLabel="Search players"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={query}
-                  onChangeText={setQuery}
-                  onSubmitEditing={() => { void search(); }}
-                  returnKeyType="search"
-                  placeholder="Name or @handle"
-                  placeholderTextColor={theme.textSecondary}
-                  style={[styles.searchField, {
-                    color: theme.text,
-                    borderColor: theme.border,
-                    backgroundColor: theme.background,
-                  }]}
-                />
-                <ActionButton label={searching ? 'Searching…' : 'Search'} disabled={searching} onPress={() => { void search(); }} />
-              </View>
-
-              {pendingInvitations.length > 0 && (
-                <View style={styles.pendingBlock}>
-                  <ThemedText type="caption" themeColor="textSecondary">WAITING FOR A RESPONSE</ThemedText>
-                  <View style={styles.pendingPeople}>
-                    {pendingInvitations.map((invitation) => (
-                      <View key={invitation.id} style={[styles.pendingPerson, { borderColor: theme.border }]}>
-                        <Avatar displayName={invitation.invitee.displayName} avatarUrl={invitation.invitee.avatarUrl} size="sm" />
-                        <ThemedText type="smallBold" numberOfLines={1} style={styles.copy}>
-                          {invitation.invitee.displayName}
-                        </ThemedText>
-                        <ThemedText type="caption" themeColor="warning">PENDING</ThemedText>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              {searched && query.trim().length < 2 && (
-                <ThemedText type="small" themeColor="textSecondary">Enter at least two characters.</ThemedText>
-              )}
-              {searched && query.trim().length >= 2 && !searching && results.length === 0 && (
-                <ThemedText type="small" themeColor="textSecondary">No players found for “{query.trim()}”.</ThemedText>
-              )}
-              {results.map((player) => {
-                const isMember = memberIds.has(player.id);
-                const isInvited = invitedIds.has(player.id);
-                /**
-                 * **CV-165. This is the row the badge exists for.** Before un-excluding, a blocked
-                 * person simply was not in these results; now they are, and without a mark the
-                 * only feedback would be tapping Invite and getting *"This interaction is not
-                 * available"* from `assertDirectInteractionAllowed`. The mark replaces the button
-                 * rather than sitting beside it, because an invite here cannot succeed.
-                 */
-                const isBlocked = blocked.ids.has(player.id);
-                const detail = [
-                  player.snapHandle ? `@${player.snapHandle}` : null,
-                  player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : null,
-                ].filter(Boolean).join('  ·  ');
-                return (
-                  <View key={player.id} style={[styles.inviteRow, { borderColor: theme.border }]}>
-                    <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="md" />
-                    <View style={styles.copy}>
-                      <ThemedText type="smallBold">{player.displayName}</ThemedText>
-                      {detail && <ThemedText type="caption" themeColor="textSecondary">{detail}</ThemedText>}
-                    </View>
-                    {isBlocked
-                      ? <BlockedMark />
-                      : isMember
-                        ? <ThemedText type="caption" themeColor="primary">MEMBER</ThemedText>
-                        : isInvited
-                          ? <ThemedText type="caption" themeColor="warning">PENDING</ThemedText>
-                          : <ActionButton label="Invite" disabled={pending} onPress={() => { void invite(player); }} />}
-                  </View>
-                );
-              })}
-            </View>
-          )}
 
           <View style={styles.sectionHeading}>
             <View style={styles.copy}>
@@ -729,13 +604,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minWidth: 0 },
   sectionHeading: { marginTop: Spacing.two, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   list: { gap: Spacing.two },
-  invitePanel: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   searchField: { flex: 1, minWidth: 0, minHeight: 48, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two },
-  pendingBlock: { gap: Spacing.one },
-  pendingPeople: { gap: Spacing.one },
-  pendingPerson: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: Spacing.one, borderBottomWidth: 1, paddingVertical: Spacing.half },
-  inviteRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderBottomWidth: 1, paddingVertical: Spacing.one },
   founderCorner: { position: 'absolute', top: 5, left: 5, zIndex: 1 },
   memberCard: { minHeight: 126, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact },
   name: { flexShrink: 1, minWidth: 0, fontSize: 18, lineHeight: 22, fontWeight: '800' },

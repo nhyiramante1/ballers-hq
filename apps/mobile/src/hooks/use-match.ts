@@ -5,7 +5,11 @@ import { useCallback, useRef, useState } from 'react';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { subscribeToFocusedMatchRefresh } from '@/hooks/match-notification-refresh';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
-import { liveRefreshMs } from '@/view-models/live-match';
+import {
+  createLiveLineupRevisionTracker,
+  liveRefreshMs,
+  type LiveLineupRevisionSource,
+} from '@/view-models/live-match';
 
 export function useMatch(matchId: string) {
   const api = useMatchApi();
@@ -19,7 +23,7 @@ export function useMatch(matchId: string) {
    * tree, which broke eight screen tests that have nothing to do with live refreshing.
    */
   const lineupChangedAt = useRef<Date | null>(null);
-  const seenLineupRevision = useRef<number | null>(null);
+  const lineupRevisionTracker = useRef(createLiveLineupRevisionTracker());
   const [viewerId, setViewerId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -30,7 +34,7 @@ export function useMatch(matchId: string) {
   const [error, setError] = useState<unknown>(null);
   const refreshTracker = useRef(createRefreshTracker());
 
-  const refreshMatch = useCallback(async (source: 'focus' | 'manual' | 'notification' | 'live') => {
+  const refreshMatch = useCallback(async (source: Exclude<LiveLineupRevisionSource, 'mutation'>) => {
     const token = refreshTracker.current.begin();
     console.info('[match-refresh] started', { matchId, source, generation: token.generation });
     setLoading(token.initial);
@@ -45,11 +49,9 @@ export function useMatch(matchId: string) {
        * their own change. Noting either would make "just now" mean "you are here", which is not
        * news. See `liveUpdateNotice` for why the note expires rather than lingering.
        */
-      if (source === 'live' && seenLineupRevision.current !== null
-        && loadedMatch.lineup.revision !== seenLineupRevision.current) {
+      if (lineupRevisionTracker.current.observe(source, loadedMatch.lineup.revision)) {
         lineupChangedAt.current = new Date();
       }
-      seenLineupRevision.current = loadedMatch.lineup.revision;
       setMatch(loadedMatch);
       setViewerId(viewer.id);
       console.info('[match-refresh] applied', { matchId, source, generation: token.generation });
@@ -107,6 +109,7 @@ export function useMatch(matchId: string) {
     setError(null);
     try {
       const updated = await operation();
+      lineupRevisionTracker.current.observe('mutation', updated.lineup.revision);
       setMatch(updated);
       return updated;
     } catch (cause) {

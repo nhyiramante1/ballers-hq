@@ -216,7 +216,7 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
         )}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.strip}>
         {SQUAD_CREST.map((id, index) => {
           const selected = value?.id === id;
           const cell = cellFor(id, index);
@@ -243,7 +243,7 @@ export function SquadCrestPicker({ name, value, onChange, disabled = false }: {
           <ThemedText type="caption" themeColor="textSecondary">
             {slot === 'primary' ? 'MAIN COLOUR' : 'ACCENT COLOUR'}
           </ThemedText>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.strip}>
             {CREST_COLOUR.map((colour) => {
               const selected = value[slot] === colour;
               return (
