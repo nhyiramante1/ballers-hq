@@ -81,6 +81,32 @@ export const PROVIDER_LABEL: Record<SocialProvider, string> = {
 };
 
 /**
+ * **Only the button you pressed looks pressed — owner 2026-09-26.** *"When I click sign in with
+ * Apple the sign in with Google button is like selected/pressed instead."*
+ *
+ * Neither button may start a second sign-in while one is in flight, because two concurrent OAuth
+ * flows overwrite each other's `state`. That rule stands. What was wrong is how it looked:
+ * `ActionButton` draws `disabled` with the same dim as a press, and Apple's button is drawn by Apple
+ * and shows nothing. So pressing Apple dimmed only Google, which read as Google having been pressed.
+ *
+ * So a button dims only while its own sign-in is in flight. The other one keeps its look while
+ * remaining disabled for touch and assistive technology, and `socialSignInStatus` says why.
+ * `inFlight` in `app/sign-in.tsx` still closes the pre-render window in which two taps can land.
+ */
+export function socialButtonDimmed(provider: SocialProvider, pending: SocialProvider | null): boolean {
+  return pending === provider;
+}
+
+/**
+ * The line under the buttons while a sign-in is in flight. Apple's button cannot say "Opening…"
+ * the way ours does, so without this nothing on screen would say the tap registered. Google already
+ * says it on its own label.
+ */
+export function socialSignInStatus(pending: SocialProvider | null): string | null {
+  return pending === 'apple' ? 'Continuing with Apple…' : null;
+}
+
+/**
  * `null` message means "failed, say nothing" — which is the cancellation path.
  *
  * On native the OAuth browser opens over a still-mounted app, so the overwhelmingly common
