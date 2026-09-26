@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
     storage: { getItem: (key: string) => string | null; setItem: (key: string, value: string) => unknown };
   }) => ({ id: 'expo' })),
   getItem: vi.fn<() => string | null>(() => null),
-  setItem: vi.fn(),
+  setItemAsync: vi.fn(async () => undefined),
+  deleteItemAsync: vi.fn(async () => undefined),
   storedCookie: vi.fn<() => string | null>(() => null),
   parseStoredCookie: vi.fn<(cookie: string) => string>(() => ''),
   storageAdapter: vi.fn(),
@@ -29,7 +30,8 @@ vi.mock('@better-auth/expo/client', () => ({
 }));
 vi.mock('expo-secure-store', () => ({
   getItem: mocks.getItem,
-  setItem: mocks.setItem,
+  setItemAsync: mocks.setItemAsync,
+  deleteItemAsync: mocks.deleteItemAsync,
   AFTER_FIRST_UNLOCK: 'after-first-unlock',
 }));
 vi.mock('react-native', () => ({ Platform: mocks.platform }));
@@ -70,14 +72,40 @@ describe('mobile auth session', () => {
    * getting it wrong is silent until somebody's phone locks.
    */
   it('stores the session cookie so it survives a locked phone', async () => {
+    mocks.parseStoredCookie.mockReturnValue('better-auth.session_token=issued');
     await import('./auth-session-provider');
 
     const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
-    storage?.setItem('realballers_cookie', 'issued');
+    await storage?.setItem('realballers_cookie', 'issued');
 
-    expect(mocks.setItem).toHaveBeenCalledWith('realballers_cookie', 'issued', {
+    expect(mocks.deleteItemAsync).toHaveBeenCalledWith('realballers_cookie');
+    expect(mocks.setItemAsync).toHaveBeenCalledWith('realballers_cookie', 'issued', {
       keychainAccessible: 'after-first-unlock',
     });
+  });
+
+  it('deletes the stored item when Better Auth signs out with an empty cookie jar', async () => {
+    await import('./auth-session-provider');
+    const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
+
+    await storage?.setItem('realballers_cookie', '{}');
+
+    expect(mocks.deleteItemAsync).toHaveBeenCalledWith('realballers_cookie');
+    expect(mocks.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('keeps Better Auth metadata that is not the cookie jar', async () => {
+    await import('./auth-session-provider');
+    const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
+
+    await storage?.setItem('realballers_session_data', '{"user":{"id":"u1"}}');
+
+    expect(mocks.deleteItemAsync).toHaveBeenCalledWith('realballers_session_data');
+    expect(mocks.setItemAsync).toHaveBeenCalledWith(
+      'realballers_session_data',
+      '{"user":{"id":"u1"}}',
+      { keychainAccessible: 'after-first-unlock' },
+    );
   });
 
   it('honours the configured API origin for local or preview environments', async () => {
@@ -105,5 +133,12 @@ describe('mobile auth session', () => {
 
     expect(getAuthCookie()).toBeNull();
     expect(mocks.storedCookie).not.toHaveBeenCalled();
+  });
+
+  it('treats a temporarily unreadable keychain as a session worth waiting for', async () => {
+    mocks.storedCookie.mockImplementation(() => { throw new Error('device locked'); });
+    const { hasStoredAuthSession } = await import('./auth-session-provider');
+
+    expect(hasStoredAuthSession()).toBe(true);
   });
 });

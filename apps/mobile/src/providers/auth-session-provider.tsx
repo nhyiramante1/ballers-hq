@@ -32,15 +32,21 @@ import { Platform } from 'react-native';
  * a reboot, readable by background work from then on. It is a real reduction in protection and a
  * deliberate one — the alternative is an app that signs you out for locking your phone.
  *
- * **This only governs writes.** A cookie already stored by build 13 keeps the accessibility it was
- * written with until Better Auth next rewrites it, which happens on the next `Set-Cookie` from the
- * server. The 401 rule in `http-match-api` is what protects the interval, and it protects the case
- * where the keychain is unreadable for any other reason too.
+ * **This only governs writes.** Updating an existing Keychain item does not change its accessibility,
+ * so every non-empty write deletes the old item first. An empty Better Auth cookie (`{}`) is a real
+ * sign-out and remains deleted rather than leaving a misleading stored-session marker behind.
  */
 const nativeStorage = {
   getItem: (key: string) => SecureStore.getItem(key),
-  setItem: (key: string, value: string) =>
-    SecureStore.setItem(key, value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK }),
+  setItem: async (key: string, value: string) => {
+    await SecureStore.deleteItemAsync(key);
+    const isEmptyCookieJar = key.endsWith('_cookie') && !parseStoredCookie(value);
+    if (!isEmptyCookieJar) {
+      await SecureStore.setItemAsync(key, value, {
+        keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+      });
+    }
+  },
 };
 
 const secureStorage = storageAdapter(nativeStorage);
@@ -80,4 +86,18 @@ export function getAuthCookie(): string | null {
   if (Platform.OS === 'web') return null;
   const storedCookie = secureStorage.getItem(`${APP_SCHEME}_cookie`);
   return parseStoredCookie(storedCookie ?? '{}') || null;
+}
+
+/**
+ * A launch hint, not an authentication decision. If the keychain is temporarily unreadable we
+ * conservatively wait for the server probe instead of exposing signed-out choices to a person
+ * whose session may still be valid.
+ */
+export function hasStoredAuthSession(): boolean {
+  if (Platform.OS === 'web') return false;
+  try {
+    return getAuthCookie() !== null;
+  } catch {
+    return true;
+  }
 }
