@@ -2,16 +2,21 @@ import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
   competitionEntries,
   competitions,
+  matches,
   profiles,
   squadMembers,
   squads,
   users,
+  venues,
 } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../errors";
 import { createCompetitionService } from "./service";
+import { createMatchService } from "../match/service";
+import { archiveSquad } from "../squad/maintenance";
+import { setSquadSuspension } from "../moderation/service";
 
 describe("competition invitations against a real database", () => {
   let harness: TestDatabase;
@@ -19,7 +24,10 @@ describe("competition invitations against a real database", () => {
   beforeEach(async () => {
     harness ??= await createTestDatabase();
     await harness.reset();
+    vi.stubEnv("QSTASH_TOKEN", "");
   });
+
+  afterEach(() => vi.unstubAllEnvs());
 
   afterAll(async () => {
     await harness?.close();
@@ -66,6 +74,13 @@ describe("competition invitations against a real database", () => {
     }
     expect(result.every(({ owner }) => owner.id !== organizerId)).toBe(true);
     return result;
+  }
+
+  async function seedVenue() {
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Competition Field", area: "Campus", lat: 42.9, lng: -85.6,
+    }).returning();
+    return venue!;
   }
 
   async function expectCode(promise: Promise<unknown>, code: ApiError["code"]): Promise<void> {
@@ -198,5 +213,145 @@ describe("competition invitations against a real database", () => {
     const [entry] = await harness.db.select().from(competitionEntries)
       .where(eq(competitionEntries.squadId, invited[0]!.squad.id));
     expect(entry).toMatchObject({ acceptedAt: null, declinedAt: null, respondedBy: null });
+  });
+
+  it("creates a fixture through the organiser path with both entry responses carried", async () => {
+    const organizer = await seedUser("Organizer");
+    const invited = await seedInvites(3, organizer.id);
+    const venue = await seedVenue();
+    const competitionService = createCompetitionService(harness.db);
+    const created = await competitionService.create({
+      name: "Scheduled League", format: "league",
+      squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    const responses = [];
+    for (const [index, invite] of invited.entries()) {
+      const at = new Date(`2026-09-26T18:0${index}:00.000Z`);
+      await competitionService.respond(created.id, invite.squad.id,
+        { response: "accepted" }, invite.owner.id, at);
+      responses.push({ at, by: invite.owner.id });
+    }
+
+    const detail = await createMatchService(harness.db).createSquadMatch({
+      homeSquadId: invited[0]!.squad.id,
+      awaySquadId: invited[1]!.squad.id,
+      venueId: venue.id,
+      kickoffAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+      durationMin: 90,
+      maxPlayers: null,
+      teamMode: "none",
+      requiredRoles: [],
+      notes: null,
+      asOrganizer: true,
+    }, organizer.id, {
+      competitionId: created.id,
+      round: 1,
+      homeResponse: responses[0]!,
+      awayResponse: responses[1]!,
+    });
+
+    expect(detail).toMatchObject({
+      status: "filling",
+      opponentResponse: { status: "accepted", respondedAt: responses[1]!.at.toISOString() },
+    });
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, detail.id));
+    expect(stored).toMatchObject({
+      competitionId: created.id,
+      competitionRound: 1,
+      homeSquadAcceptedAt: responses[0]!.at,
+      awaySquadAcceptedAt: responses[1]!.at,
+      homeMinPlayers: 2,
+      awayMinPlayers: 2,
+      minPlayers: 4,
+    });
+  });
+
+  it("cancels an unplayed competition fixture when either squad is archived or suspended", async () => {
+    const organizer = await seedUser("Organizer");
+    const invited = await seedInvites(3, organizer.id);
+    const venue = await seedVenue();
+    const competitionService = createCompetitionService(harness.db);
+    const created = await competitionService.create({
+      name: "Lifecycle League", format: "league",
+      squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    const responseAt = new Date("2026-09-26T18:00:00.000Z");
+    for (const invite of invited) {
+      await competitionService.respond(created.id, invite.squad.id,
+        { response: "accepted" }, invite.owner.id, responseAt);
+    }
+    const createFixture = (home: number, away: number) => createMatchService(harness.db).createSquadMatch({
+      homeSquadId: invited[home]!.squad.id,
+      awaySquadId: invited[away]!.squad.id,
+      venueId: venue.id,
+      kickoffAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+      durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
+      asOrganizer: true,
+    }, organizer.id, {
+      competitionId: created.id, round: 1,
+      homeResponse: { at: responseAt, by: invited[home]!.owner.id },
+      awayResponse: { at: responseAt, by: invited[away]!.owner.id },
+    });
+    const archivedFixture = await createFixture(0, 1);
+    await archiveSquad(harness.db, {
+      squadId: invited[0]!.squad.id,
+      ownerId: invited[0]!.owner.id,
+      now: new Date("2026-09-26T19:00:00.000Z"),
+    });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, archivedFixture.id)))[0])
+      .toMatchObject({ status: "cancelled", cancelledAt: expect.any(Date) });
+
+    const suspendedFixture = await createFixture(1, 2);
+    vi.stubEnv("MODERATION_OPERATOR_USER_IDS", organizer.id);
+    await setSquadSuspension(harness.db, {
+      operatorId: organizer.id,
+      squadId: invited[2]!.squad.id,
+      input: { suspended: true, reason: "Competition safety" },
+      now: new Date("2026-09-26T20:00:00.000Z"),
+    });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, suspendedFixture.id)))[0])
+      .toMatchObject({ status: "cancelled", cancelledAt: expect.any(Date) });
+  });
+
+  it("preserves a played competition fixture when its squad is archived", async () => {
+    const organizer = await seedUser("Organizer");
+    const invited = await seedInvites(3, organizer.id);
+    const venue = await seedVenue();
+    const competitionService = createCompetitionService(harness.db);
+    const created = await competitionService.create({
+      name: "Played League", format: "league",
+      squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    const responseAt = new Date("2026-09-20T18:00:00.000Z");
+    for (const invite of invited) {
+      await competitionService.respond(created.id, invite.squad.id,
+        { response: "accepted" }, invite.owner.id, responseAt);
+    }
+    const fixture = await createMatchService(harness.db).createSquadMatch({
+      homeSquadId: invited[0]!.squad.id, awaySquadId: invited[1]!.squad.id,
+      venueId: venue.id, kickoffAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+      durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
+      asOrganizer: true,
+    }, organizer.id, {
+      competitionId: created.id, round: 1,
+      homeResponse: { at: responseAt, by: invited[0]!.owner.id },
+      awayResponse: { at: responseAt, by: invited[1]!.owner.id },
+    });
+    const reportedAt = new Date("2026-09-22T18:00:00.000Z");
+    await harness.db.update(matches).set({
+      resultOutcome: "home_win",
+      resultReportedAt: reportedAt,
+      resultReportedBy: organizer.id,
+      resultChallengeClosesAt: new Date("2026-09-25T18:00:00.000Z"),
+      resultRevision: 1,
+    }).where(eq(matches.id, fixture.id));
+
+    await archiveSquad(harness.db, {
+      squadId: invited[0]!.squad.id,
+      ownerId: invited[0]!.owner.id,
+      now: new Date("2026-09-26T18:00:00.000Z"),
+    });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, fixture.id)))[0])
+      .toMatchObject({ status: "filling", cancelledAt: null, resultRevision: 1 });
   });
 });

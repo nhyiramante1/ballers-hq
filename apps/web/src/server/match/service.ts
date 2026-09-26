@@ -168,7 +168,8 @@ export type MatchService = {
     supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   updateDetails(matchId: string, input: UpdateMatchDetailsInput, userId: string): Promise<MatchDetail>;
-  createSquadMatch(input: CreateSquadMatchInput, userId: string): Promise<MatchDetail>;
+  createSquadMatch(input: CreateSquadMatchInput, userId: string,
+    competition?: CompetitionFixtureContext): Promise<MatchDetail>;
   searchSquadOpponents(homeSquadId: string, query: string, userId: string): Promise<SquadSearchResult[]>;
   suggestSquadOpponents(homeSquadId: string, userId: string): Promise<SquadOpponentSuggestion[]>;
   acceptSquadMatch(matchId: string, userId: string, input?: AcceptSquadMatchInput): Promise<MatchDetail>;
@@ -180,6 +181,14 @@ export type MatchService = {
   publish(matchId: string, userId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
+};
+
+/** Server-only provenance supplied by the competition scheduler. */
+export type CompetitionFixtureContext = {
+  competitionId: string;
+  round: number;
+  homeResponse: { at: Date; by: string };
+  awayResponse: { at: Date; by: string };
 };
 
 /**
@@ -1525,10 +1534,13 @@ export function createMatchService(db: Db = getDb()): MatchService {
       return loadDetail(db, id, userId);
     },
 
-    async createSquadMatch(input, userId) {
+    async createSquadMatch(input, userId, competition) {
       const title = input.title == null ? null : acceptableText(input.title, "Title");
       const notes = input.notes == null ? null : acceptableText(input.notes, "Notes");
       const asOrganizer = input.asOrganizer === true;
+      if (competition !== undefined && !asOrganizer) {
+        throw new ApiError("validation_failed", "A competition fixture requires a neutral organiser");
+      }
       if (!asOrganizer && (input.homeMinPlayers === undefined ||
         !squadCreationFitsCapacity(input.homeMinPlayers, input.maxPlayers))) {
         throw new ApiError("validation_failed", "Choose a home threshold that leaves capacity for the opponent");
@@ -1577,20 +1589,29 @@ export function createMatchService(db: Db = getDb()): MatchService {
           awaySquadId: away.id,
           hostId: userId,
           organizerUserId: asOrganizer ? userId : null,
+          competitionId: competition?.competitionId ?? null,
+          competitionRound: competition?.round ?? null,
           venueId: input.venueId,
           kickoffAt,
           durationMin: input.durationMin,
-          minPlayers: input.homeMinPlayers ?? 2,
-          homeMinPlayers: asOrganizer ? null : input.homeMinPlayers,
-          homeSharesLineup: asOrganizer ? null : input.shareLineupWithOpponent ?? true,
-          awaySharesLineup: asOrganizer ? null : true,
+          minPlayers: competition === undefined ? input.homeMinPlayers ?? 2 : 4,
+          homeMinPlayers: competition === undefined
+            ? (asOrganizer ? null : input.homeMinPlayers)
+            : 2,
+          awayMinPlayers: competition === undefined ? null : 2,
+          homeSharesLineup: competition === undefined
+            ? (asOrganizer ? null : input.shareLineupWithOpponent ?? true)
+            : true,
+          awaySharesLineup: competition === undefined ? (asOrganizer ? null : true) : true,
+          homeSquadAcceptedAt: competition?.homeResponse.at ?? null,
+          awaySquadAcceptedAt: competition?.awayResponse.at ?? null,
           maxPlayers: input.maxPlayers,
           // Side is independent from generated teams. Squad matches begin without a lineup.
           teamMode: "none",
           title,
           notes,
           ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
-          status: asOrganizer ? "draft" : "filling",
+          status: asOrganizer && competition === undefined ? "draft" : "filling",
         });
         if (!asOrganizer) {
           await tx.insert(matchPlayers).values({
@@ -1614,6 +1635,21 @@ export function createMatchService(db: Db = getDb()): MatchService {
           userId,
           payload: { homeSquadId: home.id, awaySquadId: away.id },
         });
+        if (competition !== undefined) {
+          await recordEvent(tx, {
+            kind: "match.opponent_accepted",
+            matchId: id,
+            userId: competition.homeResponse.by,
+            payload: { squadId: home.id, carriedFromCompetition: true },
+          });
+          await recordEvent(tx, {
+            kind: "match.opponent_accepted",
+            matchId: id,
+            userId: competition.awayResponse.by,
+            payload: { squadId: away.id, carriedFromCompetition: true },
+          });
+          await recordEvent(tx, { kind: "match.published", matchId: id, userId });
+        }
         if (!asOrganizer) {
           await recordEvent(tx, {
             kind: "rsvp.in",
