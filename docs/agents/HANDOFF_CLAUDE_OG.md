@@ -1,21 +1,50 @@
 # Handoff — Claude OG
 
-## ⏸ Paused 2026-09-26 ~11:00 EDT (owner: pause, resume later; cloud credits ~$9) — resume here
+## 🔁 Handoff to the local Claude OG — 2026-09-26 ~19:05 EDT (cloud chat retired) — read this first
 
-- `feature/matchday` @ `048b7929`: organiser trail fix merged (Codex New accepted; gate parity 290,
-  fast 251/2,504, database 38/593).
-- **My screens:** `claude-og/role-choice` @ `a0b9ddf` (role choice + organising tabs), base `3ad0f21`.
-  Not merged: needs C0. Local worktree `scratchpad/fm`; demo screenshots via `scratchpad/nav.cjs`
-  (drive `expo-router`'s `router` through `__r.getModules()`; start expo **without** `CI=1` or it won't watch).
-- **In flight:** Codex OG #10 (`codex-og/og-badge-once` @ `45c00b3`, not yet marked submitted) → then C1/C2.
-  Codex New C0 (`codex-new/role-choice-server`). Codex Third lifecycle P1 (`codex-third/organiser-lifecycle-audit`).
-- **On resume:** re-arm `scratchpad/wait-for-push.sh` (run_in_background; now skips `claude-og/`),
-  merge whatever was accepted, then competition screens on C1's mock, #11, #12.
+**Goal: build 20 to Apple on Sunday 2026-09-27** (live Mon/Tue; the owner shares with the group Wednesday).
+The ordered checklist is on `WORKPLAN.md` → *🚀 Build 20 to Apple*. Name: **Ballers HQ** (owner, 2026-09-26).
 
-> **Rewritten 2026-09-25 by the cloud Claude OG seat**, from `origin` rather than memory, and folding
-> in Codex Third's refresh (`80fca52`), which was meant for this file and went into Claude New's.
-> **Read `WORKPLAN.md` on `main` before acting — the board wins wherever the two disagree.** Start
-> with its top section, **🧽 POLISH FIRST**.
+**Lines**
+- `main` @ `1f89918` (board only today). `release/19` @ `150b9df` = #1–#10; **#10 (OG badge once) is unpublished**
+  — the owner publishes when ready; build 19 fingerprint `ab3869727b5e…` verified.
+- `feature/matchday` @ `00264f1` = organiser trail + Real Ballers→**Ballers HQ** rename + #10 forward + **C1**
+  (competitions core, with Codex OG's knockout-identity fix). Gate: 2,525 fast · 593 database.
+
+**Waiting to merge (merge seat), in this order**
+1. **C0** `codex-new/role-choice-server` @ `64bd425` (build-number P1 fixed) — Codex OG re-reviews.
+2. **C2** `codex-new/competitions-server` @ `46037f1` (adds `viewer.isOrganizer`, migration `0031`) — Codex OG reviewing.
+3. **Organiser screens** `claude-og/role-choice` @ `9d86653` — Codex New reviewing (`codex-new/review-organiser-screens`).
+   The branch already contains C0 @ `64bd425`, C1 and `feature/matchday` @ `00264f1`. Role choice, organising tabs,
+   Fixtures, Competitions list, New competition, competition screen (table / bracket / record who went through),
+   Schedule round, **#12** (Home's how-it-works). **After C2 lands:** switch the organiser controls in
+   `app/competition/[id].tsx` from `useAppMode()` to `detail.viewer.isOrganizer`.
+4. **Web copy port** `codex-third/web-release-copy-b20` (to be cut) — owner: the website renames **with** build 20,
+   so `codex-third/web-public-release-copy` never goes to `main` alone. Claude OG reviews.
+5. **Lifecycle P1** `codex-third/organiser-lifecycle-audit` — Codex New reviews.
+
+**Must still be done before Sunday**
+- **#11 / organiser tour — not started.** `onboarding.tsx` sends every new account to `/tour` after setup, and the
+  tour is the *player* one: a new organiser sees "Call a match / Your squad…". Minimum fix: skip the tour when
+  `appMode === 'organizing'` (onboarding's `completeSetup` and `TourRedirect`), or a three-card organiser tour.
+- **iOS device check** of the native tab swap (`NativeTabs.Trigger hidden`) — the web demo cannot prove it.
+
+**Merge-seat rules learned today**
+- **An acceptance is of the author's branch at its reviewed commit.** C1's acceptance branch held only the review;
+  merging it alone failed the reviewer's own regression tests. Merge the author's branch **and** the review record.
+- **Push only on a real pass.** `vitest | grep` succeeds on "FAIL" lines too. Use exit codes:
+  `vitest run … > fast.log; f=$?` … `[ $f -eq 0 ] && [ $d -eq 0 ] && git push …`.
+- Seat blocks: rewrite the `### Seat — **NOW …**` heading each time; an old heading left in place makes seats think
+  they are idle.
+
+**Migrations (owner runs; seats never do)** — once, on Sunday, **after C0 and C2 are merged** (so `0030`/`0031` are
+final) and **before** `feature/matchday`'s web half goes to `main` (the new server code reads the new columns).
+From a worktree at `origin/feature/matchday` with the web `.env.local` copied in:
+`pnpm --filter @campus-ball/db migrate`. All four (`0028`–`0031`) are additive; build 19 keeps working.
+
+**Web demo tricks** — guest mode lives in-process, so a reload returns to the entry screen. Navigate with the app's
+own router from the console (`__r.getModules()` → `expo-router/build/imperative-api.js` → `router.push(path)`).
+With C0 merged, the demo's Account → Mode switch works; no mock patch is needed.
 
 ## ⏱ State at 2026-09-26 10:00 EDT — read this first after a compaction
 
