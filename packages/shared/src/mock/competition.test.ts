@@ -12,6 +12,7 @@ describe('competition mock', () => {
 
     const league = await api.getCompetition!(competitions.find(row => row.format === 'league')!.id);
     expect(competitionDetailSchema.parse(league)).toEqual(league);
+    expect(league.viewer).toEqual({ isOrganizer: true });
     expect(league.competition.entries).toHaveLength(6);
     expect(league.fixtures).toHaveLength(6);
     expect(league.fixtures.filter(row => row.result?.outcome === 'draw')).toHaveLength(1);
@@ -23,6 +24,17 @@ describe('competition mock', () => {
     expect(cup.bracket?.map(round => round.name)).toEqual(['Quarter-finals', 'Semi-finals', 'Final']);
     expect(cup.bracket?.[0]?.ties.every(tie => tie.winnerSquadId !== null)).toBe(true);
     expect(cup.bracket?.[1]?.ties.every(tie => tie.matchId !== null)).toBe(true);
+  });
+
+  it('projects organiser capability from the current viewer instead of competition visibility', async () => {
+    const state = createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z'));
+    const competition = state.competitions?.[0];
+    if (!competition) throw new Error('Review state needs a competition');
+    competition.organizerUserId = state.players.find(player => player.id !== state.currentUserId)!.id;
+
+    const detail = await createMockApi(state).getCompetition!(competition.competition.id);
+
+    expect(detail.viewer).toEqual({ isOrganizer: false });
   });
 
   it('creates, answers and schedules a league through the C2-shaped methods', async () => {

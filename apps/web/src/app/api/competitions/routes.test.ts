@@ -13,6 +13,7 @@ const DETAIL = {
     entries: [],
   },
   fixtures: [],
+  viewer: { isOrganizer: true },
   table: [],
 };
 

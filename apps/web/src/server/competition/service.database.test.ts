@@ -102,6 +102,7 @@ describe("competition invitations against a real database", () => {
     expect(created.competition).toMatchObject({
       name: "Fall League", format: "league", status: "inviting",
     });
+    expect(created.viewer).toEqual({ isOrganizer: true });
     expect(created.competition.entries).toHaveLength(3);
     expect(created.competition.entries.map((entry) => entry.seed)).toEqual([1, 2, 3]);
     expect(created.competition.entries.every((entry) => entry.status === "invited")).toBe(true);
@@ -320,6 +321,10 @@ describe("competition invitations against a real database", () => {
     expect(await service.list(organizer.id)).toHaveLength(1);
     expect(await service.list(invited[0]!.owner.id)).toHaveLength(1);
     expect(await service.list(outsider.id)).toHaveLength(0);
+    expect((await service.get(created.competition.id, organizer.id)).viewer)
+      .toEqual({ isOrganizer: true });
+    expect((await service.get(created.competition.id, invited[0]!.owner.id)).viewer)
+      .toEqual({ isOrganizer: false });
     await expectCode(service.schedule(created.competition.id, {
       round: 1, fixtures: venues.map(venue => ({ venueId: venue.id, kickoffAt: kickoff.toISOString() })),
     }, organizer.id), "validation_failed");

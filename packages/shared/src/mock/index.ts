@@ -1020,6 +1020,7 @@ export function createMockApi(
     return copy({
       competition: row.competition,
       fixtures: row.fixtures,
+      viewer: { isOrganizer: row.organizerUserId === state.currentUserId },
       ...(row.competition.format === "league"
         ? { table: leagueTable(row.competition.entries, row.fixtures) }
         : { bracket: accepted.length >= 4 ? knockoutBracket(row.competition.entries, row.fixtures) : [] }),

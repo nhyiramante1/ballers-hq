@@ -157,30 +157,40 @@ export function knockoutBracket(
   if (new Set(accepted.map(entry => entry.seed)).size !== accepted.length) {
     throw new Error('Knockout seeds must be unique');
   }
-  const bySeed = new Map(accepted.map(entry => [entry.seed, entry]));
+  const seeded = [...accepted].sort((left, right) =>
+    left.seed - right.seed ||
+    left.squadName.localeCompare(right.squadName) ||
+    left.squadId.localeCompare(right.squadId));
+  const byNormalizedSeed = new Map(seeded.map((entry, index) => [index + 1, entry]));
   const byId = new Map(accepted.map(entry => [entry.squadId, entry]));
   const fieldSize = 2 ** Math.ceil(Math.log2(accepted.length));
   const totalRounds = Math.log2(fieldSize);
-  let advancing: Array<CompetitionEntry | undefined> = bracketSeedOrder(fieldSize).map(seed => bySeed.get(seed));
+  let advancing: Array<CompetitionEntry | undefined> = bracketSeedOrder(fieldSize)
+    .map(seed => byNormalizedSeed.get(seed));
+  let lineages = advancing.map(entry => new Set(entry ? [entry.squadId] : []));
   const rounds: KnockoutRound[] = [];
 
   for (let round = 1; round <= totalRounds; round += 1) {
     const ties: KnockoutRound['ties'] = [];
     const next: Array<CompetitionEntry | undefined> = [];
+    const nextLineages: Array<Set<string>> = [];
+    const candidates = fixtures.filter(fixture => fixture.round === round);
+    const usedMatchIds = new Set<string>();
     for (let index = 0; index < advancing.length; index += 2) {
-      let home = advancing[index];
-      let away = advancing[index + 1];
-      const candidates = fixtures.filter(fixture => fixture.round === round);
+      const home = advancing[index];
+      const away = advancing[index + 1];
+      const homeLineage = lineages[index] ?? new Set<string>();
+      const awayLineage = lineages[index + 1] ?? new Set<string>();
       const fixture = candidates.find(candidate =>
-        home && away &&
-        ((candidate.homeSquadId === home.squadId && candidate.awaySquadId === away.squadId) ||
-         (candidate.homeSquadId === away.squadId && candidate.awaySquadId === home.squadId))) ??
-        candidates[index / 2];
-      if (fixture && (!home || !away)) {
-        home = byId.get(fixture.homeSquadId);
-        away = byId.get(fixture.awaySquadId);
-      }
-      const automatic = home && !away ? home : away && !home ? away : undefined;
+        !usedMatchIds.has(candidate.matchId) &&
+        ((homeLineage.has(candidate.homeSquadId) && awayLineage.has(candidate.awaySquadId)) ||
+         (homeLineage.has(candidate.awaySquadId) && awayLineage.has(candidate.homeSquadId))));
+      if (fixture) usedMatchIds.add(fixture.matchId);
+      const automatic = home && awayLineage.size === 0
+        ? home
+        : away && homeLineage.size === 0
+          ? away
+          : undefined;
       const winner = automatic ?? (fixture ? byId.get(countedWinner(fixture) ?? '') : undefined);
       ties.push({
         home: side(fixture ? byId.get(fixture.homeSquadId) : home),
@@ -189,9 +199,11 @@ export function knockoutBracket(
         winnerSquadId: winner?.squadId ?? null,
       });
       next.push(winner);
+      nextLineages.push(new Set([...homeLineage, ...awayLineage]));
     }
     rounds.push({ round, name: roundName(round, totalRounds, fieldSize), ties });
     advancing = next;
+    lineages = nextLineages;
   }
   return rounds;
 }

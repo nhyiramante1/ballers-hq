@@ -91,7 +91,9 @@ export function createCompetitionService(db: Db) {
       status: publicStatus(row, fixtures,
         entries.filter(entry => entry.status === "accepted").length, now), entries,
     };
-    return { competition, fixtures, ...(row.format === "league"
+    return { competition, fixtures,
+      viewer: { isOrganizer: viewerId !== undefined && row.organizerUserId === viewerId },
+      ...(row.format === "league"
       ? { table: leagueTable(entries, fixtures) }
       : { bracket: entries.filter(entry => entry.status === "accepted").length >= 4
         ? knockoutBracket(entries, fixtures) : [] }) };

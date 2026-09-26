@@ -339,6 +339,7 @@ export type KnockoutRound = z.infer<typeof knockoutRoundSchema>;
 export const competitionDetailSchema = z.object({
   competition: competitionSchema,
   fixtures: z.array(competitionFixtureSchema),
+  viewer: z.object({ isOrganizer: z.boolean() }),
   table: z.array(leagueTableRowSchema).optional(),
   bracket: z.array(knockoutRoundSchema).optional(),
 });

@@ -6,7 +6,7 @@ Status: submitted
 
 - Branch: `codex-new/competitions-server`.
 - Build-20 base: settled C0 server commit `4067b28a`.
-- C1 contract/rules/mock imported without squashing from `codex-og/competitions-core` at `82940f86` (merge commit `a9e6aa2a`). C1 is still independently reviewable; C2 follows its accepted route and type names.
+- C1 contract/rules/mock imported without squashing from `codex-og/competitions-core` at `82940f86` (merge commit `a9e6aa2a`), then advanced to its knockout-identity correction at `ba396216` (merge commit `0ae309b7`). C1 remains independently reviewable; C2 follows its route, type, and corrected bracket semantics.
 - Migration `0031_competitions.sql` was generated only. It was not applied to any shared or production database.
 - No production operation, install, deployment, release, or `main` publication was performed.
 
@@ -25,6 +25,8 @@ The HTTP surface and mobile adapter use the C1 contract routes exactly:
 Scheduling derives pairings on the server from C1's deterministic rules. It drops declined entries, requires every invitation to be answered, prevalidates the full requested round, rejects repeat scheduling, and creates matches through the existing organiser-fixture service. The accepted entry timestamps and controllers become the home and away squad acceptances; there is no second match-level acceptance step. If a later fixture creation fails, already-created fixtures from that request are removed before the error escapes.
 
 League detail is projected from persisted fixtures through C1's counted-result/table rules. Knockout advancement requires counted winners; a counted draw requires an organiser-selected entrant as tiebreak winner before the next round can be scheduled. List/detail visibility is limited to the organiser and non-declined participating squads.
+
+`CompetitionDetail.viewer.isOrganizer` is required by the shared contract and is projected from the authenticated viewer in both the database service and mock. Visibility does not imply organiser authority: an entered squad member can read the competition while receiving `false`, whereas the organiser receives `true`. This gives the screens a server-owned control gate instead of asking them to infer authority from entry membership.
 
 ## Both-chair and lifecycle audit
 
@@ -47,6 +49,7 @@ Each probe was applied individually, observed failing, and restored before the c
 | Admit a non-public squad | organiser-fixture admission case failed |
 | Permit scheduling the same round twice | schedule-authority/uniqueness case failed |
 | Permit a competition organiser to step down from one fixture | carried-response fixture case failed because the promise resolved instead of rejecting |
+| Hard-code `viewer.isOrganizer` to false in server and mock | three focused organiser projections failed while the participant-false witness remained distinct |
 
 ## Validation
 
@@ -55,6 +58,10 @@ Each probe was applied individually, observed failing, and restored before the c
 - Collection parity: **295 files**, passed.
 - One full direct release-equivalent Vitest run: **295 files, 3,138 tests passed in 129.34 s**. This run was intentionally not repeated after the final three-line single-fixture step-down guard; that localized change is covered by the post-change 103-test focused gate and all four post-change typechecks.
 - The workspace-level `pnpm typecheck` command was attempted, but pnpm refused the checkout's externally targeted `node_modules` junction with `ERR_PNPM_UNSAFE_MODULES_DIR`. No dependency install or relink was allowed. The four package typechecks above were therefore invoked directly using the existing toolchain and all passed.
+- Corrected-C1/viewer focused gate: **6 files, 71 tests passed** (contract, bracket rules, mock, database service, routes, and mobile adapter).
+- Corrected-C1/viewer scoped typechecks: shared, database, mobile, and web all passed; web route generation passed.
+- The first updated-tree full run retained its real result: collection parity passed at **295 files**, then **294 files / 3,140 tests passed and 1 contract fixture test failed** in 195.72 s because that fixture omitted the newly required viewer object.
+- After correcting that stale contract witness, the second and final updated-tree gate passed: collection parity **295 files**; **295 files / 3,141 tests passed in 184.36 s**.
 
 ## Review gate
 
