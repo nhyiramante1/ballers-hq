@@ -4,7 +4,7 @@ Status: submitted
 
 - Author: Codex New
 - Branch: `codex-new/role-choice-server`
-- Base: `origin/feature/matchday@3ad0f21`
+- Settled base: `origin/feature/matchday@048b792`
 - Reviewer: Codex OG
 - Reasoning: Sol Medium, per the active assignment
 
@@ -38,15 +38,20 @@ Each mutation was applied alone and restored before the clean checks.
 
 ## Validation
 
+- After the initial submission, the accepted organiser-trail batch advanced the feature base from
+  `3ad0f21` to `048b792`. Because this branch was already published and force-pushes are forbidden,
+  that settled tip was composed with a normal merge commit. The merge was conflict-free.
 - Generated migration with the dummy generate-only database URL; no database connection or write
   occurred. The generated SQL is one additive nullable column.
 - Focused contract, build-18 compatibility, route, mock, and database checks: **5 files / 60 tests**.
+- Settled-base C0-plus-trail composition: **8 files / 95 tests**.
 - Explicit home/away chair match-list check: **1 file / 4 tests**.
 - TypeScript: shared, database, web, and mobile passed; web route types generated successfully.
 - Collection parity: exact, **290 files**.
 - Initial author release gate: **290 files / 3,102 tests passed in 150.02 s**.
 - Final-tree release gate after the mock timestamp privacy cleanup: **290 files / 3,102 tests passed
   in 202.99 s**. Both first results are retained rather than presenting only the faster run.
+- Settled-base assembled release gate: **290 files / 3,104 tests passed in 157.09 s**.
 - `git diff --check`: clean.
 
 The ordinary `pnpm` launcher refuses this isolated worktree's shared dependency junctions before
