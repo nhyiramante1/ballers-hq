@@ -1,203 +1,128 @@
 import { APP_NAME } from '@campus-ball/shared/config';
-import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import type { Competition } from '@campus-ball/shared/contract';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FormatCard, KnockoutArt, LeagueArt } from '@/components/organiser/format-card';
 import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { LoadingBall } from '@/components/ui/loading-ball';
 import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
+import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { loadFailureMessage } from '@/view-models/load-failure';
+import { competitionStatusLabel, competitionSubtitle } from '@/view-models/competitions';
 
 /**
  * **Competitions — the organiser's second tab (owner, 2026-09-26).**
  *
- * *"Tournament, league, and just a basic match that reports results."* Three formats, kept basic:
- * a league is a points table (win 3, draw 1, loss 0), a knockout is a bracket where a drawn tie needs
- * the organiser to record who went through, and a single match is the fixture Arrange already makes.
- * Each format is drawn, not described, so the difference is visible before anything is read.
+ * *"Tournament, league and just a basic match that reports results."* The competitions this organiser
+ * runs and one way to start another. With none yet, the tab explains the formats by drawing them, so
+ * the first visit teaches and every later visit is just the list.
  *
- * **League and knockout wait for the competitions backend (C1/C2 on the board).** Until it lands they
- * say so rather than opening a form that cannot save; the single match works today.
+ * **A server without competitions** (the methods are optional until C2 is deployed) shows the
+ * explainer and no list, rather than an error about something the organiser never asked for.
  */
 export default function CompetitionsTab() {
+  const api = useMatchApi();
+  const [competitions, setCompetitions] = useState<Competition[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  const load = useCallback(() => {
+    if (!api.listCompetitions) { setCompetitions([]); return; }
+    setError(null);
+    api.listCompetitions().then(setCompetitions, (cause: unknown) => setError(cause));
+  }, [api]);
+
+  // Refetched on focus: coming back from a competition should show the status it now has.
+  useFocusEffect(load);
+
+  const empty = competitions !== null && competitions.length === 0;
+
   return (
     <Screen>
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>
       <ThemedText type="section" accessibilityRole="header">Competitions</ThemedText>
-      <ThemedText themeColor="textSecondary">
-        Run a league or a knockout between squads. The table and the bracket fill in from the results you
-        already report.
-      </ThemedText>
 
-      <FormatCard
-        title="League"
-        body="Everyone plays everyone. A win is 3 points, a draw 1."
-        art={<LeagueArt />}
-        status="Coming in this build"
-      />
-      <FormatCard
-        title="Knockout"
-        body="Win and go through. A drawn tie needs a winner, and you record it."
-        art={<KnockoutArt />}
-        status="Coming in this build"
-      />
-      <FormatCard
-        title="Single match"
-        body="One fixture, one result."
-        onPress={() => router.push('/arrange' as never)}
-      />
+      {competitions === null && error === null && <LoadingBall label="Loading competitions…" />}
+
+      {error !== null && (
+        <View style={styles.block}>
+          <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not load your competitions.')}</ThemedText>
+          <ActionButton label="Try again" onPress={load} />
+        </View>
+      )}
+
+      {competitions !== null && competitions.length > 0 && (
+        <View style={styles.block}>
+          {competitions.map((competition) => (
+            <CompetitionRow key={competition.id} competition={competition} />
+          ))}
+        </View>
+      )}
+
+      {competitions !== null && api.createCompetition && (
+        <ActionButton label="New competition" onPress={() => router.push('/competition/new' as never)} />
+      )}
+
+      {empty && (
+        <>
+          <ThemedText themeColor="textSecondary">
+            Run a league or a knockout between squads. The table and the bracket fill in from the results you
+            already report.
+          </ThemedText>
+          <FormatCard title="League" body="Everyone plays everyone. A win is 3 points, a draw 1." art={<LeagueArt />} />
+          <FormatCard
+            title="Knockout"
+            body="Win and go through. A drawn tie needs a winner, and you record it."
+            art={<KnockoutArt />}
+          />
+          <FormatCard title="Single match" body="One fixture, one result." onPress={() => router.push('/arrange' as never)} />
+        </>
+      )}
     </Screen>
   );
 }
 
-function FormatCard({
-  title,
-  body,
-  art,
-  status,
-  onPress,
-}: {
-  title: string;
-  body: string;
-  art?: ReactNode;
-  status?: string;
-  onPress?: () => void;
-}) {
+function CompetitionRow({ competition }: { competition: Competition }) {
   const theme = useTheme();
-  const enabled = onPress !== undefined;
+  const waiting = competition.status === 'inviting';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${body}${status ? ` ${status}.` : ''}`}
-      accessibilityState={{ disabled: !enabled }}
-      disabled={!enabled}
-      onPress={onPress}
+      accessibilityLabel={`${competition.name}, ${competitionSubtitle(competition)}, ${competitionStatusLabel(competition.status)}`}
+      onPress={() => router.push(`/competition/${competition.id}` as never)}
       style={({ pressed }) => [
-        styles.card,
+        styles.row,
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
-      <View style={styles.cardHead}>
-        <View style={styles.cardCopy}>
-          <ThemedText type="subtitle" style={styles.cardTitle}>{title}</ThemedText>
-          <ThemedText themeColor="textSecondary">{body}</ThemedText>
-          {!enabled && status && (
-            <View style={[styles.pill, { borderColor: theme.border }]}>
-              <ThemedText type="small" themeColor="textSecondary">{status}</ThemedText>
-            </View>
-          )}
-        </View>
-        {enabled && <ThemedText type="section" themeColor="primary">›</ThemedText>}
+      <View style={styles.rowCopy}>
+        <ThemedText type="smallBold" numberOfLines={1}>{competition.name}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">{competitionSubtitle(competition)}</ThemedText>
       </View>
-      {art && (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={[styles.art, { backgroundColor: theme.background, borderColor: theme.border }]}>
-          {art}
-        </View>
-      )}
+      <View style={[styles.status, { borderColor: waiting ? theme.warning : theme.border }]}>
+        <ThemedText type="small" themeColor={waiting ? 'warning' : 'textSecondary'}>
+          {competitionStatusLabel(competition.status)}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 }
 
-const LEAGUE_ROWS = [
-  { squad: 'Riverside FC', played: 3, won: 2, drawn: 1, lost: 0, points: 7 },
-  { squad: 'Monday 5v5', played: 3, won: 2, drawn: 0, lost: 1, points: 6 },
-  { squad: 'Knollcrest', played: 3, won: 1, drawn: 1, lost: 1, points: 4 },
-] as const;
-
-function LeagueArt() {
-  const theme = useTheme();
-  const head = ['P', 'W', 'D', 'L', 'Pts'];
-  return (
-    <View style={styles.table}>
-      <View style={styles.tableRow}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.squadCell}>Squad</ThemedText>
-        {head.map((cell) => (
-          <ThemedText key={cell} type="small" themeColor="textSecondary" style={styles.numCell}>{cell}</ThemedText>
-        ))}
-      </View>
-      {LEAGUE_ROWS.map((row, index) => (
-        <View key={row.squad} style={[styles.tableRow, styles.rule, { borderTopColor: theme.divider }]}>
-          <ThemedText type="small" style={styles.squadCell} numberOfLines={1}>{index + 1}  {row.squad}</ThemedText>
-          {[row.played, row.won, row.drawn, row.lost].map((value, cell) => (
-            <ThemedText key={cell} type="small" style={styles.numCell}>{value}</ThemedText>
-          ))}
-          <ThemedText type="smallBold" style={[styles.numCell, index === 0 && { color: theme.primary }]}>{row.points}</ThemedText>
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function KnockoutArt() {
-  return (
-    <View style={styles.bracket}>
-      <View style={styles.round}>
-        <ThemedText type="small" themeColor="textSecondary">Semi-finals</ThemedText>
-        <Tie home="Riverside FC" away="Monday 5v5" score={['2', '1']} winner="home" />
-        <Tie home="Knollcrest" away="Lakeshore" score={['1', '1']} winner="home" note="Knollcrest on pens" />
-      </View>
-      <View style={[styles.round, styles.finalRound]}>
-        <ThemedText type="small" themeColor="textSecondary">Final</ThemedText>
-        <Tie home="Riverside FC" away="Knollcrest" />
-      </View>
-    </View>
-  );
-}
-
-function Tie({
-  home,
-  away,
-  score,
-  winner,
-  note,
-}: {
-  home: string;
-  away: string;
-  score?: [string, string];
-  winner?: 'home' | 'away';
-  note?: string;
-}) {
-  const theme = useTheme();
-  const side = (name: string, goals: string | undefined, won: boolean) => (
-    <View style={styles.tieSide}>
-      <ThemedText type={won ? 'smallBold' : 'small'} numberOfLines={1} style={styles.tieName}>{name}</ThemedText>
-      {goals !== undefined && (
-        <ThemedText type={won ? 'smallBold' : 'small'} style={won && { color: theme.primary }}>{goals}</ThemedText>
-      )}
-    </View>
-  );
-  return (
-    <View style={[styles.tie, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-      {side(home, score?.[0], winner === 'home')}
-      <View style={[styles.tieRule, { backgroundColor: theme.divider }]} />
-      {side(away, score?.[1], winner === 'away')}
-      {note && <ThemedText type="small" themeColor="textSecondary" style={styles.tieNote}>{note}</ThemedText>}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  card: { gap: Spacing.compact, padding: Spacing.three, borderWidth: 1, borderRadius: Radius.lg },
+  block: { gap: Spacing.two },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+  },
   pressed: { opacity: 0.85 },
-  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  cardCopy: { flex: 1, gap: Spacing.half },
-  cardTitle: { fontSize: 24, lineHeight: 30 },
-  pill: { alignSelf: 'flex-start', marginTop: Spacing.one, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half },
-  art: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact },
-  table: { gap: Spacing.one },
-  tableRow: { flexDirection: 'row', alignItems: 'center' },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.one },
-  squadCell: { flex: 1 },
-  numCell: { width: 30, textAlign: 'right' },
-  bracket: { flexDirection: 'row', gap: Spacing.compact },
-  round: { flex: 1, gap: Spacing.two },
-  finalRound: { justifyContent: 'center' },
-  tie: { borderWidth: 1, borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
-  tieSide: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  tieName: { flex: 1 },
-  tieRule: { height: StyleSheet.hairlineWidth, marginVertical: Spacing.half },
-  tieNote: { fontSize: 11, lineHeight: 14 },
+  rowCopy: { flex: 1, gap: Spacing.half },
+  status: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half },
 });
