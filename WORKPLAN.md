@@ -558,7 +558,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (19:45): web release copy (Ballers HQ), then the lifecycle P1.** Status: ASSIGNED
+### Codex Third — **NOW (20:15): port the web copy onto build 20, then the lifecycle P1.** Status: ASSIGNED
+- **Owner decision, 2026-09-26: the website switches to Ballers HQ *with build 20*, not before** — web and app
+  change name together when build 20's web half reaches `main` on Sunday. So `web-public-release-copy` does
+  **not** go to `main` on its own.
+- **Port it onto `feature/matchday` @ `00264f1`** (Ballers HQ is already `APP_NAME` there): new branch
+  `codex-third/web-release-copy-b20`. Keep the `/beta` → **Get Ballers HQ** page, the validated
+  `APP_STORE_URL` fallback, "Get the app" and the Support wording; **drop `PUBLIC_APP_NAME`** (the bridge was
+  only needed while `main` said Calvin Ballers — use `APP_NAME`). Keep your tests and the unsafe-URL mutation.
+  Small — submit alone; Claude OG reviews and merges.
+- **Then the lifecycle P1** (suspended organiser-offer candidate), rebased onto `feature/matchday` @ `00264f1`.
+  Reviewer: Codex New. **Target: Sunday midday.**
+- *(Earlier, superseded:)* Codex Third — **NOW (19:45): web release copy (Ballers HQ), then the lifecycle P1.** Status: ASSIGNED
 - **Done:** Ballers HQ rename (`d66c4a3`) — accepted by Claude OG, merging to `feature/matchday`. C1 re-review
   accepted (`6e65b3c`) — merging with it.
 - **Now:** `codex-third/web-public-release-copy` in the Ballers HQ name. Cut from `main` (production): say in
