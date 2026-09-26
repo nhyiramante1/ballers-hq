@@ -36,6 +36,7 @@ import type {
   MatchPlayer,
   MatchRole,
   MatchSummary,
+  OfferOrganizerInput,
   PlayerSummary,
   SquadSearchResult,
   SquadOpponentSuggestion,
@@ -88,6 +89,19 @@ type PlayerView = {
   profile: typeof profiles.$inferSelect | null;
 };
 
+async function assertOrganizerHandoverSquadsAvailable(
+  db: DbLike,
+  match: Pick<typeof matches.$inferSelect, "squadId" | "awaySquadId">,
+): Promise<void> {
+  if (match.awaySquadId === null) throw new ApiError("not_found", "Match not found");
+  const active = await db.select({ id: squads.id }).from(squads).where(and(
+    inArray(squads.id, [match.squadId, match.awaySquadId]),
+    isNull(squads.archivedAt),
+    isNull(squads.suspendedAt),
+  ));
+  if (active.length !== 2) throw new ApiError("not_found", "Match not found");
+}
+
 export function projectMatchResult(
   match: typeof matches.$inferSelect,
   now: Date,
@@ -139,6 +153,9 @@ export type MatchService = {
   acceptSquadMatch(matchId: string, userId: string, input?: AcceptSquadMatchInput): Promise<MatchDetail>;
   declineSquadMatch(matchId: string, userId: string, input?: DeclineSquadMatchInput): Promise<MatchDetail>;
   convertSquadMatch(matchId: string, input: ConvertSquadMatchInput, userId: string): Promise<MatchDetail>;
+  offerOrganizer(matchId: string, input: OfferOrganizerInput, userId: string): Promise<MatchDetail>;
+  acceptOrganizerOffer(matchId: string, userId: string): Promise<MatchDetail>;
+  stepDownOrganizer(matchId: string, userId: string): Promise<MatchDetail>;
   publish(matchId: string, userId: string): Promise<MatchDetail>;
   claimRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
@@ -396,6 +413,8 @@ function visibleToViewer(db: Db, userId: string) {
     inArray(matches.awaySquadId, myControlledSquadIds),
     inArray(matches.id, myRosterMatchIds),
     eq(matches.hostId, userId),
+    eq(matches.organizerUserId, userId),
+    eq(matches.organizerOfferUserId, userId),
   );
 }
 
@@ -447,7 +466,7 @@ async function loadDetail(
   if (base.match.status === "draft" &&
     !(base.match.organizerUserId !== null &&
       (authority.isOrganizer || authority.controlsHome || authority.controlsAway)) &&
-    base.match.hostId !== userId) {
+    base.match.hostId !== userId && base.match.organizerOfferUserId !== userId) {
     throw new ApiError("not_found", "Match not found");
   }
   const opponentStatus = base.match.awaySquadId === null
@@ -777,6 +796,9 @@ async function loadDetail(
     id: awaySquad.id, name: awaySquad.name, timezone: awaySquad.timezone,
     crest: squadCrest(awaySquad.crest, awaySquad.crestPrimary, awaySquad.crestSecondary),
   } : null;
+  const [offerController] = await db.select({ id: squadMembers.id }).from(squadMembers)
+    .where(and(eq(squadMembers.squadId, base.match.squadId), eq(squadMembers.userId, userId),
+      inArray(squadMembers.role, ["owner", "manager"])));
   const headToHead = context.viewerSquadId && awayRef
     ? await loadSquadHeadToHead(
         db,
@@ -866,6 +888,14 @@ async function loadDetail(
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
       isOrganizer: authority.isOrganizer,
+      canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
+        base.match.organizerOfferUserId === null && base.match.resultRevision === 0 &&
+        base.match.cancelledAt === null && activeResultSides && offerController !== undefined,
+      canAcceptOrganizerOffer: base.match.organizerOfferUserId === userId &&
+        base.match.organizerUserId === null && base.match.resultRevision === 0 &&
+        base.match.cancelledAt === null && activeResultSides,
+      canStepDownOrganizer: authority.isOrganizer && base.match.resultRevision === 0 &&
+        base.match.cancelledAt === null && activeResultSides,
       canRespondForHomeSquad: authority.canRespondForHomeSquad,
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
       canConvertToInSquad: authority.canConvertToInSquad,
@@ -1262,6 +1292,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           modeFilter,
           or(
             eq(matches.hostId, userId),
+            eq(matches.organizerOfferUserId, userId),
             inArray(matches.squadId, db.select({ squadId: squadMembers.squadId })
               .from(squadMembers)
               .where(and(eq(squadMembers.userId, userId), inArray(squadMembers.role, ["owner", "manager"])))),
@@ -1571,6 +1602,99 @@ export function createMatchService(db: Db = getDb()): MatchService {
     async convertSquadMatch(matchId, input, userId) {
       await convertSquadMatchToOrdinary(db, { matchId, input, userId });
       return loadDetail(db, matchId, userId);
+    },
+
+    async offerOrganizer(matchId, input, userId) {
+      await db.transaction(async (tx) => {
+        const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+        if (!match) throw new ApiError("not_found", "Match not found");
+        await assertOrganizerHandoverSquadsAvailable(tx, match);
+        const [controller] = await tx.select({ id: squadMembers.id }).from(squadMembers)
+          .where(and(eq(squadMembers.squadId, match.squadId), eq(squadMembers.userId, userId),
+            inArray(squadMembers.role, ["owner", "manager"])));
+        if (!controller) throw new ApiError("forbidden", "A home owner or manager must offer the organiser role");
+        if (match.cancelledAt !== null || match.organizerUserId !== null ||
+            match.organizerOfferUserId !== null || match.resultRevision > 0) {
+          throw new ApiError("validation_failed", "This match cannot receive an organiser offer");
+        }
+        const [candidate] = await tx.select({ id: accounts.userId }).from(accounts)
+          .where(eq(accounts.userId, input.organizerId));
+        const [membership] = await tx.select({ id: squadMembers.id }).from(squadMembers)
+          .where(and(eq(squadMembers.userId, input.organizerId),
+            inArray(squadMembers.squadId, [match.squadId, match.awaySquadId!])));
+        const [blocked] = await tx.select({ id: userBlocks.id }).from(userBlocks).where(or(
+          and(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedUserId, input.organizerId)),
+          and(eq(userBlocks.blockerId, input.organizerId), eq(userBlocks.blockedUserId, userId)),
+        ));
+        if (!candidate || membership || blocked) {
+          throw new ApiError("validation_failed", "Choose an eligible person outside both squads");
+        }
+        await tx.update(matches).set({ organizerOfferUserId: input.organizerId, updatedAt: new Date() })
+          .where(eq(matches.id, matchId));
+      });
+      return loadDetail(db, matchId, userId);
+    },
+
+    async acceptOrganizerOffer(matchId, userId) {
+      await db.transaction(async (tx) => {
+        const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+        if (!match) throw new ApiError("not_found", "Match not found");
+        await assertOrganizerHandoverSquadsAvailable(tx, match);
+        if (match.organizerOfferUserId !== userId || match.organizerUserId !== null ||
+            match.cancelledAt !== null || match.resultRevision > 0) {
+          throw new ApiError("forbidden", "This organiser offer is not available");
+        }
+        const [membership] = await tx.select({ id: squadMembers.id }).from(squadMembers)
+          .where(and(eq(squadMembers.userId, userId),
+            inArray(squadMembers.squadId, [match.squadId, match.awaySquadId!])));
+        if (membership) throw new ApiError("validation_failed", "An organiser cannot belong to either squad in this match");
+        await tx.update(matches).set({
+          organizerUserId: userId,
+          organizerOfferUserId: null,
+          homeSquadAcceptedAt: match.homeSquadAcceptedAt ?? new Date(),
+          updatedAt: new Date(),
+        }).where(eq(matches.id, matchId));
+      });
+      return loadDetail(db, matchId, userId);
+    },
+
+    async stepDownOrganizer(matchId, userId) {
+      const prior = await loadDetail(db, matchId, userId);
+      await db.transaction(async (tx) => {
+        const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+        if (!match || match.organizerUserId !== userId) {
+          throw new ApiError("forbidden", "Only the organiser can step down");
+        }
+        await assertOrganizerHandoverSquadsAvailable(tx, match);
+        if (match.cancelledAt !== null || match.resultRevision > 0) {
+          throw new ApiError("validation_failed", "An organiser cannot step down after cancellation or a result");
+        }
+        await tx.update(matches).set({
+          organizerUserId: null,
+          organizerOfferUserId: null,
+          homeSquadAcceptedAt: null,
+          homeSquadDeclinedAt: null,
+          status: match.status === "draft" ? "filling" : match.status,
+          updatedAt: new Date(),
+        }).where(eq(matches.id, matchId));
+      });
+      return {
+        ...prior,
+        organizerName: null,
+        organizerSquadContacts: null,
+        organizerCheckInCounts: null,
+        organizerTeamSheets: null,
+        organizerId: null,
+        homeSquadResponse: null,
+        status: prior.status === "draft" ? "filling" : prior.status,
+        viewer: {
+          ...prior.viewer,
+          isOrganizer: false,
+          canManageMatch: false,
+          canStepDownOrganizer: false,
+          canAcceptOrganizerOffer: false,
+        },
+      };
     },
 
     async publish(matchId, userId) {

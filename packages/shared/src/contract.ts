@@ -272,6 +272,18 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  canOfferOrganizer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canAcceptOrganizerOffer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canStepDownOrganizer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   canRespondForHomeSquad: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
@@ -1055,6 +1067,9 @@ export const acceptSquadMatchInput = z.object({
 });
 export type AcceptSquadMatchInput = z.infer<typeof acceptSquadMatchInput>;
 
+export const offerOrganizerInput = z.object({ organizerId: id });
+export type OfferOrganizerInput = z.infer<typeof offerOrganizerInput>;
+
 export const declineSquadMatchInput = z.object({ actingSquadId: id.optional() });
 export type DeclineSquadMatchInput = z.infer<typeof declineSquadMatchInput>;
 
@@ -1409,6 +1424,9 @@ export const routes = {
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,
   declineSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/decline`,
   convertSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/convert`,
+  offerOrganizer: (matchId: string) => `/api/matches/${matchId}/organizer/offer`,
+  acceptOrganizerOffer: (matchId: string) => `/api/matches/${matchId}/organizer/accept`,
+  stepDownOrganizer: (matchId: string) => `/api/matches/${matchId}/organizer/step-down`,
   publish: (matchId: string) => `/api/matches/${matchId}/publish`,
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,

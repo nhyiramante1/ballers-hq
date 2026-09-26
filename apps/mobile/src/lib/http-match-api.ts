@@ -28,6 +28,7 @@ import {
   type CreateMatchInput,
   type PitchClashInput,
   type CreateSquadMatchInput,
+  type OfferOrganizerInput,
   type ConvertSquadMatchInput,
   type CreateModerationReportInput,
   type CreateSquadInput,
@@ -254,6 +255,12 @@ export function createHttpMatchApi({
       post(routes.declineSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
     convertSquadMatch: (matchId, input: ConvertSquadMatchInput) =>
       post(routes.convertSquadMatch(encodeURIComponent(matchId)), input, matchDetailSchema),
+    offerOrganizer: (matchId, input: OfferOrganizerInput) =>
+      post(routes.offerOrganizer(encodeURIComponent(matchId)), input, matchDetailSchema),
+    acceptOrganizerOffer: (matchId) =>
+      post(routes.acceptOrganizerOffer(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    stepDownOrganizer: (matchId) =>
+      post(routes.stepDownOrganizer(encodeURIComponent(matchId)), {}, matchDetailSchema),
     reportMatchResult: (matchId, input) =>
       post(routes.reportMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
     disputeMatchResult: (matchId, input) =>

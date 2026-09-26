@@ -99,6 +99,8 @@ export type MockSquad = {
 };
 
 export type MockState = {
+  /** Pending organiser offers are private workflow state, not part of the match wire shape. */
+  organizerOffers?: Record<string, string>;
   /** Mock-only storage mirror of matches.result_reported_by, keyed by match id. */
   resultReportedBy?: Record<string, string>;
   /** Mock-only push outbox used to prove recipient and no-op parity with the server. */

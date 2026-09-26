@@ -73,6 +73,7 @@ const DEFAULT_DEPENDENCIES: ConcurrentTestDependencies = {
       alter table "profiles"
         add column if not exists "app_mode" text not null default 'playing'
     `);
+    await client`alter table matches add column if not exists organizer_offer_user_id uuid references users(id)`;
   },
   removeTempDirectory: (databaseDir) => rm(databaseDir, { recursive: true, force: true }),
 };

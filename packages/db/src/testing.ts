@@ -47,6 +47,8 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const client = new PGlite();
   const db = drizzle(client, { schema, casing: "snake_case" });
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  // Temporary test bridge for the migration number the release owner will assign.
+  await client.exec("alter table matches add column if not exists organizer_offer_user_id uuid references users(id)");
   return {
     db: db as unknown as Db,
     async reset() {

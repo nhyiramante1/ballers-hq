@@ -369,6 +369,17 @@ async function deleteAccountOnce(
     await tx.delete(pushTokens).where(eq(pushTokens.userId, args.userId));
 
     /**
+     * A pending organiser offer is authority addressed to an active account, not match
+     * history. Leaving it pointed at this tombstone would occupy the match's only offer slot
+     * forever: the deleted person cannot accept it and the home chair cannot replace it.
+     * Clear it in this transaction so identity deletion and authority revocation commit as one
+     * operation. The predicate deliberately excludes accepted organiser seats.
+     */
+    await tx.update(matches)
+      .set({ organizerOfferUserId: null, updatedAt: now })
+      .where(eq(matches.organizerOfferUserId, args.userId));
+
+    /**
      * A deleted identity is not a squad member. Keeping this row made the tombstone consume a
      * member slot and display a reliability badge, and could leave a squad owned by somebody
      * who can never sign in. Resolve every membership in squad-id order so concurrent account

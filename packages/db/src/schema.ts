@@ -393,6 +393,7 @@ export const matches = pgTable(
     title: text("title"),
     /** Neutral fixture owner. When set, the host is not inferred to control either squad. */
     organizerUserId: uuid("organizer_user_id").references(() => users.id),
+    organizerOfferUserId: uuid("organizer_offer_user_id").references(() => users.id),
     /** Organiser fixtures require an explicit answer from both squads. */
     homeSquadAcceptedAt: timestamp("home_squad_accepted_at", { withTimezone: true }),
     homeSquadDeclinedAt: timestamp("home_squad_declined_at", { withTimezone: true }),
