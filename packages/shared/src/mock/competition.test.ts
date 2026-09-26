@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { competitionDetailSchema, competitionSchema } from '../contract';
+import { createMockApi } from './index';
+import { createReviewFixtureState } from './fixtures';
+
+describe('competition mock', () => {
+  it('makes both representative formats reachable in the review world', async () => {
+    const api = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
+    const competitions = await api.listCompetitions!();
+    expect(competitions).toHaveLength(2);
+    competitions.forEach(competition => expect(competitionSchema.parse(competition)).toEqual(competition));
+
+    const league = await api.getCompetition!(competitions.find(row => row.format === 'league')!.id);
+    expect(competitionDetailSchema.parse(league)).toEqual(league);
+    expect(league.competition.entries).toHaveLength(6);
+    expect(league.fixtures).toHaveLength(6);
+    expect(league.fixtures.filter(row => row.result?.outcome === 'draw')).toHaveLength(1);
+    expect(league.fixtures.filter(row => row.result?.forfeitedSide !== null)).toHaveLength(1);
+    expect(league.table?.every(row => row.played === 2)).toBe(true);
+
+    const cup = await api.getCompetition!(competitions.find(row => row.format === 'knockout')!.id);
+    expect(cup.competition.entries).toHaveLength(8);
+    expect(cup.bracket?.map(round => round.name)).toEqual(['Quarter-finals', 'Semi-finals', 'Final']);
+    expect(cup.bracket?.[0]?.ties.every(tie => tie.winnerSquadId !== null)).toBe(true);
+    expect(cup.bracket?.[1]?.ties.every(tie => tie.matchId !== null)).toBe(true);
+  });
+
+  it('creates, answers and schedules a league through the C2-shaped methods', async () => {
+    const state = createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z'));
+    const selected = state.squads.slice(0, 3);
+    for (const squad of selected) {
+      if (!squad.memberIds.includes(state.currentUserId)) squad.memberIds.push(state.currentUserId);
+      squad.memberRoles = { ...squad.memberRoles, [state.currentUserId]: 'manager' };
+    }
+    const api = createMockApi(state);
+    let detail = await api.createCompetition!({
+      name: 'Review League', format: 'league', squadIds: selected.map(squad => squad.id),
+    });
+    for (const squad of selected) {
+      detail = await api.respondCompetitionEntry!(detail.competition.id, squad.id, { accept: true });
+    }
+    const venues = await api.listVenues();
+    detail = await api.scheduleCompetitionRound!(detail.competition.id, {
+      round: 1,
+      fixtures: Array.from({ length: 1 }, () => ({
+        kickoffAt: '2026-10-01T18:00:00.000Z', venueId: venues[0]!.id,
+      })),
+    });
+    expect(detail.competition.status).toBe('scheduled');
+    expect(detail.fixtures).toHaveLength(1);
+  });
+
+  it('resolves only a counted knockout draw with an explicit side', async () => {
+    const api = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
+    const cup = (await Promise.all((await api.listCompetitions!()).map(row => api.getCompetition!(row.id))))
+      .find(detail => detail.competition.format === 'knockout')!;
+    const draw = cup.fixtures.find(fixture => fixture.result?.outcome === 'draw')!;
+    const resolved = await api.setCompetitionTiebreak!(draw.matchId, { winnerSquadId: draw.homeSquadId });
+    expect(resolved.fixtures.find(fixture => fixture.matchId === draw.matchId)?.tiebreakWinnerSquadId)
+      .toBe(draw.homeSquadId);
+    const win = cup.fixtures.find(fixture => fixture.result?.outcome === 'home_win')!;
+    await expect(api.setCompetitionTiebreak!(win.matchId, { winnerSquadId: win.homeSquadId }))
+      .rejects.toMatchObject({ code: 'validation_failed' });
+  });
+});
