@@ -61,6 +61,9 @@ export function createCompetitionService(db: Db) {
   return {
     async create(input: CreateCompetitionCommand, organizerUserId: string) {
       const name = acceptableName(input.name, "Competition name");
+      if (name.length < 2 || name.length > 60) {
+        throw new ApiError("validation_failed", "Competition name must be 2 to 60 characters");
+      }
       assertSquadCount(input.format, input.squadIds.length);
       const id = crypto.randomUUID();
       await db.transaction(async (tx) => {

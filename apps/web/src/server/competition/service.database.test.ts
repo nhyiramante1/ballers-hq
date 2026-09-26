@@ -136,6 +136,18 @@ describe("competition invitations against a real database", () => {
     expect(await harness.db.select().from(competitionEntries)).toHaveLength(0);
   });
 
+  it.each(["x", "x".repeat(61), "f u c k league"])(
+    "refuses an invalid competition name before writing: %s",
+    async (name) => {
+      const organizer = await seedUser("Organizer");
+      const invited = await seedInvites(3, organizer.id);
+      await expectCode(createCompetitionService(harness.db).create({
+        name, format: "league", squadIds: invited.map(({ squad }) => squad.id),
+      }, organizer.id), "validation_failed");
+      expect(await harness.db.select().from(competitions)).toHaveLength(0);
+    },
+  );
+
   it("uses the organiser-fixture admission path for duplicates, private squads, and membership", async () => {
     const organizer = await seedUser("Organizer");
     const invited = await seedInvites(3, organizer.id);
