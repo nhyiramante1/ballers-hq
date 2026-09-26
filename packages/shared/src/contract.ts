@@ -254,6 +254,94 @@ export const publicMatchResultSchema = z.object({
 });
 export type PublicMatchResult = z.infer<typeof publicMatchResultSchema>;
 
+export const competitionFormatSchema = z.enum(["league", "knockout"]);
+export type CompetitionFormat = z.infer<typeof competitionFormatSchema>;
+
+export const competitionEntrySchema = z.object({
+  squadId: id,
+  squadName: z.string().min(1),
+  seed: z.number().int().positive(),
+  status: z.enum(["invited", "accepted", "declined"]),
+});
+export type CompetitionEntry = z.infer<typeof competitionEntrySchema>;
+
+export const competitionSchema = z.object({
+  id,
+  name: z.string().min(2).max(60),
+  format: competitionFormatSchema,
+  status: z.enum(["inviting", "scheduled", "in_play", "finished"]),
+  entries: z.array(competitionEntrySchema),
+});
+export type Competition = z.infer<typeof competitionSchema>;
+
+export const competitionFixtureSchema = z.object({
+  matchId: id,
+  slug: z.string().min(1),
+  round: z.number().int().positive(),
+  homeSquadId: id,
+  awaySquadId: id,
+  kickoffAt: isoDateTime,
+  venueName: z.string().min(1),
+  result: matchResultSchema.nullable(),
+  counted: z.boolean(),
+  tiebreakWinnerSquadId: id.nullable(),
+}).superRefine((fixture, context) => {
+  if (fixture.homeSquadId === fixture.awaySquadId) {
+    context.addIssue({ code: "custom", message: "A competition fixture needs two squads" });
+  }
+  if (fixture.tiebreakWinnerSquadId !== null) {
+    if (fixture.tiebreakWinnerSquadId !== fixture.homeSquadId && fixture.tiebreakWinnerSquadId !== fixture.awaySquadId) {
+      context.addIssue({ code: "custom", message: "The tiebreak winner must be in the fixture" });
+    }
+    if (fixture.result?.outcome !== "draw") {
+      context.addIssue({ code: "custom", message: "Only a drawn fixture can have a tiebreak winner" });
+    }
+  }
+});
+export type CompetitionFixture = z.infer<typeof competitionFixtureSchema>;
+
+export const leagueTableRowSchema = z.object({
+  position: z.number().int().positive(),
+  squadId: id,
+  squadName: z.string().min(1),
+  played: z.number().int().nonnegative(),
+  won: z.number().int().nonnegative(),
+  drawn: z.number().int().nonnegative(),
+  lost: z.number().int().nonnegative(),
+  goalsFor: z.number().int().nonnegative(),
+  goalsAgainst: z.number().int().nonnegative(),
+  goalDifference: z.number().int(),
+  points: z.number().int().nonnegative(),
+});
+export type LeagueTableRow = z.infer<typeof leagueTableRowSchema>;
+
+export const knockoutSideSchema = z.object({
+  squadId: id,
+  squadName: z.string().min(1),
+  seed: z.number().int().positive(),
+});
+export type KnockoutSide = z.infer<typeof knockoutSideSchema>;
+
+export const knockoutRoundSchema = z.object({
+  round: z.number().int().positive(),
+  name: z.string().min(1),
+  ties: z.array(z.object({
+    home: knockoutSideSchema.nullable(),
+    away: knockoutSideSchema.nullable(),
+    matchId: id.nullable(),
+    winnerSquadId: id.nullable(),
+  })),
+});
+export type KnockoutRound = z.infer<typeof knockoutRoundSchema>;
+
+export const competitionDetailSchema = z.object({
+  competition: competitionSchema,
+  fixtures: z.array(competitionFixtureSchema),
+  table: z.array(leagueTableRowSchema).optional(),
+  bracket: z.array(knockoutRoundSchema).optional(),
+});
+export type CompetitionDetail = z.infer<typeof competitionDetailSchema>;
+
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
   /** Durable read context, not the expiring invitation-answer capability. */
@@ -1185,6 +1273,31 @@ export const updateMatchLineupViewInput = z.object({
 });
 export type UpdateMatchLineupViewInput = z.infer<typeof updateMatchLineupViewInput>;
 
+export const createCompetitionInput = z.object({
+  name: z.string().trim().min(2).max(60),
+  format: competitionFormatSchema,
+  squadIds: z.array(id),
+}).superRefine((input, context) => {
+  if (new Set(input.squadIds).size !== input.squadIds.length) {
+    context.addIssue({ code: "custom", message: "Competition squads must be unique", path: ["squadIds"] });
+  }
+  const [minimum, maximum] = input.format === "league" ? [3, 12] : [4, 16];
+  if (input.squadIds.length < minimum || input.squadIds.length > maximum) {
+    context.addIssue({ code: "custom", message: `${input.format} competitions need ${minimum}-${maximum} squads`, path: ["squadIds"] });
+  }
+});
+export type CreateCompetitionInput = z.infer<typeof createCompetitionInput>;
+
+export const respondCompetitionEntryInput = z.object({ accept: z.boolean() });
+export type RespondCompetitionEntryInput = z.infer<typeof respondCompetitionEntryInput>;
+export const scheduleCompetitionRoundInput = z.object({
+  round: z.number().int().positive(),
+  fixtures: z.array(z.object({ kickoffAt: isoDateTime, venueId: id })),
+});
+export type ScheduleCompetitionRoundInput = z.infer<typeof scheduleCompetitionRoundInput>;
+export const competitionTiebreakInput = z.object({ winnerSquadId: id });
+export type CompetitionTiebreakInput = z.infer<typeof competitionTiebreakInput>;
+
 const resultReportCoreInput = z.object({
   expectedRevision: z.number().int().nonnegative(),
 });
@@ -1435,6 +1548,12 @@ export const routes = {
   searchPlayers: (query: string) => `/api/players?q=${encodeURIComponent(query)}`,
   player: (playerId: string) => `/api/players/${playerId}`,
   venues: "/api/venues",
+  competitions: "/api/competitions",
+  competition: (competitionId: string) => `/api/competitions/${competitionId}`,
+  respondCompetitionEntry: (competitionId: string, squadId: string) =>
+    `/api/competitions/${competitionId}/entries/${squadId}`,
+  scheduleCompetitionRound: (competitionId: string) => `/api/competitions/${competitionId}/rounds`,
+  competitionTiebreak: (matchId: string) => `/api/competition-fixtures/${matchId}/tiebreak`,
 
   matches: "/api/matches",
   pitchClashes: "/api/matches/pitch-clashes",

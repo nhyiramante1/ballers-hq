@@ -16,6 +16,13 @@ export type SquadResultRow = {
 
 const empty = (): SquadResultRecord => ({ wins: 0, draws: 0, losses: 0, disputesRaised: 0, unreportedAsHome: 0 });
 
+/** The settled-result boundary shared by records, tables and brackets. */
+export function isCountedSquadResult(row: SquadResultRow, now: Date): boolean {
+  return row.accepted && !row.cancelled && row.awaySquadId !== null && !row.opponentName &&
+    row.disputedAt === null && row.challengeClosesAt !== null && now >= row.challengeClosesAt &&
+    (row.outcome !== null || row.forfeitedSide === 'both');
+}
+
 export function squadResultRecord(rows: readonly SquadResultRow[], subjectId: string, now: Date): SquadResultRecord {
   const record = empty();
   for (const row of rows) {
@@ -25,7 +32,7 @@ export function squadResultRecord(rows: readonly SquadResultRow[], subjectId: st
     if (!home && !away) continue;
     if (row.disputedAt !== null && row.disputedBySquadId === subjectId) record.disputesRaised += 1;
     if (row.forfeitedSide === 'both') {
-      if (row.disputedAt === null && row.challengeClosesAt !== null && now >= row.challengeClosesAt) {
+      if (isCountedSquadResult(row, now)) {
         record.losses += 1;
       }
       continue;
@@ -34,7 +41,7 @@ export function squadResultRecord(rows: readonly SquadResultRow[], subjectId: st
       if (home && now >= new Date(row.scheduledEnd.getTime() + 72 * 60 * 60_000)) record.unreportedAsHome += 1;
       continue;
     }
-    if (row.disputedAt !== null || row.challengeClosesAt === null || now < row.challengeClosesAt) continue;
+    if (!isCountedSquadResult(row, now)) continue;
     if (row.outcome === 'draw') record.draws += 1;
     else if ((row.outcome === 'home_win') === home) record.wins += 1;
     else record.losses += 1;
