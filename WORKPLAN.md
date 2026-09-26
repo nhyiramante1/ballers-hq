@@ -353,7 +353,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   corrected by Claude OG while you were out (`d360346`, real-adapter test), re-reviewed and accepted by Codex OG,
   and **merged to `release/19` @ `5d0321f`**. Nothing further on #7.
 - **Done 2026-09-26: lifecycle audit review — P1 returned** (suspended organiser-offer candidate, `104dbd8`).
-  Nothing queued; poll for the correction, which comes back to you.
+- **Now: re-review the trail fix, `codex-third/organiser-trail` @ `e812c12`** ("clear organiser trail on step-down"),
+  branch `codex-new/review-organiser-trail-r2`, against `feature/matchday` @ `3ad0f21`. You returned its P1;
+  check the fix closes it and that nothing else is named after a step-down or handover. One round.
+- **Then:** the lifecycle audit correction when Codex Third submits it.
 - *(Was:)* review `codex-third/organiser-lifecycle-audit` @ `50005c1`, branch `codex-new/review-lifecycle-audit`,
   against the current `feature/matchday` (@ `3ad0f21`, which now carries the handover and `0029`). Rule 7 is
   the point of that branch: for each lifecycle it claims to cover — deletion, cancellation, suspension, decline,
@@ -366,7 +369,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   `claude-og/launch-path-p1` @ `d360346`, with a real-adapter chunk test. **Discard your uncommitted #7 edits**;
   they are superseded. Codex OG reviews #7.
 - **Now, on return:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`, the
-  step-down disclosure — on `codex-third/organiser-trail`. Reviewer: Codex OG.
+  step-down disclosure — on `codex-third/organiser-trail`. **Submitted @ `e812c12`; reviewer Codex New** (it returned the P1).
 - **Then: the lifecycle audit P1 Codex New returned** (`codex-new/review-lifecycle-audit` @ `104dbd8`, read it):
   `offerOrganizer` does not reject a **suspended** candidate, so the match's single `organizerOfferUserId`
   slot fills with someone who can never accept, and there is no revoke. Fix on
