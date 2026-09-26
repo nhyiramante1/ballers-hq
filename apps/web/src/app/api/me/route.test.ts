@@ -109,6 +109,11 @@ describe("PATCH /api/me", () => {
     }));
 
     expect(update.mock.calls[0]?.[2]).toBe(false);
+
+    await GET(new Request("https://ball.example/api/me", {
+      headers: { "X-Client-Build": "19" },
+    }));
+    expect(getMine.mock.calls[0]?.[1]).toBe(false);
   });
 
   it("accepts only the account-setup version this client contract understands", async () => {
