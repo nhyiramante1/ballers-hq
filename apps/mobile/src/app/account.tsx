@@ -39,6 +39,7 @@ import type { AppMode } from '@campus-ball/shared/contract';
 import { isSignedOut } from '@/view-models/sign-in';
 import { modeName, modeSwitchCopy, modeSwitchRefusal, showsModeSwitch } from '@/view-models/app-mode-switch';
 import { postSessionNavigation } from '@/view-models/experience-entry';
+import { tourAppliesTo } from '@/view-models/tour';
 import { ClientUpdateGateScreen } from '@/components/client-update-gate';
 import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
@@ -65,7 +66,7 @@ export default function AccountScreen() {
   const api = useMatchApi();
   const authClient = useAuthClient();
   const { mode, returnToChoices } = useExperienceMode();
-  const { setAppMode } = useAppMode();
+  const { appMode, setAppMode } = useAppMode();
   const theme = useTheme();
   // Read, not owned. §11's theme seam: this screen consumes the mechanism and must not
   // edit it. `persists` is the same question `ThemeToggle` asks itself — see the section
@@ -576,11 +577,14 @@ export default function AccountScreen() {
         rather than to Home when it finishes. Copyright last — the one reached for least.
       */}
       <SettingsGroup title="HELP & POLICIES">
-        <SettingsRow
-          title="Show me around"
-          accessibilityLabel="Replay the feature walkthrough"
-          onPress={() => router.push('/tour?replay=1' as never)}
-        />
+        {/* #11: the walkthrough is the player one — an organiser has no organiser tour yet. */}
+        {tourAppliesTo(appMode) && (
+          <SettingsRow
+            title="Show me around"
+            accessibilityLabel="Replay the feature walkthrough"
+            onPress={() => router.push('/tour?replay=1' as never)}
+          />
+        )}
         <SettingsRow title="Support" accessibilityRole="link" onPress={() => { void openExternal(SUPPORT_URL); }} />
         <SettingsRow title="Privacy policy" accessibilityRole="link" onPress={() => { void openExternal(PRIVACY_URL); }} />
         <SettingsRow title="Community standards" accessibilityRole="link" onPress={() => { void openExternal(COMMUNITY_STANDARDS_URL); }} />

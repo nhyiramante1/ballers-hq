@@ -6,7 +6,7 @@ import { useTourStore } from '@/hooks/use-tour-store';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { needsOnboarding } from '@/view-models/onboarding';
 import { needsRoleChoice } from '@/view-models/role-choice';
-import { needsTour } from '@/view-models/tour';
+import { needsTour, tourAppliesTo } from '@/view-models/tour';
 
 const EXCLUDED = new Set(['/entry', '/sign-in', '/welcome', '/onboarding', '/tour']);
 
@@ -43,7 +43,7 @@ export function TourRedirect() {
       .then(([profile, seenVersion]) => {
         if (!active) return;
         if (needsRoleChoice(profile) || needsOnboarding(profile.onboardingVersion)) return;
-        if (needsTour(seenVersion)) router.replace('/tour');
+        if (tourAppliesTo(profile.appMode) && needsTour(seenVersion)) router.replace('/tour');
       })
       .catch(() => {
         // Signed-out and offline states already have dedicated screens; this guard only routes.
