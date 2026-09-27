@@ -12,6 +12,7 @@ describe("supportsBuild20", () => {
   it.each([
     [undefined, false],
     ["19", false],
+    ["19.5", false],
     ["20", true],
     ["21", true],
     ["20.5", false],
