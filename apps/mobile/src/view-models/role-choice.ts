@@ -15,6 +15,8 @@ export type RoleOption = {
   mode: AppMode;
   title: string;
   body: string;
+  /** Names the drawing under the card, so the picture is read as an example of that mode. */
+  previewLabel: string;
 };
 
 /** Two cards and nothing else: the owner's rule is that first open must not overwhelm. */
@@ -23,11 +25,14 @@ export const ROLE_OPTIONS: readonly RoleOption[] = [
     mode: 'playing',
     title: 'I’ll play',
     body: 'Join a squad, say you’re in, turn up.',
+    previewLabel: 'Your next match',
   },
   {
     mode: 'organizing',
-    title: 'I’ll organise',
-    body: 'Run matches, leagues and tournaments between squads.',
+    // Owner, 2026-09-27: "I'll only organise" — the roles stay separate; organising is not playing.
+    title: 'I’ll only organise',
+    body: 'Run fixtures, leagues and cups between squads. You won’t be playing in them.',
+    previewLabel: 'A league you run',
   },
 ] as const;
 
@@ -37,10 +42,11 @@ export const ROLE_OPTIONS: readonly RoleOption[] = [
  */
 export const DEFAULT_ROLE: AppMode = 'playing';
 
-/** Whether a card is the quieter one: the organiser card is shown compact, without its drawing. */
-export function isCompactRoleCard(mode: AppMode): boolean {
-  return mode !== DEFAULT_ROLE;
-}
+/**
+ * **The guest demo asks every time — owner, 2026-09-27.** A real account answers once (the server stores it);
+ * the demo is a fresh world on every entry, so it starts at the same question a new person meets.
+ */
+export const GUEST_ENTRY_ROUTE = '/welcome' as const;
 
 /** Where the answer can be changed, in the words of the path a person actually taps. */
 export const ROLE_SWITCH_PATH = ['Profile', 'Account', 'Mode'] as const;

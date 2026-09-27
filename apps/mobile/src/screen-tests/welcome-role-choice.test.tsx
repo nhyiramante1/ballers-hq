@@ -57,7 +57,7 @@ describe('the role choice', () => {
     const markup = render(null);
     expect(markup).toContain(`How will you use ${APP_NAME}?`);
     expect(tagFor(markup, /I’ll play/)).toContain('aria-checked="false"');
-    expect(tagFor(markup, /I’ll organise/)).toContain('aria-checked="false"');
+    expect(tagFor(markup, /I’ll only organise/)).toContain('aria-checked="false"');
   });
 
   it('keeps the button shut until a card is picked', () => {
@@ -68,7 +68,7 @@ describe('the role choice', () => {
 
   it('marks only the picked card', () => {
     const markup = render('organizing');
-    expect(tagFor(markup, /I’ll organise/)).toContain('aria-checked="true"');
+    expect(tagFor(markup, /I’ll only organise/)).toContain('aria-checked="true"');
     expect(tagFor(markup, /I’ll play/)).toContain('aria-checked="false"');
   });
 

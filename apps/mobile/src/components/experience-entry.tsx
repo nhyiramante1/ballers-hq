@@ -9,6 +9,7 @@ import { LoadingBall } from '@/components/ui/loading-ball';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
+import { GUEST_ENTRY_ROUTE } from '@/view-models/role-choice';
 
 export function ExperienceEntry() {
   const theme = useTheme();
@@ -49,7 +50,8 @@ export function ExperienceEntry() {
 
   function enterDemoApp() {
     browseAsGuest();
-    setTimeout(() => router.replace('/'), 0);
+    // Owner, 2026-09-27: the demo starts at the role choice every time.
+    setTimeout(() => router.replace(GUEST_ENTRY_ROUTE), 0);
   }
 
   return (
