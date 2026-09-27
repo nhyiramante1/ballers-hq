@@ -42,6 +42,7 @@ export function competitionStatusLabel(status: Competition['status']): string {
     scheduled: 'Scheduled',
     in_play: 'In play',
     finished: 'Finished',
+    cancelled: 'Cancelled',
   } as const)[status];
 }
 

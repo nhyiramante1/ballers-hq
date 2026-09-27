@@ -65,10 +65,13 @@ describe('competition authority', () => {
     expect(canManageCompetition(organizer, 'playing')).toBe(true);
   });
 
-  it('keeps the C1-only mock inspectable until C2 adds viewer ownership', async () => {
+  it('falls back to the account mode only when the server sends no viewer ownership', async () => {
+    // C2 is merged, so the demo detail carries the server's answer; the fallback is for a detail without it.
     const detail = await demo('league');
-    expect(canManageCompetition(detail, 'organizing')).toBe(true);
-    expect(canManageCompetition(detail, 'playing')).toBe(false);
+    expect((detail as { viewer?: unknown }).viewer).toBeDefined();
+    const { viewer: _viewer, ...withoutViewer } = detail as CompetitionDetail & { viewer?: unknown };
+    expect(canManageCompetition(withoutViewer as CompetitionDetail, 'organizing')).toBe(true);
+    expect(canManageCompetition(withoutViewer as CompetitionDetail, 'playing')).toBe(false);
   });
 });
 
