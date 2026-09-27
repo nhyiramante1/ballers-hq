@@ -29,6 +29,7 @@ import {
   onboardingStepNumber,
   type OnboardingStep,
 } from '@/view-models/onboarding';
+import { tourAppliesTo } from '@/view-models/tour';
 import { squadNameRefusal } from '@/view-models/squads';
 
 export default function OnboardingScreen() {
@@ -178,8 +179,9 @@ export default function OnboardingScreen() {
     // CV-102. Straight to the tour rather than Home — "shown once after setup completes
     // (first entry to the app, before Home)," per the brief. The tour screen itself
     // routes home when it finishes or is skipped, so this account never lands on Home
-    // with the walkthrough still owed to it.
-    router.replace('/tour');
+    // with the walkthrough still owed to it. #11: an organiser goes straight to the app — the
+    // tour is the player one.
+    router.replace(tourAppliesTo(mode) ? '/tour' : '/');
   }
 
   const fieldStyle = {

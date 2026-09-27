@@ -15,7 +15,7 @@ import { DEMO_SQUAD_NAME } from '@campus-ball/shared/squad';
  * remains the record; this file does not re-assert the claim.
  */
 
-import type { MatchPlayer, PlayerSummary, Squad } from '@campus-ball/shared/contract';
+import type { AppMode, MatchPlayer, PlayerSummary, Squad } from '@campus-ball/shared/contract';
 
 export const TOUR_PREVIEW = ['match', 'rsvp', 'squad', 'player', 'lineup'] as const;
 export type TourPreview = (typeof TOUR_PREVIEW)[number];
@@ -160,6 +160,20 @@ function tourLineupPlayer(
  */
 export function needsTour(seenVersion: number | null): boolean {
   return (seenVersion ?? 0) < CURRENT_TOUR_VERSION;
+}
+
+/**
+ * Whether this walkthrough describes the mode the account is in — #11.
+ *
+ * **Every card is a player's card** ("Call a match", "Your squad", "Your player card"), and an
+ * organiser's tabs have no Squad in them, so showing it to someone who chose "I'll organise"
+ * explains an app they are not using. Until there is an organiser tour, organising mode gets none.
+ * Nothing is written to the tour store here: the version stays owed, so an organiser who later
+ * switches to playing is walked through the player screens then, when they first see them.
+ * A missing mode is an older server, which only knows playing.
+ */
+export function tourAppliesTo(appMode: AppMode | null | undefined): boolean {
+  return appMode !== 'organizing';
 }
 
 /** 1-indexed, for progress copy and dots — `"2 of 4"`, not `"1 of 3"`. */

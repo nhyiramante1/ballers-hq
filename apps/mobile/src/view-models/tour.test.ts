@@ -7,6 +7,7 @@ import {
   isLastTourCard,
   isValidTourIndex,
   needsTour,
+  tourAppliesTo,
   nextTourIndex,
   previousTourIndex,
   primaryControlLabel,
@@ -38,6 +39,25 @@ describe('needsTour', () => {
 
   it('never re-shows for a version ahead of current — nothing to catch up on', () => {
     expect(needsTour(CURRENT_TOUR_VERSION + 1)).toBe(false);
+  });
+});
+
+/**
+ * #11. The cards are a player's cards; an organiser who has just said "I'll organise" must not be
+ * walked through "Call a match" and "Your squad" on a tab bar that has no Squad in it.
+ */
+describe('tourAppliesTo', () => {
+  it('shows the walkthrough in playing mode', () => {
+    expect(tourAppliesTo('playing')).toBe(true);
+  });
+
+  it('withholds it in organising mode', () => {
+    expect(tourAppliesTo('organizing')).toBe(false);
+  });
+
+  it('treats a server that sends no mode as playing — the only mode it knows', () => {
+    expect(tourAppliesTo(undefined)).toBe(true);
+    expect(tourAppliesTo(null)).toBe(true);
   });
 });
 
