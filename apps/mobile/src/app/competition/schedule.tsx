@@ -74,10 +74,11 @@ export default function ScheduleRoundScreen() {
 
   const fixtureCount = detail ? nextRoundToSchedule(detail)?.pairings.length ?? 0 : 0;
   useEffect(() => {
-    setDrafts((current) => current.length === fixtureCount
-      ? current
-      : Array.from({ length: fixtureCount }, () => ({ kickoff: defaultKickoffParts(TIMEZONE), venueId: null })));
-  }, [fixtureCount]);
+    setDrafts(Array.from(
+      { length: fixtureCount },
+      () => ({ kickoff: defaultKickoffParts(TIMEZONE), venueId: null }),
+    ));
+  }, [fixtureCount, id, round]);
 
   if (!detail || !venues) {
     return (
