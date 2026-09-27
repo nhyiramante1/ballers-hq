@@ -452,6 +452,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      the 90-minute clamp keeps any pitch from double-booking; one pitch unchanged. Branch
      `codex-og/review-multi-pitch-schedule`. One round. `Sol · medium`.
   **01:30 — owner: Codex OG has ~20% left. Your queue is now 2c (cancelled, in progress) then 2d (multi-pitch) only.**
+  **02:00 — out until 04:28.** 2c accepted and merged — thank you. **2d (multi-pitch) resumes at 04:28** on your claimed
+  `codex-og/review-multi-pitch-schedule` @ `96c5536`.
   3. ~~Lifecycle P1~~ — **moved to Codex New** (usage). (moved from Codex New, who is on C2).
      Branch `codex-og/review-organiser-lifecycle`. One round. `Sol · medium`.
 - *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
@@ -541,8 +543,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   3. Byes and the "went through on a tiebreak" note keep working; Record-winner stays organiser-only.
   Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
   Reviewer: Claude OG. `Sol · medium`.
-- **Next: review the lifecycle P1** (moved from Codex OG, usage) — `codex-third/organiser-lifecycle-audit` @ `fa1e2e8`,
-  submitted. Branch `codex-new/review-organiser-lifecycle`. One round. `Sol · medium`.
+- ~~Next: review the lifecycle P1~~ — **Claude OG reviews it instead (02:00)**, so your only job is the bracket; then the
+  server double-booking guard if usage allows.
 - **Then (after C2 is merged — it is, @ `81864e3`): the server refuses a double-booked round.** May slip past build 20. `schedule` accepts a venue per fixture
   but does not check them: refuse a round where two fixtures share a venue less than the match length apart
   (`validation_failed`, "Two fixtures would share a pitch"). The app never sends one (`roundSlots`); this guards
