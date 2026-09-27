@@ -31,6 +31,17 @@ export const ROLE_OPTIONS: readonly RoleOption[] = [
   },
 ] as const;
 
+/**
+ * **Playing is chosen before anyone taps — owner, 2026-09-26.** Most people who open the app are here
+ * to play, so for them this screen is one tap ("Start playing"); organising stays one tap away.
+ */
+export const DEFAULT_ROLE: AppMode = 'playing';
+
+/** Whether a card is the quieter one: the organiser card is shown compact, without its drawing. */
+export function isCompactRoleCard(mode: AppMode): boolean {
+  return mode !== DEFAULT_ROLE;
+}
+
 /** Where the answer can be changed, in the words of the path a person actually taps. */
 export const ROLE_SWITCH_PATH = ['Profile', 'Account', 'Mode'] as const;
 

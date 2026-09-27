@@ -201,10 +201,10 @@ function NextRoundCard({ title, lines, label, onPress }: { title: string; lines:
 
 function FixtureRow({ detail, fixture }: { detail: CompetitionDetail; fixture: CompetitionFixture }) {
   const theme = useTheme();
-  const note = fixtureResultNote(fixture);
   const when = kickoffLabel(fixture.kickoffAt, 'date-time');
   const home = squadName(detail, fixture.homeSquadId);
   const away = squadName(detail, fixture.awaySquadId);
+  const note = fixtureResultNote(fixture, { home, away });
   return (
     <Pressable
       accessibilityRole="button"
