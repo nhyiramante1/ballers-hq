@@ -143,14 +143,14 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 |---|---|---|
 | L1 | **Scheduling: sensible defaults, every fixture editable.** Pre-fill same day, parallel across the chosen pitches, then a gap; each fixture's date, time and pitch can be changed — another day, or the same time as another fixture on a different pitch. Never two fixtures overlapping on one pitch. Replaces the fixed 90-min / 2-hour gap. Server already takes a kickoff + venue per fixture. | Codex Third, after C3 |
 | L2 | **Knockout "what's next".** The bracket shows no organiser action once a round is scheduled. Add the league-style next-step card ("Waiting on semi-final results", "Schedule the final") and make each tie open its match (where time and pitch can change). | Codex New, after the bracket |
-| L3 | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
+| L3 ✅ merged `a9992e4` (in build 20) | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
 | L4 | **Fixtures list with intent** — the white rounded boxes read as a form. Model on real fixture lists: grouped by date, time/score centred, squad badges, compact rows. League rounds and knockout ties. | Claude OG |
 | L4b | **Crests** in the bracket, league table and fixture rows (needs C4 — Codex OG) | Claude OG, with L4 |
 | L5 | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
 
 
 In order; each step waits for the one before it.
-1. **Merge on acceptance** (Claude OG) — **`feature/matchday` @ `8d645a7`** (+ multi-pitch, Sun 09:40) (gate: fast 2,593 · database 618 · typecheck):
+1. **Merge on acceptance** (Claude OG) — **`feature/matchday` @ `a9992e4`** (+ multi-pitch, bracket lines, L3 role choice — Sun 10:40) (gate: fast 2,593 · database 618 · typecheck):
    C1 · Ballers HQ · C0 · web copy · **C2** · organiser screens · #11 · player default · pitch overlap · organiser account ·
    cancelled state · lifecycle P1 — all ✅ merged. **Still to merge if accepted in time:** multi-pitch scheduling (Codex OG,
    04:28), bracket lines (Codex New), organiser-deletion × competitions (Codex New), C3 social platform + picker (Codex
