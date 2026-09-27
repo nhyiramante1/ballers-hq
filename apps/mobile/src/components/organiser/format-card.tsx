@@ -1,9 +1,11 @@
+import { SymbolView } from 'expo-symbols';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { ActionButtonIcon } from '@/components/ui/action-button';
 
 /**
  * **The three formats, drawn — owner, 2026-09-26: "tournament, league and just a basic match".**
@@ -12,16 +14,29 @@ import { useTheme } from '@/hooks/use-theme';
  * is read. Used where an organiser first meets the formats (the empty Competitions tab) and where
  * they choose one (New competition), so the two can never describe a format differently.
  */
+/**
+ * **Each format's emblem — L5 (owner, 2026-09-27: "league and knockout should have some icons… it
+ * just looks like a very well formatted form page, it doesn't have enough identity").** SF Symbols
+ * on iOS, Material Symbols on Android and web — the same `SymbolView` route the app already uses.
+ */
+export const FORMAT_ICONS = {
+  league: { ios: 'list.number', android: 'leaderboard', web: 'leaderboard' },
+  knockout: { ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' },
+  single: { ios: 'sportscourt.fill', android: 'sports_soccer', web: 'sports_soccer' },
+} as const satisfies Record<string, ActionButtonIcon>;
+
 export function FormatCard({
   title,
   body,
   art,
+  icon,
   selected = false,
   onPress,
 }: {
   title: string;
   body: string;
   art?: ReactNode;
+  icon?: ActionButtonIcon;
   selected?: boolean;
   onPress?: () => void;
 }) {
@@ -42,6 +57,14 @@ export function FormatCard({
         pressed && styles.pressed,
       ]}>
       <View style={styles.head}>
+        {icon && (
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.emblem, { backgroundColor: selected ? theme.primary : theme.backgroundSelected }]}>
+            <SymbolView name={icon} size={24} weight="semibold" tintColor={selected ? theme.onPrimary : theme.primary} />
+          </View>
+        )}
         <View style={styles.copy}>
           <ThemedText type="subtitle" style={styles.title}>{title}</ThemedText>
           <ThemedText themeColor="textSecondary">{body}</ThemedText>
@@ -139,6 +162,7 @@ function SampleTie({
 }
 
 const styles = StyleSheet.create({
+  emblem: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   card: { gap: Spacing.compact, padding: Spacing.three, borderWidth: 1, borderRadius: Radius.lg },
   pressed: { opacity: 0.85 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
