@@ -27,6 +27,7 @@ import {
   squadCrestFor,
   formatName,
   kickoffLabel,
+  knockoutNextStep,
   nextRoundToSchedule,
   cancelledNotice,
   competitionIsOpen,
@@ -94,6 +95,7 @@ export default function CompetitionScreen() {
   const canManage = canManageCompetition(detail, appMode);
   const tally = entryTally(competition);
   const next = nextRoundToSchedule(detail);
+  const knockoutStep = knockoutNextStep(detail);
 
   return (
     <Screen pinnedHeader={<BackButton />}>
@@ -122,12 +124,23 @@ export default function CompetitionScreen() {
         </View>
       )}
 
-      {canManage && next && (
+      {canManage && competition.format === 'league' && next && (
         <NextRoundCard
           title={`Next: ${next.name} · ${next.pairings.length} fixture${next.pairings.length === 1 ? '' : 's'}`}
           lines={next.pairings.map((pairing) => `${pairing.homeName} v ${pairing.awayName}`)}
           onPress={() => router.push(`/competition/schedule?id=${competition.id}&round=${next.round}` as never)}
           label={`Schedule ${next.name}`}
+        />
+      )}
+
+      {canManage && competition.format === 'knockout' && knockoutStep && (
+        <NextRoundCard
+          title={knockoutStep}
+          lines={next?.pairings.map((pairing) => `${pairing.homeName} v ${pairing.awayName}`) ?? []}
+          onPress={next
+            ? () => router.push(`/competition/schedule?id=${competition.id}&round=${next.round}` as never)
+            : undefined}
+          label={next ? `Schedule ${next.name}` : undefined}
         />
       )}
 
@@ -148,6 +161,7 @@ export default function CompetitionScreen() {
             fixtures={detail.fixtures}
             canRecordWinner={canManage && competitionIsOpen(competition)}
             pendingMatchId={pendingMatchId}
+            onOpenMatch={(matchId) => router.push(`/match/${matchId}` as never)}
             onRecordWinner={(matchId, winner) => { void recordWinner(matchId, winner); }}
           />
         </View>
@@ -194,13 +208,23 @@ function EntryList({ detail }: { detail: CompetitionDetail }) {
   );
 }
 
-function NextRoundCard({ title, lines, label, onPress }: { title: string; lines: string[]; label: string; onPress: () => void }) {
+function NextRoundCard({
+  title,
+  lines,
+  label,
+  onPress,
+}: {
+  title: string;
+  lines: string[];
+  label?: string;
+  onPress?: () => void;
+}) {
   const theme = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundSelected, borderColor: theme.primary }]}>
       <ThemedText type="smallBold">{title}</ThemedText>
       {lines.map((line) => <ThemedText key={line} type="small" themeColor="textSecondary">{line}</ThemedText>)}
-      <ActionButton label={label} onPress={onPress} />
+      {label && onPress && <ActionButton label={label} onPress={onPress} />}
     </View>
   );
 }
