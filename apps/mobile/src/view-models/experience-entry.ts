@@ -47,11 +47,3 @@ export function experienceEntryOverlayVisible(
 export function unauthorizedClearsMode(pathname: string): boolean {
   return pathname !== '/entry' && pathname !== '/sign-in';
 }
-
-/** Clears account-owned history before the entry choices replace it. */
-export function postSessionNavigation(canDismiss: boolean): {
-  dismissAll: boolean;
-  href: '/entry';
-} {
-  return { dismissAll: canDismiss, href: '/entry' };
-}

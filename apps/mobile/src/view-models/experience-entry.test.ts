@@ -4,7 +4,6 @@ import {
   experienceEntryOverlayVisible,
   experienceEntryRedirect,
   experienceProductTreeVisible,
-  postSessionNavigation,
   unauthorizedClearsMode,
 } from './experience-entry';
 
@@ -52,13 +51,6 @@ describe('experienceEntryOverlayVisible', () => {
     expect(experienceEntryOverlayVisible(null, true, '/entry')).toBe(false);
     expect(experienceEntryOverlayVisible(null, false, '/entry')).toBe(false);
     expect(experienceEntryOverlayVisible('real', false, '/sign-in')).toBe(false);
-  });
-});
-
-describe('postSessionNavigation', () => {
-  it('clears account history and lands on the choice route', () => {
-    expect(postSessionNavigation(true)).toEqual({ dismissAll: true, href: '/entry' });
-    expect(postSessionNavigation(false)).toEqual({ dismissAll: false, href: '/entry' });
   });
 });
 
