@@ -625,6 +625,21 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
   `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
   Reviewer: Claude OG. Small. `Sol · medium`.
+- **Then C3 — social handle platform, server side (owner, 23:50: "option 2"; the owner authorised the frozen
+  `schema.ts` / `contract.ts` / migration changes for this).** Branch `codex-third/social-platform-server` from
+  `feature/matchday` **after C2 is merged** (so `0031` is final); until then build on `codex-new/competitions-server`
+  and rebase. **Build 20 if accepted by Sunday midday, otherwise just after — never a blocker.**
+  - Migration **`0032`** (generate only): `profiles.social_platform text NULL`, check in
+    `('snapchat','instagram','x','other')`. No backfill: null means Snapchat (every existing handle is one).
+    `snap_handle` keeps its name — renaming it would break build 19.
+  - Contract: `socialPlatform` on `MyProfile`, `PlayerSummary` and the public/guest player shapes, preprocess
+    **missing/null → `'snapchat'`**; `updateProfile` accepts optional `socialPlatform`.
+  - **Installed-client rule:** build 19 labels every handle "Snapchat". For a request below build 20 (C0's numeric
+    `X-Client-Build` boundary — reuse it, do not write a second parser), a handle whose platform is not Snapchat is
+    returned as `null`. Build 20+ gets handle and platform. Witnesses for build 19 / 20 / missing header.
+  - Web public match page: show the platform with the handle (the web half ships with build 20).
+  - Rule 7: account deletion clears the platform with the handle. Mock parity. Tests + mutations.
+  - Reviewer: Codex New (after C2). Claude OG builds the picker screen on your contract. `Sol · medium`.
 - *(Earlier, superseded:)* Codex Third — **NOW (20:15): port the web copy onto build 20, then the lifecycle P1.** Status: ASSIGNED
 - **Owner decision, 2026-09-26: the website switches to Ballers HQ *with build 20*, not before** — web and app
   change name together when build 20's web half reaches `main` on Sunday. So `web-public-release-copy` does
@@ -711,6 +726,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
 - **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
+  - **23:50 — owner: social handle platform, option 2** (a picker, not a relabel). Server → Codex Third (C3, after
+    the pitch fix); screens → Claude OG on C3's contract. Snapchat stays the default for everyone.
   - **23:40 — owner chose option A:** no Profile for organisers; the third tab is a trimmed Account. Built
     (`claude-og/organiser-account` @ `0dd57a0`) → Codex OG. Snapchat kept, nickname hidden (Claude OG's lean;
     owner did not object — one line either way).
