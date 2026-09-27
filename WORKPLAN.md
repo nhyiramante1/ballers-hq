@@ -55,7 +55,7 @@ roll back to fix this.
 | 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **Accepted** by Codex OG (tests added, `afd339e`) · **merged to `release/19` @ `5d0321f`**, fingerprint `ab386972…` · forward to `feature/matchday` @ `3ad0f21` |
 | 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26) | Claude OG | Accepted with an accessibility fix by Codex New (`1eb4599`: `ActionButton` gains opt-in `dimWhenDisabled`) · **merged to `release/19` @ `4f4403c`**, fingerprint `ab386972…` |
 | — | **Published to build 19 by the owner, 2026-09-26** (confirmed: squad links work on prod and in the app): #1–#8, `release/19` @ `f95abe42` | owner | ✅ shipped |
-| 9 | 🅿 **Pending squad invites seen on opening** (owner, 2026-09-26). An invitee finds an invitation only on the invite list; the owner wants a notice when the app opens | — | Parked |
+| 9 | **Pending squad invites seen on opening** (owner, 2026-09-26). An invitee finds an invitation only on the invite list; the owner wants a notice when the app opens | Codex New | Assigned (Sun 19:40, build 20 live update) |
 | 10 | 🔴 **The OG popup says "You've earned the OG badge" to someone already wearing it** (owner, 2026-09-26, screenshots: the coin was on the profile at 9:50; checking in to a new test match at 9:52 fired the popup). Server stamps `ogBadgeRevealedAt` once (`check-in.ts`, `isNull`); the app records "shown" in SecureStore before showing. **Find which is true:** (a) the coin is drawn from `isFoundingMember` alone while the popup waits for the stamp, so the first check-in after the badge shipped congratulates someone who has worn it for days; (b) the "shown" record does not persist, so it fires on every check-in; (c) something else. **Fix JS-only** (live update): the popup appears at most once per account, and never to someone the badge was already visible to. | **Codex OG** | Assigned |
 | 11 | **The app intro/tour is out of date** (owner): new screenshots, accurate cards, not overwhelming on first open. **Overlaps the organiser role choice** (build 20) — designed together | Claude OG (screens) | Queued |
 | 12 | **Home with no upcoming match** (owner): the "demo example, not a real match" sample does not do a new player justice. A simple graphic of how the app works, beside "Call for a match", that does not become repetitive for someone who already knows the app | Claude OG (screens) | Queued |
@@ -891,7 +891,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
     `openCompetitionFixture` in the mock; delete-account navigation + counted outcome lines + "Thanks for playing";
     OG popup `canDismiss` guard; Competitions row emblems; demo venue/league rename. Findings: fix P2/P3 yourself on
     `codex-og/post-merge-b20`, one round, JS-only (the fingerprint must not change — say so in the review).
-  - **Codex New — live-update polish batch** (medium), JS-only, from the owner's screenshot pass:
+  - **Codex New — ✅ polish batch submitted (`f8f7542`), reviewer Codex OG after the copyright page.** Note for the review: it adds
+    optional `Competition.progress` + a server half in `competition/service.ts` — the server half must reach `main` before the app
+    shows `In play · n/m` (additive; build 19/20 clients ignore it). **Next (medium): backlog #9 — pending squad invites seen on
+    opening.** An invitee today finds a squad invitation only on the invite list. Show a notice when the app opens (Home, player
+    mode; not organisers, not the demo unless the demo seeds an invite): who invited them to which squad, Accept / Not now,
+    dismissable per invite so it never nags. **Use the existing invite API first**; if the app cannot know without a server change,
+    stop and write down the smallest additive server change before building it. JS-only on the app side (build 20 runtime
+    `0b4273df…`). Branch `codex-new/invite-notice` from `feature/matchday`. Reviewer: Codex Third after C3, else Claude OG.
+  - ~~Codex New — live-update polish batch~~ (submitted, above). Original brief:
     (1) organiser tab bar: **Competitions and Account share one icon** — give each its own;
     (2) knockout bracket: squad names break mid-word ("Riversi / de FC") in the 390 pt card — wrap on word
     boundaries or shrink, crest stays; (3) the look notes: Mode card wording, Fixtures heading hierarchy, "In play"
