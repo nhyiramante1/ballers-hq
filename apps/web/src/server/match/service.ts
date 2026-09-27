@@ -124,6 +124,16 @@ const organizerTrailKind = (kind: string): OrganizerTrailEntry["kind"] | null =>
   "match.venue_changed": "venue_changed",
 } as Record<string, OrganizerTrailEntry["kind"]>)[kind] ?? null;
 
+async function organizerCandidateAvailable(db: DbLike, userId: string): Promise<boolean> {
+  const [candidate] = await db.select({
+    userId: accounts.userId,
+    suspendedAt: profiles.suspendedAt,
+  }).from(accounts)
+    .leftJoin(profiles, eq(profiles.userId, accounts.userId))
+    .where(eq(accounts.userId, userId));
+  return candidate !== undefined && candidate.suspendedAt === null;
+}
+
 export function projectMatchResult(
   match: typeof matches.$inferSelect,
   now: Date,
@@ -488,6 +498,9 @@ async function loadDetail(
       })
     : null;
   const authority = await loadSquadMatchAuthority(db, base.match, userId, now);
+  const pendingOrganizerOfferAvailable = base.match.organizerOfferUserId === null
+    ? false
+    : await organizerCandidateAvailable(db, base.match.organizerOfferUserId);
   if (base.match.status === "draft" &&
     !(base.match.organizerUserId !== null &&
       (authority.isOrganizer || authority.controlsHome || authority.controlsAway)) &&
@@ -992,9 +1005,11 @@ async function loadDetail(
       canManageMatch: authority.canManageMatch,
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
-        base.match.organizerOfferUserId === null && base.match.resultRevision === 0 &&
+        (base.match.organizerOfferUserId === null || !pendingOrganizerOfferAvailable) &&
+        base.match.resultRevision === 0 &&
         base.match.cancelledAt === null && activeResultSides && offerController !== undefined,
       canAcceptOrganizerOffer: base.match.organizerOfferUserId === userId &&
+        pendingOrganizerOfferAvailable &&
         base.match.organizerUserId === null && base.match.resultRevision === 0 &&
         base.match.cancelledAt === null && activeResultSides,
       canStepDownOrganizer: authority.isOrganizer && base.match.resultRevision === 0 &&
@@ -1747,12 +1762,14 @@ export function createMatchService(db: Db = getDb()): MatchService {
           .where(and(eq(squadMembers.squadId, match.squadId), eq(squadMembers.userId, userId),
             inArray(squadMembers.role, ["owner", "manager"])));
         if (!controller) throw new ApiError("forbidden", "A home owner or manager must offer the organiser role");
+        const pendingOfferAvailable = match.organizerOfferUserId === null
+          ? false
+          : await organizerCandidateAvailable(tx, match.organizerOfferUserId);
         if (match.cancelledAt !== null || match.organizerUserId !== null ||
-            match.organizerOfferUserId !== null || match.resultRevision > 0) {
+            (match.organizerOfferUserId !== null && pendingOfferAvailable) || match.resultRevision > 0) {
           throw new ApiError("validation_failed", "This match cannot receive an organiser offer");
         }
-        const [candidate] = await tx.select({ id: accounts.userId }).from(accounts)
-          .where(eq(accounts.userId, input.organizerId));
+        const candidateAvailable = await organizerCandidateAvailable(tx, input.organizerId);
         const [membership] = await tx.select({ id: squadMembers.id }).from(squadMembers)
           .where(and(eq(squadMembers.userId, input.organizerId),
             inArray(squadMembers.squadId, [match.squadId, match.awaySquadId!])));
@@ -1760,7 +1777,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           and(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedUserId, input.organizerId)),
           and(eq(userBlocks.blockerId, input.organizerId), eq(userBlocks.blockedUserId, userId)),
         ));
-        if (!candidate || membership || blocked) {
+        if (!candidateAvailable || membership || blocked) {
           throw new ApiError("validation_failed", "Choose an eligible person outside both squads");
         }
         await tx.update(matches).set({ organizerOfferUserId: input.organizerId, updatedAt: new Date() })
@@ -1777,6 +1794,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         if (match.organizerOfferUserId !== userId || match.organizerUserId !== null ||
             match.cancelledAt !== null || match.resultRevision > 0) {
           throw new ApiError("forbidden", "This organiser offer is not available");
+        }
+        if (!await organizerCandidateAvailable(tx, userId)) {
+          throw new ApiError("validation_failed", "This organiser offer is no longer available");
         }
         const [membership] = await tx.select({ id: squadMembers.id }).from(squadMembers)
           .where(and(eq(squadMembers.userId, userId),

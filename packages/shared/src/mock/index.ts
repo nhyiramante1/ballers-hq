@@ -1100,6 +1100,11 @@ export function createMockApi(
     }
   }
 
+  function organizerCandidateAvailable(userId: string): boolean {
+    const candidate = state.players.find((player) => player.id === userId);
+    return candidate !== undefined && !state.deletedUserIds.includes(userId) && candidate.suspendedAt == null;
+  }
+
   function visibleToCurrentUser(match: MatchDetail): boolean {
     if (organizerOffers[match.id] === state.currentUserId) return true;
     if (match.status === "draft") {
@@ -1300,8 +1305,10 @@ export function createMockApi(
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
         : null,
       viewer: { ...match.viewer,
-        canOfferOrganizer: match.viewer.canOfferOrganizer === true && organizerOffers[match.id] == null,
+        canOfferOrganizer: match.viewer.canOfferOrganizer === true &&
+          (organizerOffers[match.id] == null || !organizerCandidateAvailable(organizerOffers[match.id]!)),
         canAcceptOrganizerOffer: organizerOffers[match.id] === state.currentUserId &&
+          organizerCandidateAvailable(state.currentUserId) &&
           canonical.organizerId == null && canonical.status !== "cancelled" &&
           organizerHandoverSquadsAvailable(canonical) &&
           (canonical.result?.revision ?? 0) === 0,
@@ -2269,14 +2276,16 @@ export function createMockApi(
       if (!match.awaySquad || (role !== "owner" && role !== "manager")) {
         throw new ApiClientError("forbidden", "A home owner or manager must offer the organiser role");
       }
-      if (match.status === "cancelled" || match.organizerId != null || organizerOffers[match.id] ||
+      const pendingOffer = organizerOffers[match.id];
+      if (match.status === "cancelled" || match.organizerId != null ||
+          (pendingOffer !== undefined && organizerCandidateAvailable(pendingOffer)) ||
           (match.result?.revision ?? 0) > 0) {
         throw new ApiClientError("validation_failed", "This match cannot receive an organiser offer");
       }
       const candidate = state.players.find((player) => player.id === input.organizerId);
       const isMember = state.squads.some((squad) =>
         (squad.id === match.squad.id || squad.id === match.awaySquad?.id) && squad.memberIds.includes(input.organizerId));
-      if (!candidate || state.deletedUserIds.includes(input.organizerId) || isMember ||
+      if (!candidate || !organizerCandidateAvailable(input.organizerId) || isMember ||
           blockedByUsers.has(input.organizerId) || blockedUsers.some((block) => block.blockedUserId === input.organizerId)) {
         throw new ApiClientError("validation_failed", "Choose an eligible person outside both squads");
       }
@@ -2292,6 +2301,9 @@ export function createMockApi(
       if (organizerOffers[match.id] !== state.currentUserId || match.organizerId != null ||
           match.status === "cancelled" || (match.result?.revision ?? 0) > 0 || !match.awaySquad) {
         throw new ApiClientError("forbidden", "This organiser offer is not available");
+      }
+      if (!organizerCandidateAvailable(state.currentUserId)) {
+        throw new ApiClientError("validation_failed", "This organiser offer is no longer available");
       }
       if (state.squads.some((squad) =>
         (squad.id === match.squad.id || squad.id === match.awaySquad?.id) && squad.memberIds.includes(state.currentUserId))) {
@@ -3991,7 +4003,15 @@ export function createMockApi(
               ? [{ squadId: match.awaySquad.id, at: match.opponentResponse.respondedAt }]
               : []),
           ].sort((left, right) => left.at.localeCompare(right.at));
-          const targetSquadId = resolution?.action === "cancel"
+          const homeSquad = state.squads.find((squad) => squad.id === match.squad.id);
+          const awaySquad = match.awaySquad
+            ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
+            : undefined;
+          const participantsAvailable = Boolean(
+            homeSquad && homeSquad.archivedAt === null && homeSquad.suspendedAt == null &&
+            awaySquad && awaySquad.archivedAt === null && awaySquad.suspendedAt == null,
+          );
+          const targetSquadId = !participantsAvailable || resolution?.action === "cancel"
             ? null
             : resolution?.action === "handover"
               ? resolution.squadId

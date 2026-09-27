@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   accounts,
   events,
@@ -8,6 +8,7 @@ import {
   pushTokens,
   sessions,
   squadMembers,
+  squads,
   users,
   venues,
   type Db,
@@ -425,6 +426,7 @@ async function deleteAccountOnce(
         awaySharesLineup: matches.awaySharesLineup,
         homeLineupSource: matches.homeLineupSource,
         awayLineupSource: matches.awayLineupSource,
+        status: matches.status,
         venueName: venues.name,
       })
       .from(matches)
@@ -465,6 +467,36 @@ async function deleteAccountOnce(
         loaded = await loadMatchForUpdate(tx, match.id);
       } catch (error) {
         if (!isSkippableMatchLoadFailure(error)) throw error;
+        // A suspended squad is reversible. Leaving its organiser seat attached to the account
+        // tombstone would revive an ownerless, unreportable fixture if moderation later restores
+        // the squad. Close only still-cancellable organiser fixtures; live and terminal history
+        // keeps the existing skip behaviour.
+        if (match.organizerUserId === args.userId &&
+          (match.status === "draft" || canCancel(match.status))) {
+          const rows = await tx.select({
+            userId: matchPlayers.userId,
+            rsvp: matchPlayers.rsvp,
+            isVerified: matchPlayers.isVerified,
+          }).from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+          await tx.update(matches).set({ status: "cancelled", cancelledAt: now, updatedAt: now })
+            .where(eq(matches.id, match.id));
+          await recordEvent(tx, {
+            kind: "match.cancelled",
+            matchId: match.id,
+            userId: args.userId,
+            payload: { reason: "organizer_account_deleted_unavailable_squad" },
+          });
+          cancelled.push({
+            matchId: match.id,
+            slug: match.slug,
+            venueName: match.venueName,
+            reason: organizerDeletionCancellationReason(),
+            notifyUserIds: rows.filter(countsAsConfirmed)
+              .flatMap((row) => (row.userId && row.userId !== args.userId ? [row.userId] : [])),
+          });
+          organizerResolutions.delete(match.id);
+          continue;
+        }
         await recordSkippedMatch(tx, { userId: args.userId, matchId: match.id, scope: "hosted" });
         continue;
       }
@@ -494,10 +526,20 @@ async function deleteAccountOnce(
         .where(eq(matchPlayers.matchId, match.id));
 
       if (match.organizerUserId === args.userId) {
-        const targetSquadId = organizerDeletionHandoverSquad(
-          match,
-          organizerResolutions.get(match.id),
-        );
+        const participantSquadIds = match.awaySquadId === null
+          ? [match.squadId]
+          : [match.squadId, match.awaySquadId];
+        const activeSquadRows = await tx.select({ id: squads.id }).from(squads).where(and(
+          inArray(squads.id, participantSquadIds),
+          isNull(squads.archivedAt),
+          isNull(squads.suspendedAt),
+        ));
+        // Handover cannot turn a neutral fixture into an ordinary match owned by an archived or
+        // suspended side. If either participant is unavailable, cancellation is the only state
+        // that remains safe when that side is restored or inspected as history.
+        const targetSquadId = activeSquadRows.length === participantSquadIds.length
+          ? organizerDeletionHandoverSquad(match, organizerResolutions.get(match.id))
+          : null;
 
         if (targetSquadId !== null) {
           const controllers = await tx
