@@ -451,7 +451,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      pitch fix). Pitches multi-select; `roundSlots` fills pitches at the same kickoff, then the next slot a gap later;
      the 90-minute clamp keeps any pitch from double-booking; one pitch unchanged. Branch
      `codex-og/review-multi-pitch-schedule`. One round. `Sol · medium`.
-  3. **Lifecycle P1** — `codex-third/organiser-lifecycle-audit` @ `fa1e2e8` (pushed, submitted) (moved from Codex New, who is on C2).
+  **01:30 — owner: Codex OG has ~20% left. Your queue is now 2c (cancelled, in progress) then 2d (multi-pitch) only.**
+  3. ~~Lifecycle P1~~ — **moved to Codex New** (usage). (moved from Codex New, who is on C2).
      Branch `codex-og/review-organiser-lifecycle`. One round. `Sol · medium`.
 - *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
 - No resets tonight. You hit the limit mid-review of #11 (`codex-og/review-organiser-tour` @ `a709ae0`); resume it
@@ -540,7 +541,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   3. Byes and the "went through on a tiebreak" note keep working; Record-winner stays organiser-only.
   Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
   Reviewer: Claude OG. `Sol · medium`.
-- **Then (after C2 is merged): the server refuses a double-booked round.** `schedule` accepts a venue per fixture
+- **Next: review the lifecycle P1** (moved from Codex OG, usage) — `codex-third/organiser-lifecycle-audit` @ `fa1e2e8`,
+  submitted. Branch `codex-new/review-organiser-lifecycle`. One round. `Sol · medium`.
+- **Then (after C2 is merged — it is, @ `81864e3`): the server refuses a double-booked round.** May slip past build 20. `schedule` accepts a venue per fixture
   but does not check them: refuse a round where two fixtures share a venue less than the match length apart
   (`validation_failed`, "Two fixtures would share a pitch"). The app never sends one (`roundSlots`); this guards
   every other caller. Branch `codex-new/schedule-venue-overlap` from `feature/matchday`. Database witness + mutation.
@@ -650,6 +653,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
   `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
   Reviewer: Claude OG. Small. `Sol · medium`.
+- **01:30 — owner: Codex Third is out for the night.** C3 pauses at `e5fb392`; finish the rework below when you are back
+  (Codex New reviews). Build 20 only if accepted by Sunday midday — never a blocker.
 - **Then C3 — social handle platform, server side (owner, 23:50: "option 2"; the owner authorised the frozen
   `schema.ts` / `contract.ts` / migration changes for this).** Branch `codex-third/social-platform-server` from
   `feature/matchday` **after C2 is merged** (so `0031` is final); until then build on `codex-new/competitions-server`
@@ -756,6 +761,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
 - **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
+  - **01:30 — C2 merged to `feature/matchday` @ `81864e3`** (gate: fast 2,538 · database 613 · typecheck). Migration
+    chain `0028`→`0031` verified, generate-only drift check clean. Screens stack merging next (five accepted pairs).
+    Owner: Codex Third out for the night; Codex New ~50%, Codex OG ~20% — queues rebalanced.
   - **00:45 — owner:** build 20 should carry **as many core organiser features as possible**; later polish goes by
     live update. **Same-time scheduling across several pitches is key** — the API already takes a venue per fixture,
     so Claude OG builds it in the schedule screen now (pick one or more pitches; fixtures fill pitches in parallel,
