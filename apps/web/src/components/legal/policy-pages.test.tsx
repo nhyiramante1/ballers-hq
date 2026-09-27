@@ -14,6 +14,7 @@ vi.mock("next/link", () => ({
 }));
 
 import CommunityStandardsPage from "@/app/community-standards/page";
+import CopyrightPage from "@/app/copyright/page";
 import PrivacyPage from "@/app/privacy/page";
 import SupportPage from "@/app/support/page";
 import { PublicFooter } from "./public-footer";
@@ -49,6 +50,17 @@ describe("public policy pages", () => {
     expect(html).toContain("Report a bug or ask for something");
     expect(html).toContain("Report player");
     expect(html).not.toContain("support@example");
+  });
+
+  it("separates copyright ownership from university independence", () => {
+    const html = renderToStaticMarkup(<CopyrightPage />);
+
+    expect(html).toContain(">Independence</h2>");
+    expect(html).toContain("independent app made by a student");
+    expect(html).toContain("Calvin University or any other school");
+    expect(html).toContain("University names, trademarks and logos belong to their owners");
+    expect(html).toContain("software, design, artwork and written content");
+    expect(html).not.toContain("artwork, name and written content");
   });
 
   it("links every public policy destination from the shared footer", () => {
