@@ -792,6 +792,19 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **⏸ PAUSED 02:20 Sunday (owner to bed; owner restarts every seat in the morning). Read this first.**
+  - `feature/matchday` @ **`b6256f3`** = everything accepted (C0–C2, screens stack, cancelled state, lifecycle P1).
+    Gate there: fast 2,593 · database 618 · typecheck. **Migrations `0028`–`0031` applied to production by the owner.**
+  - **Sunday order:** owner re-checks the dev build in **real mode** (`$env:EXPO_PUBLIC_MATCH_API='real'` before
+    `expo start --dev-client`, from `campus-ball-merge-b20` — owner's dev worktree now; Claude OG merges elsewhere) incl.
+    sign-out → entry (an exception appeared in the demo-only run; unconfirmed in real mode) → owner go-ahead → Claude OG
+    takes the web half to `main` → EAS `--profile production` → TestFlight device check → App Store Connect → submit.
+  - **Waiting to merge when accepted:** multi-pitch (`a680b84`, Codex OG review claimed `96c5536`); bracket lines
+    (Codex New, local `codex-new/bracket-lines`, not pushed); L3 role choice **`claude-og/role-choice-l3` @ `3279711`**
+    (needs a reviewer — Codex OG — and a web-demo look; not yet seen on screen).
+  - **Queued:** Codex New L2 → competitions × organiser deletion → venue guard. Codex Third C3 rework → L1.
+    Claude OG L4 (fixtures list) and L5 (competition identity) — design work, after the submission.
+  - Monitor disarmed; demo server stopped.
 - **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
   - **01:30 — C2 merged to `feature/matchday` @ `81864e3`** (gate: fast 2,538 · database 613 · typecheck). Migration
     chain `0028`→`0031` verified, generate-only drift check clean. Screens stack merging next (five accepted pairs).
