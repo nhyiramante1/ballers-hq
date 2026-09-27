@@ -1,28 +1,51 @@
-import type { CompetitionFixture, KnockoutRound } from '@campus-ball/shared/contract';
+import type { CompetitionFixture, KnockoutRound, SquadCrestChoice } from '@campus-ball/shared/contract';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+
+const crestMark = vi.hoisted(() => vi.fn((_props: {
+  name: string;
+  crest: SquadCrestChoice;
+  size: number;
+}) => null));
 
 vi.mock('react', async () => {
   const actual = await vi.importActual<typeof import('react')>('react');
   return { ...actual, useState: (value: unknown) => [value, vi.fn()] };
 });
-vi.mock('react-native', () => ({
-  Platform: { select: (options: { default?: unknown }) => options.default },
-  Pressable: 'pressable',
-  ScrollView: 'scroll-view',
-  View: 'view',
-  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
-}));
-vi.mock('@/components/themed-text', () => ({ ThemedText: 'themed-text' }));
-vi.mock('@/components/ui/action-button', () => ({ ActionButton: 'action-button' }));
-vi.mock('@/components/squad/squad-crest', () => ({ SquadCrestMark: 'squad-crest-mark' }));
+vi.mock('react-native', async () => {
+  const React = await vi.importActual<typeof import('react')>('react');
+  type StubProps = { children?: ReactNode | ((state: { pressed: boolean }) => ReactNode) };
+  const View = ({ children }: StubProps) => React.createElement('div', null, children as ReactNode);
+  const Pressable = ({ children }: StubProps) => React.createElement(
+    'button',
+    null,
+    typeof children === 'function' ? children({ pressed: false }) : children,
+  );
+  return {
+    Platform: { select: (options: { default?: unknown }) => options.default },
+    Pressable,
+    ScrollView: View,
+    View,
+    StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  };
+});
+vi.mock('@/components/themed-text', async () => {
+  const React = await vi.importActual<typeof import('react')>('react');
+  return { ThemedText: ({ children }: { children?: ReactNode }) => React.createElement('span', null, children) };
+});
+vi.mock('@/components/ui/action-button', async () => {
+  const React = await vi.importActual<typeof import('react')>('react');
+  return { ActionButton: ({ label }: { label: string }) => React.createElement('button', null, label) };
+});
+vi.mock('@/components/squad/squad-crest', () => ({ SquadCrestMark: crestMark }));
 vi.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({
     backgroundElement: '#111', border: '#333', divider: '#444', primary: '#0f0', warning: '#fa0',
   }),
 }));
 
-import { KnockoutTieCard } from './knockout-bracket';
+import { KnockoutBracket, KnockoutTieCard } from './knockout-bracket';
 
 function flatten(node: ReactNode): ReactElement[] {
   if (Array.isArray(node)) return node.flatMap(flatten);
@@ -62,7 +85,8 @@ describe('knockout tie match link', () => {
       onOpenMatch,
       onRecordWinner: vi.fn(),
     });
-    const link = flatten(rendered).find((element) => element.type === 'pressable');
+    const link = flatten(rendered).find((element) =>
+      (element.props as { accessibilityRole?: string }).accessibilityRole === 'button');
 
     expect(link?.props).toMatchObject({
       accessibilityRole: 'button',
@@ -84,10 +108,39 @@ describe('knockout tie match link', () => {
       onOpenMatch,
       onRecordWinner: vi.fn(),
     });
-    const link = flatten(rendered).find((element) => element.type === 'pressable');
+    const link = flatten(rendered).find((element) => {
+      const props = element.props as { disabled?: boolean; onPress?: unknown };
+      return props.disabled === true && typeof props.onPress === 'function';
+    });
 
     expect(link?.props).toMatchObject({ accessible: false, disabled: true });
     (link?.props as { onPress: () => void }).onPress();
     expect(onOpenMatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('knockout tie crests', () => {
+  it('renders a 16 px real crest and omits an initials fallback for a crestless side', () => {
+    const crest = { id: 'lion', primary: 'crimson', secondary: 'gold' } as const;
+    const crestFor = vi.fn((squadId: string) => squadId === 'home' ? crest : null);
+    crestMark.mockClear();
+
+    renderToStaticMarkup(
+      <KnockoutBracket
+        rounds={[{ round: 2, name: 'Semi-finals', ties: [tie] }]}
+        fixtures={[fixture]}
+        canRecordWinner
+        pendingMatchId={null}
+        crestFor={crestFor}
+        onOpenMatch={vi.fn()}
+        onRecordWinner={vi.fn()}
+      />,
+    );
+
+    expect(crestFor).toHaveBeenCalledTimes(2);
+    expect(crestFor).toHaveBeenNthCalledWith(1, 'home');
+    expect(crestFor).toHaveBeenNthCalledWith(2, 'away');
+    expect(crestMark).toHaveBeenCalledTimes(1);
+    expect(crestMark.mock.calls[0]?.[0]).toEqual({ name: 'Ada United', crest, size: 16 });
   });
 });

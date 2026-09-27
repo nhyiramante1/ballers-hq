@@ -284,11 +284,12 @@ function SideRow({
 }) {
   const theme = useTheme();
   const crestFor = useContext(BracketCrests);
+  const crest = side && crestFor ? crestFor(side.squadId) : null;
   const label = side?.squadName ?? (firstRound && other ? 'Bye' : 'To be decided');
   return (
     <View style={styles.side}>
       {/* Real crests only: at 16 px in the compact columns, initials read as stray text beside the name. */}
-      {side && crestFor?.(side.squadId) && <SquadCrestMark name={side.squadName} crest={crestFor(side.squadId)} size={16} />}
+      {side && crest && <SquadCrestMark name={side.squadName} crest={crest} size={16} />}
       <ThemedText
         type={won ? 'smallBold' : 'small'}
         themeColor={side ? undefined : 'textSecondary'}
