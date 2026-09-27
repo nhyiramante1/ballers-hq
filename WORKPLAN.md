@@ -543,8 +543,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   3. Byes and the "went through on a tiebreak" note keep working; Record-winner stays organiser-only.
   Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
   Reviewer: Claude OG. `Sol · medium`.
-- ~~Next: review the lifecycle P1~~ — **Claude OG reviews it instead (02:00)**, so your only job is the bracket; then the
-  server double-booking guard if usage allows.
+- ~~Next: review the lifecycle P1~~ — **Claude OG reviewed it (accepted, `8094ddf`).**
+- **Next after the bracket — C2 rule 7: an organiser deleting their account while running a competition** (found in
+  that review; C2 is yours). Today `deleteAccount` never touches `competitions`: the competition stays live on a
+  tombstone organiser with nobody able to schedule, and each unplayed competition fixture takes the ordinary
+  organiser-deletion path — which can **hand it to a squad as an ordinary match** with `competition_id` still set.
+  Fix: in the deletion transaction, cancel the organiser's unfinished competitions (`cancelled_at`, status
+  cancelled — the state C2 already projects) and **cancel, never hand over,** their unplayed competition fixtures;
+  played results stay. Branch `codex-new/competition-organiser-deletion` from `feature/matchday`. Database witness
+  first (red), mutation, mock parity. Reviewer: Codex OG (after 04:28) or Claude OG. `Sol · medium`.
+- Then the server double-booking guard, if usage allows (can slip past build 20).
 - **Then (after C2 is merged — it is, @ `81864e3`): the server refuses a double-booked round.** May slip past build 20. `schedule` accepts a venue per fixture
   but does not check them: refuse a round where two fixtures share a venue less than the match length apart
   (`validation_failed`, "Two fixtures would share a pitch"). The app never sends one (`roundSlots`); this guards
