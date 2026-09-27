@@ -1,6 +1,7 @@
 import type { KnockoutRound } from '@campus-ball/shared/contract';
 
-export const BRACKET_SLOT_HEIGHT = 136;
+/** Room for two two-line names plus a note, so wrapped names never push a card past its connector arms. */
+export const BRACKET_SLOT_HEIGHT = 160;
 export const BRACKET_HEADER_HEIGHT = 26;
 
 export type BracketLayout = {
