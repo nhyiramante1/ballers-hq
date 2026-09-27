@@ -1,6 +1,7 @@
 import { playerSummarySchema } from "@campus-ball/shared";
 import { apiResponse, parseId, requireUserId } from "@/server/http";
 import { createPlayerService } from "@/server/player/service";
+import { supportsBuild20 } from "@/server/client-build";
 
 export async function GET(
   request: Request,
@@ -9,6 +10,8 @@ export async function GET(
   return apiResponse(async () => {
     const viewerId = await requireUserId(request);
     const { id: rawId } = await params;
-    return playerSummarySchema.parse(await createPlayerService().get(parseId(rawId), viewerId));
+    return playerSummarySchema.parse(await createPlayerService().get(
+      parseId(rawId), viewerId, supportsBuild20(request),
+    ));
   });
 }

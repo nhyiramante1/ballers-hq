@@ -32,7 +32,7 @@ export function PublicPlayerRow({ player }: { player: PublicPlayer }) {
           {(player.snapHandle !== null || player.jerseyNo !== null || player.preferredPosition !== null) ? (
             <span className="block truncate text-xs text-foreground-muted">
               {[
-                player.snapHandle === null ? null : `@${player.snapHandle}`,
+                player.snapHandle === null ? null : `${socialPlatformLabel[player.socialPlatform ?? "snapchat"]} @${player.snapHandle}`,
                 player.jerseyNo === null ? null : `#${player.jerseyNo}`,
                 player.preferredPosition === null ? null : positionLabel[player.preferredPosition],
               ].filter(Boolean).join(" · ")}
@@ -54,4 +54,11 @@ const positionLabel = {
   def: "Defender",
   mid: "Midfielder",
   fwd: "Forward",
+} as const;
+
+const socialPlatformLabel = {
+  snapchat: "Snapchat",
+  instagram: "Instagram",
+  x: "X",
+  other: "Social",
 } as const;

@@ -77,6 +77,15 @@ describe("updateProfile", () => {
     expect((await client.me()).visibility).toBe("private");
   });
 
+  it("defaults legacy social handles to Snapchat and persists another platform", async () => {
+    const client = api();
+    expect(myProfileSchema.parse({ ...(await client.me()), socialPlatform: null }).socialPlatform)
+      .toBe("snapchat");
+    expect((await client.updateProfile({ socialPlatform: "instagram" })).socialPlatform)
+      .toBe("instagram");
+    expect((await client.me()).socialPlatform).toBe("instagram");
+  });
+
   it("persists current account-setup completion and rejects invented future versions", async () => {
     const state = createFixtureState();
     const current = state.players.find((player) => player.id === state.currentUserId);
@@ -151,5 +160,9 @@ describe("updateProfile", () => {
 
   it("refuses an empty update body's display name rather than storing a blank", () => {
     expect(updateProfileInput.safeParse({ displayName: "" }).success).toBe(false);
+  });
+
+  it("refuses an invented social platform", () => {
+    expect(updateProfileInput.safeParse({ socialPlatform: "tiktok" }).success).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { matchDetailSchema, updateMatchDetailsInput } from "@campus-ball/shared";
 import { apiResponse, parseId, parseJson, requireUserId } from "@/server/http";
 import { createMatchService } from "@/server/match/service";
+import { supportsBuild20 } from "@/server/client-build";
 
 export async function GET(
   request: Request,
@@ -11,10 +12,10 @@ export async function GET(
     const { id: rawId } = await params;
     const id = parseId(rawId);
     const side = new URL(request.url).searchParams.get("sideSquadId");
-    const supportsTwoSidedResultDisputes = request.headers.has("X-Client-Build");
+    const build20 = supportsBuild20(request);
     const service = createMatchService();
     return matchDetailSchema.parse(await service.get(
-      id, userId, side === null ? undefined : parseId(side), supportsTwoSidedResultDisputes,
+      id, userId, side === null ? undefined : parseId(side), build20, build20,
     ));
   });
 }

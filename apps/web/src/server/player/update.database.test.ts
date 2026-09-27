@@ -225,6 +225,22 @@ describe("profile updates against a real database", () => {
     expect(updated.snapHandle).toBe("campuskeeper");
   });
 
+  it("stores an explicit platform while keeping Snapchat as the nullable legacy default", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+
+    expect((await service.get(userId, userId)).socialPlatform).toBe("snapchat");
+    expect((await service.update(userId, { socialPlatform: "instagram" })).socialPlatform)
+      .toBe("instagram");
+    expect((await harness.db.select({ platform: profiles.socialPlatform }).from(profiles)
+      .where(eq(profiles.userId, userId)))[0]?.platform).toBe("instagram");
+
+    expect((await service.update(userId, { socialPlatform: "snapchat" })).socialPlatform)
+      .toBe("snapchat");
+    expect((await harness.db.select({ platform: profiles.socialPlatform }).from(profiles)
+      .where(eq(profiles.userId, userId)))[0]?.platform).toBeNull();
+  });
+
   it("refuses a user with no profile row rather than creating one", async () => {
     const user = inserted(await harness.db.insert(users).values({
       id: crypto.randomUUID(),
