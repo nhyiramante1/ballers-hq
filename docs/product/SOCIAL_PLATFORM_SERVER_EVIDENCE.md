@@ -6,7 +6,7 @@ Status: submitted
 
 Branch: `codex-third/social-platform-server`.
 
-Final base: `feature/matchday` at `b6256f3b`, after C2 and the organiser-lifecycle acceptance.
+Final base: `feature/matchday` at `2a0205cc`, after the accepted Build 20 C0/C2 and screen stack.
 
 - Generated migration `0032_social_platform.sql` adds nullable `profiles.social_platform` with
   the authorised `snapchat`, `instagram`, `x`, and `other` check. There is no backfill and
@@ -22,7 +22,7 @@ Final base: `feature/matchday` at `b6256f3b`, after C2 and the organiser-lifecyc
 
 ## Verification
 
-- Focused regression pass: 10 files / 142 tests passed.
+- Post-merge focused regression pass: 8 files / 119 tests passed.
 - Workspace typecheck: shared, database, web, and mobile passed.
 - Mutation replay:
   - replacing the numeric boundary with header presence failed 9 witnesses;
@@ -31,8 +31,8 @@ Final base: `feature/matchday` at `b6256f3b`, after C2 and the organiser-lifecyc
 - First integrated release attempt collected all 307 files and found two stale call-arity
   assertions in the C3-touched match-detail route test. After updating those assertions, the
   focused route test passed 2 / 2 and all typechecks passed again.
-- Corrected release gate: exact collection parity at 307 files; 307 / 307 files and
-  3,234 / 3,234 tests passed in 222.96 seconds.
+- Post-merge release gate: exact collection parity at 312 files; 312 / 312 files and
+  3,264 / 3,264 tests passed in 156.08 seconds.
 - Home/away chair check: not applicable. The compatibility projection is identical for either
   chair and does not inspect match authority, side, roster control, or result ownership.
 
