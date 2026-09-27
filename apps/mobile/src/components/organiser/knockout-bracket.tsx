@@ -1,5 +1,5 @@
-import type { CompetitionFixture, KnockoutRound, KnockoutSide } from '@campus-ball/shared/contract';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import type { CompetitionFixture, KnockoutRound, KnockoutSide, SquadCrestChoice } from '@campus-ball/shared/contract';
+import { createContext, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,6 +9,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 
+import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
@@ -36,6 +37,9 @@ type Tie = KnockoutRound['ties'][number];
  * The bracket's shape is the server's (`KnockoutRound[]`); scores come from the fixture each tie
  * names by `matchId`, never by position.
  */
+/** The crest lookup, handed to every side row without threading it through each tie card. */
+const BracketCrests = createContext<((squadId: string) => SquadCrestChoice | null) | null>(null);
+
 export function KnockoutBracket({
   rounds,
   fixtures,
@@ -43,8 +47,11 @@ export function KnockoutBracket({
   pendingMatchId,
   onOpenMatch,
   onRecordWinner,
+  crestFor,
 }: {
   rounds: readonly KnockoutRound[];
+  /** L4b (owner, 2026-09-27: "why not have crests in the bracket?"): each squad's crest (C4); initials when null. */
+  crestFor?: (squadId: string) => SquadCrestChoice | null;
   fixtures: readonly CompetitionFixture[];
   canRecordWinner: boolean;
   pendingMatchId: string | null;
@@ -79,6 +86,7 @@ export function KnockoutBracket({
   }
 
   return (
+    <BracketCrests.Provider value={crestFor ?? null}>
     <View style={styles.wrap}>
       {hint && <ThemedText type="small" themeColor="textSecondary">{hint}</ThemedText>}
       <ScrollView
@@ -132,6 +140,7 @@ export function KnockoutBracket({
         ))}
       </ScrollView>
     </View>
+    </BracketCrests.Provider>
   );
 }
 
@@ -274,9 +283,12 @@ function SideRow({
   won: boolean;
 }) {
   const theme = useTheme();
+  const crestFor = useContext(BracketCrests);
   const label = side?.squadName ?? (firstRound && other ? 'Bye' : 'To be decided');
   return (
     <View style={styles.side}>
+      {/* Real crests only: at 16 px in the compact columns, initials read as stray text beside the name. */}
+      {side && crestFor?.(side.squadId) && <SquadCrestMark name={side.squadName} crest={crestFor(side.squadId)} size={16} />}
       <ThemedText
         type={won ? 'smallBold' : 'small'}
         themeColor={side ? undefined : 'textSecondary'}
