@@ -137,7 +137,7 @@ Codex seats build everything else.**
 In order; each step waits for the one before it.
 1. **Merge on acceptance** (Claude OG): C1 ✅ + Ballers HQ ✅ **merged @ `00264f1`** · **C0 ✅ merged @ `c545b2e`**
    (gate: 2,530 fast · 593 database) · **C2 ❌ 4 × P1: 1 + 3 fixed by Claude OG (`64f2e67`), 2 + 4 → Codex New at 23:26 (critical path)** · organiser screens ✅ accepted
-   with fixes, merge right after C2 · #11 organiser tour (Codex OG review) · web copy port · lifecycle P1.
+   with fixes, merge right after C2 · #11 organiser tour (Codex OG review) · **web copy port ✅ merged @ `6687502`** (Claude OG review; gate 2,532 fast · 593 database) · lifecycle P1.
 2. **Owner applies migrations `0028`–`0031` to production** (additive: new tables, nullable columns — build 19
    keeps working). Seats never run `drizzle-kit migrate`.
 3. **Owner go-ahead → `feature/matchday` web half to `main`** (production). Build 19 clients stay on the playing
