@@ -9,6 +9,7 @@ import type {
 } from "@campus-ball/shared";
 import { knockoutBracket, leagueTable, roundRobin } from "@campus-ball/shared/competition";
 import { isCountedSquadResult } from "@campus-ball/shared/squad-results";
+import { squadCrest } from "@campus-ball/shared/squad";
 
 import { ApiError } from "../errors";
 import { acceptableName } from "../moderation/name-filter";
@@ -81,7 +82,13 @@ export function createCompetitionService(db: Db) {
   async function load(id: string, viewerId?: string, now = new Date()): Promise<CompetitionDetail> {
     const [row] = await db.select().from(competitions).where(eq(competitions.id, id));
     if (!row) throw new ApiError("not_found", "Competition not found");
-    const entryRows = await db.select({ entry: competitionEntries, squadName: squads.name })
+    const entryRows = await db.select({
+      entry: competitionEntries,
+      squadName: squads.name,
+      squadCrestId: squads.crest,
+      squadCrestPrimary: squads.crestPrimary,
+      squadCrestSecondary: squads.crestSecondary,
+    })
       .from(competitionEntries).innerJoin(squads, eq(squads.id, competitionEntries.squadId))
       .where(eq(competitionEntries.competitionId, id)).orderBy(asc(competitionEntries.seed));
     if (viewerId !== undefined && row.organizerUserId !== viewerId) {
@@ -92,8 +99,14 @@ export function createCompetitionService(db: Db) {
       if (!membership) throw new ApiError("not_found", "Competition not found");
     }
     const fixtures = await loadFixtures(db, id, now);
-    const entries: CompetitionEntry[] = entryRows.map(({ entry, squadName }) => ({
-      squadId: entry.squadId, squadName, seed: entry.seed ?? 0, status: entryStatus(entry),
+    const entries: CompetitionEntry[] = entryRows.map(({
+      entry, squadName, squadCrestId, squadCrestPrimary, squadCrestSecondary,
+    }) => ({
+      squadId: entry.squadId,
+      squadName,
+      crest: squadCrest(squadCrestId, squadCrestPrimary, squadCrestSecondary),
+      seed: entry.seed ?? 0,
+      status: entryStatus(entry),
     }));
     const competition: Competition = {
       id: row.id, name: row.name, format: row.format,
@@ -200,7 +213,7 @@ export function createCompetitionService(db: Db) {
         pairings = competition.format === "league"
           ? roundRobin(accepted.map(entry => entry.squadId)).filter(pairing => pairing.round === input.round)
           : knockoutBracket(entries.map(entry => ({ squadId: entry.squadId, squadName: entry.squadId,
-              seed: entry.seed ?? 0, status: entryStatus(entry) })), existing)
+              crest: null, seed: entry.seed ?? 0, status: entryStatus(entry) })), existing)
             .find(round => round.round === input.round)?.ties
             .filter(tie => tie.home !== null && tie.away !== null && tie.matchId === null)
             .map(tie => ({ homeSquadId: tie.home!.squadId, awaySquadId: tie.away!.squadId })) ?? [];

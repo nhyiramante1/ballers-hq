@@ -5,7 +5,8 @@ import { createReviewFixtureState } from './fixtures';
 
 describe('competition mock', () => {
   it('makes both representative formats reachable in the review world', async () => {
-    const api = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
+    const state = createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z'));
+    const api = createMockApi(state);
     const competitions = await api.listCompetitions!();
     expect(competitions).toHaveLength(3);
     competitions.forEach(competition => expect(competitionSchema.parse(competition)).toEqual(competition));
@@ -14,6 +15,8 @@ describe('competition mock', () => {
     expect(competitionDetailSchema.parse(league)).toEqual(league);
     expect(league.viewer).toEqual({ isOrganizer: true });
     expect(league.competition.entries).toHaveLength(6);
+    expect(league.competition.entries.slice(0, 5).map(entry => entry.crest))
+      .toEqual(state.squads.slice(0, 5).map(squad => squad.crest));
     expect(league.fixtures).toHaveLength(6);
     expect(league.fixtures.filter(row => row.result?.outcome === 'draw')).toHaveLength(1);
     expect(league.fixtures.filter(row => row.result?.forfeitedSide !== null)).toHaveLength(1);
@@ -66,6 +69,7 @@ describe('competition mock', () => {
     let detail = await api.createCompetition!({
       name: 'Review League', format: 'league', squadIds: selected.map(squad => squad.id),
     });
+    expect(detail.competition.entries.map(entry => entry.crest)).toEqual(selected.map(squad => squad.crest));
     for (const squad of selected) {
       detail = await api.respondCompetitionEntry!(detail.competition.id, squad.id, { accept: true });
     }

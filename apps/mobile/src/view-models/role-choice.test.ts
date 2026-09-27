@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_ROLE,
-  isCompactRoleCard,
+  GUEST_ENTRY_ROUTE,
   needsRoleChoice,
   ROLE_OPTIONS,
   ROLE_SWITCH_PATH,
@@ -50,8 +50,15 @@ describe('the player default', () => {
     expect(roleChoiceContinueLabel(DEFAULT_ROLE, false)).toBe('Start playing');
   });
 
-  it('shows the organiser card compact and the player card in full', () => {
-    expect(isCompactRoleCard('organizing')).toBe(true);
-    expect(isCompactRoleCard('playing')).toBe(false);
+  /** Owner, 2026-09-27: the roles stay separate, and neither card is left without its example. */
+  it('names organising as organising only, and labels both examples', () => {
+    const organise = ROLE_OPTIONS.find((option) => option.mode === 'organizing')!;
+    expect(organise.title).toBe('I’ll only organise');
+    expect(organise.body).toMatch(/won’t be playing/);
+    expect(ROLE_OPTIONS.every((option) => option.previewLabel.length > 0)).toBe(true);
+  });
+
+  it('sends the guest demo to the role choice every time', () => {
+    expect(GUEST_ENTRY_ROUTE).toBe('/welcome');
   });
 });

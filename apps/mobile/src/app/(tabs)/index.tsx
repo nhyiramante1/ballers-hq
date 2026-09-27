@@ -5,6 +5,7 @@ import { APP_NAME } from '@campus-ball/shared/config';
 import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
+import { StatTile } from '@/components/player/stat-tile';
 import { HowItWorks } from '@/components/ui/how-it-works';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
@@ -23,6 +24,7 @@ import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 import { homeTitle } from '@/view-models/home-title';
+import { homeHighlight } from '@/view-models/home-highlight';
 import { PLAYER_STEPS, showsPlayerHowItWorks } from '@/view-models/organiser-home';
 
 /**
@@ -44,6 +46,7 @@ function HomeScreen() {
   const rest = ordered.slice(1);
   const recent = recentMatches(matches);
   const awaitingRating = matchAwaitingRating(recent);
+  const highlight = homeHighlight(viewer, matches, recent.length > 0);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
 
   if (state === 'loading') {
@@ -137,6 +140,22 @@ function HomeScreen() {
             works replaces it, and it stops showing once the player has a few matches behind them.
           */}
           {showsPlayerHowItWorks(viewer) && <HowItWorks steps={PLAYER_STEPS} />}
+          {/* L6 (owner, 2026-09-27): once past the drawing, an experienced player's empty Home shows
+              their last match or their record, alternating by day — never an empty screen. */}
+          {highlight?.kind === 'last-match' && (
+            <View style={styles.highlight}>
+              <ThemedText type="label" themeColor="textSecondary">YOUR LAST MATCH</ThemedText>
+              <MatchRowCompact match={highlight.match} onPress={() => router.push(`/match/${highlight.match.id}` as never)} />
+            </View>
+          )}
+          {highlight?.kind === 'record' && (
+            <View style={styles.highlight}>
+              <ThemedText type="label" themeColor="textSecondary">YOUR RECORD</ThemedText>
+              <View style={styles.stats}>
+                {highlight.stats.map((stat) => <StatTile key={stat.label} label={stat.label} value={stat.value} />)}
+              </View>
+            </View>
+          )}
         </View>
       )}
       {next && (
@@ -212,6 +231,8 @@ function HomeScreen() {
 const styles = StyleSheet.create({
   hero: { gap: Spacing.three },
   empty: { gap: Spacing.three },
+  highlight: { gap: Spacing.two },
+  stats: { flexDirection: 'row', gap: Spacing.two },
   upcoming: { gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   playerName: { flex: 1, minWidth: 0 },
