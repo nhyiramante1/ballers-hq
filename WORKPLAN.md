@@ -880,7 +880,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   Live update already published on `production` (runtime `0b4273df…`, build 20): `d9a0bdc` demo rename
   ("Autumn League"; competition fixtures at the demo's real venues, no "Test Pitch"). **Check the runtime before any
   `eas update`** — build 20's is `0b4273df76854eac2dc3fe993d7ef03aaaf4836d`; publishing stays the owner's.
-  - **Codex OG — post-merge review of `61b54a3..d9a0bdc` on `feature/matchday`** (medium). Scope: lazy
+  - **Codex OG — ✅ post-merge review accepted with fixes (`55c6204`), fast-forwarded into `feature/matchday` by Claude OG**
+    (gate fast 2,638 · db 619 · typecheck; runtime still `0b4273df…`). **Next (medium): copyright page copy** on a branch from
+    `main` (`codex-og/copyright-independence`): retitle "Not affiliated with Calvin University" → "Independence"; body: independent
+    app made by a student, not affiliated with/endorsed by/sponsored by Calvin University or any other school; university names,
+    trademarks and logos belong to their owners and the app uses none. Drop "name" from the copyright list in "The app itself"
+    (names are trademark, not copyright). Web-only; keep any legal-page tests honest. Reviewer: Claude OG. **Then review Codex
+    New's live-update polish batch** when it pushes.
+  - ~~Codex OG — post-merge review of `61b54a3..d9a0bdc` on `feature/matchday`~~ (done, above). Scope: lazy
     `openCompetitionFixture` in the mock; delete-account navigation + counted outcome lines + "Thanks for playing";
     OG popup `canDismiss` guard; Competitions row emblems; demo venue/league rename. Findings: fix P2/P3 yourself on
     `codex-og/post-merge-b20`, one round, JS-only (the fingerprint must not change — say so in the review).
