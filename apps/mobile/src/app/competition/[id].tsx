@@ -162,6 +162,7 @@ export default function CompetitionScreen() {
             canRecordWinner={canManage && competitionIsOpen(competition)}
             pendingMatchId={pendingMatchId}
             onOpenMatch={(matchId) => router.push(`/match/${matchId}` as never)}
+            crestFor={(squadId) => squadCrestFor(detail, squadId)}
             onRecordWinner={(matchId, winner) => { void recordWinner(matchId, winner); }}
           />
         </View>

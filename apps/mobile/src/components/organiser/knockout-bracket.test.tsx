@@ -15,6 +15,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('@/components/themed-text', () => ({ ThemedText: 'themed-text' }));
 vi.mock('@/components/ui/action-button', () => ({ ActionButton: 'action-button' }));
+vi.mock('@/components/squad/squad-crest', () => ({ SquadCrestMark: 'squad-crest-mark' }));
 vi.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({
     backgroundElement: '#111', border: '#333', divider: '#444', primary: '#0f0', warning: '#fa0',
