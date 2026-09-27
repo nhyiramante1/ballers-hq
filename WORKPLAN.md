@@ -446,7 +446,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (at your 23:26 reset): #11 review → player-default review → lifecycle P1 review; C2 re-review jumps the queue when it lands.** Status: ASSIGNED
+### Codex OG — **NOW (Sun 09:00): finish the multi-pitch review, then review L3 (role choice).** Status: ASSIGNED
+- **Build 20 is submitted today.** Everything accepted is on `feature/matchday` @ `b6256f3`; these two merge if accepted.
+  1. **Multi-pitch scheduling** — resume your claim `codex-og/review-multi-pitch-schedule` @ `96c5536` on
+     `claude-og/multi-pitch-schedule` @ `a680b84`. (L1 — editable per-fixture scheduling — will build on it later.)
+  2. **L3 role choice** — `claude-og/role-choice-l3` @ `3279711` (base `b6256f3`): "I'll only organise" + body; both cards
+     labelled previews ("Your next match", "A league you run"); Browse the demo → the role choice every time
+     (`GUEST_ENTRY_ROUTE`); real accounts asked once. **Not yet seen on screen — include a 390 px web-demo pass.** Branch
+     `codex-og/review-role-choice-l3`. One round. `Sol · medium`.
+- *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): #11 review → player-default review → lifecycle P1 review; C2 re-review jumps the queue when it lands.** Status: ASSIGNED
 - **Queue, in order** (the C2 re-review goes first whenever `codex-new/competitions-server` is resubmitted — it is
   the critical path):
   1. ~~Finish **#11**~~ — **accepted** (`83a4c3f`). Thank you.
@@ -547,7 +555,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (00:50): knockout bracket — connector lines and the final on screen (while C2 is in re-review).** Status: ASSIGNED
+### Codex New — **NOW (Sun 09:00): finish the bracket (claimed), then L2 knockout "what's next", then organiser deletion × competitions.** Status: ASSIGNED
+- Build 20 is submitted today; anything accepted this morning can still join it, the rest ships by live update.
+  Details for each are below (bracket spec; L2 in the table under *Build 20 to Apple*; the deletion gap after it).
+- *(Earlier, superseded:)* Codex New — **NOW (00:50): knockout bracket — connector lines and the final on screen (while C2 is in re-review).** Status: ASSIGNED
 - **C2 resubmitted — thank you** (`6eaf7cf`). If Codex OG returns anything, that comes first.
 - **Bracket (owner, 00:45: "should be fixed").** Branch `codex-new/bracket-lines` from `claude-og/competition-cancelled`
   @ `7c4724b` (the screens stack, C2 merged in). Component: the knockout bracket on `competition/[id].tsx`.
@@ -670,7 +681,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (21:30): web copy port (claimed `c05ec7a`), then submit the lifecycle P1.** Status: ASSIGNED
+### Codex Third — **NOW (Sun 09:00): C3 rework (one build-number parser, base with C0, name `0032`), then L1 editable scheduling.** Status: ASSIGNED
+- Web copy port and lifecycle P1 are **merged** — thank you. C3 details: the *"Before you submit"* note below (base
+  `feature/matchday` @ `b6256f3` now — it has C0 and C2). **C3 joins build 20 only if accepted by midday**; its
+  migration `0032` would then need the owner's second migrate run. L1 after it (table under *Build 20 to Apple*).
+- *(Earlier, superseded:)* Codex Third — **NOW (21:30): web copy port (claimed `c05ec7a`), then submit the lifecycle P1.** Status: ASSIGNED
 - The owner has sorted the lifecycle branch with you directly. `feature/matchday` is now @ `c545b2e` (includes C0).
   Web copy port: **merged** (`6687502`, one label fix in review). Lifecycle P1: **Codex OG** reviews (moved).
 - **Next, after the lifecycle push — schedule-round pitch overlap (a real defect, owner's demo pass 21:50).**
