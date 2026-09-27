@@ -154,17 +154,17 @@ export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
-  /** C1 mock-first endpoints; required once C2's HTTP implementation lands. */
-  listCompetitions?(): Promise<Competition[]>;
-  getCompetition?(competitionId: string): Promise<CompetitionDetail>;
-  createCompetition?(input: CreateCompetitionInput): Promise<CompetitionDetail>;
-  respondCompetitionEntry?(
+  /** C1/C2 competition endpoints, implemented by both the mock and HTTP adapters. */
+  listCompetitions(): Promise<Competition[]>;
+  getCompetition(competitionId: string): Promise<CompetitionDetail>;
+  createCompetition(input: CreateCompetitionInput): Promise<CompetitionDetail>;
+  respondCompetitionEntry(
     competitionId: string, squadId: string, input: RespondCompetitionEntryInput,
   ): Promise<CompetitionDetail>;
-  scheduleCompetitionRound?(
+  scheduleCompetitionRound(
     competitionId: string, input: ScheduleCompetitionRoundInput,
   ): Promise<CompetitionDetail>;
-  setCompetitionTiebreak?(matchId: string, input: CompetitionTiebreakInput): Promise<CompetitionDetail>;
+  setCompetitionTiebreak(matchId: string, input: CompetitionTiebreakInput): Promise<CompetitionDetail>;
   checkPitchClashes(input: PitchClashInput): Promise<PitchClash[]>;
   getMatch(matchId: string, sideSquadId?: string): Promise<MatchDetail>;
   /**
@@ -1020,10 +1020,21 @@ export function createMockApi(
     return copy({
       competition: row.competition,
       fixtures: row.fixtures,
+      viewer: { isOrganizer: row.organizerUserId === state.currentUserId },
       ...(row.competition.format === "league"
         ? { table: leagueTable(row.competition.entries, row.fixtures) }
         : { bracket: accepted.length >= 4 ? knockoutBracket(row.competition.entries, row.fixtures) : [] }),
     });
+  }
+
+  function cancelCompetitionsForSquad(squadId: string): void {
+    for (const row of competitions) {
+      if (!row.competition.entries.some(entry =>
+        entry.squadId === squadId && entry.status !== "declined")) continue;
+      row.competition.status = "cancelled";
+      // The server preserves played history and excludes cancelled future fixtures.
+      row.fixtures = row.fixtures.filter(fixture => fixture.result !== null);
+    }
   }
 
   function aggregateRows(): SquadResultRow[] {
@@ -1678,6 +1689,9 @@ export function createMockApi(
       const parsed = respondCompetitionEntryInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Choose accept or decline");
       const row = findCompetition(competitionId);
+      if (row.competition.status === "cancelled") {
+        throw new ApiClientError("validation_failed", "Competition invitations are closed");
+      }
       const squad = state.squads.find(candidate => candidate.id === squadId);
       const entry = row.competition.entries.find(candidate => candidate.squadId === squadId);
       if (!squad || !entry) throw new ApiClientError("not_found", "Competition entry not found");
@@ -1694,6 +1708,9 @@ export function createMockApi(
       const parsed = scheduleCompetitionRoundInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Choose valid round fixtures");
       const row = findCompetition(competitionId);
+      if (row.competition.status === "cancelled") {
+        throw new ApiClientError("validation_failed", "A cancelled competition cannot be scheduled");
+      }
       if (row.organizerUserId !== state.currentUserId) throw new ApiClientError("forbidden", "Only the organiser can schedule");
       if (row.competition.entries.some(entry => entry.status === "invited")) {
         throw new ApiClientError("validation_failed", "Every squad must answer before scheduling");
@@ -1731,6 +1748,7 @@ export function createMockApi(
       if (row.organizerUserId !== state.currentUserId) throw new ApiClientError("forbidden", "Only the organiser can resolve a tie");
       const fixture = row.fixtures.find(candidate => candidate.matchId === matchId)!;
       if (row.competition.format !== "knockout" || !fixture.counted || fixture.result?.outcome !== "draw" ||
+        row.competition.status === "cancelled" ||
           (parsed.data.winnerSquadId !== fixture.homeSquadId && parsed.data.winnerSquadId !== fixture.awaySquadId)) {
         throw new ApiClientError("validation_failed", "Choose a squad from a counted knockout draw");
       }
@@ -3647,6 +3665,7 @@ export function createMockApi(
         throw new ApiClientError("forbidden", "Only the squad owner can archive it");
       }
       squad.archivedAt ??= state.now.toISOString();
+      cancelCompetitionsForSquad(squadId);
       return memberSquad(squad);
     },
 
@@ -3891,6 +3910,7 @@ export function createMockApi(
       const successor = squad.memberIds[0];
       if (successor === undefined) {
         squad.archivedAt ??= state.now.toISOString();
+        cancelCompetitionsForSquad(squadId);
       } else if (!squad.memberIds.includes(squad.createdBy)) {
         squad.createdBy = successor;
       }

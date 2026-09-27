@@ -21,6 +21,7 @@ import { matchTitle } from "@campus-ball/shared/match-title";
 
 import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
+import { cancelUnplayedCompetitionFixtures } from "../competition/lifecycle";
 
 function reportView(row: typeof moderationReports.$inferSelect): ModerationReport {
   const targetType = row.targetUserId ? "user" as const : row.targetSquadId ? "squad" as const : "match" as const;
@@ -290,11 +291,17 @@ export async function setSquadSuspension(
 ): Promise<void> {
   assertModerationOperator(args.operatorId);
   const now = args.now ?? new Date();
-  const updated = await db.update(squads).set({
-    suspendedAt: args.input.suspended ? now : null,
-    suspensionReason: args.input.suspended ? enforcementReason(args.input) : null,
-  }).where(eq(squads.id, args.squadId)).returning({ id: squads.id });
-  if (updated.length !== 1) throw new ApiError("squad_not_found", "Squad not found");
+  const reason = args.input.suspended ? enforcementReason(args.input) : null;
+  await db.transaction(async (tx) => {
+    const updated = await tx.update(squads).set({
+      suspendedAt: args.input.suspended ? now : null,
+      suspensionReason: reason,
+    }).where(eq(squads.id, args.squadId)).returning({ id: squads.id });
+    if (updated.length !== 1) throw new ApiError("squad_not_found", "Squad not found");
+    if (args.input.suspended) {
+      await cancelUnplayedCompetitionFixtures(tx, args.squadId, now);
+    }
+  });
 }
 
 export async function assertActiveAccount(db: Db, userId: string): Promise<void> {

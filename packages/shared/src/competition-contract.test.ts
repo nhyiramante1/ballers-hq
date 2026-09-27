@@ -34,7 +34,15 @@ describe('competition contract', () => {
     expect(routes.respondCompetitionEntry(uuid(1), uuid(2))).toContain(`/entries/${uuid(2)}`);
     expect(competitionDetailSchema.safeParse({
       competition: { id: uuid(1), name: 'League', format: 'league', status: 'inviting', entries: [] },
+      fixtures: [], viewer: { isOrganizer: true }, table: [],
+    }).success).toBe(true);
+    expect(competitionDetailSchema.safeParse({
+      competition: { id: uuid(1), name: 'League', format: 'league', status: 'inviting', entries: [] },
       fixtures: [], table: [],
+    }).success).toBe(false);
+    expect(competitionDetailSchema.safeParse({
+      competition: { id: uuid(1), name: 'League', format: 'league', status: 'cancelled', entries: [] },
+      fixtures: [], viewer: { isOrganizer: true }, table: [],
     }).success).toBe(true);
   });
 });

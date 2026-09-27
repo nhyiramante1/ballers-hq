@@ -167,9 +167,19 @@ export async function notifySquadMatchInvited(
   return bestEffort(async () => {
     const facts = await matchFacts(db, matchId);
     if (!facts?.awaySquadId) return nothing();
-    const invitedSquadIds = facts.organizerUserId === null
-      ? [facts.awaySquadId]
-      : [facts.squadId, facts.awaySquadId];
+    // A squad that has already accepted is not asked again. A competition fixture carries both
+    // entries' acceptances, so it sends no invitation at all (C2: no second acceptance).
+    const [accepted] = await db.select({
+      home: matches.homeSquadAcceptedAt,
+      away: matches.awaySquadAcceptedAt,
+    }).from(matches).where(eq(matches.id, matchId));
+    const invitedSquadIds = (facts.organizerUserId === null
+      ? [{ squadId: facts.awaySquadId, acceptedAt: accepted?.away ?? null }]
+      : [
+          { squadId: facts.squadId, acceptedAt: accepted?.home ?? null },
+          { squadId: facts.awaySquadId, acceptedAt: accepted?.away ?? null },
+        ]).flatMap((invited) => invited.acceptedAt === null ? [invited.squadId] : []);
+    if (invitedSquadIds.length === 0) return nothing();
     const recipients = (await Promise.all(invitedSquadIds.map((squadId) => controllerUserIds(db, squadId))))
       .flat()
       .filter((userId) => userId !== creatorId);

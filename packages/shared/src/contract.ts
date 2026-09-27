@@ -271,7 +271,7 @@ export const competitionSchema = z.object({
   id,
   name: z.string().min(2).max(60),
   format: competitionFormatSchema,
-  status: z.enum(["inviting", "scheduled", "in_play", "finished"]),
+  status: z.enum(["inviting", "scheduled", "in_play", "finished", "cancelled"]),
   entries: z.array(competitionEntrySchema),
 });
 export type Competition = z.infer<typeof competitionSchema>;
@@ -339,6 +339,7 @@ export type KnockoutRound = z.infer<typeof knockoutRoundSchema>;
 export const competitionDetailSchema = z.object({
   competition: competitionSchema,
   fixtures: z.array(competitionFixtureSchema),
+  viewer: z.object({ isOrganizer: z.boolean() }),
   table: z.array(leagueTableRowSchema).optional(),
   bracket: z.array(knockoutRoundSchema).optional(),
 });

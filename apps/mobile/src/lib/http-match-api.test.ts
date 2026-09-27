@@ -2,10 +2,52 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { isMissingFailure } from '@/view-models/load-failure';
 import { matchDetailSchema } from '@campus-ball/shared/contract';
-import { createFixtureState, createMockApi } from '@campus-ball/shared/mock';
+import { createFixtureState, createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
 import { createHttpMatchApi } from './http-match-api';
 
 describe('createHttpMatchApi', () => {
+  it('keeps every competition read and write on C1 contract routes', async () => {
+    const mock = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
+    const competitions = await mock.listCompetitions!();
+    const competition = competitions[0]!;
+    const detail = await mock.getCompetition!(competition.id);
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return Response.json(url.endsWith('/api/competitions') && init?.method !== 'POST'
+        ? competitions
+        : detail);
+    });
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    const entry = competition.entries[0]!;
+    const fixture = detail.fixtures[0]!;
+    const create = { name: 'Campus Cup', format: 'knockout' as const,
+      squadIds: competition.entries.map(candidate => candidate.squadId) };
+    const schedule = { round: 2, fixtures: [{
+      kickoffAt: '2026-09-28T20:00:00.000Z',
+      venueId: '10000000-0000-4000-8000-000000000003',
+    }] };
+
+    await api.listCompetitions!();
+    await api.getCompetition!(competition.id);
+    await api.createCompetition!(create);
+    await api.respondCompetitionEntry!(competition.id, entry.squadId, { accept: true });
+    await api.scheduleCompetitionRound!(competition.id, schedule);
+    await api.setCompetitionTiebreak!(fixture.matchId, { winnerSquadId: fixture.homeSquadId });
+
+    expect(calls.map(({ url, init }) => [url, init?.method ?? 'GET'])).toEqual([
+      ['https://ball.example/api/competitions', 'GET'],
+      [`https://ball.example/api/competitions/${competition.id}`, 'GET'],
+      ['https://ball.example/api/competitions', 'POST'],
+      [`https://ball.example/api/competitions/${competition.id}/entries/${entry.squadId}`, 'POST'],
+      [`https://ball.example/api/competitions/${competition.id}/rounds`, 'POST'],
+      [`https://ball.example/api/competition-fixtures/${fixture.matchId}/tiebreak`, 'POST'],
+    ]);
+    expect(calls.slice(2).map(({ init }) => JSON.parse(String(init?.body)))).toEqual([
+      create, { accept: true }, schedule, { winnerSquadId: fixture.homeSquadId },
+    ]);
+  });
+
   it('uses the dedicated off-app path rather than silently stripping a label on older servers', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing fixture');
