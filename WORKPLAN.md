@@ -874,7 +874,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **⏸ CHECKPOINT Sun 16:55 (compacting) — read this first.**
+- **▶ REVIEW WANTED — `claude-og/review-build-fixes` @ `e1b36ba` (Sun 17:20). Reviewer: first free seat — Codex OG at 19:00,
+  or Codex Third after C3 if sooner (do not break off C3).** Base `feature/matchday` @ `61b54a3`. Gate: fast 2,634 · db 619 ·
+  typecheck. Scope: (1) demo competition fixtures open as matches — created on first open by id or slug
+  (`openCompetitionFixture` in `findMatch` / `findBySlug` / `getMatchBySlug`), **not** seeded at start, so records,
+  head-to-head, pitch clashes and opponent suggestions keep their counts (no projection tests changed); witness in
+  `mock/competition.test.ts`. (2) POP_TO_TOP red box — **owner confirmed the trigger: deleting an account**;
+  delete-account now only `returnToChoices()` (sign-out pattern); OG badge reveal guards `dismissAll` by `canDismiss`.
+  (3) Competitions list rows carry `FORMAT_ICONS` emblems. One round; fix P2/P3 yourself. Owner checks it on the dev
+  build; it rides build 20 if accepted before the build, otherwise ships as a live update.
+- **⏸ CHECKPOINT Sun 16:55 (compacting) — superseded by the review entry above for the WIP; build/main lines unchanged.**
   - **Build 20 line:** `feature/matchday` @ **`61b54a3`** (frozen 15:03; everything accepted today). Trial `main` merge
     **`93eeb14`** in `campus-ball-main-merge`, gated (fast 2,640 · db 621) — **not pushed; needs the owner's explicit "go"**,
     then fold in today's board commits and push. Owner then: EAS `--profile production` from `campus-ball-merge-b20`
