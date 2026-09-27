@@ -430,7 +430,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
+### Codex OG — **NOW (at your 23:26 reset): #11 review → player-default review → lifecycle P1 review; C2 re-review jumps the queue when it lands.** Status: ASSIGNED
+- **Queue, in order** (the C2 re-review goes first whenever `codex-new/competitions-server` is resubmitted — it is
+  the critical path):
+  1. Finish **#11** on `codex-og/review-organiser-tour`.
+  2. **Player default + two demo fixes** — `claude-og/role-choice-player-default` @ `d2f0987` (on top of #11):
+     "I'll play" preselected (`DEFAULT_ROLE`), organiser card compact, subtitle "Most people play…", and a
+     forfeited fixture's note names the side (`fixtureResultNote`). Branch `codex-og/review-role-choice-player-default`.
+     Mutations on `DEFAULT_ROLE` / `isCompactRoleCard` / the forfeit note. One round. `Sol · medium`.
+  3. **Lifecycle P1** — `codex-third/organiser-lifecycle-audit` once pushed (moved from Codex New, who is on C2).
+     Branch `codex-og/review-organiser-lifecycle`. One round. `Sol · medium`.
+- *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
 - No resets tonight. You hit the limit mid-review of #11 (`codex-og/review-organiser-tour` @ `a709ae0`); resume it
   there. C2's resubmission will include Claude OG's fixes for P1s 1 and 3 (`claude-og/c2-p1-fixes`) — review them
   with the rest; Claude OG did not author C2, so your review is the independent one.
@@ -601,7 +611,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:codex-third -->
 ### Codex Third — **NOW (21:30): web copy port (claimed `c05ec7a`), then submit the lifecycle P1.** Status: ASSIGNED
 - The owner has sorted the lifecycle branch with you directly. `feature/matchday` is now @ `c545b2e` (includes C0).
-  Web copy port: Claude OG reviews and merges. Lifecycle P1: Codex New reviews after its 23:26 reset.
+  Web copy port: **merged** (`6687502`, one label fix in review). Lifecycle P1: **Codex OG** reviews (moved).
+- **Next, after the lifecycle push — schedule-round pitch overlap (a real defect, owner's demo pass 21:50).**
+  Branch `codex-third/schedule-pitch-overlap` from `claude-og/role-choice-player-default` @ `d2f0987`. In
+  `competition/schedule.tsx` a round goes on **one** pitch, yet the gap choices are Same time / 1 hour / 90 min
+  and the default is 1 hour — so with 90-minute matches every default round overlaps on that pitch, and "Same time"
+  puts all of them on it at once. Rule: **no two fixtures of a round may overlap on the same pitch** — only offer
+  gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
+  `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
+  Reviewer: Claude OG. Small. `Sol · medium`.
 - *(Earlier, superseded:)* Codex Third — **NOW (20:15): port the web copy onto build 20, then the lifecycle P1.** Status: ASSIGNED
 - **Owner decision, 2026-09-26: the website switches to Ballers HQ *with build 20*, not before** — web and app
   change name together when build 20's web half reaches `main` on Sunday. So `web-public-release-copy` does
@@ -687,6 +705,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
+  - **Owner decision: an organiser is not a player.** Organising mode's **Profile** (the shirt, rating, "add a
+    nickname") and **Account** (shirt number, positions, "let opponents rate me", public profile, player
+    notifications) are the player's and mean nothing there. **Open question for the owner:** what an organiser's
+    Profile shows, if the tab exists at all, and what their Account holds. **Claude OG drafts options after its
+    23:26 reset** for the owner to choose; nothing is built before that choice.
+  - Fixed on `claude-og/role-choice-player-default` @ `d2f0987`: player preselected; subtitle; forfeit names the side.
+  - Real defect → Codex Third: schedule-round pitch overlap.
+  - **Look notes for the owner** (not assigned): Account → Mode card describes the *other* mode; Fixtures title vs
+    "Run your first fixture" hierarchy; league table truncates long names; past rounds oldest-first; "In play" pill
+    could show progress; bracket has no connector lines.
 - **2026-09-26 20:05 (local Claude OG):** C0 merged to `feature/matchday` @ `c545b2e` (author `64bd425` + Codex OG's
   record; kept the reviewer's `20.5` witness in the one conflict). Gate: fast 255 / 2,530, database 38 / 593.
   **#11 submitted:** `claude-og/organiser-tour` @ `6ab6d19` — organising mode gets no player tour → Codex OG.
