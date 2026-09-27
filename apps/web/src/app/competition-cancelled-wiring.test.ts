@@ -13,6 +13,6 @@ describe("cancelled competition screen wiring", () => {
   });
 
   it("gates record-winner on the shared open-state rule", () => {
-    expect(detail).toContain("canRecordWinner={organising && competitionIsOpen(competition)}");
+    expect(detail).toContain("canRecordWinner={canManage && competitionIsOpen(competition)}");
   });
 });
