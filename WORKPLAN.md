@@ -560,7 +560,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
   Reviewer: Claude OG. `Sol · medium`.
 - ~~Next: review the lifecycle P1~~ — **Claude OG reviewed it (accepted, `8094ddf`).**
-- **Next after the bracket — C2 rule 7: an organiser deleting their account while running a competition** (found in
+- **Next after the bracket — L2, the knockout "what's next"** (table under *Build 20 to Apple*; owner's device pass).
+  Branch `codex-new/knockout-next-step` from `feature/matchday`. Reviewer: Claude OG. `Sol · medium`.
+- **Then — C2 rule 7: an organiser deleting their account while running a competition** (found in
   that review; C2 is yours). Today `deleteAccount` never touches `competitions`: the competition stays live on a
   tombstone organiser with nobody able to schedule, and each unplayed competition fixture takes the ordinary
   organiser-deletion path — which can **hand it to a squad as an ordinary match** with `competition_id` still set.
@@ -679,6 +681,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
   `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
   Reviewer: Claude OG. Small. `Sol · medium`.
+- **When back: C3 first, then L1 — scheduling with editable fixtures** (table under *Build 20 to Apple*; owner's
+  device pass: "the organiser should be able to organise the matches on different days, on the same day"). Branch
+  `codex-third/schedule-editable-fixtures` from `feature/matchday` (+ `claude-og/multi-pitch-schedule` once merged —
+  its `roundSlots` is the default fill). Reviewer: Claude OG. `Sol · medium`.
 - **01:30 — owner: Codex Third is out for the night.** C3 pauses at `e5fb392`; finish the rework below when you are back
   (Codex New reviews). Build 20 only if accepted by Sunday midday — never a blocker.
 - **Then C3 — social handle platform, server side (owner, 23:50: "option 2"; the owner authorised the frozen
