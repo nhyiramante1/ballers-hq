@@ -18,7 +18,7 @@ export default function SupportPage() {
     >
       <PolicySection title="App support">
         <p>
-          In {APP_NAME}, open Account and choose <strong>Send Feedback</strong>. Include what
+          In {APP_NAME}, go to Profile → Account and choose <strong>Report a bug or ask for something</strong>. Include what
           you tapped, what happened, what you expected, and whether retrying changed it.
         </p>
       </PolicySection>

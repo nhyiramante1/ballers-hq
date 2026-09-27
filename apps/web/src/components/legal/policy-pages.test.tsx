@@ -43,10 +43,10 @@ describe("public policy pages", () => {
     expect(html).toContain('href="/support"');
   });
 
-  it("offers current beta help without inventing an unconfigured email", () => {
+  it("names the app's own feedback row without inventing an unconfigured email", () => {
     const html = renderToStaticMarkup(<SupportPage />);
 
-    expect(html).toContain("Send Feedback");
+    expect(html).toContain("Report a bug or ask for something");
     expect(html).toContain("Report player");
     expect(html).not.toContain("support@example");
   });
