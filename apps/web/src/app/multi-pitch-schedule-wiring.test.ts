@@ -29,6 +29,12 @@ describe('round scheduling is wired into the screen', () => {
     expect(schedule).toContain('venueId: null');
   });
 
+  it('starts fresh drafts when navigation changes to another competition or round', () => {
+    expect(schedule).toContain('setDrafts(Array.from(');
+    expect(schedule).toContain('}, [fixtureCount, id, round]);');
+    expect(schedule).not.toContain('current.length === fixtureCount');
+  });
+
   it('fills the rows from every selected venue when the organiser asks, as checkboxes', () => {
     expect(schedule).toContain('roundSlots(startIso, next.pairings.length, fillVenueIds, fillGapMin)');
     expect(schedule).toContain('setFillVenueIds((current) => togglePitch(current, venue.id))');
