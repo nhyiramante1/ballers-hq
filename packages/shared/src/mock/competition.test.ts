@@ -65,6 +65,7 @@ describe('competition mock', () => {
       if (!squad.memberIds.includes(state.currentUserId)) squad.memberIds.push(state.currentUserId);
       squad.memberRoles = { ...squad.memberRoles, [state.currentUserId]: 'manager' };
     }
+    state.players.find(player => player.id === state.currentUserId)!.appMode = 'organizing';
     const api = createMockApi(state);
     let detail = await api.createCompetition!({
       name: 'Review League', format: 'league', squadIds: selected.map(squad => squad.id),
@@ -82,6 +83,19 @@ describe('competition mock', () => {
     });
     expect(detail.competition.status).toBe('scheduled');
     expect(detail.fixtures).toHaveLength(1);
+    const scheduledMatch = (await api.listMatches()).find(match => match.id === detail.fixtures[0]!.matchId);
+    expect(scheduledMatch).toMatchObject({
+      id: detail.fixtures[0]!.matchId,
+      status: 'filling',
+      squad: { id: detail.fixtures[0]!.homeSquadId },
+      awaySquad: { id: detail.fixtures[0]!.awaySquadId },
+      kickoffAt: detail.fixtures[0]!.kickoffAt,
+      venue: { name: detail.fixtures[0]!.venueName },
+    });
+    expect(await api.getMatch(detail.fixtures[0]!.matchId)).toMatchObject({
+      homeSquadResponse: { status: 'accepted' },
+      opponentResponse: { status: 'accepted' },
+    });
   });
 
   it('cancels an organiser-owned competition on account deletion instead of handing off one fixture', async () => {
