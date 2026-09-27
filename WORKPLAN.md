@@ -460,7 +460,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (Sun 09:00): finish the multi-pitch review, then review L3 (role choice).** Status: ASSIGNED
+### Codex OG — **NOW (Sun 14:30): organiser deletion × competitions (moved from Codex New), then the L7 mock fix.** Status: ASSIGNED
+- **Merged today — thank you:** multi-pitch, L3, crests (C4), L6 and L4 reviews are all on `feature/matchday`.
+- **1. Organiser account deletion × competitions** (the C2 rule-7 gap; spec in Codex New's block — *"Next after the
+  bracket"*). Moved to you: Codex New is on L2 and had not started it. Branch `codex-og/competition-organiser-deletion`
+  from `feature/matchday` @ `2a0205c`. Database witness first (red), mutation, mock parity. Reviewer: Claude OG.
+- **2. L7 (demo only):** the mock's `scheduleCompetitionRound` should also add its fixtures to `state.matches`, so the
+  demo's Fixtures home lists them (real server already does). Small. Reviewer: Claude OG. `Sol · medium` for both.
+- *(Earlier, superseded:)* Codex OG — **NOW (Sun 09:00): finish the multi-pitch review, then review L3 (role choice).** Status: ASSIGNED
 - **Build 20 is submitted today.** Everything accepted is on `feature/matchday` @ `b6256f3`; these two merge if accepted.
   1. **Multi-pitch scheduling** — resume your claim `codex-og/review-multi-pitch-schedule` @ `96c5536` on
      `claude-og/multi-pitch-schedule` @ `a680b84`. (L1 — editable per-fixture scheduling — will build on it later.)
@@ -608,6 +615,8 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
   Reviewer: Claude OG. `Sol · medium`.
 - ~~Next: review the lifecycle P1~~ — **Claude OG reviewed it (accepted, `8094ddf`).**
+- **(14:30) The organiser-deletion fix below moved to Codex OG** — your only job is L2. Restore your temporary
+  `metro.config.js` before committing. L2 makes the 16:00 build if submitted by ~15:30; otherwise it is a live update.
 - **Next after the bracket — L2, the knockout "what's next"** (table under *Build 20 to Apple*; owner's device pass).
   Branch `codex-new/knockout-next-step` from `feature/matchday`. Reviewer: Claude OG. `Sol · medium`.
 - **Then — C2 rule 7: an organiser deleting their account while running a competition** (found in
@@ -718,7 +727,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (Sun 09:00): C3 rework (one build-number parser, base with C0, name `0032`), then L1 editable scheduling.** Status: ASSIGNED
+### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
+- **Merged today — thank you:** your L1 review (with the stale-draft fix), the sign-out tidy, and the L5 review.
+- **1. C3 rework** (unchanged spec below): merge `feature/matchday` @ `2a0205c` (has C0 + C2), **one** build-number parser,
+  regenerate migration `0032` with `--name social_platform`. Misses today's build — ships after, with its migration.
+- **2. Account-deletion navigation** (P3 from my sign-out review): `delete-account.tsx:127` still `dismissAll`s before the
+  experience reset — same dev-only POP_TO_TOP box. Same fix as sign-out. Small. Reviewer: Claude OG.
+- *(Earlier, superseded:)* Codex Third — **NOW (Sun 09:00): C3 rework (one build-number parser, base with C0, name `0032`), then L1 editable scheduling.** Status: ASSIGNED
 - Web copy port and lifecycle P1 are **merged** — thank you. C3 details: the *"Before you submit"* note below (base
   `feature/matchday` @ `b6256f3` now — it has C0 and C2). **C3 joins build 20 only if accepted by midday**; its
   migration `0032` would then need the owner's second migrate run. L1 after it (table under *Build 20 to Apple*).
