@@ -15,6 +15,7 @@ import {
   fixturesByRound,
   kickoffLabel,
   nextRoundToSchedule,
+  roundDraftsReady,
   roundKickoffs,
   roundSlots,
   STAGGER_CHOICES,
@@ -199,18 +200,16 @@ describe('fixtures and results', () => {
     expect(fixtureResultNote(forfeit('both'), names)).toBe('Both squads forfeited');
   });
 
-  it('offers only single-pitch gaps that are at least a full match, defaulting to one match', () => {
-    expect(STAGGER_CHOICES[0]?.minutes).toBe(COMPETITION_MATCH_DURATION_MIN);
-    expect(STAGGER_CHOICES.every(({ minutes }) => minutes >= COMPETITION_MATCH_DURATION_MIN)).toBe(true);
+  /** Owner, 2026-09-27: a venue can host two or three matches at once, so "Same time" is a real choice. */
+  it('offers "Same time" among the fill-in gaps', () => {
+    expect(STAGGER_CHOICES.map(({ minutes }) => minutes)).toEqual([0, 90, COMPETITION_MATCH_DURATION_MIN + 30]);
   });
 
-  it('spaces a round’s kickoffs without allowing stale short gaps to overlap', () => {
+  it('spaces a round’s kickoffs by exactly the chosen gap, including none', () => {
     expect(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 90)).toEqual([
       '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
     ]);
-    expect(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 60)).toEqual([
-      '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
-    ]);
+    expect(new Set(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 0)).size).toBe(1);
   });
 });
 
@@ -239,12 +238,9 @@ describe('scheduling a round across pitches', () => {
       .toEqual(roundKickoffs(start, 3, 90));
   });
 
-  it('never puts two fixtures on one pitch less than a full match apart', () => {
-    const slots = roundSlots(start, 7, ['a', 'b', 'c'], 30);
-    for (const pitch of ['a', 'b', 'c']) {
-      const times = slots.filter((slot) => slot.venueId === pitch).map((slot) => new Date(slot.kickoffAt).getTime());
-      times.slice(1).forEach((time, index) => expect(time - times[index]!).toBeGreaterThanOrEqual(90 * 60_000));
-    }
+  it('puts every fixture on one venue at once when asked — a big venue hosts several matches', () => {
+    const slots = roundSlots(start, 3, ['phi-chi'], 0);
+    expect(slots.every((slot) => slot.venueId === 'phi-chi' && slot.kickoffAt === start)).toBe(true);
   });
 
   it('schedules nothing until a pitch is chosen', () => {
@@ -254,5 +250,31 @@ describe('scheduling a round across pitches', () => {
   it('adds pitches in the order picked and removes one picked again', () => {
     expect(togglePitch(['a'], 'b')).toEqual(['a', 'b']);
     expect(togglePitch(['a', 'b'], 'a')).toEqual(['b']);
+  });
+});
+
+/** Owner, 2026-09-27: the organiser picks each fixture's venue and kickoff; the app blocks nothing. */
+describe('per-fixture scheduling', () => {
+  const at = (hhmm: string) => `2026-10-03T${hhmm}:00.000Z`;
+
+  it('accepts several fixtures on one venue at the same time', () => {
+    expect(roundDraftsReady([
+      { kickoffAt: at('16:00'), venueId: 'phi-chi' },
+      { kickoffAt: at('16:00'), venueId: 'phi-chi' },
+      { kickoffAt: at('16:00'), venueId: 'phi-chi' },
+    ])).toBe(true);
+  });
+
+  it('accepts fixtures on different days and venues', () => {
+    expect(roundDraftsReady([
+      { kickoffAt: at('16:00'), venueId: 'a' },
+      { kickoffAt: '2026-10-10T12:00:00.000Z', venueId: 'b' },
+    ])).toBe(true);
+  });
+
+  it('waits until every fixture has a venue and a kickoff', () => {
+    expect(roundDraftsReady([{ kickoffAt: at('16:00'), venueId: null }])).toBe(false);
+    expect(roundDraftsReady([{ kickoffAt: null, venueId: 'a' }])).toBe(false);
+    expect(roundDraftsReady([])).toBe(false);
   });
 });

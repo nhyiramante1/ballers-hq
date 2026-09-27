@@ -1,6 +1,7 @@
 import { TIMEZONE } from '@campus-ball/shared/config';
 import type { CompetitionDetail, Venue } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
+import { zonedParts } from '@campus-ball/shared/time';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -17,17 +18,33 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppMode } from '@/providers/app-mode-provider';
-import { canManageCompetition, kickoffLabel, nextRoundToSchedule, roundSlots, STAGGER_CHOICES, togglePitch } from '@/view-models/competitions';
+import {
+  canManageCompetition,
+  nextRoundToSchedule,
+  roundDraftsReady,
+  roundSlots,
+  STAGGER_CHOICES,
+  togglePitch,
+  type Pairing,
+} from '@/view-models/competitions';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { defaultKickoffParts, kickoffIsoFromParts } from '@/view-models/match';
+import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
+
+type Draft = { kickoff: KickoffParts; venueId: string | null };
+
+function partsOf(iso: string): KickoffParts {
+  const { year, month, day, hour, minute } = zonedParts(new Date(iso), TIMEZONE);
+  return { year, month, day, hour, minute };
+}
 
 /**
- * **Schedule a round — one kickoff, one or more pitches.**
+ * **Schedule a round — the organiser sets each fixture's venue and kickoff (owner, 2026-09-27).**
  *
- * An organiser schedules a round, not twelve separate fixtures: the pairings are already decided
- * (the round robin, or the bracket), so the only questions are where and when. Pick several pitches
- * and fixtures kick off at the same time on each (owner, 2026-09-27); the gap is when the next
- * fixture starts on a pitch that has already been used (`roundSlots`).
+ * The pairings are already decided (the round robin, or the bracket); where and when each one is
+ * played is the organiser's call, fixture by fixture — other days, the same time, several on one
+ * venue at once (Phi Chi regularly hosts two or three matches together). Every row starts on the
+ * same default kickoff with **no venue chosen**, so nothing is picked for them. "Fill in all at once"
+ * is an optional shortcut (`roundSlots`) that writes into the rows; every row stays editable.
  */
 export default function ScheduleRoundScreen() {
   const api = useMatchApi();
@@ -36,9 +53,11 @@ export default function ScheduleRoundScreen() {
   const { id, round } = useLocalSearchParams<{ id: string; round: string }>();
   const [detail, setDetail] = useState<CompetitionDetail | null>(null);
   const [venues, setVenues] = useState<Venue[] | null>(null);
-  const [venueIds, setVenueIds] = useState<string[]>([]);
-  const [kickoff, setKickoff] = useState(() => defaultKickoffParts(TIMEZONE));
-  const [staggerMin, setStaggerMin] = useState<number>(STAGGER_CHOICES[0].minutes);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [fillOpen, setFillOpen] = useState(false);
+  const [fillVenueIds, setFillVenueIds] = useState<string[]>([]);
+  const [fillKickoff, setFillKickoff] = useState(() => defaultKickoffParts(TIMEZONE));
+  const [fillGapMin, setFillGapMin] = useState<number>(STAGGER_CHOICES[0].minutes);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -52,6 +71,14 @@ export default function ScheduleRoundScreen() {
     );
     return () => { active = false; };
   }, [api, id]);
+
+  const fixtureCount = detail ? nextRoundToSchedule(detail)?.pairings.length ?? 0 : 0;
+  useEffect(() => {
+    setDrafts(Array.from(
+      { length: fixtureCount },
+      () => ({ kickoff: defaultKickoffParts(TIMEZONE), venueId: null }),
+    ));
+  }, [fixtureCount, id, round]);
 
   if (!detail || !venues) {
     return (
@@ -82,12 +109,21 @@ export default function ScheduleRoundScreen() {
     );
   }
 
-  const startIso = kickoffIsoFromParts(kickoff, TIMEZONE);
-  const slots = startIso ? roundSlots(startIso, next.pairings.length, venueIds, staggerMin) : [];
-  const ready = startIso !== null && venueIds.length > 0 && !pending;
-  // The gap only matters when some pitch hosts more than one fixture.
-  const needsGap = venueIds.length > 0 ? next.pairings.length > venueIds.length : next.pairings.length > 1;
-  const pitchName = (venue: string) => venues?.find((candidate) => candidate.id === venue)?.name ?? 'Pitch';
+  const fixtures = drafts.map((draft) => ({ kickoffAt: kickoffIsoFromParts(draft.kickoff, TIMEZONE), venueId: draft.venueId }));
+  const ready = drafts.length === next.pairings.length && roundDraftsReady(fixtures) && !pending;
+  const unchosen = fixtures.filter((fixture) => fixture.venueId === null).length;
+
+  function update(index: number, patch: Partial<Draft>) {
+    setDrafts((current) => current.map((draft, at) => (at === index ? { ...draft, ...patch } : draft)));
+  }
+
+  function fillIn() {
+    const startIso = kickoffIsoFromParts(fillKickoff, TIMEZONE);
+    if (!startIso || fillVenueIds.length === 0 || !next) return;
+    const slots = roundSlots(startIso, next.pairings.length, fillVenueIds, fillGapMin);
+    setDrafts(slots.map((slot) => ({ kickoff: partsOf(slot.kickoffAt), venueId: slot.venueId })));
+    setFillOpen(false);
+  }
 
   async function schedule() {
     if (!ready || !api.scheduleCompetitionRound || !id || !next) return;
@@ -96,7 +132,7 @@ export default function ScheduleRoundScreen() {
     try {
       await api.scheduleCompetitionRound(id, {
         round: next.round,
-        fixtures: slots,
+        fixtures: fixtures.map((fixture) => ({ kickoffAt: fixture.kickoffAt!, venueId: fixture.venueId! })),
       });
       router.back();
     } catch (cause) {
@@ -109,70 +145,78 @@ export default function ScheduleRoundScreen() {
     <Screen pinnedHeader={<BackButton />}>
       <ThemedText type="caption" themeColor="primary">{detail.competition.name.toUpperCase()}</ThemedText>
       <ThemedText type="section" accessibilityRole="header">Schedule {next.name}</ThemedText>
+      <ThemedText themeColor="textSecondary">
+        Choose where and when each fixture is played — any day, and as many at once on a venue as it can hold.
+      </ThemedText>
 
-      <Field label="First kickoff">
-        <KickoffPicker value={kickoff} onChange={setKickoff} timeZone={TIMEZONE} />
-      </Field>
-
-      {needsGap && (
-        <Field label={venueIds.length > 1 ? 'Next kickoff on the same pitch' : 'Between fixtures'}>
-          <View style={styles.chips}>
-            {STAGGER_CHOICES.map((choice) => {
-              const selected = choice.minutes === staggerMin;
-              return (
-                <Pressable
-                  key={choice.minutes}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  aria-checked={selected}
-                  onPress={() => setStaggerMin(choice.minutes)}
-                  style={[
-                    styles.chip,
-                    { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement },
-                  ]}>
-                  <ThemedText type="smallBold" themeColor={selected ? 'primary' : 'textSecondary'}>{choice.label}</ThemedText>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Field>
+      {next.pairings.length > 1 && (
+        <View style={[styles.fill, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: fillOpen }}
+            onPress={() => setFillOpen((open) => !open)}
+            style={styles.fillHeader}>
+            <ThemedText type="smallBold">Fill in all at once</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">{fillOpen ? 'Close' : 'Optional'}</ThemedText>
+          </Pressable>
+          {fillOpen && (
+            <View style={styles.fillBody}>
+              <Field label="First kickoff">
+                <KickoffPicker value={fillKickoff} onChange={setFillKickoff} timeZone={TIMEZONE} />
+              </Field>
+              <Field label="Venues">
+                <View style={styles.list}>
+                  {venues.map((venue) => (
+                    <VenueChoice
+                      key={venue.id}
+                      venue={venue}
+                      selected={fillVenueIds.includes(venue.id)}
+                      multiple
+                      onPress={() => setFillVenueIds((current) => togglePitch(current, venue.id))}
+                    />
+                  ))}
+                </View>
+              </Field>
+              <Field label="Between kickoffs">
+                <View style={styles.chips}>
+                  {STAGGER_CHOICES.map((choice) => (
+                    <Chip
+                      key={choice.minutes}
+                      label={choice.label}
+                      selected={choice.minutes === fillGapMin}
+                      onPress={() => setFillGapMin(choice.minutes)}
+                    />
+                  ))}
+                </View>
+              </Field>
+              <ActionButton
+                label={fillVenueIds.length === 0 ? 'Choose a venue to fill in' : `Fill in ${next.pairings.length} fixtures`}
+                tone="secondary"
+                disabled={fillVenueIds.length === 0}
+                onPress={fillIn}
+              />
+            </View>
+          )}
+        </View>
       )}
 
-      <Field label="Pitches">
-        <ThemedText type="small" themeColor="textSecondary">
-          Pick more than one to play fixtures at the same time.
-        </ThemedText>
-        <View style={styles.list}>
-          {venues.map((venue) => (
-            <VenueChoice
-              key={venue.id}
-              venue={venue}
-              selected={venueIds.includes(venue.id)}
-              multiple
-              onPress={() => setVenueIds((current) => togglePitch(current, venue.id))}
-            />
-          ))}
-        </View>
-      </Field>
-
-      <View style={[styles.summary, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-        <ThemedText type="label" themeColor="textSecondary">{next.pairings.length} FIXTURE{next.pairings.length === 1 ? '' : 'S'}</ThemedText>
-        {next.pairings.map((pairing, index) => (
-          <View key={`${pairing.homeSquadId}-${pairing.awaySquadId}`} style={styles.pairing}>
-            <ThemedText type="smallBold" style={styles.time}>{slots[index] ? kickoffLabel(slots[index]!.kickoffAt, 'time') : '—'}</ThemedText>
-            <View style={styles.teams}>
-              <ThemedText type="small" numberOfLines={1}>{pairing.homeName} v {pairing.awayName}</ThemedText>
-              {venueIds.length > 1 && slots[index] && (
-                <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>{pitchName(slots[index]!.venueId)}</ThemedText>
-              )}
-            </View>
-          </View>
-        ))}
-      </View>
+      {next.pairings.map((pairing, index) => (
+        <FixtureEditor
+          key={`${pairing.homeSquadId}-${pairing.awaySquadId}`}
+          pairing={pairing}
+          draft={drafts[index]}
+          venues={venues}
+          onChange={(patch) => update(index, patch)}
+        />
+      ))}
 
       {error && <ThemedText accessibilityRole="alert" themeColor="warning">{error}</ThemedText>}
       <ActionButton
-        label={pending ? 'Scheduling…' : venueIds.length === 0 ? 'Choose a pitch' : `Schedule ${next.name}`}
+        label={pending
+          ? 'Scheduling…'
+          : unchosen > 0
+            ? `Choose a venue for ${unchosen} fixture${unchosen === 1 ? '' : 's'}`
+            : `Schedule ${next.name}`}
         disabled={!ready}
         onPress={() => { void schedule(); }}
       />
@@ -180,12 +224,60 @@ export default function ScheduleRoundScreen() {
   );
 }
 
+function FixtureEditor({
+  pairing,
+  draft,
+  venues,
+  onChange,
+}: {
+  pairing: Pairing;
+  draft: Draft | undefined;
+  venues: Venue[];
+  onChange: (patch: Partial<Draft>) => void;
+}) {
+  const theme = useTheme();
+  if (!draft) return null;
+  return (
+    <View style={[styles.fixture, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+      <ThemedText type="smallBold">{pairing.homeName} v {pairing.awayName}</ThemedText>
+      <KickoffPicker value={draft.kickoff} onChange={(kickoff) => onChange({ kickoff })} timeZone={TIMEZONE} />
+      <View accessibilityRole="radiogroup" accessibilityLabel={`Venue for ${pairing.homeName} v ${pairing.awayName}`} style={styles.chips}>
+        {venues.map((venue) => (
+          <Chip
+            key={venue.id}
+            label={venue.name}
+            selected={draft.venueId === venue.id}
+            onPress={() => onChange({ venueId: venue.id })}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        { borderColor: selected ? theme.primary : theme.border, backgroundColor: selected ? theme.backgroundSelected : theme.background },
+      ]}>
+      <ThemedText type="smallBold" themeColor={selected ? 'primary' : 'textSecondary'}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   chip: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three, minHeight: 40, justifyContent: 'center' },
   list: { gap: Spacing.two },
-  summary: { gap: Spacing.two, padding: Spacing.three, borderWidth: 1, borderRadius: Radius.lg },
-  pairing: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  time: { width: 76 },
-  teams: { flex: 1 },
+  fill: { borderWidth: 1, borderRadius: Radius.lg, overflow: 'hidden' },
+  fillHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.three, minHeight: 48 },
+  fillBody: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+  fixture: { gap: Spacing.two, padding: Spacing.three, borderWidth: 1, borderRadius: Radius.lg },
 });
