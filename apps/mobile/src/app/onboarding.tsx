@@ -215,7 +215,7 @@ export default function OnboardingScreen() {
             <ThemedText type="title">{organising ? 'Set up your profile' : 'Set up your player'}</ThemedText>
             <ThemedText themeColor="textSecondary">
               {organising
-                ? 'Squads see this name on the fixtures you run. Positions only matter if you play too.'
+                ? 'Squads see this name on the fixtures you run.'
                 : 'This is how squadmates will recognise you. Your first selected position is your preferred position.'}
             </ThemedText>
           </View>
@@ -223,6 +223,7 @@ export default function OnboardingScreen() {
             form={form}
             errors={formErrors}
             disabled={pending}
+            playerFields={!organising}
             onChange={(patch) => setForm({ ...form, ...patch })}
             onTogglePosition={(position) => setForm({ ...form, positions: togglePosition(form.positions, position) })}
           />

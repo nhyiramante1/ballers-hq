@@ -39,6 +39,7 @@ import type { AppMode } from '@campus-ball/shared/contract';
 import { isSignedOut } from '@/view-models/sign-in';
 import { modeName, modeSwitchCopy, modeSwitchRefusal, showsModeSwitch } from '@/view-models/app-mode-switch';
 import { postSessionNavigation } from '@/view-models/experience-entry';
+import { notificationsCopy, showsPlayerSettings } from '@/view-models/organiser-account';
 import { tourAppliesTo } from '@/view-models/tour';
 import { ClientUpdateGateScreen } from '@/components/client-update-gate';
 import { useAppMode } from '@/providers/app-mode-provider';
@@ -62,7 +63,11 @@ import { useExperienceMode } from '@/providers/experience-mode-provider';
  * tracker; this screen is pushed and unmounts when dismissed, so it is fresh every time it
  * appears. Using the tracker here would be copying a shape rather than a reason.
  */
-export default function AccountScreen() {
+/**
+ * `asTab`: organising mode shows this screen as its third tab (owner, 2026-09-26), where there is
+ * nothing behind it to go back to, so the back arrow is left out.
+ */
+export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {}) {
   const api = useMatchApi();
   const authClient = useAuthClient();
   const { mode, returnToChoices } = useExperienceMode();
@@ -346,9 +351,11 @@ export default function AccountScreen() {
   if (loading) {
     return (
       <Screen placeholder>
-        <View style={styles.pinnedRow}>
-          <BackButton />
-        </View>
+        {!asTab && (
+          <View style={styles.pinnedRow}>
+            <BackButton />
+          </View>
+        )}
         <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
         <LoadingBall label="Loading account…" />
       </Screen>
@@ -370,9 +377,11 @@ export default function AccountScreen() {
 
   return (
     <Screen>
-      <View style={styles.pinnedRow}>
-        <BackButton />
-      </View>
+      {!asTab && (
+        <View style={styles.pinnedRow}>
+          <BackButton />
+        </View>
+      )}
 
       <View style={styles.heading}>
         <ThemedText type="caption" themeColor="primary">ACCOUNT</ThemedText>
@@ -412,6 +421,7 @@ export default function AccountScreen() {
             form={form}
             errors={errors}
             disabled={controls.fieldsDisabled}
+            playerFields={showsPlayerSettings(appMode)}
             onChange={(patch) => setForm({ ...form, ...patch })}
             onTogglePosition={(position) =>
               setForm({ ...form, positions: togglePosition(form.positions, position) })}
@@ -461,8 +471,8 @@ export default function AccountScreen() {
       {player && (
         <SettingsGroup title="NOTIFICATIONS">
           <SettingsRow
-            title="Match updates"
-            detail="New balls, lock status, lineups, cancellations, and kickoff reminders."
+            title={notificationsCopy(appMode).title}
+            detail={notificationsCopy(appMode).detail}
             trailing={(
               <Switch
                 accessibilityLabel="Match notifications"
@@ -477,7 +487,8 @@ export default function AccountScreen() {
         </SettingsGroup>
       )}
 
-      {player && (
+      {/* Owner, 2026-09-26: an organiser is not a player — privacy here is about the player profile. */}
+      {player && showsPlayerSettings(appMode) && (
         <SettingsGroup title="PRIVACY">
           <SettingsRow
             title="Public profile"
@@ -520,7 +531,7 @@ export default function AccountScreen() {
         />
       )}
 
-      {player?.supportsSquadMatchSettings && (
+      {player?.supportsSquadMatchSettings && showsPlayerSettings(appMode) && (
         <SettingsGroup title="MATCHES">
           <SettingsRow
             title="When both squads share lineups"

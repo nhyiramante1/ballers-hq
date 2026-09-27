@@ -47,10 +47,12 @@ function positionSummary(positions: readonly (typeof POSITION)[number][]): strin
   return `Primary ${POSITION_LABEL[primary]}${tail}`;
 }
 
-export function ProfileFields({ form, errors, disabled = false, onChange, onTogglePosition }: {
+export function ProfileFields({ form, errors, disabled = false, playerFields = true, onChange, onTogglePosition }: {
   form: ProfileForm;
   errors: readonly ProfileFormError[];
   disabled?: boolean;
+  /** False in organising mode: nickname, shirt number and positions are a player's (owner, 2026-09-26). */
+  playerFields?: boolean;
   onChange: (patch: Partial<ProfileForm>) => void;
   onTogglePosition: (position: (typeof POSITION)[number]) => void;
 }) {
@@ -79,7 +81,7 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
         {errorFor('display_name_too_short')}
       </View>
 
-      <View style={styles.field_group}>
+      {playerFields && <View style={styles.field_group}>
         <ThemedText type="caption" themeColor="textSecondary">NICKNAME / DISPLAY NAME</ThemedText>
         <TextInput
           accessibilityLabel="Your football nickname"
@@ -108,7 +110,7 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
           this is empty.
         </ThemedText>
         {errorFor('nickname_too_long')}
-      </View>
+      </View>}
 
       <View style={styles.field_group}>
         <ThemedText type="caption" themeColor="textSecondary">SNAPCHAT</ThemedText>
@@ -128,7 +130,7 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
         {errorFor('snap_handle_too_short')}
       </View>
 
-      <View style={styles.field_group}>
+      {playerFields && <View style={styles.field_group}>
         <ThemedText type="caption" themeColor="textSecondary">SHIRT NUMBER</ThemedText>
         <TextInput
           accessibilityLabel="Your shirt number"
@@ -142,9 +144,9 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
         />
         {errorFor('jersey_not_a_number')}
         {errorFor('jersey_out_of_range')}
-      </View>
+      </View>}
 
-      <View style={styles.field_group}>
+      {playerFields && <View style={styles.field_group}>
         <ThemedText type="caption" themeColor="textSecondary">POSITIONS</ThemedText>
         {/* Order is meaningful — the first chosen is the primary — so the selected list is
             stated rather than left to be inferred from which chips look pressed. */}
@@ -164,7 +166,7 @@ export function ProfileFields({ form, errors, disabled = false, onChange, onTogg
           ))}
         </View>
         {errorFor('too_many_positions')}
-      </View>
+      </View>}
     </View>
   );
 }
