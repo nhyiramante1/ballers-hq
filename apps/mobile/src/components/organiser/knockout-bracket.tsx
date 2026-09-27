@@ -257,7 +257,9 @@ function SideRow({
       <ThemedText
         type={won ? 'smallBold' : 'small'}
         themeColor={side ? undefined : 'textSecondary'}
-        numberOfLines={1}
+        // Two lines, not an ellipsis: the compact columns that fit three rounds at 390 px cut
+        // most names to "Riversi…" on one line (Claude OG review, 2026-09-27).
+        numberOfLines={2}
         style={styles.sideName}>
         {label}
       </ThemedText>
@@ -281,7 +283,7 @@ const styles = StyleSheet.create({
   tie: { minHeight: 88, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two },
   tieRule: { height: StyleSheet.hairlineWidth },
   side: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 24 },
-  sideName: { flex: 1 },
+  sideName: { flex: 1, fontSize: 13, lineHeight: 16 },
   note: { fontSize: 12, lineHeight: 16 },
   choose: { gap: Spacing.one, paddingTop: Spacing.one },
   connectorHeader: { height: BRACKET_HEADER_HEIGHT },
