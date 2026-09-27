@@ -135,9 +135,11 @@ Codex seats build everything else.**
 ### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
 
 In order; each step waits for the one before it.
-1. **Merge on acceptance** (Claude OG): C1 ✅ + Ballers HQ ✅ **merged @ `00264f1`** · **C0 ✅ merged @ `c545b2e`**
-   (gate: 2,530 fast · 593 database) · **C2 ❌ 4 × P1: 1 + 3 fixed by Claude OG (`64f2e67`), 2 + 4 → Codex New at 23:26 (critical path)** · organiser screens ✅ accepted
-   with fixes, merge right after C2 · #11 organiser tour (Codex OG review) · **web copy port ✅ merged @ `6687502`** (Claude OG review; gate 2,532 fast · 593 database) · lifecycle P1.
+1. **Merge on acceptance** (Claude OG) — **`feature/matchday` @ `b6256f3`** (gate: fast 2,593 · database 618 · typecheck):
+   C1 · Ballers HQ · C0 · web copy · **C2** · organiser screens · #11 · player default · pitch overlap · organiser account ·
+   cancelled state · lifecycle P1 — all ✅ merged. **Still to merge if accepted in time:** multi-pitch scheduling (Codex OG,
+   04:28), bracket lines (Codex New), organiser-deletion × competitions (Codex New), C3 social platform + picker (Codex
+   Third, morning; brings `0032`).
 2. **Owner applies migrations `0028`–`0031` to production** (additive: new tables, nullable columns — build 19
    keeps working). Seats never run `drizzle-kit migrate`.
 3. **Owner go-ahead → `feature/matchday` web half to `main`** (production). Build 19 clients stay on the playing
