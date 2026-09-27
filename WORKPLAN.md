@@ -159,7 +159,7 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 | L7 | **Demo only — mock parity:** the mock's `scheduleCompetitionRound` stores fixtures inside the competition (`mock/index.ts` ~1740) but never in `state.matches`, so the demo's Fixtures home still says "Run your first fixture". **The real server is right** — organising mode lists `organizer_user_id = viewer` (`service.ts:1383`) and competition fixtures are real organiser matches. Fix the mock to add them to `state.matches`. Low priority. | a seat, later |
 | L6 ✅ built `97f0b22` → Codex OG review | **Home for an experienced player with no upcoming match** — alternate "your last match" with a stat or two (matches played, people rated…); spec later (owner, 11:45). | Claude OG, after build 20 |
 | L4b | **Crests** in the bracket, league table and fixture rows (needs C4 — Codex OG) | Claude OG, with L4 |
-| L5 | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
+| L5 ✅ built `3910225` → Codex Third review | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
 
 
 In order; each step waits for the one before it.
@@ -733,7 +733,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
   `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
   Reviewer: Claude OG. Small. `Sol · medium`.
-- **13:54 reset: finish C3; then review L1 — submitted: `claude-og/schedule-per-fixture` @ `3539631`** (base `feature/matchday`
+- **After the sign-out tidy: review L5** — `claude-og/competition-identity-l5` @ `3910225` (base `feature/matchday` @ `2546515`):
+  New competition's format cards carry emblems (League standings, Knockout trophy, Single match pitch) via `SymbolView`
+  (SF Symbols / Material Symbols). Branch `codex-third/review-competition-identity-l5`. One round, 390 px web demo.
+  Live update — not needed for 16:00. `Sol · medium`.
+- ~~13:54 reset: finish C3; then review L1~~ — **L1 accepted and merged — thank you.** Earlier note: `claude-og/schedule-per-fixture` @ `3539631`** (base `feature/matchday`
   @ `a9992e4`). Per-fixture venue + date/time; optional "Fill in all at once"; **no overlap check** (owner, 12:00 — a venue
   hosts several matches at once; your 90-minute clamp is removed on purpose). Branch `codex-third/review-schedule-per-fixture`.
   One round, web demo at 390 px. `Sol · medium`. **Needed by ~15:30 to make the 16:00 build.** then the small
