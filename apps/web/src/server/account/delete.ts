@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   accounts,
+  competitions,
   events,
   matchPlayers,
   matches,
@@ -409,6 +410,26 @@ async function deleteAccountOnce(
       });
     }
 
+    /**
+     * A competition has one organiser and no successor seat. Its fixtures therefore cannot use
+     * the ordinary per-match handover below: that would detach one game from a competition whose
+     * remaining rounds nobody can schedule. Lock and close the competition before loading hosted
+     * fixtures so a concurrent scheduler cannot add a round between those two steps.
+     */
+    const organizedCompetitions = await tx.select({ id: competitions.id }).from(competitions)
+      .where(and(
+        eq(competitions.organizerUserId, args.userId),
+        isNull(competitions.finishedAt),
+        isNull(competitions.cancelledAt),
+      ))
+      .orderBy(asc(competitions.id))
+      .for("update");
+    const cancelledCompetitionIds = new Set(organizedCompetitions.map(({ id }) => id));
+    if (cancelledCompetitionIds.size > 0) {
+      await tx.update(competitions).set({ status: "cancelled", cancelledAt: now })
+        .where(inArray(competitions.id, [...cancelledCompetitionIds]));
+    }
+
     const hosted = await tx
       .select({
         id: matches.id,
@@ -416,6 +437,8 @@ async function deleteAccountOnce(
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
         organizerUserId: matches.organizerUserId,
+        competitionId: matches.competitionId,
+        resultRevision: matches.resultRevision,
         homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
         homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
@@ -427,6 +450,7 @@ async function deleteAccountOnce(
         homeLineupSource: matches.homeLineupSource,
         awayLineupSource: matches.awayLineupSource,
         status: matches.status,
+        cancelledAt: matches.cancelledAt,
         venueName: venues.name,
       })
       .from(matches)
@@ -444,6 +468,32 @@ async function deleteAccountOnce(
     }
 
     for (const match of hosted) {
+      if (match.competitionId !== null && cancelledCompetitionIds.has(match.competitionId) &&
+          match.resultRevision === 0 && match.cancelledAt === null) {
+        const rows = await tx.select({
+          userId: matchPlayers.userId,
+          rsvp: matchPlayers.rsvp,
+          isVerified: matchPlayers.isVerified,
+        }).from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+        await tx.update(matches).set({ status: "cancelled", cancelledAt: now, updatedAt: now })
+          .where(eq(matches.id, match.id));
+        await recordEvent(tx, {
+          kind: "match.cancelled",
+          matchId: match.id,
+          userId: args.userId,
+          payload: { reason: "competition_organizer_account_deleted" },
+        });
+        cancelled.push({
+          matchId: match.id,
+          slug: match.slug,
+          venueName: match.venueName,
+          reason: organizerDeletionCancellationReason(),
+          notifyUserIds: rows.filter(countsAsConfirmed)
+            .flatMap((row) => (row.userId && row.userId !== args.userId ? [row.userId] : [])),
+        });
+        organizerResolutions.delete(match.id);
+        continue;
+      }
       /**
        * **One unloadable match must not abort the account deletion — CV-175.**
        *

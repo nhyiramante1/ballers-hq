@@ -84,6 +84,37 @@ describe('competition mock', () => {
     expect(detail.fixtures).toHaveLength(1);
   });
 
+  it('cancels an organiser-owned competition on account deletion instead of handing off one fixture', async () => {
+    const state = createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z'));
+    const selected = state.squads.slice(0, 3);
+    for (const squad of selected) {
+      if (!squad.memberIds.includes(state.currentUserId)) squad.memberIds.push(state.currentUserId);
+      squad.memberRoles = { ...squad.memberRoles, [state.currentUserId]: 'manager' };
+    }
+    const api = createMockApi(state);
+    let detail = await api.createCompetition!({
+      name: 'Deletion League', format: 'league', squadIds: selected.map(squad => squad.id),
+    });
+    for (const squad of selected) {
+      detail = await api.respondCompetitionEntry!(detail.competition.id, squad.id, { accept: true });
+    }
+    detail = await api.scheduleCompetitionRound!(detail.competition.id, {
+      round: 1,
+      fixtures: [{ kickoffAt: '2026-10-01T18:00:00.000Z', venueId: (await api.listVenues())[0]!.id }],
+    });
+    const fixture = detail.fixtures[0]!;
+
+    const outcome = await api.deleteAccount({ organizerFixtures: [{
+      matchId: fixture.matchId, action: 'handover', squadId: fixture.homeSquadId,
+    }] });
+    const after = await api.getCompetition!(detail.competition.id);
+
+    expect(outcome.transferred.map(({ matchId }) => matchId)).not.toContain(fixture.matchId);
+    expect(outcome.cancelled.map(({ matchId }) => matchId)).toContain(fixture.matchId);
+    expect(after.competition.status).toBe('cancelled');
+    expect(after.fixtures).toEqual([]);
+  });
+
   it('resolves only a counted knockout draw with an explicit side', async () => {
     const api = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
     const cup = (await Promise.all((await api.listCompetitions!()).map(row => api.getCompetition!(row.id))))
