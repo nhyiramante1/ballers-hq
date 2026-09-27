@@ -874,6 +874,22 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **⏸ CHECKPOINT Sun 16:55 (compacting) — read this first.**
+  - **Build 20 line:** `feature/matchday` @ **`61b54a3`** (frozen 15:03; everything accepted today). Trial `main` merge
+    **`93eeb14`** in `campus-ball-main-merge`, gated (fast 2,640 · db 621) — **not pushed; needs the owner's explicit "go"**,
+    then fold in today's board commits and push. Owner then: EAS `--profile production` from `campus-ball-merge-b20`
+    → TestFlight → new screenshots → App Store Connect (**version 1.1.0**, name Ballers HQ) → submit.
+  - **Owner's device pass on `61b54a3` (16:40):** all fine except (a) demo **"Match not found"** on every Campus Cup tie
+    / league row (App Review uses the demo — recommended fixing before the build) and (b) the dev-only POP_TO_TOP box
+    still appears — **trigger not yet confirmed by the owner** (asked: sign-out? OG popup? other?). Owner also asked
+    for **format icons on the Competitions list rows** (like New competition's emblems) — not started.
+  - **WIP `claude-og/review-build-fixes` @ `cb7b111` — NOT for review:** mock seeds every competition fixture as a
+    real match (`competitionMatch`, `competitionMatchIds`) — new witness passes — **but 8 mock tests fail**
+    (opponent-suggestions, organizer-lifecycle ×4, pitch-clash, squad-results ×2): the extra matches count in those
+    projections. Fix by scoping (exclude `competitionMatchIds` from those projections, or seed fewer) or updating the
+    fixtures deliberately. Same branch: OG popup `dismissAll` guarded by `canDismiss`; delete-account drops
+    `dismissAll`/`replace` (sign-out pattern). Reviewer when ready: Codex Third (up); Codex OG/New reset 19:00.
+  - Seats: Codex Third on C3 rework. Codex OG, Codex New out until 19:00. Monitor armed.
 - **⏸ PAUSED 02:20 Sunday (owner to bed; owner restarts every seat in the morning). Read this first.**
   - `feature/matchday` @ **`b6256f3`** = everything accepted (C0–C2, screens stack, cancelled state, lifecycle P1).
     Gate there: fast 2,593 · database 618 · typecheck. **Migrations `0028`–`0031` applied to production by the owner.**
