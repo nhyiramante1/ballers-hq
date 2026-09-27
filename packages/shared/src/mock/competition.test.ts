@@ -165,4 +165,45 @@ describe('demo competition fixtures open as matches', () => {
     }
     expect(opened).toBeGreaterThan(0);
   });
+
+  it('opens a seeded fixture without changing the demo projections it was kept out of', async () => {
+    const state = createReviewFixtureState(new Date('2026-10-01T12:00:00.000Z'));
+    const row = state.competitions![0]!;
+    const fixture = row.fixtures.find(candidate =>
+      state.squads.some(squad => squad.id === candidate.homeSquadId) &&
+      state.squads.some(squad => squad.id === candidate.awaySquadId))!;
+    const home = state.squads.find(squad => squad.id === fixture.homeSquadId)!;
+    if (!home.memberIds.includes(state.currentUserId)) home.memberIds.push(state.currentUserId);
+    const api = createMockApi(state);
+    const before = (await api.listMySquads()).find(squad => squad.id === home.id)!.resultRecord;
+
+    await api.getMatch(fixture.matchId);
+
+    expect((await api.listMySquads()).find(squad => squad.id === home.id)!.resultRecord).toEqual(before);
+  });
+
+  it.each(['home', 'away'] as const)(
+    'preserves the competition organiser when a %s squad member opens a seeded fixture',
+    async (chair) => {
+      const state = createReviewFixtureState(new Date('2026-10-01T12:00:00.000Z'));
+      const row = state.competitions![0]!;
+      const fixture = row.fixtures.find(candidate =>
+        state.squads.some(squad => squad.id === candidate.homeSquadId) &&
+        state.squads.some(squad => squad.id === candidate.awaySquadId))!;
+      const representedSquadId = chair === 'home' ? fixture.homeSquadId : fixture.awaySquadId;
+      const representedSquad = state.squads.find(squad => squad.id === representedSquadId)!;
+      if (!representedSquad.memberIds.includes(state.currentUserId)) {
+        representedSquad.memberIds.push(state.currentUserId);
+      }
+      row.organizerUserId = state.players.find(player => player.id !== state.currentUserId)!.id;
+
+      const match = await createMockApi(state).getMatch(fixture.matchId, representedSquadId);
+
+      expect(match).toMatchObject({
+        organizerId: row.organizerUserId,
+        hostId: row.organizerUserId,
+        viewer: { isOrganizer: false, isHost: false, viewerSquadId: representedSquadId },
+      });
+    },
+  );
 });
