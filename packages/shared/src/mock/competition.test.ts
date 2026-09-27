@@ -159,6 +159,7 @@ describe('demo competition fixtures open as matches', () => {
         const match = await api.getMatch(fixture.matchId);
         expect(match.id).toBe(fixture.matchId);
         expect(match.result?.outcome ?? null).toBe(fixture.result?.outcome ?? null);
+        expect((await api.getMatchBySlug(match.slug)).id).toBe(fixture.matchId);
         opened += 1;
       }
     }

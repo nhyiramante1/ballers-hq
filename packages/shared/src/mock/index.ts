@@ -1015,13 +1015,22 @@ export function createMockApi(
       },
     };
   }
-  for (const row of competitions) {
-    for (const fixture of row.fixtures) {
-      if (state.matches.some(match => match.id === fixture.matchId)) continue;
+  /**
+   * A seeded competition fixture becomes a match the first time something opens it, not at start:
+   * seeding them all up front would add them to every demo projection (records, head-to-head,
+   * pitch clashes, opponent suggestions) that the demo's other screens and tests are built on.
+   */
+  function openCompetitionFixture(matches: (fixture: { matchId: string; slug: string }) => boolean): MatchDetail | undefined {
+    for (const row of competitions) {
+      const fixture = row.fixtures.find(matches);
+      if (!fixture) continue;
       const venue = fixtureVenues.find(candidate => candidate.name === fixture.venueName)
         ?? { ...fixtureVenues[0]!, name: fixture.venueName };
-      state.matches.push(competitionMatch({ ...fixture, venue }, row));
+      const match = competitionMatch({ ...fixture, venue }, row);
+      state.matches.push(match);
+      return match;
     }
+    return undefined;
   }
 
 
@@ -1138,7 +1147,8 @@ export function createMockApi(
   }
 
   function findMatch(matchId: string): MatchDetail {
-    const match = state.matches.find((candidate) => candidate.id === matchId);
+    const match = state.matches.find((candidate) => candidate.id === matchId)
+      ?? openCompetitionFixture(fixture => fixture.matchId === matchId);
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
@@ -1147,7 +1157,8 @@ export function createMockApi(
   }
 
   function findBySlug(slug: string): MatchDetail {
-    const match = state.matches.find((candidate) => candidate.slug === slug);
+    const match = state.matches.find((candidate) => candidate.slug === slug)
+      ?? openCompetitionFixture(fixture => fixture.slug === slug);
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
@@ -1871,7 +1882,8 @@ export function createMockApi(
      * withholds.
      */
     async getMatchBySlug(slug, sideSquadId) {
-      const match = state.matches.find((candidate) => candidate.slug === slug);
+      const match = state.matches.find((candidate) => candidate.slug === slug)
+        ?? openCompetitionFixture(fixture => fixture.slug === slug);
       if (!match) {
         throw new ApiClientError("not_found", "Match not found");
       }

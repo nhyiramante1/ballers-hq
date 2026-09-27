@@ -1,10 +1,11 @@
 import { APP_NAME } from '@campus-ball/shared/config';
 import type { Competition } from '@campus-ball/shared/contract';
 import { router, useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { FormatCard, KnockoutArt, LeagueArt } from '@/components/organiser/format-card';
+import { FORMAT_ICONS, FormatCard, KnockoutArt, LeagueArt } from '@/components/organiser/format-card';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { LoadingBall } from '@/components/ui/loading-ball';
@@ -99,6 +100,13 @@ function CompetitionRow({ competition }: { competition: Competition }) {
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
+      {/* The format's emblem, the one New competition shows — owner, 2026-09-27: the rows looked bland. */}
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.emblem, { backgroundColor: theme.backgroundSelected }]}>
+        <SymbolView name={FORMAT_ICONS[competition.format]} size={20} weight="semibold" tintColor={theme.primary} />
+      </View>
       <View style={styles.rowCopy}>
         <ThemedText type="smallBold" numberOfLines={1}>{competition.name}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">{competitionSubtitle(competition)}</ThemedText>
@@ -123,6 +131,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
   },
   pressed: { opacity: 0.85 },
+  emblem: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   rowCopy: { flex: 1, gap: Spacing.half },
   status: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.two, paddingVertical: Spacing.half },
 });
