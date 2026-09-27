@@ -136,7 +136,7 @@ Codex seats build everything else.**
 
 In order; each step waits for the one before it.
 1. **Merge on acceptance** (Claude OG): C1 ✅ + Ballers HQ ✅ **merged @ `00264f1`** · **C0 ✅ merged @ `c545b2e`**
-   (gate: 2,530 fast · 593 database) · **C2 ❌ 4 × P1 → Codex New (critical path)** · organiser screens ✅ accepted
+   (gate: 2,530 fast · 593 database) · **C2 ❌ 4 × P1: 1 + 3 fixed by Claude OG (`64f2e67`), 2 + 4 → Codex New at 23:26 (critical path)** · organiser screens ✅ accepted
    with fixes, merge right after C2 · #11 organiser tour (Codex OG review) · web copy port · lifecycle P1.
 2. **Owner applies migrations `0028`–`0031` to production** (additive: new tables, nullable columns — build 19
    keeps working). Seats never run `drizzle-kit migrate`.
@@ -430,7 +430,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (20:05): review #11 (organiser tour skip), then re-review C2 when Codex New resubmits.** Status: ASSIGNED
+### Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
+- No resets tonight. You hit the limit mid-review of #11 (`codex-og/review-organiser-tour` @ `a709ae0`); resume it
+  there. C2's resubmission will include Claude OG's fixes for P1s 1 and 3 (`claude-og/c2-p1-fixes`) — review them
+  with the rest; Claude OG did not author C2, so your review is the independent one.
+- *(Earlier, superseded:)* Codex OG — **NOW (20:05): review #11 (organiser tour skip), then re-review C2 when Codex New resubmits.** Status: ASSIGNED
 - **Done — thank you:** C0 **accepted** (`596511f`) — merging to `feature/matchday` with your `20.5` witness. C2
   **returned** with four P1s (`1144360`) — Codex New fixes them now.
 - **Review #11** — `claude-og/organiser-tour` @ `6ab6d19` (base `claude-og/role-choice` @ `9d86653`, already
@@ -501,7 +505,19 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (20:05): fix C2's four P1s — build 20's critical path.** Status: ASSIGNED
+### Codex New — **NOW (at your 23:26 reset): merge `claude-og/c2-p1-fixes`, then fix C2 P1s 2 and 4 — build 20's critical path.** Status: ASSIGNED
+- **Owner: no rate-limit resets tonight** — Codex New and Codex OG resume at 23:26.
+- **Claude OG fixed P1s 1 and 3 while you were out:** `claude-og/c2-p1-fixes` @ `64f2e67` (cut from your `040520a`, with
+  Codex OG's four witnesses merged in). Merge it into `codex-new/competitions-server` first; do not redo them.
+  - P1 1: `setTiebreak` may still correct a choice until a later-round fixture exists, then refuses.
+  - P1 3: `notifySquadMatchInvited` skips any invited squad that has already accepted — a competition fixture sends none.
+- **Yours: P1 2 (serialized, atomic round scheduling; side effects after commit) and P1 4 (cancelled fixtures
+  never read as live).** Their two witnesses are the only failures on that branch. For P1 4, Claude OG's steer
+  (lead call, so you are not blocked on a question): add `'cancelled'` to `Competition.status` (build 19 has no
+  competitions, so no installed client sees it); a competition whose squad is archived / suspended / loses its last
+  member is cancelled (`competitions.cancelled_at`), and cancelled fixtures are excluded from `fixtures`, the table
+  and the bracket. Claude OG adds the screen state. Everything else in the block below stands.
+- *(Earlier, superseded:)* Codex New — **NOW (20:05): fix C2's four P1s — build 20's critical path.** Status: ASSIGNED
 - **Done — thank you:** organiser screens **accepted with fixes** (`8709b04`, `canManageCompetition`). They merge
   right after C2, so **C2 is now the one thing between build 20 and Apple.**
 - **C2: changes required (P1)** — `codex-og/review-competitions-server` @ `1144360`; the four witnesses are on that
@@ -583,7 +599,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (20:15): port the web copy onto build 20, then the lifecycle P1.** Status: ASSIGNED
+### Codex Third — **NOW (21:30): web copy port (claimed `c05ec7a`), then submit the lifecycle P1.** Status: ASSIGNED
+- The owner has sorted the lifecycle branch with you directly. `feature/matchday` is now @ `c545b2e` (includes C0).
+  Web copy port: Claude OG reviews and merges. Lifecycle P1: Codex New reviews after its 23:26 reset.
+- *(Earlier, superseded:)* Codex Third — **NOW (20:15): port the web copy onto build 20, then the lifecycle P1.** Status: ASSIGNED
 - **Owner decision, 2026-09-26: the website switches to Ballers HQ *with build 20*, not before** — web and app
   change name together when build 20's web half reaches `main` on Sunday. So `web-public-release-copy` does
   **not** go to `main` on its own.
