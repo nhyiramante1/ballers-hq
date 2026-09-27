@@ -8,9 +8,10 @@ const experience = vi.hoisted(() => ({
   sessionUnavailable: false,
   useRealAccount: vi.fn(),
 }));
+const navigation = vi.hoisted(() => ({ replace: vi.fn() }));
 
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
-vi.mock('expo-router', () => ({ router: { replace: vi.fn() } }));
+vi.mock('expo-router', () => ({ router: navigation }));
 vi.mock('react-native-safe-area-context', () => ({
   SafeAreaView: (props: unknown) => ({ type: 'safe-area-view', props }),
 }));
@@ -26,7 +27,7 @@ vi.mock('@/providers/experience-mode-provider', () => ({
 
 import { ExperienceEntry } from './experience-entry';
 
-type Button = ReactElement<{ label: string; tone?: string }>;
+type Button = ReactElement<{ label: string; tone?: string; onPress?: () => void }>;
 
 function buttons(node: unknown): Button[] {
   if (Array.isArray(node)) return node.flatMap(buttons);
@@ -40,6 +41,7 @@ describe('ExperienceEntry action hierarchy', () => {
   beforeEach(() => {
     experience.checkingSession = false;
     experience.sessionUnavailable = false;
+    navigation.replace.mockClear();
   });
 
   it('renders exactly one primary entrance', () => {
@@ -65,5 +67,19 @@ describe('ExperienceEntry action hierarchy', () => {
     expect(buttons(ExperienceEntry()).map((element) => element.props.label)).toEqual([
       'Opening Ballers HQ…',
     ]);
+  });
+
+  it('opens every guest demo at the role choice', () => {
+    vi.useFakeTimers();
+    try {
+      const browse = buttons(ExperienceEntry()).find((button) => button.props.label === 'Browse the demo app');
+      expect(browse).toBeDefined();
+      browse!.props.onPress!();
+      expect(experience.browseAsGuest).toHaveBeenCalledOnce();
+      vi.runAllTimers();
+      expect(navigation.replace).toHaveBeenCalledWith('/welcome');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
