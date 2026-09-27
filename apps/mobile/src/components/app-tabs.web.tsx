@@ -6,6 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useAppMode } from '@/providers/app-mode-provider';
+import { accountTabLabel } from '@/view-models/organiser-account';
 
 /**
  * No theme control here — walk-through, 2026-09-15: web showed two moons on every tab screen. `Screen`
@@ -23,8 +24,9 @@ export default function AppTabs() {
   // stale the next time a touch-target pass changes it.
   // Organising swaps Squad for Competitions (owner, 2026-09-26). Both triggers stay registered so
   // either route resolves; the one that does not belong to this mode is simply not drawn.
-  const organising = useAppMode().appMode === 'organizing';
-  return <Tabs><TabList asChild><CustomTabList><TabTrigger name="home" href="/" asChild><TabButton>{organising ? 'Fixtures' : 'Home'}</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton hidden={organising}>Squad</TabButton></TabTrigger><TabTrigger name="competitions" href={'/competitions' as never} asChild><TabButton hidden={!organising}>Competitions</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>Profile</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs>;
+  const { appMode } = useAppMode();
+  const organising = appMode === 'organizing';
+  return <Tabs><TabList asChild><CustomTabList><TabTrigger name="home" href="/" asChild><TabButton>{organising ? 'Fixtures' : 'Home'}</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton hidden={organising}>Squad</TabButton></TabTrigger><TabTrigger name="competitions" href={'/competitions' as never} asChild><TabButton hidden={!organising}>Competitions</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>{accountTabLabel(appMode)}</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs>;
 }
 
 function TabButton({ children, isFocused, hidden = false, ...props }: TabTriggerSlotProps & { hidden?: boolean }) {
