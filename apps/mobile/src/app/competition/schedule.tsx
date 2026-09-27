@@ -26,8 +26,8 @@ import { defaultKickoffParts, kickoffIsoFromParts } from '@/view-models/match';
  *
  * An organiser schedules a round, not twelve separate fixtures: the pairings are already decided
  * (the round robin, or the bracket), so the only questions are where and when. One pitch and one
- * kickoff cover the round; the stagger spaces the fixtures out on a single pitch, or leaves them at
- * the same time for a venue with several.
+ * kickoff cover the round; the gap spaces the fixtures out on that single pitch. Simultaneous
+ * kickoffs need per-fixture pitch selection and are deliberately unavailable until that exists.
  */
 export default function ScheduleRoundScreen() {
   const api = useMatchApi();
@@ -38,7 +38,7 @@ export default function ScheduleRoundScreen() {
   const [venues, setVenues] = useState<Venue[] | null>(null);
   const [venueId, setVenueId] = useState<string | null>(null);
   const [kickoff, setKickoff] = useState(() => defaultKickoffParts(TIMEZONE));
-  const [staggerMin, setStaggerMin] = useState<number>(STAGGER_CHOICES[1].minutes);
+  const [staggerMin, setStaggerMin] = useState<number>(STAGGER_CHOICES[0].minutes);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
