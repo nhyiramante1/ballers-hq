@@ -157,7 +157,7 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 | L3 ✅ merged `a9992e4` (in build 20) | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
 | L4 | **Fixtures list with intent** — the white rounded boxes read as a form. Model on real fixture lists: grouped by date, time/score centred, squad badges, compact rows. League rounds and knockout ties. | Claude OG |
 | L7 | **Fixtures home ignores competition fixtures** — after scheduling a round it still says "Run your first fixture" (Claude OG, demo 12:05). List competition fixtures there too, or point to Competitions. | Claude OG |
-| L6 | **Home for an experienced player with no upcoming match** — alternate "your last match" with a stat or two (matches played, people rated…); spec later (owner, 11:45). | Claude OG, after build 20 |
+| L6 ✅ built `97f0b22` → Codex OG review | **Home for an experienced player with no upcoming match** — alternate "your last match" with a stat or two (matches played, people rated…); spec later (owner, 11:45). | Claude OG, after build 20 |
 | L4b | **Crests** in the bracket, league table and fixture rows (needs C4 — Codex OG) | Claude OG, with L4 |
 | L5 | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
 
@@ -468,7 +468,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      labelled previews ("Your next match", "A league you run"); Browse the demo → the role choice every time
      (`GUEST_ENTRY_ROUTE`); real accounts asked once. **Not yet seen on screen — include a 390 px web-demo pass.** Branch
      `codex-og/review-role-choice-l3`. One round. `Sol · medium`.
-  3. **C4 — squad crests on competition entries (owner, Sun 10:10: "yes, add crests"; the owner authorised this
+  **13:55 reset — review L6 first (needed by ~15:30 for the 16:00 build):** `claude-og/home-last-match` @ `97f0b22` (base
+  `feature/matchday` @ `059da05`). An experienced player's empty Home shows YOUR LAST MATCH or YOUR RECORD (matches, show
+  rate, rating), alternating by day; newer players keep the how-it-works drawing (`view-models/home-highlight.ts`). The
+  guest demo cannot show it — review the rule by tests/mutation and the screen by reading. Branch
+  `codex-og/review-home-last-match`. One round. `Sol · medium`.
+  3. ~~C4 crests~~ — **merged** (`059da05`). Thank you.
+  *(was)* **C4 — squad crests on competition entries (owner, Sun 10:10: "yes, add crests"; the owner authorised this
      `contract.ts` change).** The bracket, table and fixtures show names only because `competitionEntrySchema` carries
      no crest. Add `crest: squadCrestSchema.nullable()` to `CompetitionEntry` (**additive**; preprocess missing →
      `null`, so an older server or client is unaffected), filled from `squads` in the competition read paths; mock
