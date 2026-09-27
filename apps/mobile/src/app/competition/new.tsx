@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Field } from '@/components/create/form-field';
-import { FormatCard, KnockoutArt, LeagueArt } from '@/components/organiser/format-card';
+import { FORMAT_ICONS, FormatCard, KnockoutArt, LeagueArt } from '@/components/organiser/format-card';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
@@ -55,17 +55,24 @@ export default function NewCompetitionScreen() {
         <ThemedText type="section" accessibilityRole="header">What are you running?</ThemedText>
         <FormatCard
           title="League"
+          icon={FORMAT_ICONS.league}
           body="Everyone plays everyone. A win is 3 points, a draw 1."
           art={<LeagueArt />}
           onPress={() => setFormat('league')}
         />
         <FormatCard
           title="Knockout"
+          icon={FORMAT_ICONS.knockout}
           body="Win and go through. A drawn tie needs a winner, and you record it."
           art={<KnockoutArt />}
           onPress={() => setFormat('knockout')}
         />
-        <FormatCard title="Single match" body="One fixture, one result." onPress={() => router.replace('/arrange' as never)} />
+        <FormatCard
+          title="Single match"
+          icon={FORMAT_ICONS.single}
+          body="One fixture, one result."
+          onPress={() => router.replace('/arrange' as never)}
+        />
       </Screen>
     );
   }
