@@ -32,16 +32,18 @@ describe("TourRedirect requires BOTH conditions, not one alone", () => {
    * route a mid-setup account into a tour describing a squad that does not exist yet — the same
    * live-vs-not-ready mistake this board keeps finding under a different name. Dropping
    * `needsTour` would show the tour on every real-mode navigation forever. Asserted as two
-   * separate `if` refusals rather than one combined boolean, because that is what the file
-   * actually does and a combined-condition version would be equally easy to write with one half
-   * silently missing.
+   * independently even when another eligibility rule shares the same guard.
    */
   it("refuses to redirect while setup is still owed", () => {
-    expect(source).toMatch(/if\s*\(needsOnboarding\(profile\.onboardingVersion\)\)\s*return/);
+    expect(source).toMatch(
+      /if\s*\(needsRoleChoice\(profile\)\s*\|\|\s*needsOnboarding\(profile\.onboardingVersion\)\)\s*return/,
+    );
   });
 
   it("gates the redirect itself on needsTour, not on setup completion alone", () => {
-    expect(source).toMatch(/if\s*\(needsTour\(seenVersion\)\)\s*router\.replace\('\/tour'\)/);
+    expect(source).toMatch(
+      /if\s*\(tourAppliesTo\(profile\.appMode\)\s*&&\s*needsTour\(seenVersion\)\)\s*router\.replace\('\/tour'\)/,
+    );
   });
 });
 
@@ -69,9 +71,9 @@ describe("Skip is reachable unconditionally — the owner's 'must never trap' co
 });
 
 describe("Entry points route where the brief requires — CV-102", () => {
-  it("onboarding's finish() sends a fresh signup to the tour, not straight to Home", () => {
+  it("onboarding sends a fresh player to the tour and an organiser straight Home", () => {
     const source = readMobile("app", "onboarding.tsx");
-    expect(source).toContain("router.replace('/tour')");
+    expect(source).toContain("router.replace(tourAppliesTo(mode) ? '/tour' : '/')");
   });
 
   it("Account's replay control marks the request as a replay", () => {
