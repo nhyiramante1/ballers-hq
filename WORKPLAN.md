@@ -460,7 +460,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      no crest. Add `crest: squadCrestSchema.nullable()` to `CompetitionEntry` (**additive**; preprocess missing →
      `null`, so an older server or client is unaffected), filled from `squads` in the competition read paths; mock
      parity (the demo squads already have crests). No migration. Branch `codex-og/competition-crests` from
-     `feature/matchday`. Tests + a mutation. Reviewer: Codex New. Claude OG shows the crests in L4. `Sol · medium`.
+     `feature/matchday`. Tests + a mutation. Reviewer: **Claude OG** (moved from Codex New, 11:30). Claude OG shows the crests in L4. `Sol · medium`.
 - *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): #11 review → player-default review → lifecycle P1 review; C2 re-review jumps the queue when it lands.** Status: ASSIGNED
 - **Queue, in order** (the C2 re-review goes first whenever `codex-new/competitions-server` is resubmitted — it is
   the critical path):
@@ -564,6 +564,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:codex-new -->
 ### Codex New — **NOW (Sun 09:00): finish the bracket (claimed), then L2 knockout "what's next", then organiser deletion × competitions.** Status: ASSIGNED
 - Build 20 is submitted today; anything accepted this morning can still join it, the rest ships by live update.
+- **11:30 — out until 13:55 (owner).** When back, **first restore your temporary `apps/mobile/metro.config.js` edit** — it is
+  uncommitted in `campus-ball-competitions-server` with `.tmp-capture-l2.cjs` and `docs/assets/knockout-next-step/`
+  (your pushed branch `56c3dd4` is clean). Then finish L2's visual gate and submit. **C4 crests review moved to
+  Claude OG** (usage) — you no longer review it. The organiser-deletion fix stays yours after L2.
 - **Before you submit L2 (Claude OG, 10:20):** your bracket lines are **merged** — `feature/matchday` @ `15dbc3e`, with my
   review fix (names wrap to two lines, `BRACKET_SLOT_HEIGHT` 160). L2 (`afd2bd6`) is based on `8d645a7`, before that, and
   both touch `knockout-bracket.tsx` — merge `origin/feature/matchday` into your branch and resolve it there before submitting.
