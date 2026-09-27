@@ -293,7 +293,10 @@ describe('the fixtures list', () => {
     const rounds = [
       { round: 1, fixtures: [at('2026-10-01T18:00:00.000Z', true)] },
       { round: 2, fixtures: [at('2026-10-08T18:00:00.000Z', true)] },
-      { round: 3, fixtures: [at('2026-10-15T18:00:00.000Z', false)] },
+      { round: 3, fixtures: [
+        at('2026-10-15T18:00:00.000Z', true),
+        at('2026-10-16T18:00:00.000Z', false),
+      ] },
       { round: 4, fixtures: [at('2026-10-22T18:00:00.000Z', false)] },
     ];
     expect(roundsForList(rounds).map((round) => round.round)).toEqual([3, 4, 2, 1]);
@@ -301,10 +304,10 @@ describe('the fixtures list', () => {
 
   it('groups a round by local day in kickoff order', () => {
     const days = fixturesByDay([
-      at('2026-10-10T20:00:00.000Z', false),
       at('2026-10-03T20:00:00.000Z', false),
-      at('2026-10-03T22:00:00.000Z', false),
-    ], 'America/Detroit');
+      at('2026-10-04T05:00:00.000Z', false),
+      at('2026-10-04T20:00:00.000Z', false),
+    ], 'Pacific/Honolulu');
     expect(days.map((day) => day.fixtures.length)).toEqual([2, 1]);
     expect(days[0]!.fixtures[0]!.kickoffAt).toBe('2026-10-03T20:00:00.000Z');
   });
