@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import {
   competitionEntries, competitions, matches, squadMembers, squads, venues, type Db,
 } from "@campus-ball/db";
@@ -219,6 +219,17 @@ export function createCompetitionService(db: Db) {
       if (competition.format !== "knockout" || match.resultOutcome !== "draw" || !countedFixture(match, now) ||
           (input.winnerSquadId !== match.squadId && input.winnerSquadId !== match.awaySquadId)) {
         throw new ApiError("validation_failed", "Choose a squad from a counted knockout draw");
+      }
+      // The choice can be corrected until the next round is scheduled from it; after that the
+      // persisted fixtures already carry this winner, so changing it would split bracket and fixture.
+      if (match.tiebreakWinnerSquadId !== null && match.tiebreakWinnerSquadId !== input.winnerSquadId) {
+        const [downstream] = await tx.select({ id: matches.id }).from(matches).where(and(
+          eq(matches.competitionId, competition.id),
+          gt(matches.competitionRound, match.competitionRound ?? 0),
+        )).limit(1);
+        if (downstream) {
+          throw new ApiError("validation_failed", "The next round is already scheduled from this tie");
+        }
       }
       await tx.update(matches).set({ tiebreakWinnerSquadId: input.winnerSquadId, updatedAt: now }).where(eq(matches.id, matchId));
       return competition.id;
