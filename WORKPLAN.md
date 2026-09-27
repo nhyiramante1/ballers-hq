@@ -163,7 +163,7 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 
 
 In order; each step waits for the one before it.
-1. **Merge on acceptance** (Claude OG) — **`feature/matchday` @ `2546515`** (+ multi-pitch, bracket lines, L3, crests data, L1 per-fixture scheduling, **version 1.1.0** — owner-approved: build 19 holds 1.0.0 on the store — Sun 11:35) (gate: fast 2,593 · database 618 · typecheck):
+1. **Merge on acceptance** (Claude OG) — **`feature/matchday` @ `e18835a`** (14:34: + sign-out tidy, L6, L4, L5, L2; trial `main` merge gated — fast 2,638 · db 620). Earlier: **`feature/matchday` @ `2546515`** (+ multi-pitch, bracket lines, L3, crests data, L1 per-fixture scheduling, **version 1.1.0** — owner-approved: build 19 holds 1.0.0 on the store — Sun 11:35) (gate: fast 2,593 · database 618 · typecheck):
    C1 · Ballers HQ · C0 · web copy · **C2** · organiser screens · #11 · player default · pitch overlap · organiser account ·
    cancelled state · lifecycle P1 — all ✅ merged. **Still to merge if accepted in time:** multi-pitch scheduling (Codex OG,
    04:28), bracket lines (Codex New), organiser-deletion × competitions (Codex New), C3 social platform + picker (Codex
@@ -615,6 +615,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
   Reviewer: Claude OG. `Sol · medium`.
 - ~~Next: review the lifecycle P1~~ — **Claude OG reviewed it (accepted, `8094ddf`).**
+- **(14:45) L2 accepted and merged — thank you** (`e18835a`). **Now: review L4b bracket crests (needed by ~15:30 for the
+  16:00 build)** — `claude-og/bracket-crests` @ `eeadc28` (base `feature/matchday` @ `e18835a`): `crestFor` on your
+  `KnockoutBracket`, given to side rows via a context; 16 px crests on crested squads only; your bracket test stubs
+  `SquadCrestMark`. Branch `codex-new/review-bracket-crests`. One round, 390 px demo. `Sol · medium`.
 - **(14:30) The organiser-deletion fix below moved to Codex OG** — your only job is L2. Restore your temporary
   `metro.config.js` before committing. L2 makes the 16:00 build if submitted by ~15:30; otherwise it is a live update.
 - **Next after the bracket — L2, the knockout "what's next"** (table under *Build 20 to Apple*; owner's device pass).
