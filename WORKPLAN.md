@@ -447,6 +447,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      `6eaf7cf` merged in): "Cancelled" label, `competitionIsOpen` stops Schedule and Record-winner, the detail screen
      says why; drops the `api.createCompetition` check C2 makes redundant (TS2774). Review after C2's re-review.
      Branch `codex-og/review-competition-cancelled`. One round. `Sol · medium`.
+  2d. **Multi-pitch scheduling** — `claude-og/multi-pitch-schedule` @ `a680b84` (on the cancelled state + the accepted
+     pitch fix). Pitches multi-select; `roundSlots` fills pitches at the same kickoff, then the next slot a gap later;
+     the 90-minute clamp keeps any pitch from double-booking; one pitch unchanged. Branch
+     `codex-og/review-multi-pitch-schedule`. One round. `Sol · medium`.
   3. **Lifecycle P1** — `codex-third/organiser-lifecycle-audit` @ `fa1e2e8` (pushed, submitted) (moved from Codex New, who is on C2).
      Branch `codex-og/review-organiser-lifecycle`. One round. `Sol · medium`.
 - *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
@@ -536,6 +540,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   3. Byes and the "went through on a tiebreak" note keep working; Record-winner stays organiser-only.
   Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
   Reviewer: Claude OG. `Sol · medium`.
+- **Then (after C2 is merged): the server refuses a double-booked round.** `schedule` accepts a venue per fixture
+  but does not check them: refuse a round where two fixtures share a venue less than the match length apart
+  (`validation_failed`, "Two fixtures would share a pitch"). The app never sends one (`roundSlots`); this guards
+  every other caller. Branch `codex-new/schedule-venue-overlap` from `feature/matchday`. Database witness + mutation.
+  Reviewer: Codex OG. Small. `Sol · medium`.
 - *(Earlier, superseded:)* Codex New — **NOW (at your 23:26 reset): merge `claude-og/c2-p1-fixes`, then fix C2 P1s 2 and 4 — build 20's critical path.** Status: ASSIGNED
 - **Owner: no rate-limit resets tonight** — Codex New and Codex OG resume at 23:26.
 - **Claude OG fixed P1s 1 and 3 while you were out:** `claude-og/c2-p1-fixes` @ `64f2e67` (cut from your `040520a`, with
