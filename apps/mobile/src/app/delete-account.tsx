@@ -133,7 +133,7 @@ export default function DeleteAccountScreen() {
     return (
       <Screen>
         <ThemedText type="caption" themeColor="primary">ACCOUNT DELETED</ThemedText>
-        <ThemedText type="title">That is done</ThemedText>
+        <ThemedText type="title">Thanks for playing</ThemedText>
         {lines.length === 0 ? (
           <ThemedText themeColor="textSecondary">
             Nothing you were hosting needed handing over.

@@ -83,3 +83,25 @@ describe('canDelete', () => {
   });
 });
 
+describe('deletionOutcomeLines grouping', () => {
+  it('folds repeated venues into one counted line, so no line repeats', () => {
+    const lines = deletionOutcomeLines({
+      transferred: [
+        { matchId: 'm1', slug: 'a', venueName: 'Phi Chi Field', newHostName: 'Danny' },
+        { matchId: 'm2', slug: 'b', venueName: 'Phi Chi Field', newHostName: 'Danny' },
+        { matchId: 'm3', slug: 'c', venueName: 'Grandville', newHostName: 'Danny' },
+      ],
+      cancelled: [
+        { matchId: 'm4', slug: 'd', venueName: 'Test Pitch', reason: 'host_deleted' },
+        { matchId: 'm5', slug: 'e', venueName: 'Test Pitch', reason: 'host_deleted' },
+      ],
+    });
+
+    expect(lines).toEqual([
+      '2 balls at Phi Chi Field are now hosted by Danny.',
+      'Grandville is now hosted by Danny.',
+      '2 balls at Test Pitch were cancelled. Everyone who was in has been told.',
+    ]);
+    expect(new Set(lines).size).toBe(lines.length);
+  });
+});
