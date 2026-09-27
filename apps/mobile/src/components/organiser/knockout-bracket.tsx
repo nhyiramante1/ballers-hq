@@ -1,12 +1,22 @@
 import type { CompetitionFixture, KnockoutRound, KnockoutSide } from '@campus-ball/shared/contract';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { kickoffLabel, tieNeedsWinner } from '@/view-models/competitions';
+
+import {
+  BRACKET_HEADER_HEIGHT,
+  BRACKET_SLOT_HEIGHT,
+  bracketConnectorColors,
+  bracketLayout,
+  bracketOverflow,
+  compactRoundName,
+  initialBracketOffset,
+} from './knockout-bracket-layout';
 
 type Tie = KnockoutRound['ties'][number];
 
@@ -32,33 +42,130 @@ export function KnockoutBracket({
   pendingMatchId: string | null;
   onRecordWinner: (matchId: string, winnerSquadId: string) => void;
 }) {
+  const theme = useTheme();
+  const scrollRef = useRef<ScrollView>(null);
+  const layout = bracketLayout(rounds.length);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const [scrollOffset, setScrollOffset] = useState(0);
+  const initialOffset = initialBracketOffset(rounds, viewportWidth);
+  const overflow = bracketOverflow(layout.contentWidth, viewportWidth, scrollOffset);
+  const hint = viewportWidth <= 0
+    ? null
+    : overflow.left && overflow.right
+    ? '← Swipe across →'
+    : overflow.left
+      ? '← Swipe across for earlier rounds'
+      : overflow.right
+        ? 'Swipe across for later rounds →'
+        : null;
+
+  useEffect(() => {
+    if (viewportWidth <= 0) return;
+    scrollRef.current?.scrollTo({ x: initialOffset, animated: false });
+    setScrollOffset(initialOffset);
+  }, [initialOffset, viewportWidth]);
+
+  function trackScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    setScrollOffset(event.nativeEvent.contentOffset.x);
+  }
+
   return (
     <View style={styles.wrap}>
-      {rounds.length > 2 && (
-        <ThemedText type="small" themeColor="textSecondary">Swipe across for the later rounds →</ThemedText>
-      )}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rounds}>
-        {rounds.map((round) => (
-          <View key={round.round} style={styles.round}>
-            <ThemedText type="label" themeColor="textSecondary">{round.name.toUpperCase()}</ThemedText>
-            {/* Each round shares the tallest round's height and spreads its ties evenly, so every tie
-                sits level with the two it is fed by — the shape that makes it read as a bracket. */}
-            <View style={styles.ties}>
-              {round.ties.map((tie, index) => (
-                <TieCard
-                  key={`${round.round}-${tie.matchId ?? index}`}
-                  tie={tie}
-                  firstRound={round.round === rounds[0]?.round}
-                  fixture={tie.matchId ? fixtures.find((fixture) => fixture.matchId === tie.matchId) ?? null : null}
-                  canRecordWinner={canRecordWinner}
-                  pending={tie.matchId !== null && tie.matchId === pendingMatchId}
-                  onRecordWinner={onRecordWinner}
-                />
-              ))}
+      {hint && <ThemedText type="small" themeColor="textSecondary">{hint}</ThemedText>}
+      <ScrollView
+        ref={scrollRef}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        onLayout={(event) => setViewportWidth(event.nativeEvent.layout.width)}
+        onScroll={trackScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[styles.rounds, { width: layout.contentWidth }]}>
+        {rounds.map((round, roundIndex) => (
+          <Fragment key={round.round}>
+            {roundIndex > 0 && (
+              <ConnectorColumn
+                from={rounds[roundIndex - 1]!}
+                to={round}
+                roundIndex={roundIndex}
+                width={layout.connectorWidth}
+                divider={theme.divider}
+                primary={theme.primary}
+              />
+            )}
+            <View style={[styles.round, { width: layout.columnWidth }]}>
+              <ThemedText
+                accessibilityLabel={round.name}
+                numberOfLines={1}
+                type="label"
+                themeColor="textSecondary"
+                style={styles.roundName}>
+                {compactRoundName(round, roundIndex, rounds.length)}
+              </ThemedText>
+              <View>
+                {round.ties.map((tie, index) => (
+                  <View
+                    key={`${round.round}-${tie.matchId ?? index}`}
+                    style={[styles.tieSlot, { height: BRACKET_SLOT_HEIGHT * 2 ** roundIndex }]}>
+                    <TieCard
+                      tie={tie}
+                      firstRound={round.round === rounds[0]?.round}
+                      fixture={tie.matchId ? fixtures.find((fixture) => fixture.matchId === tie.matchId) ?? null : null}
+                      canRecordWinner={canRecordWinner}
+                      pending={tie.matchId !== null && tie.matchId === pendingMatchId}
+                      onRecordWinner={onRecordWinner}
+                    />
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
+          </Fragment>
         ))}
       </ScrollView>
+    </View>
+  );
+}
+
+function ConnectorColumn({
+  from,
+  to,
+  roundIndex,
+  width,
+  divider,
+  primary,
+}: {
+  from: KnockoutRound;
+  to: KnockoutRound;
+  roundIndex: number;
+  width: number;
+  divider: string;
+  primary: string;
+}) {
+  return (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[styles.connector, { width }]}>
+      <View style={styles.connectorHeader} />
+      {to.ties.map((tie, index) => {
+        const upper = from.ties[index * 2];
+        const lower = from.ties[index * 2 + 1];
+        const colors = bracketConnectorColors(
+          Boolean(upper?.winnerSquadId),
+          Boolean(lower?.winnerSquadId),
+          divider,
+          primary,
+        );
+        return (
+          <View
+            key={`${to.round}-${tie.matchId ?? index}-connector`}
+            style={{ height: BRACKET_SLOT_HEIGHT * 2 ** roundIndex }}>
+            <View style={[styles.connectorUpper, { backgroundColor: colors.upper }]} />
+            <View style={[styles.connectorLower, { backgroundColor: colors.lower }]} />
+            <View style={[styles.connectorStem, { backgroundColor: colors.joined }]} />
+            <View style={[styles.connectorForward, { backgroundColor: colors.joined }]} />
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -150,7 +257,9 @@ function SideRow({
       <ThemedText
         type={won ? 'smallBold' : 'small'}
         themeColor={side ? undefined : 'textSecondary'}
-        numberOfLines={1}
+        // Two lines, not an ellipsis: the compact columns that fit three rounds at 390 px cut
+        // most names to "Riversi…" on one line (Claude OG review, 2026-09-27).
+        numberOfLines={2}
         style={styles.sideName}>
         {label}
       </ThemedText>
@@ -167,13 +276,20 @@ function isWinner(tie: Tie, side: KnockoutSide | null): boolean {
 
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.two },
-  rounds: { gap: Spacing.compact, paddingRight: Spacing.three, alignItems: 'stretch' },
-  round: { width: 168, gap: Spacing.two },
-  ties: { flex: 1, justifyContent: 'space-around', gap: Spacing.two },
-  tie: { minHeight: 96, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two },
+  rounds: { alignItems: 'flex-start' },
+  round: { flexShrink: 0 },
+  roundName: { height: BRACKET_HEADER_HEIGHT, textAlign: 'center' },
+  tieSlot: { justifyContent: 'center', paddingVertical: Spacing.one },
+  tie: { minHeight: 88, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two },
   tieRule: { height: StyleSheet.hairlineWidth },
   side: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 24 },
-  sideName: { flex: 1 },
+  sideName: { flex: 1, fontSize: 13, lineHeight: 16 },
   note: { fontSize: 12, lineHeight: 16 },
   choose: { gap: Spacing.one, paddingTop: Spacing.one },
+  connectorHeader: { height: BRACKET_HEADER_HEIGHT },
+  connector: { pointerEvents: 'none' },
+  connectorUpper: { position: 'absolute', top: '25%', left: 0, width: '50%', height: StyleSheet.hairlineWidth },
+  connectorLower: { position: 'absolute', top: '75%', left: 0, width: '50%', height: StyleSheet.hairlineWidth },
+  connectorStem: { position: 'absolute', top: '25%', bottom: '25%', left: '50%', width: StyleSheet.hairlineWidth },
+  connectorForward: { position: 'absolute', top: '50%', left: '50%', right: 0, height: StyleSheet.hairlineWidth },
 });

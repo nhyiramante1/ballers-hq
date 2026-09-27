@@ -12,12 +12,18 @@ import {
   createCompetitionProblem,
   fixtureResultNote,
   fixtureScore,
+  fixturesByDay,
   fixturesByRound,
+  roundsForList,
+  squadCrestFor,
   kickoffLabel,
   nextRoundToSchedule,
+  roundDraftsReady,
   roundKickoffs,
+  roundSlots,
   STAGGER_CHOICES,
   tieNeedsWinner,
+  togglePitch,
 } from './competitions';
 
 async function demo(format: 'league' | 'knockout'): Promise<CompetitionDetail> {
@@ -197,18 +203,16 @@ describe('fixtures and results', () => {
     expect(fixtureResultNote(forfeit('both'), names)).toBe('Both squads forfeited');
   });
 
-  it('offers only single-pitch gaps that are at least a full match, defaulting to one match', () => {
-    expect(STAGGER_CHOICES[0]?.minutes).toBe(COMPETITION_MATCH_DURATION_MIN);
-    expect(STAGGER_CHOICES.every(({ minutes }) => minutes >= COMPETITION_MATCH_DURATION_MIN)).toBe(true);
+  /** Owner, 2026-09-27: a venue can host two or three matches at once, so "Same time" is a real choice. */
+  it('offers "Same time" among the fill-in gaps', () => {
+    expect(STAGGER_CHOICES.map(({ minutes }) => minutes)).toEqual([0, 90, COMPETITION_MATCH_DURATION_MIN + 30]);
   });
 
-  it('spaces a round’s kickoffs without allowing stale short gaps to overlap', () => {
+  it('spaces a round’s kickoffs by exactly the chosen gap, including none', () => {
     expect(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 90)).toEqual([
       '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
     ]);
-    expect(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 60)).toEqual([
-      '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
-    ]);
+    expect(new Set(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 0)).size).toBe(1);
   });
 });
 
@@ -217,5 +221,101 @@ describe('kickoff labels', () => {
     // 20:00 UTC is 4:00 PM in Detroit (EDT) — the picker's zone.
     expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'America/Detroit')).toMatch(/^4:00\s?PM$/);
     expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'UTC')).toMatch(/^8:00\s?PM$/);
+  });
+});
+
+/** Owner, 2026-09-27: same-time kickoffs across several pitches are key for an organiser. */
+describe('scheduling a round across pitches', () => {
+  const start = '2026-10-03T18:00:00.000Z';
+
+  it('kicks fixtures off together on every chosen pitch, then fills the next slot', () => {
+    expect(roundSlots(start, 3, ['a', 'b'], 90)).toEqual([
+      { kickoffAt: '2026-10-03T18:00:00.000Z', venueId: 'a' },
+      { kickoffAt: '2026-10-03T18:00:00.000Z', venueId: 'b' },
+      { kickoffAt: '2026-10-03T19:30:00.000Z', venueId: 'a' },
+    ]);
+  });
+
+  it('keeps the single-pitch round exactly as before', () => {
+    expect(roundSlots(start, 3, ['a'], 90).map((slot) => slot.kickoffAt))
+      .toEqual(roundKickoffs(start, 3, 90));
+  });
+
+  it('puts every fixture on one venue at once when asked — a big venue hosts several matches', () => {
+    const slots = roundSlots(start, 3, ['phi-chi'], 0);
+    expect(slots.every((slot) => slot.venueId === 'phi-chi' && slot.kickoffAt === start)).toBe(true);
+  });
+
+  it('schedules nothing until a pitch is chosen', () => {
+    expect(roundSlots(start, 3, [], 90)).toEqual([]);
+  });
+
+  it('adds pitches in the order picked and removes one picked again', () => {
+    expect(togglePitch(['a'], 'b')).toEqual(['a', 'b']);
+    expect(togglePitch(['a', 'b'], 'a')).toEqual(['b']);
+  });
+});
+
+/** Owner, 2026-09-27: the organiser picks each fixture's venue and kickoff; the app blocks nothing. */
+describe('per-fixture scheduling', () => {
+  const at = (hhmm: string) => `2026-10-03T${hhmm}:00.000Z`;
+
+  it('accepts several fixtures on one venue at the same time', () => {
+    expect(roundDraftsReady([
+      { kickoffAt: at('16:00'), venueId: 'phi-chi' },
+      { kickoffAt: at('16:00'), venueId: 'phi-chi' },
+      { kickoffAt: at('16:00'), venueId: 'phi-chi' },
+    ])).toBe(true);
+  });
+
+  it('accepts fixtures on different days and venues', () => {
+    expect(roundDraftsReady([
+      { kickoffAt: at('16:00'), venueId: 'a' },
+      { kickoffAt: '2026-10-10T12:00:00.000Z', venueId: 'b' },
+    ])).toBe(true);
+  });
+
+  it('waits until every fixture has a venue and a kickoff', () => {
+    expect(roundDraftsReady([{ kickoffAt: at('16:00'), venueId: null }])).toBe(false);
+    expect(roundDraftsReady([{ kickoffAt: null, venueId: 'a' }])).toBe(false);
+    expect(roundDraftsReady([])).toBe(false);
+  });
+});
+
+/** L4 (owner, 2026-09-27): a fixtures list that reads like a real one. */
+describe('the fixtures list', () => {
+  const at = (iso: string, played: boolean) => fixture({
+    kickoffAt: iso,
+    result: played ? drawn(true) : null,
+  });
+
+  it('puts rounds still to play first, then played rounds newest first', () => {
+    const rounds = [
+      { round: 1, fixtures: [at('2026-10-01T18:00:00.000Z', true)] },
+      { round: 2, fixtures: [at('2026-10-08T18:00:00.000Z', true)] },
+      { round: 3, fixtures: [
+        at('2026-10-15T18:00:00.000Z', true),
+        at('2026-10-16T18:00:00.000Z', false),
+      ] },
+      { round: 4, fixtures: [at('2026-10-22T18:00:00.000Z', false)] },
+    ];
+    expect(roundsForList(rounds).map((round) => round.round)).toEqual([3, 4, 2, 1]);
+  });
+
+  it('groups a round by local day in kickoff order', () => {
+    const days = fixturesByDay([
+      at('2026-10-03T20:00:00.000Z', false),
+      at('2026-10-04T05:00:00.000Z', false),
+      at('2026-10-04T20:00:00.000Z', false),
+    ], 'Pacific/Honolulu');
+    expect(days.map((day) => day.fixtures.length)).toEqual([2, 1]);
+    expect(days[0]!.fixtures[0]!.kickoffAt).toBe('2026-10-03T20:00:00.000Z');
+  });
+
+  it('finds each squad’s crest from its entry, and null for one without', async () => {
+    const detail = await demo('league');
+    const crested = detail.competition.entries.find((entry) => entry.crest !== null);
+    expect(crested && squadCrestFor(detail, crested.squadId)).toEqual(crested?.crest);
+    expect(squadCrestFor(detail, 'not-in-this-competition')).toBeNull();
   });
 });

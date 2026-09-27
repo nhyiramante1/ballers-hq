@@ -1684,7 +1684,8 @@ export function createMockApi(
         competition: {
           id: createId(), name: parsed.data.name, format: parsed.data.format, status: "inviting",
           entries: selected.map((squad, index) => ({
-            squadId: squad!.id, squadName: squad!.name, seed: index + 1, status: "invited",
+            squadId: squad!.id, squadName: squad!.name, crest: squad!.crest ?? null,
+            seed: index + 1, status: "invited",
           })),
         },
         fixtures: [],

@@ -38,7 +38,6 @@ import { useThemePreference } from '@/providers/theme-preference-provider';
 import type { AppMode } from '@campus-ball/shared/contract';
 import { isSignedOut } from '@/view-models/sign-in';
 import { modeName, modeSwitchCopy, modeSwitchRefusal, showsModeSwitch } from '@/view-models/app-mode-switch';
-import { postSessionNavigation } from '@/view-models/experience-entry';
 import { notificationsCopy, showsPlayerSettings } from '@/view-models/organiser-account';
 import { tourAppliesTo } from '@/view-models/tour';
 import { ClientUpdateGateScreen } from '@/components/client-update-gate';
@@ -128,9 +127,9 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
   });
 
   const leaveToChoices = useCallback(() => {
-    const next = postSessionNavigation(router.canDismiss());
-    if (next.dismissAll) router.dismissAll();
-    router.replace(next.href);
+    // Resetting the experience unmounts this product tree. ExperienceRoot owns the resulting
+    // `/entry` replace; dispatching dismissAll here sends POP_TO_TOP to the tab navigator just as
+    // it is disappearing, which React Navigation reports as an unhandled action in development.
     returnToChoices();
   }, [returnToChoices]);
 

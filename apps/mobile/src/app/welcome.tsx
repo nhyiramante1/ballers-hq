@@ -13,7 +13,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { useAppMode } from '@/providers/app-mode-provider';
 import {
   DEFAULT_ROLE,
-  isCompactRoleCard,
   ROLE_OPTIONS,
   ROLE_SWITCH_PATH,
   roleChoiceContinueLabel,
@@ -26,7 +25,8 @@ import {
  *
  * Two cards and one button. **Playing starts selected** (`DEFAULT_ROLE`, owner 2026-09-26): most
  * people are here to play, so for them the screen is one tap. The player card carries a drawing of a
- * match you are in; the organiser card is compact, still one tap away. The footnote shows where the
+ * match you are in; the organiser card a league it runs, each named, so neither reads blank (owner,
+ * 2026-09-27). The footnote shows where the
  * answer lives afterwards — the owner asked for the switch to be *shown*, not just mentioned.
  * Picking a card only selects it; the button commits, so a stray tap cannot set somebody's mode.
  *
@@ -72,7 +72,6 @@ export default function WelcomeScreen() {
             key={option.mode}
             option={option}
             selected={selected === option.mode}
-            compact={isCompactRoleCard(option.mode)}
             disabled={saving}
             onSelect={() => setSelected(option.mode)}
           />
@@ -108,13 +107,11 @@ export default function WelcomeScreen() {
 function RoleCard({
   option,
   selected,
-  compact,
   disabled,
   onSelect,
 }: {
   option: RoleOption;
   selected: boolean;
-  compact: boolean;
   disabled: boolean;
   onSelect: () => void;
 }) {
@@ -129,7 +126,6 @@ function RoleCard({
       onPress={onSelect}
       style={({ pressed }) => [
         styles.card,
-        compact && styles.cardCompact,
         {
           backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement,
           borderColor: selected ? theme.primary : theme.border,
@@ -145,14 +141,13 @@ function RoleCard({
           {selected && <View style={[styles.radioDot, { backgroundColor: theme.primary }]} />}
         </View>
       </View>
-      {!compact && (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={[styles.art, { backgroundColor: theme.background, borderColor: theme.border }]}>
-          {option.mode === 'organizing' ? <OrganiseArt /> : <PlayArt />}
-        </View>
-      )}
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.art, { backgroundColor: theme.background, borderColor: theme.border }]}>
+        <ThemedText type="label" themeColor="textSecondary">{option.previewLabel.toUpperCase()}</ThemedText>
+        {option.mode === 'organizing' ? <OrganiseArt /> : <PlayArt />}
+      </View>
     </Pressable>
   );
 }
@@ -225,7 +220,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: Radius.lg,
   },
-  cardCompact: { paddingVertical: Spacing.compact, borderWidth: 1 },
   pressed: { opacity: 0.85 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   cardCopy: { flex: 1, gap: Spacing.half },
@@ -239,6 +233,7 @@ const styles = StyleSheet.create({
   },
   radioDot: { width: 12, height: 12, borderRadius: Radius.pill },
   art: {
+    gap: Spacing.one,
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.compact,

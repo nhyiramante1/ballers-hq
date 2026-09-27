@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   competitionDetailSchema,
+  competitionEntrySchema,
   competitionFixtureSchema,
   createCompetitionInput,
   routes,
@@ -9,6 +10,13 @@ import {
 const uuid = (number: number) => `00000000-0000-4000-8000-${number.toString().padStart(12, '0')}`;
 
 describe('competition contract', () => {
+  it('defaults a missing entry crest to initials and preserves a complete crest', () => {
+    const entry = { squadId: uuid(1), squadName: 'Riverside FC', seed: 1, status: 'accepted' };
+    expect(competitionEntrySchema.parse(entry)).toEqual({ ...entry, crest: null });
+    const crest = { id: 'lion', primary: 'crimson', secondary: 'gold' } as const;
+    expect(competitionEntrySchema.parse({ ...entry, crest }).crest).toEqual(crest);
+  });
+
   it('enforces format limits and unique squads', () => {
     expect(createCompetitionInput.safeParse({ name: 'League', format: 'league', squadIds: [uuid(1), uuid(2)] }).success).toBe(false);
     expect(createCompetitionInput.safeParse({ name: 'Cup', format: 'knockout', squadIds: [uuid(1), uuid(2), uuid(3), uuid(4)] }).success).toBe(true);

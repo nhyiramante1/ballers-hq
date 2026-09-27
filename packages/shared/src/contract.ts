@@ -265,12 +265,31 @@ export const publicMatchResultSchema = z.object({
 });
 export type PublicMatchResult = z.infer<typeof publicMatchResultSchema>;
 
+/**
+ * **A crest is a shape and two colours, so the contract carries it as one thing.**
+ *
+ * Three sibling fields would have been three chances for a squad to hold a shape with no colours,
+ * or colours with no shape. Nesting makes that unrepresentable: the whole crest is present or the
+ * whole crest is `null`, which is also the state every squad that predates this feature is in.
+ *
+ * It also cost nothing to adopt — every consumer already handled `crest: null`, so widening the
+ * shape behind that null touched no fixture.
+ */
+export const squadCrestSchema = z.object({
+  id: z.enum(SQUAD_CREST),
+  primary: z.enum(CREST_COLOUR),
+  secondary: z.enum(CREST_COLOUR),
+});
+export type SquadCrestChoice = z.infer<typeof squadCrestSchema>;
+
 export const competitionFormatSchema = z.enum(["league", "knockout"]);
 export type CompetitionFormat = z.infer<typeof competitionFormatSchema>;
 
 export const competitionEntrySchema = z.object({
   squadId: id,
   squadName: z.string().min(1),
+  /** Additive: clients and servers predating competition crests read a missing field as initials. */
+  crest: squadCrestSchema.nullable().default(null),
   seed: z.number().int().positive(),
   status: z.enum(["invited", "accepted", "declined"]),
 });
@@ -501,23 +520,6 @@ export type ReceivedRatingResult = z.infer<typeof receivedRatingResultSchema>;
  * and `memberCount`/`isOwner`/`isArchived` are answers to questions nobody asks while
  * reading a list of matches. Whoever needs them here should have to decide to add them.
  */
-/**
- * **A crest is a shape and two colours, so the contract carries it as one thing.**
- *
- * Three sibling fields would have been three chances for a squad to hold a shape with no colours,
- * or colours with no shape. Nesting makes that unrepresentable: the whole crest is present or the
- * whole crest is `null`, which is also the state every squad that predates this feature is in.
- *
- * It also cost nothing to adopt — every consumer already handled `crest: null`, so widening the
- * shape behind that null touched no fixture.
- */
-export const squadCrestSchema = z.object({
-  id: z.enum(SQUAD_CREST),
-  primary: z.enum(CREST_COLOUR),
-  secondary: z.enum(CREST_COLOUR),
-});
-export type SquadCrestChoice = z.infer<typeof squadCrestSchema>;
-
 export const squadRefSchema = z.object({
   /**
    * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**

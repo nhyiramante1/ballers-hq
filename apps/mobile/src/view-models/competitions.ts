@@ -157,6 +157,38 @@ export function fixturesByRound(fixtures: readonly CompetitionFixture[]): Fixtur
     }));
 }
 
+/**
+ * **The order a fixtures list reads in — L4 (owner, 2026-09-27: "take a page from real fixture
+ * lists").** Rounds with a fixture still to play come first, earliest first — that is what an
+ * organiser is looking for; rounds already played follow, most recent first, so the latest results
+ * sit nearest the top instead of below every old round.
+ */
+export function roundsForList(rounds: readonly FixtureRound[]): FixtureRound[] {
+  const open = rounds.filter((round) => round.fixtures.some((fixture) => !fixture.result?.outcome));
+  const done = rounds.filter((round) => !open.includes(round));
+  return [...open].sort((a, b) => a.round - b.round).concat([...done].sort((a, b) => b.round - a.round));
+}
+
+export type FixtureDay = { day: string; fixtures: CompetitionFixture[] };
+
+/** A round's fixtures under a heading per local day ("Sat, Oct 3"), kickoff order within each. */
+export function fixturesByDay(fixtures: readonly CompetitionFixture[], timeZone: string = TIMEZONE): FixtureDay[] {
+  const label = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', month: 'short', day: 'numeric', timeZone });
+  const days: FixtureDay[] = [];
+  for (const fixture of [...fixtures].sort((a, b) => a.kickoffAt.localeCompare(b.kickoffAt))) {
+    const day = label.format(new Date(fixture.kickoffAt));
+    const last = days[days.length - 1];
+    if (last && last.day === day) last.fixtures.push(fixture);
+    else days.push({ day, fixtures: [fixture] });
+  }
+  return days;
+}
+
+/** The crest C4 carries on each entry, found by squad; null draws initials. */
+export function squadCrestFor(detail: CompetitionDetail, squadId: string) {
+  return detail.competition.entries.find((entry) => entry.squadId === squadId)?.crest ?? null;
+}
+
 /** A knockout tie that finished level and counts, with nobody recorded as going through yet. */
 export function tieNeedsWinner(format: CompetitionFormat, fixture: CompetitionFixture): boolean {
   return format === 'knockout'
@@ -192,26 +224,58 @@ export function fixtureResultNote(
 export const COMPETITION_MATCH_DURATION_MIN = 90;
 
 /**
- * How far apart a round's fixtures start on its one selected pitch.
+ * The gaps the optional "fill in" offers between kickoffs on a venue.
  *
- * Until the scheduler can choose a pitch per fixture, every option must be at least one complete
- * match. Offering simultaneous or 60-minute starts made the default schedule overlap on the same
- * pitch.
+ * **"Same time" is a real choice — owner, 2026-09-27:** a venue like Phi Chi is big enough for two
+ * or three matches at once, and that happens regularly. Nothing here assumes one match per venue.
  */
 export const STAGGER_CHOICES = [
+  { minutes: 0, label: 'Same time' },
   { minutes: 90, label: '90 min' },
   { minutes: 120, label: '2 hours' },
 ] as const;
 
-/**
- * Each fixture's kickoff, in pairing order, with no two 90-minute matches overlapping.
- *
- * The clamp protects saved or stale UI state as well as today's choice chips.
- */
+/** Each fixture's kickoff, in pairing order: the first at `startIso`, the rest `staggerMin` apart. */
 export function roundKickoffs(startIso: string, count: number, staggerMin: number): string[] {
   const start = new Date(startIso).getTime();
-  const safeGapMin = Math.max(staggerMin, COMPETITION_MATCH_DURATION_MIN);
-  return Array.from({ length: count }, (_, index) => new Date(start + index * safeGapMin * 60_000).toISOString());
+  return Array.from({ length: count }, (_, index) => new Date(start + index * staggerMin * 60_000).toISOString());
+}
+
+/** One fixture's place in a scheduled round: when, and on which pitch. */
+export type RoundSlot = { kickoffAt: string; venueId: string };
+
+/**
+ * **Where and when each fixture of a round goes — owner, 2026-09-27: same-time kickoffs across
+ * several pitches are key for an organiser.** Fixtures fill the chosen pitches at the same kickoff,
+ * in the order the pitches were picked, then the next slot starts `gapMin` later: 3 fixtures on two
+ * pitches is 4:00 on both, then 5:30 on the first. It is only a suggestion to fill the round with:
+ * every fixture stays editable, and a gap of 0 puts them all on at once.
+ */
+export function roundSlots(startIso: string, count: number, venueIds: readonly string[], gapMin: number): RoundSlot[] {
+  if (venueIds.length === 0) return [];
+  const start = new Date(startIso).getTime();
+  const gap = gapMin;
+  return Array.from({ length: count }, (_, index) => ({
+    kickoffAt: new Date(start + Math.floor(index / venueIds.length) * gap * 60_000).toISOString(),
+    venueId: venueIds[index % venueIds.length]!,
+  }));
+}
+
+/** One fixture of a round as the organiser is setting it: either half may still be unchosen. */
+export type FixtureDraft = { kickoffAt: string | null; venueId: string | null };
+
+/**
+ * **The organiser decides each fixture's venue and kickoff; the app decides nothing — owner,
+ * 2026-09-27.** Ready once every fixture has both. There is deliberately no overlap check: a venue
+ * can host several matches at the same time (Phi Chi regularly has two or three going at once).
+ */
+export function roundDraftsReady(drafts: readonly FixtureDraft[]): boolean {
+  return drafts.length > 0 && drafts.every((draft) => draft.kickoffAt !== null && draft.venueId !== null);
+}
+
+/** Picking a pitch adds it to the end of the order; picking it again takes it out. */
+export function togglePitch(venueIds: readonly string[], venueId: string): string[] {
+  return venueIds.includes(venueId) ? venueIds.filter((id) => id !== venueId) : [...venueIds, venueId];
 }
 
 /**

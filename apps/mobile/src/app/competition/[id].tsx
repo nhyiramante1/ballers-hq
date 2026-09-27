@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { KnockoutBracket } from '@/components/organiser/knockout-bracket';
+import { FixtureRoundList } from '@/components/organiser/fixture-list';
 import { LeagueTable } from '@/components/organiser/league-table';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -22,6 +23,8 @@ import {
   fixtureResultNote,
   fixtureScore,
   fixturesByRound,
+  roundsForList,
+  squadCrestFor,
   formatName,
   kickoffLabel,
   nextRoundToSchedule,
@@ -131,7 +134,7 @@ export default function CompetitionScreen() {
       {competition.format === 'league' && detail.table && detail.table.length > 0 && (
         <View style={styles.block}>
           <ThemedText type="label" themeColor="textSecondary">TABLE</ThemedText>
-          <LeagueTable rows={detail.table} />
+          <LeagueTable rows={detail.table} crestFor={(squadId) => squadCrestFor(detail, squadId)} />
           <ThemedText type="small" themeColor="textSecondary">
             Win 3 · Draw 1 · Loss 0. A result counts once it is confirmed.
           </ThemedText>
@@ -152,11 +155,8 @@ export default function CompetitionScreen() {
 
       {competition.format === 'league' && detail.fixtures.length > 0 && (
         <View style={styles.block}>
-          {fixturesByRound(detail.fixtures).map(({ round, fixtures }) => (
-            <View key={round} style={styles.block}>
-              <ThemedText type="label" themeColor="textSecondary">ROUND {round}</ThemedText>
-              {fixtures.map((fixture) => <FixtureRow key={fixture.matchId} detail={detail} fixture={fixture} />)}
-            </View>
+          {roundsForList(fixturesByRound(detail.fixtures)).map((round) => (
+            <FixtureRoundList key={round.round} detail={detail} round={round} />
           ))}
         </View>
       )}
@@ -205,34 +205,6 @@ function NextRoundCard({ title, lines, label, onPress }: { title: string; lines:
   );
 }
 
-function FixtureRow({ detail, fixture }: { detail: CompetitionDetail; fixture: CompetitionFixture }) {
-  const theme = useTheme();
-  const when = kickoffLabel(fixture.kickoffAt, 'date-time');
-  const home = squadName(detail, fixture.homeSquadId);
-  const away = squadName(detail, fixture.awaySquadId);
-  const note = fixtureResultNote(fixture, { home, away });
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${home} against ${away}, ${fixtureScore(fixture)}${note ? `, ${note}` : ''}. ${when} at ${fixture.venueName}`}
-      onPress={() => router.push(`/match/${fixture.matchId}` as never)}
-      style={({ pressed }) => [
-        styles.fixture,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        pressed && styles.pressed,
-      ]}>
-      <View style={styles.fixtureTeams}>
-        <ThemedText type="small" numberOfLines={1} style={styles.fixtureName}>{home}</ThemedText>
-        <ThemedText type="smallBold" style={styles.score}>{fixtureScore(fixture)}</ThemedText>
-        <ThemedText type="small" numberOfLines={1} style={[styles.fixtureName, styles.right]}>{away}</ThemedText>
-      </View>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.meta}>
-        {note ?? `${when} · ${fixture.venueName}`}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   header: { gap: Spacing.half },
   block: { gap: Spacing.two },
@@ -240,11 +212,5 @@ const styles = StyleSheet.create({
   entry: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 44 },
   entryName: { flex: 1 },
   card: { gap: Spacing.two, padding: Spacing.three, borderWidth: 2, borderRadius: Radius.lg },
-  fixture: { gap: Spacing.one, padding: Spacing.compact, borderWidth: 1, borderRadius: Radius.md },
   pressed: { opacity: 0.85 },
-  fixtureTeams: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  fixtureName: { flex: 1 },
-  right: { textAlign: 'right' },
-  score: { minWidth: 56, textAlign: 'center' },
-  meta: { textAlign: 'center' },
 });
