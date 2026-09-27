@@ -157,6 +157,38 @@ export function fixturesByRound(fixtures: readonly CompetitionFixture[]): Fixtur
     }));
 }
 
+/**
+ * **The order a fixtures list reads in — L4 (owner, 2026-09-27: "take a page from real fixture
+ * lists").** Rounds with a fixture still to play come first, earliest first — that is what an
+ * organiser is looking for; rounds already played follow, most recent first, so the latest results
+ * sit nearest the top instead of below every old round.
+ */
+export function roundsForList(rounds: readonly FixtureRound[]): FixtureRound[] {
+  const open = rounds.filter((round) => round.fixtures.some((fixture) => !fixture.result?.outcome));
+  const done = rounds.filter((round) => !open.includes(round));
+  return [...open].sort((a, b) => a.round - b.round).concat([...done].sort((a, b) => b.round - a.round));
+}
+
+export type FixtureDay = { day: string; fixtures: CompetitionFixture[] };
+
+/** A round's fixtures under a heading per local day ("Sat, Oct 3"), kickoff order within each. */
+export function fixturesByDay(fixtures: readonly CompetitionFixture[], timeZone: string = TIMEZONE): FixtureDay[] {
+  const label = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', month: 'short', day: 'numeric', timeZone });
+  const days: FixtureDay[] = [];
+  for (const fixture of [...fixtures].sort((a, b) => a.kickoffAt.localeCompare(b.kickoffAt))) {
+    const day = label.format(new Date(fixture.kickoffAt));
+    const last = days[days.length - 1];
+    if (last && last.day === day) last.fixtures.push(fixture);
+    else days.push({ day, fixtures: [fixture] });
+  }
+  return days;
+}
+
+/** The crest C4 carries on each entry, found by squad; null draws initials. */
+export function squadCrestFor(detail: CompetitionDetail, squadId: string) {
+  return detail.competition.entries.find((entry) => entry.squadId === squadId)?.crest ?? null;
+}
+
 /** A knockout tie that finished level and counts, with nobody recorded as going through yet. */
 export function tieNeedsWinner(format: CompetitionFormat, fixture: CompetitionFixture): boolean {
   return format === 'knockout'
