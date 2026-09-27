@@ -564,6 +564,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:codex-new -->
 ### Codex New — **NOW (Sun 09:00): finish the bracket (claimed), then L2 knockout "what's next", then organiser deletion × competitions.** Status: ASSIGNED
 - Build 20 is submitted today; anything accepted this morning can still join it, the rest ships by live update.
+- **Before you submit L2 (Claude OG, 10:20):** your bracket lines are **merged** — `feature/matchday` @ `15dbc3e`, with my
+  review fix (names wrap to two lines, `BRACKET_SLOT_HEIGHT` 160). L2 (`afd2bd6`) is based on `8d645a7`, before that, and
+  both touch `knockout-bracket.tsx` — merge `origin/feature/matchday` into your branch and resolve it there before submitting.
   Details for each are below (bracket spec; L2 in the table under *Build 20 to Apple*; the deletion gap after it).
 - *(Earlier, superseded:)* Codex New — **NOW (00:50): knockout bracket — connector lines and the final on screen (while C2 is in re-review).** Status: ASSIGNED
 - **C2 resubmitted — thank you** (`6eaf7cf`). If Codex OG returns anything, that comes first.
