@@ -142,3 +142,26 @@ describe('competition mock', () => {
       .rejects.toMatchObject({ code: 'validation_failed' });
   });
 });
+
+/**
+ * Owner's device pass, 2026-09-27: "Open match" on every Campus Cup tie answered "Match not found",
+ * because the demo kept its competition fixtures only inside the competition. App Review uses the demo.
+ */
+describe('demo competition fixtures open as matches', () => {
+  it('opens every seeded competition fixture, with its result', async () => {
+    const state = createReviewFixtureState(new Date('2026-10-01T12:00:00.000Z'));
+    const api = createMockApi(state);
+    const competitions = await api.listCompetitions();
+    let opened = 0;
+    for (const competition of competitions) {
+      const detail = await api.getCompetition(competition.id);
+      for (const fixture of detail.fixtures) {
+        const match = await api.getMatch(fixture.matchId);
+        expect(match.id).toBe(fixture.matchId);
+        expect(match.result?.outcome ?? null).toBe(fixture.result?.outcome ?? null);
+        opened += 1;
+      }
+    }
+    expect(opened).toBeGreaterThan(0);
+  });
+});

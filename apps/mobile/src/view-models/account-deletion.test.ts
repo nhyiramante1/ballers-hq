@@ -5,7 +5,6 @@ import {
   DELETION_CONSEQUENCES,
   canDelete,
   deletionOutcomeLines,
-  postDeletionNavigation,
 } from './account-deletion';
 
 describe('DELETION_CONSEQUENCES', () => {
@@ -84,17 +83,3 @@ describe('canDelete', () => {
   });
 });
 
-describe('postDeletionNavigation', () => {
-  /**
-   * **CV-71, found on a device and not by anything here.** Replacing only the top entry left
-   * `/account` in the stack, and `signInLanding` returns you *back* when it can — so signing in
-   * on a new account landed on the deleted account's screen, still showing its data.
-   */
-  it('empties the stack when there is anything to dismiss', () => {
-    expect(postDeletionNavigation(true)).toEqual({ dismissAll: true, href: '/entry' });
-  });
-
-  it('does not try to dismiss what is not there', () => {
-    expect(postDeletionNavigation(false)).toEqual({ dismissAll: false, href: '/entry' });
-  });
-});

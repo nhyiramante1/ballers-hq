@@ -944,6 +944,87 @@ export function createMockApi(
   }>();
   let idCounter = 0;
 
+  /**
+   * **A competition fixture as a real match the demo can open.** The server creates every competition
+   * fixture as an organiser match; the demo kept most of them only inside the competition row, so
+   * "Open match" on Campus Cup and league rows answered "Match not found" (owner's device pass,
+   * 2026-09-27 — and App Review uses the demo). Squads that exist only as competition entrants (the
+   * review cup's West End FC and friends) are drawn from their entry; `competitionMatchIds` lets
+   * those matches open although no full demo squad exists for them.
+   */
+  const competitionMatchIds = new Set<string>();
+  function competitionMatch(
+    fixture: {
+      matchId: string; slug: string; homeSquadId: string; awaySquadId: string;
+      kickoffAt: string; venue: Venue; result: MatchDetail["result"];
+    },
+    row: MockCompetition,
+  ): MatchDetail {
+    const side = (squadId: string) => {
+      const squad = state.squads.find(candidate => candidate.id === squadId);
+      const entry = row.competition.entries.find(candidate => candidate.squadId === squadId);
+      return {
+        id: squadId,
+        name: squad?.name ?? entry?.squadName ?? "Squad",
+        timezone: squad?.timezone ?? state.squads[0]?.timezone ?? "America/Detroit",
+        crest: squad?.crest ?? entry?.crest ?? null,
+      };
+    };
+    const acceptedAt = state.now.toISOString();
+    competitionMatchIds.add(fixture.matchId);
+    organizerSettings.set(fixture.matchId, {
+      home: { minPlayers: 2, sharesLineup: true },
+      away: { minPlayers: 2, sharesLineup: true },
+    });
+    return {
+      id: fixture.matchId,
+      slug: fixture.slug,
+      status: fixture.result?.outcome ? "settled" : "filling",
+      squad: side(fixture.homeSquadId),
+      awaySquad: side(fixture.awaySquadId),
+      squadMatchSettings: {
+        homeMinPlayers: 2, awayMinPlayers: 2, homeConfirmed: 0, awayConfirmed: 0,
+        homeSharesLineup: true, awaySharesLineup: true, revision: 0,
+      },
+      organizerId: state.currentUserId,
+      homeSquadResponse: { status: "accepted", respondedAt: acceptedAt },
+      opponentResponse: { status: "accepted", respondedAt: acceptedAt },
+      hostId: state.currentUserId,
+      venue: fixture.venue,
+      kickoffAt: fixture.kickoffAt,
+      durationMin: 90,
+      minPlayers: 4,
+      maxPlayers: null,
+      lockedAt: null,
+      teamMode: "none",
+      title: null,
+      notes: null,
+      counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+      ratingReceived: null,
+      lineup: {
+        revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false,
+        teamColours: { a: "green", b: "white" },
+      },
+      players: [],
+      roles: [{ kind: "ball", isRequired: true, claimedBy: null }],
+      result: fixture.result,
+      viewer: {
+        isHost: true, isOrganizer: true, canManageMatch: true, rsvp: null,
+        canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false,
+        attendance: "unknown", ratingsGiven: [],
+      },
+    };
+  }
+  for (const row of competitions) {
+    for (const fixture of row.fixtures) {
+      if (state.matches.some(match => match.id === fixture.matchId)) continue;
+      const venue = fixtureVenues.find(candidate => candidate.name === fixture.venueName)
+        ?? { ...fixtureVenues[0]!, name: fixture.venueName };
+      state.matches.push(competitionMatch({ ...fixture, venue }, row));
+    }
+  }
+
+
   const trailKind = (kind: string): NonNullable<MatchDetail["organizerTrail"]>[number]["kind"] | null => ({
     "match.opponent_accepted": "squad_accepted",
     "match.opponent_declined": "squad_declined",
@@ -1075,6 +1156,7 @@ export function createMockApi(
   }
 
   function assertMatchSquadsAvailable(match: MatchDetail): void {
+    if (competitionMatchIds.has(match.id)) return;
     const home = state.squads.find((squad) => squad.id === match.squad.id);
     const away = match.awaySquad
       ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
@@ -1747,49 +1829,11 @@ export function createMockApi(
           kickoffAt: schedule.kickoffAt, venueName: venue.name, result: null, counted: false,
           tiebreakWinnerSquadId: null,
         });
-        const acceptedAt = state.now.toISOString();
-        const match: MatchDetail = {
-          id: matchId,
-          slug,
-          status: "filling",
-          squad: { id: home.id, name: home.name, timezone: home.timezone, crest: home.crest ?? null },
-          awaySquad: { id: away.id, name: away.name, timezone: away.timezone, crest: away.crest ?? null },
-          squadMatchSettings: {
-            homeMinPlayers: 2, awayMinPlayers: 2, homeConfirmed: 0, awayConfirmed: 0,
-            homeSharesLineup: true, awaySharesLineup: true, revision: 0,
-          },
-          organizerId: state.currentUserId,
-          homeSquadResponse: { status: "accepted", respondedAt: acceptedAt },
-          opponentResponse: { status: "accepted", respondedAt: acceptedAt },
-          hostId: state.currentUserId,
-          venue,
-          kickoffAt: schedule.kickoffAt,
-          durationMin: 90,
-          minPlayers: 4,
-          maxPlayers: null,
-          lockedAt: null,
-          teamMode: "none",
-          title: null,
-          notes: null,
-          counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
-          ratingReceived: null,
-          lineup: {
-            revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false,
-            teamColours: { a: "green", b: "white" },
-          },
-          players: [],
-          roles: [{ kind: "ball", isRequired: true, claimedBy: null }],
-          viewer: {
-            isHost: true, isOrganizer: true, canManageMatch: true, rsvp: null,
-            canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false,
-            attendance: "unknown", ratingsGiven: [],
-          },
-        };
-        organizerSettings.set(matchId, {
-          home: { minPlayers: 2, sharesLineup: true },
-          away: { minPlayers: 2, sharesLineup: true },
-        });
-        state.matches.push(match);
+        state.matches.push(competitionMatch({
+          matchId, slug, homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
+          kickoffAt: schedule.kickoffAt, venue, result: null,
+        }, row));
+
       });
       row.competition.status = "scheduled";
       return competitionDetail(row);
