@@ -62,7 +62,7 @@ export default function WelcomeScreen() {
         <ThemedText type="label" themeColor="textSecondary">{APP_NAME.toUpperCase()}</ThemedText>
         <ThemedText type="title" accessibilityRole="header">How will you use {APP_NAME}?</ThemedText>
         <ThemedText themeColor="textSecondary">
-          Pick one to start. You can change it any time.
+          Most people play. You can change it any time.
         </ThemedText>
       </View>
 

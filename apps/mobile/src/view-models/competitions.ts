@@ -140,9 +140,17 @@ export function fixtureScore(fixture: CompetitionFixture): string {
 }
 
 /** Whether the result is on the table yet — reported results wait out the challenge window. */
-export function fixtureResultNote(fixture: CompetitionFixture): string | null {
+export function fixtureResultNote(
+  fixture: CompetitionFixture,
+  names?: { home: string; away: string },
+): string | null {
   if (!fixture.result || fixture.result.outcome === null) return null;
-  return fixture.counted ? null : 'Waiting to be confirmed';
+  if (!fixture.counted) return 'Waiting to be confirmed';
+  // The score column only has room for "Forfeit"; this line says who (owner's demo pass, 2026-09-26).
+  const side = fixture.result.forfeitedSide;
+  if (side === 'both') return 'Both squads forfeited';
+  if (side && names) return `${side === 'home' ? names.home : names.away} forfeited`;
+  return null;
 }
 
 /** How far apart a round's fixtures start: all at once (several pitches), or one after another. */

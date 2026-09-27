@@ -152,6 +152,12 @@ describe('fixtures and results', () => {
     expect(fixtureScore(fixture({ result: { ...drawn(true)!, outcome: 'home_win', forfeitedSide: 'away' } }))).toBe('Forfeit');
     expect(fixtureResultNote(fixture({ result: drawn(false) }))).toBe('Waiting to be confirmed');
     expect(fixtureResultNote(fixture({ result: drawn(true), counted: true }))).toBeNull();
+    const names = { home: 'Lakeshore FC', away: 'Eastside United' };
+    const forfeit = (side: 'home' | 'away' | 'both') =>
+      fixture({ result: { ...drawn(true)!, outcome: 'away_win', forfeitedSide: side }, counted: true });
+    expect(fixtureResultNote(forfeit('home'), names)).toBe('Lakeshore FC forfeited');
+    expect(fixtureResultNote(forfeit('away'), names)).toBe('Eastside United forfeited');
+    expect(fixtureResultNote(forfeit('both'), names)).toBe('Both squads forfeited');
   });
 
   it('spaces a round’s kickoffs by the chosen gap', () => {
