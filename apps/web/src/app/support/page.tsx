@@ -6,7 +6,7 @@ import { PolicySection, PolicyShell } from "@/components/legal/policy-shell";
 
 export const metadata: Metadata = {
   title: "Support",
-  description: `Help, safety reporting, account deletion, and beta feedback for ${APP_NAME}.`,
+  description: `Help, safety reporting, account deletion, and product feedback for ${APP_NAME}.`,
 };
 
 export default function SupportPage() {
@@ -14,13 +14,12 @@ export default function SupportPage() {
     <PolicyShell
       eyebrow="Help"
       title="Support"
-      intro="Start with the route that matches the problem. Safety reports belong in the app; beta defects belong in TestFlight feedback."
+      intro="Start with the route that matches the problem. Safety reports belong in the app; product problems belong in feedback."
     >
-      <PolicySection title="Beta support">
+      <PolicySection title="App support">
         <p>
-          In the TestFlight app, open {APP_NAME} and choose <strong>Send Beta Feedback</strong>.
-          You can also take a screenshot while testing and use the TestFlight feedback prompt.
-          Include what you tapped, what happened, what you expected, and whether retrying changed it.
+          In {APP_NAME}, open Account and choose <strong>Send Feedback</strong>. Include what
+          you tapped, what happened, what you expected, and whether retrying changed it.
         </p>
       </PolicySection>
       <PolicySection title="Report abuse or block someone">

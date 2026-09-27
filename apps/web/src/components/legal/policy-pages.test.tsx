@@ -46,7 +46,7 @@ describe("public policy pages", () => {
   it("offers current beta help without inventing an unconfigured email", () => {
     const html = renderToStaticMarkup(<SupportPage />);
 
-    expect(html).toContain("Send Beta Feedback");
+    expect(html).toContain("Send Feedback");
     expect(html).toContain("Report player");
     expect(html).not.toContain("support@example");
   });
