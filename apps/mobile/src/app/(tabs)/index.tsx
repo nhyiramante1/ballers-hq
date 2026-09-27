@@ -5,7 +5,7 @@ import { APP_NAME } from '@campus-ball/shared/config';
 import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
-import { ExampleMatch } from '@/components/ui/example-match';
+import { HowItWorks } from '@/components/ui/how-it-works';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
@@ -18,11 +18,23 @@ import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { orderMatches, playedOnLabel, recentMatches, statusLabel } from '@/view-models/match';
 import { matchAwaitingRating } from '@/view-models/rating';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
+import { FixturesHome } from '@/components/organiser/fixtures-home';
+import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 import { homeTitle } from '@/view-models/home-title';
+import { PLAYER_STEPS, showsPlayerHowItWorks } from '@/view-models/organiser-home';
 
-export default function HomeScreen() {
+/**
+ * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
+ * playing shows Home. A wrapper rather than an early return inside `HomeScreen`, so switching mode
+ * swaps whole components instead of changing which hooks one component calls.
+ */
+export default function FirstTab() {
+  return useAppMode().appMode === 'organizing' ? <FixturesHome /> : <HomeScreen />;
+}
+
+function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
@@ -120,12 +132,11 @@ export default function HomeScreen() {
             onPress={() => router.push('/squads' as never)}
           />
           {/*
-            Below the action, never above it. Someone who already knows what this app does
-            wants the button, and an example pushed ahead of it would make them scroll past
-            an explanation they did not ask for every time the squad is between matches.
-            It earns its place on the first run and gets out of the way after.
+            Below the actions, never above them — someone who knows the app wants the button. #12
+            (owner, 2026-09-26): the made-up example match read as a real one, so a drawing of how it
+            works replaces it, and it stops showing once the player has a few matches behind them.
           */}
-          <ExampleMatch />
+          {showsPlayerHowItWorks(viewer) && <HowItWorks steps={PLAYER_STEPS} />}
         </View>
       )}
       {next && (

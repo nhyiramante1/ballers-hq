@@ -1,0 +1,171 @@
+import type { CompetitionDetail, CompetitionFixture } from '@campus-ball/shared/contract';
+import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
+import { describe, expect, it } from 'vitest';
+
+import {
+  competitionStatusLabel,
+  competitionSubtitle,
+  createCompetitionProblem,
+  fixtureResultNote,
+  fixtureScore,
+  fixturesByRound,
+  kickoffLabel,
+  nextRoundToSchedule,
+  roundKickoffs,
+  tieNeedsWinner,
+} from './competitions';
+
+async function demo(format: 'league' | 'knockout'): Promise<CompetitionDetail> {
+  // The review world is the demo's: a six-squad league two rounds in and an eight-squad knockout.
+  const api = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
+  const found = (await api.listCompetitions!()).find((competition) => competition.format === format);
+  if (!found) throw new Error(`the demo has no ${format}`);
+  return api.getCompetition!(found.id);
+}
+
+function fixture(overrides: Partial<CompetitionFixture> = {}): CompetitionFixture {
+  return {
+    matchId: '00000000-0000-4000-8000-0000000000f1',
+    slug: 'f1',
+    round: 1,
+    homeSquadId: '00000000-0000-4000-8000-0000000000a1',
+    awaySquadId: '00000000-0000-4000-8000-0000000000a2',
+    kickoffAt: '2026-10-03T18:00:00.000Z',
+    venueName: 'Phi Chi Field',
+    result: null,
+    counted: false,
+    tiebreakWinnerSquadId: null,
+    ...overrides,
+  };
+}
+
+function drawn(counted: boolean): CompetitionFixture['result'] {
+  return {
+    status: counted ? 'final' : 'pending',
+    reportClosesAt: '2026-10-04T18:00:00.000Z',
+    revision: 1,
+    outcome: 'draw',
+    forfeitedSide: null,
+    homeScore: 1,
+    awayScore: 1,
+    reportedAt: '2026-10-03T20:00:00.000Z',
+    challengeClosesAt: '2026-10-04T20:00:00.000Z',
+  } as CompetitionFixture['result'];
+}
+
+describe('competition words', () => {
+  it('names each status the way an organiser would say it', () => {
+    expect(competitionStatusLabel('inviting')).toBe('Waiting on squads');
+    expect(competitionStatusLabel('in_play')).toBe('In play');
+  });
+
+  it('does not count declined squads as part of the competition', async () => {
+    const detail = await demo('league');
+    const declined = {
+      ...detail.competition,
+      entries: detail.competition.entries.map((entry, index) => index === 0 ? { ...entry, status: 'declined' as const } : entry),
+    };
+    expect(competitionSubtitle(detail.competition)).toBe(`League · ${detail.competition.entries.length} squads`);
+    expect(competitionSubtitle(declined)).toBe(`League · ${detail.competition.entries.length - 1} squads`);
+  });
+});
+
+describe('creating a competition', () => {
+  it('asks for a name first, then the squads the format needs', () => {
+    expect(createCompetitionProblem(' ', 'league', 4)).toBe('Give it a name.');
+    expect(createCompetitionProblem('Autumn', 'league', 2)).toBe('Add 1 more squad — a league needs at least 3.');
+    expect(createCompetitionProblem('Cup', 'knockout', 3)).toBe('Add 1 more squad — a knockout needs at least 4.');
+    expect(createCompetitionProblem('Cup', 'knockout', 17)).toBe('A knockout takes at most 16 squads.');
+    expect(createCompetitionProblem('Autumn', 'league', 3)).toBeNull();
+  });
+});
+
+describe('the next round to schedule', () => {
+  it('offers the demo league’s first unscheduled round with its pairings', async () => {
+    const detail = await demo('league');
+    const next = nextRoundToSchedule(detail);
+    expect(next).not.toBeNull();
+    expect(detail.fixtures.some((existing) => existing.round === next!.round)).toBe(false);
+    expect(next!.pairings.length).toBe(detail.competition.entries.length / 2);
+    expect(next!.pairings.every((pairing) => pairing.homeName !== 'Squad' && pairing.awayName !== 'Squad')).toBe(true);
+  });
+
+  it('offers nothing while any squad has not answered', async () => {
+    const detail = await demo('league');
+    const waiting = {
+      ...detail,
+      competition: {
+        ...detail.competition,
+        entries: detail.competition.entries.map((entry, index) => index === 0 ? { ...entry, status: 'invited' as const } : entry),
+      },
+    };
+    expect(nextRoundToSchedule(waiting)).toBeNull();
+  });
+
+  it('takes a knockout’s pairings from the bracket: both sides known, no fixture yet', async () => {
+    const detail = await demo('knockout');
+    const bracket = [{
+      round: 9,
+      name: 'Final',
+      ties: [{
+        home: { squadId: detail.competition.entries[0]!.squadId, squadName: 'First', seed: 1 },
+        away: { squadId: detail.competition.entries[1]!.squadId, squadName: 'Second', seed: 2 },
+        matchId: null,
+        winnerSquadId: null,
+      }],
+    }];
+    expect(nextRoundToSchedule({ ...detail, bracket })).toEqual({
+      round: 9,
+      name: 'Final',
+      pairings: [{
+        homeSquadId: detail.competition.entries[0]!.squadId,
+        awaySquadId: detail.competition.entries[1]!.squadId,
+        homeName: 'First',
+        awayName: 'Second',
+      }],
+    });
+    expect(nextRoundToSchedule({ ...detail, bracket: [{ ...bracket[0]!, ties: [{ ...bracket[0]!.ties[0]!, matchId: 'x' }] }] }))
+      .toBeNull();
+  });
+});
+
+describe('fixtures and results', () => {
+  it('groups fixtures by round, earliest kickoff first', () => {
+    const late = fixture({ matchId: 'b', round: 2, kickoffAt: '2026-10-10T20:00:00.000Z' });
+    const early = fixture({ matchId: 'a', round: 2, kickoffAt: '2026-10-10T18:00:00.000Z' });
+    const first = fixture({ matchId: 'c', round: 1 });
+    expect(fixturesByRound([late, first, early]).map(({ round, fixtures }) => [round, fixtures.map((f) => f.matchId)]))
+      .toEqual([[1, ['c']], [2, ['a', 'b']]]);
+  });
+
+  it('asks for a winner only on a counted, level knockout tie nobody has resolved', () => {
+    const level = fixture({ result: drawn(true), counted: true });
+    expect(tieNeedsWinner('knockout', level)).toBe(true);
+    expect(tieNeedsWinner('league', level)).toBe(false);
+    expect(tieNeedsWinner('knockout', { ...level, counted: false, result: drawn(false) })).toBe(false);
+    expect(tieNeedsWinner('knockout', { ...level, tiebreakWinnerSquadId: level.homeSquadId })).toBe(false);
+  });
+
+  it('says what the score line stands for', () => {
+    expect(fixtureScore(fixture())).toBe('Not played yet');
+    expect(fixtureScore(fixture({ result: drawn(true), counted: true }))).toBe('1–1');
+    expect(fixtureScore(fixture({ result: { ...drawn(true)!, outcome: 'home_win', forfeitedSide: 'away' } }))).toBe('Forfeit');
+    expect(fixtureResultNote(fixture({ result: drawn(false) }))).toBe('Waiting to be confirmed');
+    expect(fixtureResultNote(fixture({ result: drawn(true), counted: true }))).toBeNull();
+  });
+
+  it('spaces a round’s kickoffs by the chosen gap', () => {
+    expect(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 90)).toEqual([
+      '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
+    ]);
+    expect(new Set(roundKickoffs('2026-10-03T18:00:00.000Z', 2, 0)).size).toBe(1);
+  });
+});
+
+describe('kickoff labels', () => {
+  it('reads times in the app’s zone, whatever zone the phone is in', () => {
+    // 20:00 UTC is 4:00 PM in Detroit (EDT) — the picker's zone.
+    expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'America/Detroit')).toMatch(/^4:00\s?PM$/);
+    expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'UTC')).toMatch(/^8:00\s?PM$/);
+  });
+});

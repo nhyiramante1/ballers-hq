@@ -1,0 +1,174 @@
+import { COMPETITION_LIMITS, roundRobin } from '@campus-ball/shared/competition';
+import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
+import type {
+  Competition,
+  CompetitionDetail,
+  CompetitionFixture,
+  CompetitionFormat,
+} from '@campus-ball/shared/contract';
+
+/**
+ * **What the organiser's competition screens say — owner, 2026-09-26.**
+ *
+ * *"Tournament, league and just a basic match that reports results."* The server computes the table
+ * and the bracket (C1's rules, run by C2); these helpers only turn that answer into words and decide
+ * which one action the organiser has next. Nothing here re-scores a result.
+ */
+
+export function formatName(format: CompetitionFormat): 'League' | 'Knockout' {
+  return format === 'league' ? 'League' : 'Knockout';
+}
+
+export function competitionStatusLabel(status: Competition['status']): string {
+  return ({
+    inviting: 'Waiting on squads',
+    scheduled: 'Scheduled',
+    in_play: 'In play',
+    finished: 'Finished',
+  } as const)[status];
+}
+
+/** "6 squads" counts who is actually in: declined squads are not part of the competition. */
+export function competitionSubtitle(competition: Competition): string {
+  const counted = competition.entries.filter((entry) => entry.status !== 'declined').length;
+  return `${formatName(competition.format)} · ${counted} squad${counted === 1 ? '' : 's'}`;
+}
+
+export type EntryTally = { accepted: number; declined: number; invited: number; total: number };
+
+export function entryTally(competition: Competition): EntryTally {
+  const tally = { accepted: 0, declined: 0, invited: 0, total: competition.entries.length };
+  for (const entry of competition.entries) tally[entry.status] += 1;
+  return tally;
+}
+
+export function squadLimits(format: CompetitionFormat): { minimum: number; maximum: number } {
+  return COMPETITION_LIMITS[format];
+}
+
+/** Why Create is shut, in the words the organiser needs — or null when it can go. */
+export function createCompetitionProblem(name: string, format: CompetitionFormat, squadCount: number): string | null {
+  const trimmed = name.trim();
+  if (trimmed.length < 2) return 'Give it a name.';
+  if (trimmed.length > 60) return 'Keep the name under 60 characters.';
+  const { minimum, maximum } = squadLimits(format);
+  if (squadCount < minimum) return `Add ${minimum - squadCount} more squad${minimum - squadCount === 1 ? '' : 's'} — a ${formatName(format).toLowerCase()} needs at least ${minimum}.`;
+  if (squadCount > maximum) return `A ${formatName(format).toLowerCase()} takes at most ${maximum} squads.`;
+  return null;
+}
+
+export type Pairing = { homeSquadId: string; awaySquadId: string; homeName: string; awayName: string };
+export type RoundToSchedule = { round: number; name: string; pairings: Pairing[] };
+
+export function squadName(detail: CompetitionDetail, squadId: string): string {
+  return detail.competition.entries.find((entry) => entry.squadId === squadId)?.squadName ?? 'Squad';
+}
+
+/**
+ * **The one round the organiser can schedule next, with who plays whom — or null.**
+ *
+ * Nothing is schedulable while any invitation is unanswered (the server refuses it too). A league's
+ * pairings are the shared round robin over the accepted squads in entry order — the same call the
+ * server makes, so the preview and the fixtures it creates agree. A knockout's are the server's own
+ * bracket: the first round with ties whose two sides are known and not yet fixtured.
+ */
+export function nextRoundToSchedule(detail: CompetitionDetail): RoundToSchedule | null {
+  const { competition, fixtures } = detail;
+  if (competition.entries.some((entry) => entry.status === 'invited')) return null;
+  const name = (id: string) => squadName(detail, id);
+  if (competition.format === 'league') {
+    const accepted = competition.entries.filter((entry) => entry.status === 'accepted').map((entry) => entry.squadId);
+    const { minimum, maximum } = squadLimits('league');
+    if (accepted.length < minimum || accepted.length > maximum) return null;
+    const all = roundRobin(accepted);
+    const rounds = [...new Set(all.map((pairing) => pairing.round))].sort((a, b) => a - b);
+    const next = rounds.find((round) => !fixtures.some((fixture) => fixture.round === round));
+    if (next === undefined) return null;
+    return {
+      round: next,
+      name: `Round ${next}`,
+      pairings: all.filter((pairing) => pairing.round === next).map((pairing) => ({
+        ...pairing, homeName: name(pairing.homeSquadId), awayName: name(pairing.awaySquadId),
+      })),
+    };
+  }
+  for (const round of detail.bracket ?? []) {
+    const open = round.ties.filter((tie) => tie.home !== null && tie.away !== null && tie.matchId === null);
+    if (open.length === 0) continue;
+    return {
+      round: round.round,
+      name: round.name,
+      pairings: open.map((tie) => ({
+        homeSquadId: tie.home!.squadId,
+        awaySquadId: tie.away!.squadId,
+        homeName: tie.home!.squadName,
+        awayName: tie.away!.squadName,
+      })),
+    };
+  }
+  return null;
+}
+
+export type FixtureRound = { round: number; fixtures: CompetitionFixture[] };
+
+export function fixturesByRound(fixtures: readonly CompetitionFixture[]): FixtureRound[] {
+  const rounds = new Map<number, CompetitionFixture[]>();
+  for (const fixture of fixtures) rounds.set(fixture.round, [...(rounds.get(fixture.round) ?? []), fixture]);
+  return [...rounds.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([round, list]) => ({
+      round,
+      fixtures: [...list].sort((a, b) => a.kickoffAt.localeCompare(b.kickoffAt)),
+    }));
+}
+
+/** A knockout tie that finished level and counts, with nobody recorded as going through yet. */
+export function tieNeedsWinner(format: CompetitionFormat, fixture: CompetitionFixture): boolean {
+  return format === 'knockout'
+    && fixture.counted
+    && fixture.result?.outcome === 'draw'
+    && fixture.tiebreakWinnerSquadId === null;
+}
+
+/** The score line, or what stands in for it: "2–1", "Forfeit", "Not played yet". */
+export function fixtureScore(fixture: CompetitionFixture): string {
+  const result = fixture.result;
+  if (!result || result.outcome === null) return 'Not played yet';
+  if (result.forfeitedSide) return 'Forfeit';
+  if (result.homeScore === null || result.awayScore === null) return 'Result in';
+  return `${result.homeScore}–${result.awayScore}`;
+}
+
+/** Whether the result is on the table yet — reported results wait out the challenge window. */
+export function fixtureResultNote(fixture: CompetitionFixture): string | null {
+  if (!fixture.result || fixture.result.outcome === null) return null;
+  return fixture.counted ? null : 'Waiting to be confirmed';
+}
+
+/** How far apart a round's fixtures start: all at once (several pitches), or one after another. */
+export const STAGGER_CHOICES = [
+  { minutes: 0, label: 'Same time' },
+  { minutes: 60, label: '1 hour' },
+  { minutes: 90, label: '90 min' },
+] as const;
+
+/** Each fixture's kickoff, in pairing order: the first at `startIso`, the rest `staggerMin` apart. */
+export function roundKickoffs(startIso: string, count: number, staggerMin: number): string[] {
+  const start = new Date(startIso).getTime();
+  return Array.from({ length: count }, (_, index) => new Date(start + index * staggerMin * 60_000).toISOString());
+}
+
+/**
+ * **Kickoff words, in the app's zone — never the device's.** The kickoff picker writes times in
+ * `TIMEZONE` (as Arrange does), so every label here reads them back in the same zone. Formatting
+ * with the device's zone showed "4:00 PM" in the picker and "8:00 PM" in the fixture list on any
+ * phone outside it — found in the design pass.
+ */
+export function kickoffLabel(iso: string, style: 'time' | 'day-time' | 'date-time', timeZone: string = TIMEZONE): string {
+  const options: Intl.DateTimeFormatOptions = style === 'time'
+    ? { hour: 'numeric', minute: '2-digit' }
+    : style === 'day-time'
+      ? { weekday: 'short', hour: 'numeric', minute: '2-digit' }
+      : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone }).format(new Date(iso));
+}
