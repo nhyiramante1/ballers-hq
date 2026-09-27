@@ -433,11 +433,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 ### Codex OG — **NOW (at your 23:26 reset): #11 review → player-default review → lifecycle P1 review; C2 re-review jumps the queue when it lands.** Status: ASSIGNED
 - **Queue, in order** (the C2 re-review goes first whenever `codex-new/competitions-server` is resubmitted — it is
   the critical path):
-  1. Finish **#11** on `codex-og/review-organiser-tour`.
+  1. ~~Finish **#11**~~ — **accepted** (`83a4c3f`). Thank you.
   2. **Player default + two demo fixes** — `claude-og/role-choice-player-default` @ `d2f0987` (on top of #11):
      "I'll play" preselected (`DEFAULT_ROLE`), organiser card compact, subtitle "Most people play…", and a
      forfeited fixture's note names the side (`fixtureResultNote`). Branch `codex-og/review-role-choice-player-default`.
      Mutations on `DEFAULT_ROLE` / `isCompactRoleCard` / the forfeit note. One round. `Sol · medium`.
+  2b. **Organiser account (owner's option A)** — `claude-og/organiser-account` @ `0dd57a0` (on top of the player
+     default). Organising mode: third tab reads Account and shows Account (no back arrow); Account and setup drop
+     nickname / shirt / positions (name + Snapchat stay); Privacy and the lineup default hidden; notifications read
+     "Fixture updates" (same server flag). Rule in `view-models/organiser-account.ts`. Check that switching back
+     to playing restores everything. Branch `codex-og/review-organiser-account`. One round. `Sol · medium`.
   3. **Lifecycle P1** — `codex-third/organiser-lifecycle-audit` once pushed (moved from Codex New, who is on C2).
      Branch `codex-og/review-organiser-lifecycle`. One round. `Sol · medium`.
 - *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
@@ -706,6 +711,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
 - **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
+  - **23:40 — owner chose option A:** no Profile for organisers; the third tab is a trimmed Account. Built
+    (`claude-og/organiser-account` @ `0dd57a0`) → Codex OG. Snapchat kept, nickname hidden (Claude OG's lean;
+    owner did not object — one line either way).
   - **Owner decision: an organiser is not a player.** Organising mode's **Profile** (the shirt, rating, "add a
     nickname") and **Account** (shirt number, positions, "let opponents rate me", public profile, player
     notifications) are the player's and mean nothing there. **Open question for the owner:** what an organiser's
