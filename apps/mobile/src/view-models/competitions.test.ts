@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cancelledNotice,
   competitionIsOpen,
+  COMPETITION_MATCH_DURATION_MIN,
   competitionStatusLabel,
   competitionSubtitle,
   createCompetitionProblem,
@@ -14,6 +15,7 @@ import {
   kickoffLabel,
   nextRoundToSchedule,
   roundKickoffs,
+  STAGGER_CHOICES,
   tieNeedsWinner,
 } from './competitions';
 
@@ -175,11 +177,18 @@ describe('fixtures and results', () => {
     expect(fixtureResultNote(forfeit('both'), names)).toBe('Both squads forfeited');
   });
 
-  it('spaces a round’s kickoffs by the chosen gap', () => {
+  it('offers only single-pitch gaps that are at least a full match, defaulting to one match', () => {
+    expect(STAGGER_CHOICES[0]?.minutes).toBe(COMPETITION_MATCH_DURATION_MIN);
+    expect(STAGGER_CHOICES.every(({ minutes }) => minutes >= COMPETITION_MATCH_DURATION_MIN)).toBe(true);
+  });
+
+  it('spaces a round’s kickoffs without allowing stale short gaps to overlap', () => {
     expect(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 90)).toEqual([
       '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
     ]);
-    expect(new Set(roundKickoffs('2026-10-03T18:00:00.000Z', 2, 0)).size).toBe(1);
+    expect(roundKickoffs('2026-10-03T18:00:00.000Z', 3, 60)).toEqual([
+      '2026-10-03T18:00:00.000Z', '2026-10-03T19:30:00.000Z', '2026-10-03T21:00:00.000Z',
+    ]);
   });
 });
 
