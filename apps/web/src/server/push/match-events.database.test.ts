@@ -1,6 +1,7 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import { and, eq } from "drizzle-orm";
 import {
+  competitions,
   matchPlayers,
   matches,
   pendingModeNotifications,
@@ -346,6 +347,41 @@ describe("transactional match notifications against a real database", () => {
     expect(fake.calls[0]?.tokens).not.toContain("token-Away Member");
     expect(fake.calls[0]?.notification.body)
       .toContain("Squad vs Away Athletic at Phi Chi Field");
+  });
+
+  it("does not ask either squad to accept a competition fixture whose entries already accepted", async () => {
+    const { host, match } = await seededMatch();
+    const awayOwner = await player("Competition Away Owner");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Competition Away",
+      normalizedHandle: `competition-away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Failed to seed competition opponent");
+    await harness.db.insert(squadMembers).values({
+      squadId: away.id,
+      userId: awayOwner.id,
+      role: "owner",
+    });
+    const [competition] = await harness.db.insert(competitions).values({
+      organizerUserId: host.id,
+      name: "Accepted League",
+      format: "league",
+    }).returning();
+    if (!competition) throw new Error("Failed to seed competition");
+    await harness.db.update(matches).set({
+      awaySquadId: away.id,
+      organizerUserId: host.id,
+      competitionId: competition.id,
+      competitionRound: 1,
+      homeSquadAcceptedAt: new Date(),
+      awaySquadAcceptedAt: new Date(),
+    }).where(eq(matches.id, match.id));
+    const fake = sender();
+
+    await notifySquadMatchInvited(harness.db, fake.send, match.id, host.id);
+
+    expect(fake.calls).toHaveLength(0);
   });
 
   it("notifies home controllers of a decline and names the withdrawing squad on cancellation", async () => {

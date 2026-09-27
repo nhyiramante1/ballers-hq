@@ -356,6 +356,34 @@ describe("competition invitations against a real database", () => {
     expect(await harness.db.select().from(matches)).toHaveLength(0);
   });
 
+  it("serializes competing requests for the same competition round", async () => {
+    const organizer = await seedUser("Organizer");
+    const invited = await seedInvites(3, organizer.id);
+    const venues = [await seedVenue(), await seedVenue()];
+    const service = createCompetitionService(harness.db);
+    const created = await service.create({
+      name: "Concurrent League", format: "league", squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    for (const invite of invited) {
+      await service.respond(created.competition.id, invite.squad.id,
+        { accept: true }, invite.owner.id);
+    }
+    const kickoff = Date.now() + 24 * 60 * 60_000;
+    const attempts = await Promise.allSettled(venues.map((venue, index) => service.schedule(
+      created.competition.id,
+      { round: 1, fixtures: [{
+        venueId: venue.id,
+        kickoffAt: new Date(kickoff + index * 3 * 60 * 60_000).toISOString(),
+      }] },
+      organizer.id,
+    )));
+
+    expect(attempts.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(attempts.filter(result => result.status === "rejected")).toHaveLength(1);
+    expect(await harness.db.select().from(matches)
+      .where(eq(matches.competitionId, created.competition.id))).toHaveLength(1);
+  });
+
   it("advances counted knockout winners and requires a counted draw tiebreak", async () => {
     const organizer = await seedUser("Organizer");
     const outsider = await seedUser("Outsider");
@@ -408,6 +436,14 @@ describe("competition invitations against a real database", () => {
     }, organizer.id);
     const finalFixture = final.fixtures.find(fixture => fixture.round === 2)!;
     expect(new Set([finalFixture.homeSquadId, finalFixture.awaySquadId]))
+      .toEqual(new Set([decided.homeSquadId, drawn.awaySquadId]));
+    await expectCode(service.setTiebreak(drawn.matchId,
+      { winnerSquadId: drawn.homeSquadId }, organizer.id, afterCounted), "validation_failed");
+    const unchanged = await service.get(created.competition.id, organizer.id, afterCounted);
+    expect(unchanged.fixtures.find(fixture => fixture.matchId === drawn.matchId)?.tiebreakWinnerSquadId)
+      .toBe(drawn.awaySquadId);
+    const unchangedFinal = unchanged.fixtures.find(fixture => fixture.round === 2)!;
+    expect(new Set([unchangedFinal.homeSquadId, unchangedFinal.awaySquadId]))
       .toEqual(new Set([decided.homeSquadId, drawn.awaySquadId]));
   });
 
@@ -465,6 +501,12 @@ describe("competition invitations against a real database", () => {
     });
     expect((await harness.db.select().from(matches).where(eq(matches.id, suspendedFixture.id)))[0])
       .toMatchObject({ status: "cancelled", cancelledAt: expect.any(Date) });
+    const projectedAfterKickoff = await competitionService.get(
+      created.competition.id,
+      organizer.id,
+      new Date(Date.now() + 48 * 60 * 60_000),
+    );
+    expect(projectedAfterKickoff.competition.status).not.toBe("in_play");
   });
 
   it("preserves a played competition fixture when its squad is archived", async () => {
