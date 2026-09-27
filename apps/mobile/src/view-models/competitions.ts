@@ -144,6 +144,21 @@ export function nextRoundToSchedule(detail: CompetitionDetail): RoundToSchedule 
   return null;
 }
 
+/**
+ * The knockout card's one progress sentence. Scheduling wins when the next sides are known;
+ * otherwise the first scheduled, unresolved round explains which results are still needed.
+ */
+export function knockoutNextStep(detail: CompetitionDetail): string | null {
+  if (detail.competition.format !== 'knockout' || !competitionIsOpen(detail.competition)) return null;
+  const next = nextRoundToSchedule(detail);
+  if (next) return `Schedule the ${next.name.toLowerCase()}`;
+  const waiting = detail.bracket?.find((round) => round.ties.some((tie) =>
+    tie.matchId !== null && tie.winnerSquadId === null));
+  if (!waiting) return null;
+  const roundName = waiting.name.toLowerCase().replace(/-finals$/, '-final');
+  return `Waiting on ${roundName} results`;
+}
+
 export type FixtureRound = { round: number; fixtures: CompetitionFixture[] };
 
 export function fixturesByRound(fixtures: readonly CompetitionFixture[]): FixtureRound[] {

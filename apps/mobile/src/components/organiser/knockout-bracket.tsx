@@ -1,6 +1,6 @@
 import type { CompetitionFixture, KnockoutRound, KnockoutSide } from '@campus-ball/shared/contract';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -24,12 +24,14 @@ export function KnockoutBracket({
   fixtures,
   canRecordWinner,
   pendingMatchId,
+  onOpenMatch,
   onRecordWinner,
 }: {
   rounds: readonly KnockoutRound[];
   fixtures: readonly CompetitionFixture[];
   canRecordWinner: boolean;
   pendingMatchId: string | null;
+  onOpenMatch: (matchId: string) => void;
   onRecordWinner: (matchId: string, winnerSquadId: string) => void;
 }) {
   return (
@@ -45,13 +47,14 @@ export function KnockoutBracket({
                 sits level with the two it is fed by — the shape that makes it read as a bracket. */}
             <View style={styles.ties}>
               {round.ties.map((tie, index) => (
-                <TieCard
+                <KnockoutTieCard
                   key={`${round.round}-${tie.matchId ?? index}`}
                   tie={tie}
                   firstRound={round.round === rounds[0]?.round}
                   fixture={tie.matchId ? fixtures.find((fixture) => fixture.matchId === tie.matchId) ?? null : null}
                   canRecordWinner={canRecordWinner}
                   pending={tie.matchId !== null && tie.matchId === pendingMatchId}
+                  onOpenMatch={onOpenMatch}
                   onRecordWinner={onRecordWinner}
                 />
               ))}
@@ -63,12 +66,13 @@ export function KnockoutBracket({
   );
 }
 
-function TieCard({
+export function KnockoutTieCard({
   tie,
   firstRound,
   fixture,
   canRecordWinner,
   pending,
+  onOpenMatch,
   onRecordWinner,
 }: {
   tie: Tie;
@@ -76,6 +80,7 @@ function TieCard({
   fixture: CompetitionFixture | null;
   canRecordWinner: boolean;
   pending: boolean;
+  onOpenMatch: (matchId: string) => void;
   onRecordWinner: (matchId: string, winnerSquadId: string) => void;
 }) {
   const theme = useTheme();
@@ -89,22 +94,33 @@ function TieCard({
 
   return (
     <View style={[styles.tie, { borderColor: needsWinner ? theme.warning : theme.border, backgroundColor: theme.backgroundElement }]}>
-      <SideRow side={tie.home} other={tie.away} firstRound={firstRound} score={scoreFor('home')} won={isWinner(tie, tie.home)} />
-      <View style={[styles.tieRule, { backgroundColor: theme.divider }]} />
-      <SideRow side={tie.away} other={tie.home} firstRound={firstRound} score={scoreFor('away')} won={isWinner(tie, tie.away)} />
-      {fixture?.tiebreakWinnerSquadId && (
-        <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-          {tie.home?.squadId === fixture.tiebreakWinnerSquadId ? tie.home?.squadName : tie.away?.squadName} went through
-        </ThemedText>
-      )}
-      {fixture && !fixture.result?.outcome && (
-        <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-          {kickoffLabel(fixture.kickoffAt, 'day-time')} · {fixture.venueName}
-        </ThemedText>
-      )}
-      {fixture && !fixture.counted && fixture.result?.outcome && (
-        <ThemedText type="small" themeColor="textSecondary" style={styles.note}>Waiting to be confirmed</ThemedText>
-      )}
+      <Pressable
+        accessible={fixture !== null}
+        accessibilityRole={fixture ? 'button' : undefined}
+        accessibilityLabel={fixture && tie.home && tie.away
+          ? `Open ${tie.home.squadName} against ${tie.away.squadName}`
+          : undefined}
+        disabled={fixture === null}
+        onPress={() => { if (fixture) onOpenMatch(fixture.matchId); }}
+        style={({ pressed }) => [styles.tieSummary, pressed && styles.pressed]}>
+        <SideRow side={tie.home} other={tie.away} firstRound={firstRound} score={scoreFor('home')} won={isWinner(tie, tie.home)} />
+        <View style={[styles.tieRule, { backgroundColor: theme.divider }]} />
+        <SideRow side={tie.away} other={tie.home} firstRound={firstRound} score={scoreFor('away')} won={isWinner(tie, tie.away)} />
+        {fixture?.tiebreakWinnerSquadId && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
+            {tie.home?.squadId === fixture.tiebreakWinnerSquadId ? tie.home?.squadName : tie.away?.squadName} went through
+          </ThemedText>
+        )}
+        {fixture && !fixture.result?.outcome && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
+            {kickoffLabel(fixture.kickoffAt, 'day-time')} · {fixture.venueName}
+          </ThemedText>
+        )}
+        {fixture && !fixture.counted && fixture.result?.outcome && (
+          <ThemedText type="small" themeColor="textSecondary" style={styles.note}>Waiting to be confirmed</ThemedText>
+        )}
+        {fixture && <ThemedText type="small" themeColor="primary" style={styles.openMatch}>Open match →</ThemedText>}
+      </Pressable>
       {needsWinner && canRecordWinner && tie.home && tie.away && fixture && (
         choosing ? (
           <View style={styles.choose}>
@@ -171,9 +187,12 @@ const styles = StyleSheet.create({
   round: { width: 168, gap: Spacing.two },
   ties: { flex: 1, justifyContent: 'space-around', gap: Spacing.two },
   tie: { minHeight: 96, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.two, paddingVertical: Spacing.two },
+  tieSummary: { gap: Spacing.half },
   tieRule: { height: StyleSheet.hairlineWidth },
   side: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 24 },
   sideName: { flex: 1 },
   note: { fontSize: 12, lineHeight: 16 },
+  openMatch: { fontSize: 12, lineHeight: 16 },
+  pressed: { opacity: 0.75 },
   choose: { gap: Spacing.one, paddingTop: Spacing.one },
 });
