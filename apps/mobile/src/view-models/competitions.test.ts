@@ -15,8 +15,10 @@ import {
   kickoffLabel,
   nextRoundToSchedule,
   roundKickoffs,
+  roundSlots,
   STAGGER_CHOICES,
   tieNeedsWinner,
+  togglePitch,
 } from './competitions';
 
 async function demo(format: 'league' | 'knockout'): Promise<CompetitionDetail> {
@@ -197,5 +199,40 @@ describe('kickoff labels', () => {
     // 20:00 UTC is 4:00 PM in Detroit (EDT) — the picker's zone.
     expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'America/Detroit')).toMatch(/^4:00\s?PM$/);
     expect(kickoffLabel('2026-09-27T20:00:00.000Z', 'time', 'UTC')).toMatch(/^8:00\s?PM$/);
+  });
+});
+
+/** Owner, 2026-09-27: same-time kickoffs across several pitches are key for an organiser. */
+describe('scheduling a round across pitches', () => {
+  const start = '2026-10-03T18:00:00.000Z';
+
+  it('kicks fixtures off together on every chosen pitch, then fills the next slot', () => {
+    expect(roundSlots(start, 3, ['a', 'b'], 90)).toEqual([
+      { kickoffAt: '2026-10-03T18:00:00.000Z', venueId: 'a' },
+      { kickoffAt: '2026-10-03T18:00:00.000Z', venueId: 'b' },
+      { kickoffAt: '2026-10-03T19:30:00.000Z', venueId: 'a' },
+    ]);
+  });
+
+  it('keeps the single-pitch round exactly as before', () => {
+    expect(roundSlots(start, 3, ['a'], 90).map((slot) => slot.kickoffAt))
+      .toEqual(roundKickoffs(start, 3, 90));
+  });
+
+  it('never puts two fixtures on one pitch less than a full match apart', () => {
+    const slots = roundSlots(start, 7, ['a', 'b', 'c'], 30);
+    for (const pitch of ['a', 'b', 'c']) {
+      const times = slots.filter((slot) => slot.venueId === pitch).map((slot) => new Date(slot.kickoffAt).getTime());
+      times.slice(1).forEach((time, index) => expect(time - times[index]!).toBeGreaterThanOrEqual(90 * 60_000));
+    }
+  });
+
+  it('schedules nothing until a pitch is chosen', () => {
+    expect(roundSlots(start, 3, [], 90)).toEqual([]);
+  });
+
+  it('adds pitches in the order picked and removes one picked again', () => {
+    expect(togglePitch(['a'], 'b')).toEqual(['a', 'b']);
+    expect(togglePitch(['a', 'b'], 'a')).toEqual(['b']);
   });
 });

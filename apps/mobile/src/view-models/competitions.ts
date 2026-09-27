@@ -197,6 +197,31 @@ export function roundKickoffs(startIso: string, count: number, staggerMin: numbe
   return Array.from({ length: count }, (_, index) => new Date(start + index * safeGapMin * 60_000).toISOString());
 }
 
+/** One fixture's place in a scheduled round: when, and on which pitch. */
+export type RoundSlot = { kickoffAt: string; venueId: string };
+
+/**
+ * **Where and when each fixture of a round goes — owner, 2026-09-27: same-time kickoffs across
+ * several pitches are key for an organiser.** Fixtures fill the chosen pitches at the same kickoff,
+ * in the order the pitches were picked, then the next slot starts `gapMin` later: 3 fixtures on two
+ * pitches is 4:00 on both, then 5:30 on the first. One pitch is the old behaviour. The gap is
+ * clamped to a full match, so no pitch ever holds two fixtures at once.
+ */
+export function roundSlots(startIso: string, count: number, venueIds: readonly string[], gapMin: number): RoundSlot[] {
+  if (venueIds.length === 0) return [];
+  const start = new Date(startIso).getTime();
+  const gap = Math.max(gapMin, COMPETITION_MATCH_DURATION_MIN);
+  return Array.from({ length: count }, (_, index) => ({
+    kickoffAt: new Date(start + Math.floor(index / venueIds.length) * gap * 60_000).toISOString(),
+    venueId: venueIds[index % venueIds.length]!,
+  }));
+}
+
+/** Picking a pitch adds it to the end of the order; picking it again takes it out. */
+export function togglePitch(venueIds: readonly string[], venueId: string): string[] {
+  return venueIds.includes(venueId) ? venueIds.filter((id) => id !== venueId) : [...venueIds, venueId];
+}
+
 /**
  * **Kickoff words, in the app's zone — never the device's.** The kickoff picker writes times in
  * `TIMEZONE` (as Arrange does), so every label here reads them back in the same zone. Formatting
