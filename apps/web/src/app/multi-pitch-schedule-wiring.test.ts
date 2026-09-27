@@ -7,25 +7,32 @@ const schedule = readFileSync(MOBILE('app', 'competition', 'schedule.tsx'), 'utf
 const venueChoice = readFileSync(MOBILE('components', 'create', 'venue-choice.tsx'), 'utf8');
 
 /**
- * The view-model tests prove slot arithmetic. These guards prove that the organiser-facing screen
- * actually reaches that arithmetic, submits its result, and exposes multi-selection as checkboxes.
+ * The view-model tests prove the rules. These guards prove the organiser-facing screen reaches them.
  * They live in the web project because Node's filesystem types are intentionally absent on mobile.
+ *
+ * **L1 (owner, 2026-09-27) replaced the one-kickoff screen:** the organiser now sets each fixture's
+ * venue and kickoff, and a venue may host several fixtures at once. The multi-venue fill-in survives
+ * as an optional shortcut that writes into those rows.
  */
-describe('multi-pitch round scheduling is wired into the screen', () => {
-  it('builds slots from every selected pitch and submits those exact slots', () => {
-    expect(schedule).toContain('roundSlots(startIso, next.pairings.length, venueIds, staggerMin)');
-    expect(schedule).toMatch(/scheduleCompetitionRound\(id,\s*\{[\s\S]*?fixtures:\s*slots/);
+describe('round scheduling is wired into the screen', () => {
+  it('submits each fixture exactly as the organiser set it', () => {
+    expect(schedule).toMatch(/scheduleCompetitionRound\(id,\s*\{[\s\S]*?fixtures:\s*fixtures\.map/);
+    expect(schedule).toContain('kickoffIsoFromParts(draft.kickoff, TIMEZONE)');
   });
 
-  it('lets each pitch toggle independently and announces the choices as checkboxes', () => {
-    expect(schedule).toContain('selected={venueIds.includes(venue.id)}');
-    expect(schedule).toContain('setVenueIds((current) => togglePitch(current, venue.id))');
+  it('keeps Schedule unavailable until every fixture has a venue and a kickoff — and checks nothing else', () => {
+    expect(schedule).toContain('roundDraftsReady(fixtures)');
+    expect(schedule).not.toMatch(/pitchClash|overlap/i);
+  });
+
+  it('starts every fixture with no venue chosen, so the app picks nothing', () => {
+    expect(schedule).toContain('venueId: null');
+  });
+
+  it('fills the rows from every selected venue when the organiser asks, as checkboxes', () => {
+    expect(schedule).toContain('roundSlots(startIso, next.pairings.length, fillVenueIds, fillGapMin)');
+    expect(schedule).toContain('setFillVenueIds((current) => togglePitch(current, venue.id))');
     expect(schedule).toMatch(/<VenueChoice[\s\S]*?multiple[\s\S]*?onPress=/);
     expect(venueChoice).toContain("accessibilityRole={multiple ? 'checkbox' : 'radio'}");
-  });
-
-  it('keeps the submit action unavailable until at least one pitch is selected', () => {
-    expect(schedule).toContain('venueIds.length > 0 && !pending');
-    expect(schedule).toContain("venueIds.length === 0 ? 'Choose a pitch'");
   });
 });
