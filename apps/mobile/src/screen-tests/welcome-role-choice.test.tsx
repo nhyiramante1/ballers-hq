@@ -58,6 +58,8 @@ describe('the role choice', () => {
     expect(markup).toContain(`How will you use ${APP_NAME}?`);
     expect(tagFor(markup, /I’ll play/)).toContain('aria-checked="false"');
     expect(tagFor(markup, /I’ll only organise/)).toContain('aria-checked="false"');
+    expect(markup).toContain('YOUR NEXT MATCH');
+    expect(markup).toContain('A LEAGUE YOU RUN');
   });
 
   it('keeps the button shut until a card is picked', () => {
