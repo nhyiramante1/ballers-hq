@@ -1,4 +1,4 @@
-import type { MatchDetail, MyProfile, PlayerSummary, UserBlock } from '@campus-ball/shared/contract';
+import type { AppMode, MatchDetail, MyProfile, PlayerSummary, UserBlock } from '@campus-ball/shared/contract';
 import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +24,8 @@ const ratingSeams = vi.hoisted(() => ({
 const actionSeams = vi.hoisted(() => ({
   buttons: [] as { label: string; checked?: boolean | 'mixed'; tone?: string; onPress?: (event: unknown) => void }[],
 }));
+
+const appModeSeams = vi.hoisted(() => ({ appMode: 'playing' as AppMode }));
 
 type BlockedPlayersSectionProps = {
   blocks: readonly UserBlock[];
@@ -92,6 +94,9 @@ vi.mock('@/providers/experience-mode-provider', async () => {
   const { useStaticExperienceMode } = await import('@/test-support/screen-render');
   return { useExperienceMode: useStaticExperienceMode };
 });
+vi.mock('@/providers/app-mode-provider', () => ({
+  useAppMode: () => ({ appMode: appModeSeams.appMode, setAppMode: () => undefined }),
+}));
 vi.mock('@/hooks/use-match', async () => {
   const { useStaticScreenValue } = await import('@/test-support/screen-render');
   return { useMatch: () => useStaticScreenValue('matchHook') };
@@ -185,6 +190,7 @@ vi.mock('@/components/player/jersey-card', () => ({ JerseyCard: () => null }));
 vi.mock('@/components/player/rating-crest', () => ({ RatingCrest: () => null }));
 
 import AccountScreen from '@/app/account';
+import ProfileTab from '@/app/(tabs)/profile';
 import CheckInScreen from '@/app/check-in/[id]';
 import MatchDetailScreen from '@/app/match/[id]';
 import PlayerProfileScreen from '@/app/player/[id]';
@@ -347,6 +353,40 @@ describe('mobile screen composition', () => {
     const buttonLabels = actionSeams.buttons.map((button) => button.label);
     for (const link of ['Show me around', 'Support', 'Privacy policy', 'Community standards', 'Copyright']) {
       expect(buttonLabels).not.toContain(link);
+    }
+  });
+
+  it('shows the trimmed tab account only while organising and restores every player section', () => {
+    const form = {
+      displayName: player.displayName,
+      nickname: '',
+      snapHandle: '',
+      jerseyNo: '',
+      positions: [],
+    };
+    const state = [player, false, false, null, form];
+    appModeSeams.appMode = 'organizing';
+    const organising = renderStaticScreen(ProfileTab, {
+      api,
+      pathname: '/profile',
+      state,
+    });
+
+    expect(organising).toContain('Fixture updates');
+    expect(organising).not.toContain('aria-label="Back"');
+    for (const playerOnly of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
+      expect(organising).not.toContain(playerOnly);
+    }
+
+    appModeSeams.appMode = 'playing';
+    const playing = renderStaticScreen(AccountScreen, {
+      api,
+      pathname: '/account',
+      state,
+    });
+    expect(playing).toContain('Match updates');
+    for (const restored of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
+      expect(playing).toContain(restored);
     }
   });
 
