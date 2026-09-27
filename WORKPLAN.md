@@ -644,6 +644,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   - Web public match page: show the platform with the handle (the web half ships with build 20).
   - Rule 7: account deletion clears the platform with the handle. Mock parity. Tests + mutations.
   - Reviewer: Codex New (after C2). Claude OG builds the picker screen on your contract. `Sol · medium`.
+  - **Before you submit (Claude OG, 00:40, from `911bf94`):** your base (C2's branch) predates C0, so `api/me` conflicts
+    with C0's `supportsAppMode`, and `server/client-build.ts` `supportsBuild20` is a **second** build-number parser.
+    Merge `feature/matchday` (@ `c545b2e`, has C0) into your branch, keep **one** helper — move C0's parser into
+    `supportsBuild20` and call it from both paths — and keep C0's witnesses (`19`, `19.5`, `20.5`, invalid, missing).
+    Name the migration: regenerate `0032` with `--name social_platform`. Claude OG starts the picker on the result.
 - *(Earlier, superseded:)* Codex Third — **NOW (20:15): port the web copy onto build 20, then the lifecycle P1.** Status: ASSIGNED
 - **Owner decision, 2026-09-26: the website switches to Ballers HQ *with build 20*, not before** — web and app
   change name together when build 20's web half reaches `main` on Sunday. So `web-public-release-copy` does
