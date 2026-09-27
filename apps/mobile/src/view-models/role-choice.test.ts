@@ -2,6 +2,8 @@ import { CURRENT_ONBOARDING_VERSION } from '@campus-ball/shared/config';
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_ROLE,
+  isCompactRoleCard,
   needsRoleChoice,
   ROLE_OPTIONS,
   ROLE_SWITCH_PATH,
@@ -38,5 +40,18 @@ describe('role choice', () => {
 
   it('points at the Mode section people actually reach from Profile', () => {
     expect(ROLE_SWITCH_PATH).toEqual(['Profile', 'Account', 'Mode']);
+  });
+});
+
+/** Owner, 2026-09-26: most people are here to play, so playing is chosen before anyone taps. */
+describe('the player default', () => {
+  it('starts with playing selected, so a player continues in one tap', () => {
+    expect(DEFAULT_ROLE).toBe('playing');
+    expect(roleChoiceContinueLabel(DEFAULT_ROLE, false)).toBe('Start playing');
+  });
+
+  it('shows the organiser card compact and the player card in full', () => {
+    expect(isCompactRoleCard('organizing')).toBe(true);
+    expect(isCompactRoleCard('playing')).toBe(false);
   });
 });

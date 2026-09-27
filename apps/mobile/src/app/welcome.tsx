@@ -12,6 +12,8 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppMode } from '@/providers/app-mode-provider';
 import {
+  DEFAULT_ROLE,
+  isCompactRoleCard,
   ROLE_OPTIONS,
   ROLE_SWITCH_PATH,
   roleChoiceContinueLabel,
@@ -22,10 +24,11 @@ import {
 /**
  * **"How will you use Calvin Ballers?" — the first screen after sign-in (owner, 2026-09-26).**
  *
- * Two cards and one button. Each card carries a small drawing of what that mode is for, so the
- * difference is seen rather than read, and the footnote shows where the answer lives afterwards —
- * the owner asked for the switch to be *shown*, not just mentioned. Picking a card only selects it;
- * the button commits, so a stray tap on the way past cannot set somebody's mode.
+ * Two cards and one button. **Playing starts selected** (`DEFAULT_ROLE`, owner 2026-09-26): most
+ * people are here to play, so for them the screen is one tap. The player card carries a drawing of a
+ * match you are in; the organiser card is compact, still one tap away. The footnote shows where the
+ * answer lives afterwards — the owner asked for the switch to be *shown*, not just mentioned.
+ * Picking a card only selects it; the button commits, so a stray tap cannot set somebody's mode.
  *
  * **The server's answer is the one that counts.** Navigation waits for `updateProfile` to return:
  * the mode decides which notifications reach the phone, and an optimistic "done" that the server
@@ -35,7 +38,7 @@ export default function WelcomeScreen() {
   const api = useMatchApi();
   const theme = useTheme();
   const { setAppMode } = useAppMode();
-  const [selected, setSelected] = useState<AppMode | null>(null);
+  const [selected, setSelected] = useState<AppMode | null>(DEFAULT_ROLE);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,6 +72,7 @@ export default function WelcomeScreen() {
             key={option.mode}
             option={option}
             selected={selected === option.mode}
+            compact={isCompactRoleCard(option.mode)}
             disabled={saving}
             onSelect={() => setSelected(option.mode)}
           />
@@ -104,11 +108,13 @@ export default function WelcomeScreen() {
 function RoleCard({
   option,
   selected,
+  compact,
   disabled,
   onSelect,
 }: {
   option: RoleOption;
   selected: boolean;
+  compact: boolean;
   disabled: boolean;
   onSelect: () => void;
 }) {
@@ -123,6 +129,7 @@ function RoleCard({
       onPress={onSelect}
       style={({ pressed }) => [
         styles.card,
+        compact && styles.cardCompact,
         {
           backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement,
           borderColor: selected ? theme.primary : theme.border,
@@ -138,12 +145,14 @@ function RoleCard({
           {selected && <View style={[styles.radioDot, { backgroundColor: theme.primary }]} />}
         </View>
       </View>
-      <View
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={[styles.art, { backgroundColor: theme.background, borderColor: theme.border }]}>
-        {option.mode === 'organizing' ? <OrganiseArt /> : <PlayArt />}
-      </View>
+      {!compact && (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.art, { backgroundColor: theme.background, borderColor: theme.border }]}>
+          {option.mode === 'organizing' ? <OrganiseArt /> : <PlayArt />}
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -216,6 +225,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: Radius.lg,
   },
+  cardCompact: { paddingVertical: Spacing.compact, borderWidth: 1 },
   pressed: { opacity: 0.85 },
   cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   cardCopy: { flex: 1, gap: Spacing.half },
