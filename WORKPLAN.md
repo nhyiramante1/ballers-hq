@@ -145,6 +145,7 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 | L2 | **Knockout "what's next".** The bracket shows no organiser action once a round is scheduled. Add the league-style next-step card ("Waiting on semi-final results", "Schedule the final") and make each tie open its match (where time and pitch can change). | Codex New, after the bracket |
 | L3 | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
 | L4 | **Fixtures list with intent** — the white rounded boxes read as a form. Model on real fixture lists: grouped by date, time/score centred, squad badges, compact rows. League rounds and knockout ties. | Claude OG |
+| L4b | **Crests** in the bracket, league table and fixture rows (needs C4 — Codex OG) | Claude OG, with L4 |
 | L5 | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
 
 
@@ -454,6 +455,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      labelled previews ("Your next match", "A league you run"); Browse the demo → the role choice every time
      (`GUEST_ENTRY_ROUTE`); real accounts asked once. **Not yet seen on screen — include a 390 px web-demo pass.** Branch
      `codex-og/review-role-choice-l3`. One round. `Sol · medium`.
+  3. **C4 — squad crests on competition entries (owner, Sun 10:10: "yes, add crests"; the owner authorised this
+     `contract.ts` change).** The bracket, table and fixtures show names only because `competitionEntrySchema` carries
+     no crest. Add `crest: squadCrestSchema.nullable()` to `CompetitionEntry` (**additive**; preprocess missing →
+     `null`, so an older server or client is unaffected), filled from `squads` in the competition read paths; mock
+     parity (the demo squads already have crests). No migration. Branch `codex-og/competition-crests` from
+     `feature/matchday`. Tests + a mutation. Reviewer: Codex New. Claude OG shows the crests in L4. `Sol · medium`.
 - *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): #11 review → player-default review → lifecycle P1 review; C2 re-review jumps the queue when it lands.** Status: ASSIGNED
 - **Queue, in order** (the C2 re-review goes first whenever `codex-new/competitions-server` is resubmitted — it is
   the critical path):
