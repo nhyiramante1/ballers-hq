@@ -293,6 +293,14 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
     [fixtureId(6, 90), "Caledonia City"],
     [fixtureId(6, 91), "Heritage Athletic"],
     [fixtureId(6, 92), "West End FC"],
+    [fixtureId(6, 93), "Ada United"],
+    [fixtureId(6, 94), "Creston Rovers"],
+    [fixtureId(6, 95), "Fulton Athletic"],
+    [fixtureId(6, 96), "Garfield Park"],
+    [fixtureId(6, 97), "Highland FC"],
+    [fixtureId(6, 98), "John Ball City"],
+    [fixtureId(6, 99), "Kentwood Town"],
+    [fixtureId(6, 100), "Midtown Wanderers"],
   ] as const;
   const entrants = [...squads.slice(0, 5).map(squad => ({ id: squad.id, name: squad.name })),
     ...extra.map(([id, name]) => ({ id, name }))];
@@ -335,6 +343,24 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
     };
   });
 
+  // Review-only four-round bracket: the first round is decided and the quarter-finals are active,
+  // so the 390 px demo can prove it opens with the current round and its successor in view.
+  const sixteenEntries = Array.from({ length: 16 }, (_, index) => entry(index));
+  const roundOfSixteenSeeds = [[1, 16], [8, 9], [4, 13], [5, 12], [2, 15], [7, 10], [3, 14], [6, 11]] as const;
+  const roundOfSixteen = roundOfSixteenSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
+    matchId: fixtureId(4, 940 + index), slug: `review-sixteen-round-one-${index + 1}`, round: 1,
+    homeSquadId: sixteenEntries[homeSeed - 1]!.squadId, awaySquadId: sixteenEntries[awaySeed - 1]!.squadId,
+    kickoffAt: kickoff(-6 + index), venueName: "Test Pitch",
+    result: finalCompetitionResult("home_win", 2, 0), counted: true, tiebreakWinnerSquadId: null,
+  }));
+  const sixteenQuarterFinalSeeds = [[1, 8], [4, 5], [2, 7], [3, 6]] as const;
+  const sixteenQuarterFinals = sixteenQuarterFinalSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
+    matchId: fixtureId(4, 950 + index), slug: `review-sixteen-quarter-final-${index + 1}`, round: 2,
+    homeSquadId: sixteenEntries[homeSeed - 1]!.squadId, awaySquadId: sixteenEntries[awaySeed - 1]!.squadId,
+    kickoffAt: kickoff(5 + index), venueName: "Test Pitch", result: null, counted: false,
+    tiebreakWinnerSquadId: null,
+  }));
+
   return [
     {
       organizerUserId,
@@ -345,6 +371,11 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
       organizerUserId,
       competition: { id: fixtureId(3, 902), name: "Campus Cup", format: "knockout", status: "in_play", entries: cupEntries },
       fixtures: [...quarterFinals, ...semiFinals],
+    },
+    {
+      organizerUserId,
+      competition: { id: fixtureId(3, 903), name: "Sixteen Squad Cup", format: "knockout", status: "in_play", entries: sixteenEntries },
+      fixtures: [...roundOfSixteen, ...sixteenQuarterFinals],
     },
   ];
 }

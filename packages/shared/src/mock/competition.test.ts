@@ -7,7 +7,7 @@ describe('competition mock', () => {
   it('makes both representative formats reachable in the review world', async () => {
     const api = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
     const competitions = await api.listCompetitions!();
-    expect(competitions).toHaveLength(2);
+    expect(competitions).toHaveLength(3);
     competitions.forEach(competition => expect(competitionSchema.parse(competition)).toEqual(competition));
 
     const league = await api.getCompetition!(competitions.find(row => row.format === 'league')!.id);
@@ -24,6 +24,11 @@ describe('competition mock', () => {
     expect(cup.bracket?.map(round => round.name)).toEqual(['Quarter-finals', 'Semi-finals', 'Final']);
     expect(cup.bracket?.[0]?.ties.every(tie => tie.winnerSquadId !== null)).toBe(true);
     expect(cup.bracket?.[1]?.ties.every(tie => tie.matchId !== null)).toBe(true);
+    const largeCup = await api.getCompetition!(competitions.find(row => row.name === 'Sixteen Squad Cup')!.id);
+    expect(largeCup.competition.entries).toHaveLength(16);
+    expect(largeCup.bracket?.map(round => round.name)).toEqual(['Round of 16', 'Quarter-finals', 'Semi-finals', 'Final']);
+    expect(largeCup.bracket?.[0]?.ties.every(tie => tie.winnerSquadId !== null)).toBe(true);
+    expect(largeCup.bracket?.[1]?.ties.every(tie => tie.matchId !== null && tie.winnerSquadId === null)).toBe(true);
   });
 
   it('projects organiser capability from the current viewer instead of competition visibility', async () => {
