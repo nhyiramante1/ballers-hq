@@ -1,9 +1,10 @@
-import type { LeagueTableRow } from '@campus-ball/shared/contract';
+import type { LeagueTableRow, SquadCrestChoice } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { SquadCrestMark } from '@/components/squad/squad-crest';
 
 const COLUMNS = [
   { key: 'played', label: 'P', name: 'played' },
@@ -20,7 +21,11 @@ const COLUMNS = [
  * and points (3 for a win, 1 for a draw). Equal rows share a position, which the server already
  * decided; this only draws it. Each row reads as one sentence to a screen reader.
  */
-export function LeagueTable({ rows }: { rows: readonly LeagueTableRow[] }) {
+export function LeagueTable({ rows, crestFor }: {
+  rows: readonly LeagueTableRow[];
+  /** L4: each squad's crest (C4), drawn beside its name; initials when null. */
+  crestFor?: (squadId: string) => SquadCrestChoice | null;
+}) {
   const theme = useTheme();
   return (
     <View style={[styles.table, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
@@ -40,7 +45,11 @@ export function LeagueTable({ rows }: { rows: readonly LeagueTableRow[] }) {
             COLUMNS.map((column) => `${row[column.key]} ${column.name}`).join(', ')}`}
           style={[styles.row, styles.rule, { borderTopColor: theme.divider }]}>
           <ThemedText type="smallBold" style={styles.position}>{row.position}</ThemedText>
-          <ThemedText type="small" numberOfLines={1} style={styles.squad}>{row.squadName}</ThemedText>
+          <View style={styles.squad}>
+            <SquadCrestMark name={row.squadName} crest={crestFor?.(row.squadId) ?? null} size={22} />
+            {/* Two lines, not an ellipsis — "Northgate Athle…" was the owner's note. */}
+            <ThemedText type="small" numberOfLines={2} style={styles.squadName}>{row.squadName}</ThemedText>
+          </View>
           {COLUMNS.map((column) => (
             <ThemedText key={column.key} type="small" style={styles.number}>
               {column.key === 'goalDifference' && row.goalDifference > 0 ? `+${row.goalDifference}` : row[column.key]}
@@ -66,7 +75,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 36 },
   rule: { borderTopWidth: StyleSheet.hairlineWidth },
   position: { width: 22 },
-  squad: { flex: 1, paddingRight: Spacing.one },
+  squad: { flex: 1, paddingRight: Spacing.one, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  squadName: { flexShrink: 1, fontSize: 13, lineHeight: 16 },
   number: { width: 28, textAlign: 'right' },
   points: { width: 34, textAlign: 'right' },
 });
