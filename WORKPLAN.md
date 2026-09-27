@@ -874,7 +874,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **▶ REVIEW WANTED — `claude-og/review-build-fixes` @ `e1b36ba` (Sun 17:20). Reviewer: first free seat — Codex OG at 19:00,
+- **✅ BUILD 20 SHIPPED TO MAIN (Sun ~17:40).** Owner checked the fixes on the dev build and said merge.
+  `feature/matchday` → **`e125a60`** (fast-forward: `e1b36ba` + Account-deleted screen folds repeated venues into one
+  counted line — the duplicate-key warning — and reads "Thanks for playing"). `main` → **`54f345c`** (gate: fast 2,640 ·
+  db 621 · typecheck). Owner now: EAS production build from `e125a60` → TestFlight → screenshots → App Store Connect
+  1.1.0 → submit. **The review below becomes a post-merge review** (the owner waived the pre-merge seat pass for time):
+  review `61b54a3..e125a60`; any finding ships as a live update on `feature/matchday`.
+- **(post-merge) REVIEW — `claude-og/review-build-fixes` @ `e1b36ba` (Sun 17:20). Reviewer: first free seat — Codex OG at 19:00,
   or Codex Third after C3 if sooner (do not break off C3).** Base `feature/matchday` @ `61b54a3`. Gate: fast 2,634 · db 619 ·
   typecheck. Scope: (1) demo competition fixtures open as matches — created on first open by id or slug
   (`openCompetitionFixture` in `findMatch` / `findBySlug` / `getMatchBySlug`), **not** seeded at start, so records,
