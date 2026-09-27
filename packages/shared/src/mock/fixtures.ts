@@ -304,10 +304,12 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
     [fixtureId(6, 99), "Kentwood Town"],
     [fixtureId(6, 100), "Midtown Wanderers"],
   ] as const;
-  const entrants = [...squads.slice(0, 5).map(squad => ({ id: squad.id, name: squad.name })),
-    ...extra.map(([id, name]) => ({ id, name }))];
+  const entrants = [...squads.slice(0, 5).map(squad => ({
+    id: squad.id, name: squad.name, crest: squad.crest ?? null,
+  })), ...extra.map(([id, name]) => ({ id, name, crest: null }))];
   const entry = (index: number) => ({
-    squadId: entrants[index]!.id, squadName: entrants[index]!.name, seed: index + 1,
+    squadId: entrants[index]!.id, squadName: entrants[index]!.name,
+    crest: entrants[index]!.crest, seed: index + 1,
     status: "accepted" as const,
   });
   const kickoff = (days: number) => new Date(anchor.getTime() + days * 86_400_000).toISOString();
