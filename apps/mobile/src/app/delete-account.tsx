@@ -22,7 +22,6 @@ import {
   DELETION_CONSEQUENCES,
   canDelete,
   deletionOutcomeLines,
-  postDeletionNavigation,
 } from '@/view-models/account-deletion';
 
 /**
@@ -110,22 +109,9 @@ export default function DeleteAccountScreen() {
     } catch {
       // Deliberately swallowed. See above: the account is gone either way.
     }
-    /**
-     * **The stack is emptied before leaving, and CV-71 is what happens when it is not.**
-     *
-     * `replace` swaps the top entry only. This screen was pushed from `/account`, so replacing
-     * it with `/sign-in` left `/account` underneath — and `signInLanding` sent you *back* when
-     * `router.canGoBack()` is true. The owner signed in on a new account and landed on the
-     * account screen of the one they had just deleted, still rendering its state because the
-     * component had never unmounted.
-     *
-     * The new destination is the real/demo entry choice, not sign-in. The account is gone, so
-     * assuming the reader wants to create another one is no more honest than retaining the old
-     * account stack.
-     */
-    const next = postDeletionNavigation(router.canDismiss());
-    if (next.dismissAll) router.dismissAll();
-    router.replace(next.href);
+    // Resetting the experience unmounts this product tree. ExperienceRoot owns the resulting
+    // `/entry` replace; dispatching dismissAll first sends POP_TO_TOP to the tab navigator just
+    // as it is disappearing, which React Navigation reports as an unhandled action in development.
     returnToChoices();
   }, [authClient, returnToChoices]);
 
