@@ -4,6 +4,8 @@ export type ModeSwitchCopy = {
   /** The mode this would move to. */
   target: AppMode;
   label: string;
+  /** What the mode named by the card currently shows. */
+  current: string;
   /** What stops being pushed. Rule 1: nothing goes quiet without saying so. */
   goesQuiet: string;
   /** Rule 1 again, and the half people do not believe until it is written down. */
@@ -38,12 +40,14 @@ export function modeSwitchCopy(current: AppMode): ModeSwitchCopy {
     ? {
       target: 'organizing',
       label: 'Switch to organising',
+      current: 'Your squads, matches and player profile are in view.',
       goesQuiet: 'Notifications about your squads’ matches stop being pushed while you organise.',
       keeps: 'Matches you are playing in still reach you, and anything held back is waiting when you switch back.',
     }
     : {
       target: 'playing',
       label: 'Switch to playing',
+      current: 'The fixtures and competitions you run are in view.',
       goesQuiet: 'Notifications about fixtures you run stop being pushed while you play.',
       keeps: 'Nothing is lost — they are waiting when you switch back.',
     };

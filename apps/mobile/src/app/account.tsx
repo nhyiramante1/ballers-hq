@@ -454,7 +454,8 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
         const copy = modeSwitchCopy(current);
         return (
           <SettingsGroup title="MODE">
-            <SettingsRow title={`${modeName(current)} mode`} detail={copy.goesQuiet}>
+            <SettingsRow title={`${modeName(current)} mode`} detail={copy.current}>
+              <ThemedText type="small" themeColor="textSecondary">{copy.goesQuiet}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">{copy.keeps}</ThemedText>
               <ActionButton
                 label={modeSaving ? 'Switching…' : copy.label}

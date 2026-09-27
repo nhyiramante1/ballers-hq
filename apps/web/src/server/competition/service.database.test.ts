@@ -438,6 +438,7 @@ describe("competition invitations against a real database", () => {
       new Date(countedAt.getTime() - 1)), "validation_failed");
     const resolved = await service.setTiebreak(drawn.matchId,
       { winnerSquadId: drawn.awaySquadId }, organizer.id, afterCounted);
+    expect(resolved.competition.progress).toEqual({ completed: 2, total: 3 });
     expect(resolved.fixtures.find(fixture => fixture.matchId === drawn.matchId)?.tiebreakWinnerSquadId)
       .toBe(drawn.awaySquadId);
 

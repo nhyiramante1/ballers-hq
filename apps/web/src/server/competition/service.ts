@@ -78,6 +78,19 @@ function publicStatus(row: typeof competitions.$inferSelect, fixtures: readonly 
   return fixtures.some(fixture => new Date(fixture.kickoffAt) <= now) ? "in_play" : "scheduled";
 }
 
+function publicProgress(
+  format: Competition["format"],
+  fixtures: readonly CompetitionFixture[],
+  acceptedCount: number,
+): NonNullable<Competition["progress"]> {
+  return {
+    completed: fixtures.filter(fixture => fixture.counted).length,
+    total: format === "league"
+      ? acceptedCount * (acceptedCount - 1) / 2
+      : Math.max(0, acceptedCount - 1),
+  };
+}
+
 export function createCompetitionService(db: Db) {
   async function load(id: string, viewerId?: string, now = new Date()): Promise<CompetitionDetail> {
     const [row] = await db.select().from(competitions).where(eq(competitions.id, id));
@@ -108,10 +121,12 @@ export function createCompetitionService(db: Db) {
       seed: entry.seed ?? 0,
       status: entryStatus(entry),
     }));
+    const acceptedCount = entries.filter(entry => entry.status === "accepted").length;
     const competition: Competition = {
       id: row.id, name: row.name, format: row.format,
-      status: publicStatus(row, fixtures,
-        entries.filter(entry => entry.status === "accepted").length, now), entries,
+      status: publicStatus(row, fixtures, acceptedCount, now),
+      progress: publicProgress(row.format, fixtures, acceptedCount),
+      entries,
     };
     return { competition, fixtures,
       viewer: { isOrganizer: viewerId !== undefined && row.organizerUserId === viewerId },

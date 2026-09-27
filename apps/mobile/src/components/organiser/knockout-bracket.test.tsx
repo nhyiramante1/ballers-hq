@@ -32,7 +32,18 @@ vi.mock('react-native', async () => {
 });
 vi.mock('@/components/themed-text', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
-  return { ThemedText: ({ children }: { children?: ReactNode }) => React.createElement('span', null, children) };
+  return {
+    ThemedText: ({ children, numberOfLines, adjustsFontSizeToFit, minimumFontScale }: {
+      children?: ReactNode;
+      numberOfLines?: number;
+      adjustsFontSizeToFit?: boolean;
+      minimumFontScale?: number;
+    }) => React.createElement('span', {
+      'data-lines': numberOfLines,
+      'data-adjusts': adjustsFontSizeToFit,
+      'data-minimum-scale': minimumFontScale,
+    }, children),
+  };
 });
 vi.mock('@/components/ui/action-button', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
@@ -142,5 +153,23 @@ describe('knockout tie crests', () => {
     expect(crestFor).toHaveBeenNthCalledWith(2, 'away');
     expect(crestMark).toHaveBeenCalledTimes(1);
     expect(crestMark.mock.calls[0]?.[0]).toEqual({ name: 'Ada United', crest, size: 16 });
+  });
+
+  it('shrinks a long whole word before splitting it inside a 390 pt bracket card', () => {
+    const markup = renderToStaticMarkup(
+      <KnockoutTieCard
+        tie={{ ...tie, home: { ...tie.home!, squadName: 'Riverside FC' } }}
+        firstRound={false}
+        fixture={fixture}
+        canRecordWinner
+        pending={false}
+        onOpenMatch={vi.fn()}
+        onRecordWinner={vi.fn()}
+      />,
+    );
+
+    expect(markup).toContain(
+      '<span data-lines="2" data-adjusts="true" data-minimum-scale="0.78">Riverside FC</span>',
+    );
   });
 });
