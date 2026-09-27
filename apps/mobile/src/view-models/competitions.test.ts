@@ -3,6 +3,8 @@ import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/moc
 import { describe, expect, it } from 'vitest';
 
 import {
+  cancelledNotice,
+  competitionIsOpen,
   competitionStatusLabel,
   competitionSubtitle,
   createCompetitionProblem,
@@ -57,6 +59,19 @@ describe('competition words', () => {
   it('names each status the way an organiser would say it', () => {
     expect(competitionStatusLabel('inviting')).toBe('Waiting on squads');
     expect(competitionStatusLabel('in_play')).toBe('In play');
+    expect(competitionStatusLabel('cancelled')).toBe('Cancelled');
+  });
+
+  /** C2: a squad removed or leaving cancels the competition — nothing left to schedule or settle. */
+  it('closes a cancelled competition: no next round, and it says why', async () => {
+    const detail = await demo('league');
+    expect(nextRoundToSchedule(detail)).not.toBeNull();
+    const cancelled = { ...detail, competition: { ...detail.competition, status: 'cancelled' as const } };
+    expect(competitionIsOpen(cancelled.competition)).toBe(false);
+    expect(nextRoundToSchedule(cancelled)).toBeNull();
+    expect(cancelledNotice(cancelled.competition)).toMatch(/cancelled/);
+    expect(cancelledNotice(detail.competition)).toBeNull();
+    expect(competitionIsOpen(detail.competition)).toBe(true);
   });
 
   it('does not count declined squads as part of the competition', async () => {

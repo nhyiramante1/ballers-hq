@@ -24,6 +24,8 @@ import {
   formatName,
   kickoffLabel,
   nextRoundToSchedule,
+  cancelledNotice,
+  competitionIsOpen,
   squadName,
 } from '@/view-models/competitions';
 import { loadFailureMessage } from '@/view-models/load-failure';
@@ -100,6 +102,10 @@ export default function CompetitionScreen() {
 
       {actionError && <ThemedText accessibilityRole="alert" themeColor="warning">{actionError}</ThemedText>}
 
+      {cancelledNotice(competition) && (
+        <ThemedText themeColor="textSecondary">{cancelledNotice(competition)}</ThemedText>
+      )}
+
       {tally.invited > 0 && (
         <View style={styles.block}>
           <ThemedText type="label" themeColor="textSecondary">
@@ -136,7 +142,7 @@ export default function CompetitionScreen() {
           <KnockoutBracket
             rounds={detail.bracket}
             fixtures={detail.fixtures}
-            canRecordWinner={organising}
+            canRecordWinner={organising && competitionIsOpen(competition)}
             pendingMatchId={pendingMatchId}
             onRecordWinner={(matchId, winner) => { void recordWinner(matchId, winner); }}
           />

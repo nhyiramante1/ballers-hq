@@ -63,7 +63,7 @@ export default function CompetitionsTab() {
         </View>
       )}
 
-      {competitions !== null && api.createCompetition && (
+      {competitions !== null && (
         <ActionButton label="New competition" onPress={() => router.push('/competition/new' as never)} />
       )}
 
