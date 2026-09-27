@@ -134,6 +134,20 @@ Codex seats build everything else.**
 
 ### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
 
+**Owner, 01:45 Sunday — device pass on the dev build. Build 20 is submitted Sunday as it stands; the items below ship
+to build 20 phones as live updates Mon–Wed (all app-only). Migrations `0028`–`0031` are applied to production.**
+(The dev build showed only the demo world because the dev server ran without `EXPO_PUBLIC_MATCH_API=real` — a dev
+setup artifact, `match-api-provider.tsx:30`; production builds always use the server. Real-mode re-check pending.)
+
+| # | Live update (owner's device pass) | Who |
+|---|---|---|
+| L1 | **Scheduling: sensible defaults, every fixture editable.** Pre-fill same day, parallel across the chosen pitches, then a gap; each fixture's date, time and pitch can be changed — another day, or the same time as another fixture on a different pitch. Never two fixtures overlapping on one pitch. Replaces the fixed 90-min / 2-hour gap. Server already takes a kickoff + venue per fixture. | Codex Third, after C3 |
+| L2 | **Knockout "what's next".** The bracket shows no organiser action once a round is scheduled. Add the league-style next-step card ("Waiting on semi-final results", "Schedule the final") and make each tie open its match (where time and pitch can change). | Codex New, after the bracket |
+| L3 | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
+| L4 | **Fixtures list with intent** — the white rounded boxes read as a form. Model on real fixture lists: grouped by date, time/score centred, squad badges, compact rows. League rounds and knockout ties. | Claude OG |
+| L5 | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
+
+
 In order; each step waits for the one before it.
 1. **Merge on acceptance** (Claude OG) — **`feature/matchday` @ `b6256f3`** (gate: fast 2,593 · database 618 · typecheck):
    C1 · Ballers HQ · C0 · web copy · **C2** · organiser screens · #11 · player default · pitch overlap · organiser account ·
