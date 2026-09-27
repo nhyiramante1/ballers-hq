@@ -26,12 +26,12 @@ export default function CopyrightPage() {
     <PolicyShell
       eyebrow="Legal"
       title="Copyright"
-      updated="September 26, 2026"
+      updated="September 27, 2026"
       intro={`Who owns ${APP_NAME}, who owns what you write in it, and what to do if you think something here infringes your rights.`}
     >
       <PolicySection title={`The app itself`}>
         <p>
-          {APP_NAME} — its software, design, artwork, name and written content — is owned by its
+          {APP_NAME} — its software, design, artwork and written content — is owned by its
           creator and protected by copyright. You may use the app to organise and play football.
           You may not copy, sell, redistribute, or reverse engineer it, or present it as your own.
         </p>
@@ -83,16 +83,16 @@ export default function CopyrightPage() {
         </p>
       </PolicySection>
 
-      <PolicySection title="Not affiliated with Calvin University">
+      <PolicySection title="Independence">
         <p>
           {APP_NAME} is an independent app made by a student. It is{" "}
-          <strong>not affiliated with, endorsed by, or sponsored by Calvin University</strong>, and
-          it is not an official university service. {APP_NAME} is a standalone pickup-football
-          service; its name does not claim a connection to any school or institution.
+          <strong>
+            not affiliated with, endorsed by, or sponsored by Calvin University or any other school
+          </strong>. It is not an official service of any university or educational institution.
         </p>
         <p>
-          All university names, trademarks and logos belong to their owners. This app uses none of
-          them.
+          University names, trademarks and logos belong to their owners. {APP_NAME} does not use
+          any of them as its name, branding or artwork.
         </p>
       </PolicySection>
     </PolicyShell>
