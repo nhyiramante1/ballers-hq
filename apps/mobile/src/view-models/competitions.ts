@@ -153,17 +153,30 @@ export function fixtureResultNote(
   return null;
 }
 
-/** How far apart a round's fixtures start: all at once (several pitches), or one after another. */
+/** Competition fixtures use the same 90-minute duration as the matches created by the server. */
+export const COMPETITION_MATCH_DURATION_MIN = 90;
+
+/**
+ * How far apart a round's fixtures start on its one selected pitch.
+ *
+ * Until the scheduler can choose a pitch per fixture, every option must be at least one complete
+ * match. Offering simultaneous or 60-minute starts made the default schedule overlap on the same
+ * pitch.
+ */
 export const STAGGER_CHOICES = [
-  { minutes: 0, label: 'Same time' },
-  { minutes: 60, label: '1 hour' },
   { minutes: 90, label: '90 min' },
+  { minutes: 120, label: '2 hours' },
 ] as const;
 
-/** Each fixture's kickoff, in pairing order: the first at `startIso`, the rest `staggerMin` apart. */
+/**
+ * Each fixture's kickoff, in pairing order, with no two 90-minute matches overlapping.
+ *
+ * The clamp protects saved or stale UI state as well as today's choice chips.
+ */
 export function roundKickoffs(startIso: string, count: number, staggerMin: number): string[] {
   const start = new Date(startIso).getTime();
-  return Array.from({ length: count }, (_, index) => new Date(start + index * staggerMin * 60_000).toISOString());
+  const safeGapMin = Math.max(staggerMin, COMPETITION_MATCH_DURATION_MIN);
+  return Array.from({ length: count }, (_, index) => new Date(start + index * safeGapMin * 60_000).toISOString());
 }
 
 /**
