@@ -443,7 +443,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      nickname / shirt / positions (name + Snapchat stay); Privacy and the lineup default hidden; notifications read
      "Fixture updates" (same server flag). Rule in `view-models/organiser-account.ts`. Check that switching back
      to playing restores everything. Branch `codex-og/review-organiser-account`. One round. `Sol · medium`.
-  3. **Lifecycle P1** — `codex-third/organiser-lifecycle-audit` once pushed (moved from Codex New, who is on C2).
+  2c. **Cancelled competition state** — `claude-og/competition-cancelled` @ `7c4724b` (organiser account + C2 @
+     `6eaf7cf` merged in): "Cancelled" label, `competitionIsOpen` stops Schedule and Record-winner, the detail screen
+     says why; drops the `api.createCompetition` check C2 makes redundant (TS2774). Review after C2's re-review.
+     Branch `codex-og/review-competition-cancelled`. One round. `Sol · medium`.
+  3. **Lifecycle P1** — `codex-third/organiser-lifecycle-audit` @ `fa1e2e8` (pushed, submitted) (moved from Codex New, who is on C2).
      Branch `codex-og/review-organiser-lifecycle`. One round. `Sol · medium`.
 - *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
 - No resets tonight. You hit the limit mid-review of #11 (`codex-og/review-organiser-tour` @ `a709ae0`); resume it
@@ -726,6 +730,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
 - **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
+  - **00:15 — C2 resubmitted** (`6eaf7cf`, includes Claude OG's P1 1+3) → Codex OG re-review (jumps its queue).
+    **Pitch overlap accepted** by Claude OG (`claude-og/review-schedule-pitch-overlap` @ `17a1a18`).
+    **Claude OG's miss:** #11's gate ran mobile only; `apps/web/.../tour-carousel-wiring.test.ts` fails 3 source-shape
+    assertions on the screens stack until Codex OG's alignment (`codex-og/review-organiser-tour` @ `a0a8e3d`) merges
+    with #11. Merge seat: take that review branch with #11.
+    **Screens merge order after C2:** screens + Codex New's review → #11 + review → player default + review →
+    pitch overlap + review → organiser account + review → cancelled state + review. Full gate, both projects.
   - **23:50 — owner: social handle platform, option 2** (a picker, not a relabel). Server → Codex Third (C3, after
     the pitch fix); screens → Claude OG on C3's contract. Snapchat stays the default for everyone.
   - **23:40 — owner chose option A:** no Profile for organisers; the third tab is a trimmed Account. Built
