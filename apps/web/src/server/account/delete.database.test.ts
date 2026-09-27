@@ -1,6 +1,8 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
   accounts,
+  competitionEntries,
+  competitions,
   events,
   matchPlayers,
   matches,
@@ -170,6 +172,79 @@ describe("account deletion against a real database", () => {
   }
 
   describe("organiser fixture succession", () => {
+    it("cancels an organiser's competition instead of handing its fixture to a squad", async () => {
+      const world = await seedOrganizerFixture({
+        homeAcceptedAt: new Date("2026-08-16T10:00:00.000Z"),
+        awayAcceptedAt: new Date("2026-08-16T11:00:00.000Z"),
+      });
+      const competition = inserted(await harness.db.insert(competitions).values({
+        organizerUserId: world.organizer.id,
+        name: "Deletion League",
+        format: "league",
+        status: "active",
+      }).returning(), "competition");
+      await harness.db.insert(competitionEntries).values([
+        { competitionId: competition.id, squadId: world.home.id, seed: 1,
+          acceptedAt: new Date("2026-08-16T10:00:00.000Z"), respondedBy: world.homeController.id },
+        { competitionId: competition.id, squadId: world.away.id, seed: 2,
+          acceptedAt: new Date("2026-08-16T11:00:00.000Z"), respondedBy: world.awayController.id },
+      ]);
+      await harness.db.update(matches).set({
+        competitionId: competition.id,
+        competitionRound: 1,
+      }).where(eq(matches.id, world.match.id));
+      const played = inserted(await harness.db.insert(matches).values({
+        slug: crypto.randomUUID().slice(0, 12),
+        squadId: world.home.id,
+        awaySquadId: world.away.id,
+        organizerUserId: world.organizer.id,
+        hostId: world.organizer.id,
+        venueId: world.match.venueId,
+        kickoffAt: new Date("2026-08-15T16:00:00.000Z"),
+        durationMin: 90,
+        minPlayers: 8,
+        status: "completed",
+        homeSquadAcceptedAt: new Date("2026-08-14T10:00:00.000Z"),
+        awaySquadAcceptedAt: new Date("2026-08-14T11:00:00.000Z"),
+        homeMinPlayers: 4,
+        awayMinPlayers: 4,
+        homeSharesLineup: true,
+        awaySharesLineup: true,
+        competitionId: competition.id,
+        competitionRound: 1,
+        resultOutcome: "home_win",
+        resultHomeScore: 2,
+        resultAwayScore: 1,
+        resultReportedAt: new Date("2026-08-15T18:00:00.000Z"),
+        resultReportedBy: world.organizer.id,
+        resultChallengeClosesAt: new Date("2026-08-18T18:00:00.000Z"),
+        resultRevision: 1,
+      }).returning(), "played competition fixture");
+
+      const outcome = await deleteAccount(harness.db, {
+        userId: world.organizer.id,
+        now: NOW,
+        // A per-fixture choice must not detach one game from the competition lifecycle.
+        organizerFixtures: [{ matchId: world.match.id, action: "handover", squadId: world.home.id }],
+      });
+
+      expect(outcome.transferred).toEqual([]);
+      expect(outcome.cancelled).toMatchObject([{ matchId: world.match.id }]);
+      expect((await harness.db.select().from(competitions)
+        .where(eq(competitions.id, competition.id)))[0])
+        .toMatchObject({ status: "cancelled", cancelledAt: NOW });
+      expect((await harness.db.select().from(matches).where(eq(matches.id, world.match.id)))[0])
+        .toMatchObject({
+          competitionId: competition.id,
+          organizerUserId: world.organizer.id,
+          hostId: world.organizer.id,
+          status: "cancelled",
+          cancelledAt: NOW,
+        });
+      expect((await harness.db.select().from(matches).where(eq(matches.id, played.id)))[0])
+        .toMatchObject({ resultRevision: 1, status: "completed", cancelledAt: null });
+    });
+
     it("does not orphan an organiser fixture hidden by a reversible squad suspension", async () => {
       const world = await seedOrganizerFixture({
         homeAcceptedAt: new Date("2026-08-16T10:00:00.000Z"),

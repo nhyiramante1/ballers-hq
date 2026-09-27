@@ -3987,8 +3987,33 @@ export function createMockApi(
       const transferred: DeleteAccountOutcome["transferred"] = [];
       const cancelled: DeleteAccountOutcome["cancelled"] = [];
       const organizerResolutions = new Map(input.organizerFixtures.map((entry) => [entry.matchId, entry]));
+      const cancelledCompetitionFixtureIds = new Set<string>();
+
+      // A competition has no successor organiser seat. Cancelling only one fixture or handing it
+      // to a squad would strand every later round, so mirror the server's terminal competition
+      // lifecycle and preserve only fixtures with a reported result.
+      for (const row of competitions) {
+        if (row.organizerUserId !== me || row.competition.status === "finished" ||
+            row.competition.status === "cancelled") continue;
+        row.competition.status = "cancelled";
+        const unplayed = row.fixtures.filter((fixture) => fixture.result === null);
+        row.fixtures = row.fixtures.filter((fixture) => fixture.result !== null);
+        for (const fixture of unplayed) {
+          cancelledCompetitionFixtureIds.add(fixture.matchId);
+          organizerResolutions.delete(fixture.matchId);
+          const match = state.matches.find((candidate) => candidate.id === fixture.matchId);
+          if (match) match.status = "cancelled";
+          cancelled.push({
+            matchId: fixture.matchId,
+            slug: fixture.slug,
+            venueName: fixture.venueName,
+            reason: "The organiser deleted their account and the fixture was called off.",
+          });
+        }
+      }
 
       for (const match of state.matches) {
+        if (cancelledCompetitionFixtureIds.has(match.id)) continue;
         if (match.hostId !== me) continue;
         if (!acceptsMatchActions(match.status) && !(match.organizerId === me && match.status === "draft")) {
           continue;
