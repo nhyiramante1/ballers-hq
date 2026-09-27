@@ -92,6 +92,9 @@ describe("competition invitations against a real database", () => {
   it("creates a league and invites each public active squad once", async () => {
     const organizer = await seedUser("Organizer");
     const invited = await seedInvites(3, organizer.id);
+    await harness.db.update(squads).set({
+      crest: "lion", crestPrimary: "crimson", crestSecondary: "gold",
+    }).where(eq(squads.id, invited[0]!.squad.id));
 
     const created = await createCompetitionService(harness.db).create({
       name: "  Fall League  ",
@@ -106,6 +109,9 @@ describe("competition invitations against a real database", () => {
     expect(created.competition.entries).toHaveLength(3);
     expect(created.competition.entries.map((entry) => entry.seed)).toEqual([1, 2, 3]);
     expect(created.competition.entries.every((entry) => entry.status === "invited")).toBe(true);
+    expect(created.competition.entries.map((entry) => entry.crest)).toEqual([
+      { id: "lion", primary: "crimson", secondary: "gold" }, null, null,
+    ]);
   });
 
   it("preserves knockout invitation order as deterministic seeds", async () => {

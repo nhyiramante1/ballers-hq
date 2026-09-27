@@ -4,7 +4,8 @@ import { knockoutBracket, leagueTable, roundRobin } from './index';
 
 const uuid = (number: number) => `00000000-0000-4000-8000-${number.toString().padStart(12, '0')}`;
 const entries = (count: number): CompetitionEntry[] => Array.from({ length: count }, (_, index) => ({
-  squadId: uuid(index + 1), squadName: `Squad ${index + 1}`, seed: index + 1, status: 'accepted',
+  squadId: uuid(index + 1), squadName: `Squad ${index + 1}`, crest: null,
+  seed: index + 1, status: 'accepted',
 }));
 const result = (outcome: MatchResult['outcome'], homeScore: number | null = null, awayScore: number | null = null,
   forfeitedSide: MatchResult['forfeitedSide'] = null): MatchResult => ({
