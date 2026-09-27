@@ -163,7 +163,7 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 
 
 In order; each step waits for the one before it.
-1. **Merge on acceptance** (Claude OG) — **`feature/matchday` @ `e18835a`** (14:34: + sign-out tidy, L6, L4, L5, L2; trial `main` merge gated — fast 2,638 · db 620). Earlier: **`feature/matchday` @ `2546515`** (+ multi-pitch, bracket lines, L3, crests data, L1 per-fixture scheduling, **version 1.1.0** — owner-approved: build 19 holds 1.0.0 on the store — Sun 11:35) (gate: fast 2,593 · database 618 · typecheck):
+1. **Merge on acceptance** (Claude OG) — **BUILD 20 = `feature/matchday` @ `f3d2e89`** (15:00: + organiser deletion × competitions, bracket crests; final trial `main` merge `75d75f6` gating). Earlier: **`feature/matchday` @ `e18835a`** (14:34: + sign-out tidy, L6, L4, L5, L2; trial `main` merge gated — fast 2,638 · db 620). Earlier: **`feature/matchday` @ `2546515`** (+ multi-pitch, bracket lines, L3, crests data, L1 per-fixture scheduling, **version 1.1.0** — owner-approved: build 19 holds 1.0.0 on the store — Sun 11:35) (gate: fast 2,593 · database 618 · typecheck):
    C1 · Ballers HQ · C0 · web copy · **C2** · organiser screens · #11 · player default · pitch overlap · organiser account ·
    cancelled state · lifecycle P1 — all ✅ merged. **Still to merge if accepted in time:** multi-pitch scheduling (Codex OG,
    04:28), bracket lines (Codex New), organiser-deletion × competitions (Codex New), C3 social platform + picker (Codex
