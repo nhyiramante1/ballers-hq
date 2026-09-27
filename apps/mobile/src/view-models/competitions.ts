@@ -46,6 +46,22 @@ export function competitionStatusLabel(status: Competition['status']): string {
   } as const)[status];
 }
 
+/**
+ * Whether the competition still takes organiser actions. C2: a competition is cancelled when one of
+ * its squads is archived, suspended or loses its last member, and its unplayed fixtures are called
+ * off — so there is nothing left to schedule and no tie left to settle. Finished is closed too.
+ */
+export function competitionIsOpen(competition: Competition): boolean {
+  return competition.status !== 'cancelled' && competition.status !== 'finished';
+}
+
+/** What a cancelled competition says instead of a next step. Null while it is not cancelled. */
+export function cancelledNotice(competition: Competition): string | null {
+  return competition.status === 'cancelled'
+    ? 'This competition was cancelled: a squad in it was removed or left, so its unplayed fixtures were called off. Results already played stay on the record.'
+    : null;
+}
+
 /** "6 squads" counts who is actually in: declined squads are not part of the competition. */
 export function competitionSubtitle(competition: Competition): string {
   const counted = competition.entries.filter((entry) => entry.status !== 'declined').length;
@@ -92,6 +108,7 @@ export function squadName(detail: CompetitionDetail, squadId: string): string {
  */
 export function nextRoundToSchedule(detail: CompetitionDetail): RoundToSchedule | null {
   const { competition, fixtures } = detail;
+  if (!competitionIsOpen(competition)) return null;
   if (competition.entries.some((entry) => entry.status === 'invited')) return null;
   const name = (id: string) => squadName(detail, id);
   if (competition.format === 'league') {
