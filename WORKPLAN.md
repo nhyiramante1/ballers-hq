@@ -134,6 +134,10 @@ Codex seats build everything else.**
 
 ### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
 
+**Owner, 12:00 — a venue can host several matches at once** (Phi Chi regularly has two or three going together).
+**Never block overlapping fixtures on one venue.** This reverses last night's pitch-overlap clamp (removed in L1) and
+**cancels the server double-booking guard** (Codex New's queued item — not started).
+
 **Owner, 11:45 Sunday — plan for today.** The owner is remote 12:00–16:00; every seat's usage resets ~13:55 and resumes
 by itself; Claude OG drives the seats from this board. **Production build at 16:00, from whatever is accepted and merged
 by ~15:30** — anything that can go in, goes in. Web half to `main` at 16:00, just before the build (owner's go).
@@ -152,6 +156,7 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 | L2 | **Knockout "what's next".** The bracket shows no organiser action once a round is scheduled. Add the league-style next-step card ("Waiting on semi-final results", "Schedule the final") and make each tie open its match (where time and pitch can change). | Codex New, after the bracket |
 | L3 ✅ merged `a9992e4` (in build 20) | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
 | L4 | **Fixtures list with intent** — the white rounded boxes read as a form. Model on real fixture lists: grouped by date, time/score centred, squad badges, compact rows. League rounds and knockout ties. | Claude OG |
+| L7 | **Fixtures home ignores competition fixtures** — after scheduling a round it still says "Run your first fixture" (Claude OG, demo 12:05). List competition fixtures there too, or point to Competitions. | Claude OG |
 | L6 | **Home for an experienced player with no upcoming match** — alternate "your last match" with a stat or two (matches played, people rated…); spec later (owner, 11:45). | Claude OG, after build 20 |
 | L4b | **Crests** in the bracket, league table and fixture rows (needs C4 — Codex OG) | Claude OG, with L4 |
 | L5 | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
@@ -603,7 +608,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   cancelled — the state C2 already projects) and **cancel, never hand over,** their unplayed competition fixtures;
   played results stay. Branch `codex-new/competition-organiser-deletion` from `feature/matchday`. Database witness
   first (red), mutation, mock parity. Reviewer: Codex OG (after 04:28) or Claude OG. `Sol · medium`.
-- Then the server double-booking guard, if usage allows (can slip past build 20).
+- ~~Then the server double-booking guard~~ — **cancelled (owner, 12:00: venues host several matches at once).**
 - **Then (after C2 is merged — it is, @ `81864e3`): the server refuses a double-booked round.** May slip past build 20. `schedule` accepts a venue per fixture
   but does not check them: refuse a round where two fixtures share a venue less than the match length apart
   (`validation_failed`, "Two fixtures would share a pitch"). The app never sends one (`roundSlots`); this guards
@@ -718,7 +723,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
   `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
   Reviewer: Claude OG. Small. `Sol · medium`.
-- **13:54 reset: finish C3; then review L1** (Claude OG builds it now — `claude-og/schedule-per-fixture`); then the small
+- **13:54 reset: finish C3; then review L1 — submitted: `claude-og/schedule-per-fixture` @ `3539631`** (base `feature/matchday`
+  @ `a9992e4`). Per-fixture venue + date/time; optional "Fill in all at once"; **no overlap check** (owner, 12:00 — a venue
+  hosts several matches at once; your 90-minute clamp is removed on purpose). Branch `codex-third/review-schedule-per-fixture`.
+  One round, web demo at 390 px. `Sol · medium`. **Needed by ~15:30 to make the 16:00 build.** then the small
   sign-out tidy: `account.tsx` `leaveToChoices` dispatches `dismissAll` while `returnToChoices` unmounts the product tree
   — React Navigation's dev-only "POP_TO_TOP was not handled" box on every sign-out (owner saw it on device). Reviewer
   Claude OG.
