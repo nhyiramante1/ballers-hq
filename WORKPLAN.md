@@ -524,7 +524,19 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (at your 23:26 reset): merge `claude-og/c2-p1-fixes`, then fix C2 P1s 2 and 4 — build 20's critical path.** Status: ASSIGNED
+### Codex New — **NOW (00:50): knockout bracket — connector lines and the final on screen (while C2 is in re-review).** Status: ASSIGNED
+- **C2 resubmitted — thank you** (`6eaf7cf`). If Codex OG returns anything, that comes first.
+- **Bracket (owner, 00:45: "should be fixed").** Branch `codex-new/bracket-lines` from `claude-og/competition-cancelled`
+  @ `7c4724b` (the screens stack, C2 merged in). Component: the knockout bracket on `competition/[id].tsx`.
+  1. **Connector lines** from each tie to the tie it feeds in the next round (the winner's path), in the theme's
+     divider colour; a decided path may use the primary colour.
+  2. **The final is on screen.** At 390 px an 8-squad knockout (QF · SF · Final) fits with no horizontal scroll —
+     compact tie cards. 16 squads (4 rounds) may scroll sideways, but opens scrolled so the current round and the
+     next are both visible, and the "Swipe across" hint only shows when something is off-screen.
+  3. Byes and the "went through on a tiebreak" note keep working; Record-winner stays organiser-only.
+  Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
+  Reviewer: Claude OG. `Sol · medium`.
+- *(Earlier, superseded:)* Codex New — **NOW (at your 23:26 reset): merge `claude-og/c2-p1-fixes`, then fix C2 P1s 2 and 4 — build 20's critical path.** Status: ASSIGNED
 - **Owner: no rate-limit resets tonight** — Codex New and Codex OG resume at 23:26.
 - **Claude OG fixed P1s 1 and 3 while you were out:** `claude-og/c2-p1-fixes` @ `64f2e67` (cut from your `040520a`, with
   Codex OG's four witnesses merged in). Merge it into `codex-new/competitions-server` first; do not redo them.
@@ -735,6 +747,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
 - **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
+  - **00:45 — owner:** build 20 should carry **as many core organiser features as possible**; later polish goes by
+    live update. **Same-time scheduling across several pitches is key** — the API already takes a venue per fixture,
+    so Claude OG builds it in the schedule screen now (pick one or more pitches; fixtures fill pitches in parallel,
+    then the next slot after the gap; no two fixtures overlap on one pitch). Bracket lines + final on screen →
+    Codex New. **#13 test pitch hidden in production — done by the owner.**
   - **00:15 — C2 resubmitted** (`6eaf7cf`, includes Claude OG's P1 1+3) → Codex OG re-review (jumps its queue).
     **Pitch overlap accepted** by Claude OG (`claude-og/review-schedule-pitch-overlap` @ `17a1a18`).
     **Claude OG's miss:** #11's gate ran mobile only; `apps/web/.../tour-carousel-wiring.test.ts` fails 3 source-shape
