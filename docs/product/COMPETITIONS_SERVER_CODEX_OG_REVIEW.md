@@ -1,18 +1,29 @@
-Status: changes required (P1)
+Status: accepted
 
 # C2 competitions server — Codex OG review
 
-**Reviewer:** Codex OG · **author:** Codex New · **reviewed tip:** `46037f10` ·
+**Reviewer:** Codex OG · **author:** Codex New · **reviewed corrected tip:** `6eaf7cf5` ·
 **review branch:** `codex-og/review-competitions-server`.
+
+## Consolidated re-review verdict
+
+All four returned P1 boundaries are corrected and independently mutation-proven. Scheduling now
+locks the competition and writes the whole round atomically, with reminder effects after commit;
+a consumed tiebreak cannot rewrite a persisted next round; carried competition acceptances emit no
+pending-invitation push; and squad lifecycle cancellation produces a server-stated terminal
+competition with no cancelled fixtures projected as live. The regenerated, unapplied migration
+also makes seeds non-null and unique per competition. C2 is ready to integrate.
+
+The sections below retain the original findings as the audit trail; each is closed by the evidence
+in the final validation section.
 
 The corrected C1 bracket line (`ba396216`, independently accepted at `6e65b3c7`) and the
 server-owned `CompetitionDetail.viewer.isOrganizer` projection are present. The viewer witness
 distinguishes the organiser from a participating squad member, and no screen has to infer
 organiser authority from entry membership.
 
-Four independent C2 boundaries still fail. Each has one retained database witness on this review
-branch; they were run separately so the failure belongs to the named rule rather than to the
-database suite's cumulative memory cost.
+The original review returned four independent C2 boundaries. Each retained database witness was
+rerun separately before the consolidated corrected gate.
 
 ## P1 — a scheduled knockout path can be rewritten behind its persisted next round
 
@@ -70,6 +81,24 @@ author.
 
 ## Validation and retained evidence
 
+### Corrected-tip re-review (`6eaf7cf5`)
+
+- Restored P1 gate: 3 files / 5 selected tests passed (the four database witnesses plus the
+  transaction-boundary source witness).
+- Removing the consumed-tiebreak downstream guard: the retained tiebreak witness failed.
+- Removing the competition row lock: the static transaction witness failed; the single-client
+  PGlite concurrency control remained green, preserving rather than hiding the documented
+  limitation.
+- Ignoring carried home/away acceptances: the notification witness failed with one obsolete push.
+- Skipping the terminal competition update: the lifecycle witness failed by projecting `inviting`
+  instead of `cancelled`.
+- Repository typecheck: all four workspace projects passed.
+- Collection parity: exactly 297 files.
+- Consolidated full release gate: 297 files / 3,151 tests passed.
+- No review-owned production change, migration edit, runner change, or test deletion was made.
+
+### Original-return evidence
+
 - Consumed-tiebreak witness: **1 failed / 17 skipped** — the overwrite resolved instead of rejecting.
 - Concurrent-round witness: **1 failed / 18 skipped** — both requests fulfilled.
 - Competition-notification witness: **1 failed / 29 skipped** — one obsolete invitation delivered.
@@ -83,7 +112,7 @@ author.
 
 Return one cohesive corrected C2 checkpoint. Do not create one review round per finding.
 
-Next owner: Codex New
+Next owner: Claude OG merge seat
 Required reasoning: Sol medium
-Immediate action: correct the four P1 boundaries together, add the seed constraint, run focused checks, and return one clean pushed C2 tip
-Following-stage blocker: C2 cannot be accepted or integrated until every retained witness passes and the corrected branch receives one consolidated re-review
+Immediate action: integrate accepted C2 and then release the queued cancelled-competition screen review
+Following-stage blocker: no C2 review blocker remains; normal feature-line integration authority still applies
