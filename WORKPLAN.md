@@ -874,6 +874,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **▶ 19:00 DISPATCH (build 20 1.1.0 submitted or being submitted; everything below is live-update work on `feature/matchday`).**
+  Live update already published on `production` (runtime `0b4273df…`, build 20): `d9a0bdc` demo rename
+  ("Autumn League"; competition fixtures at the demo's real venues, no "Test Pitch"). **Check the runtime before any
+  `eas update`** — build 20's is `0b4273df76854eac2dc3fe993d7ef03aaaf4836d`; publishing stays the owner's.
+  - **Codex OG — post-merge review of `61b54a3..d9a0bdc` on `feature/matchday`** (medium). Scope: lazy
+    `openCompetitionFixture` in the mock; delete-account navigation + counted outcome lines + "Thanks for playing";
+    OG popup `canDismiss` guard; Competitions row emblems; demo venue/league rename. Findings: fix P2/P3 yourself on
+    `codex-og/post-merge-b20`, one round, JS-only (the fingerprint must not change — say so in the review).
+  - **Codex New — live-update polish batch** (medium), JS-only, from the owner's screenshot pass:
+    (1) organiser tab bar: **Competitions and Account share one icon** — give each its own;
+    (2) knockout bracket: squad names break mid-word ("Riversi / de FC") in the 390 pt card — wrap on word
+    boundaries or shrink, crest stays; (3) the look notes: Mode card wording, Fixtures heading hierarchy, "In play"
+    progress. Reviewer: Codex OG after its review.
+  - **Codex Third** — unchanged: C3 (social platform picker contract/schema/migration 0032). Claude OG does its screen.
+  - **Not yet dispatched (owner's call):** copyright page — retitle "Not affiliated with Calvin University" to
+    "Independence", drop "name" from the copyright list; rename leftovers outside the app (Google consent screen,
+    Apple Services ID, email sender) are the owner's consoles.
 - **✅ BUILD 20 SHIPPED TO MAIN (Sun ~17:40).** Owner checked the fixes on the dev build and said merge.
   `feature/matchday` → **`e125a60`** (fast-forward: `e1b36ba` + Account-deleted screen folds repeated venues into one
   counted line — the duplicate-key warning — and reads "Thanks for playing"). `main` → **`54f345c`** (gate: fast 2,640 ·
