@@ -874,7 +874,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **▶ 19:00 DISPATCH (build 20 1.1.0 submitted or being submitted; everything below is live-update work on `feature/matchday`).**
+- **📮 BUILD 20 (1.1.0, Ballers HQ) SUBMITTED TO APP REVIEW — Sun 27 Sep, evening.** All seats up. From here every
+  change ships as a live update to runtime `0b4273df…` unless it touches native code (then it waits for build 21).
+- **▶ 19:00 DISPATCH (build 20 1.1.0 submitted; everything below is live-update work on `feature/matchday`).**
   Live update already published on `production` (runtime `0b4273df…`, build 20): `d9a0bdc` demo rename
   ("Autumn League"; competition fixtures at the demo's real venues, no "Test Pitch"). **Check the runtime before any
   `eas update`** — build 20's is `0b4273df76854eac2dc3fe993d7ef03aaaf4836d`; publishing stays the owner's.
