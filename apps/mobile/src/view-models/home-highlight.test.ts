@@ -23,8 +23,14 @@ describe('what fills Home for an experienced player', () => {
     expect(homeHighlight(experienced, [older, latest], false, evenDay)).toEqual({ kind: 'last-match', match: latest });
   });
 
+  it('accepts both finished states and never treats a future result as the last match', () => {
+    const completed = { ...played('2024-06-01T18:00:00.000Z'), status: 'completed' } as MatchSummary;
+    const future = played('2030-06-01T18:00:00.000Z');
+    expect(homeHighlight(experienced, [completed, future], false, evenDay)).toEqual({ kind: 'last-match', match: completed });
+  });
+
   it('shows the record on the other days', () => {
-    const highlight = homeHighlight(experienced, [played('2024-06-01T18:00:00.000Z')], false, oddDay);
+    const highlight = homeHighlight({ ...experienced, rating: 74.4 }, [played('2024-06-01T18:00:00.000Z')], false, oddDay);
     expect(highlight).toEqual({
       kind: 'record',
       stats: [
@@ -33,6 +39,19 @@ describe('what fills Home for an experienced player', () => {
         { label: 'Rating', value: '74' },
       ],
     });
+  });
+
+  it('does not switch cards at UTC midnight while the local calendar day is unchanged', () => {
+    const beforeUtcMidnight = new Date('2026-09-27T23:30:00.000Z');
+    const afterUtcMidnight = new Date('2026-09-28T00:30:00.000Z');
+    for (const instant of [beforeUtcMidnight, afterUtcMidnight]) {
+      instant.getFullYear = () => 2026;
+      instant.getMonth = () => 8;
+      instant.getDate = () => 27;
+    }
+    const match = played('2024-06-01T18:00:00.000Z');
+    expect(homeHighlight(experienced, [match], false, beforeUtcMidnight)?.kind)
+      .toBe(homeHighlight(experienced, [match], false, afterUtcMidnight)?.kind);
   });
 
   it('shows the record when there is no played match, or when Recent already lists it', () => {
