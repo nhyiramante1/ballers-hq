@@ -30,12 +30,15 @@ export function homeHighlight<T extends MatchSummary>(
     .filter((match) => match.status === 'completed' || match.status === 'settled')
     .filter((match) => new Date(match.kickoffAt).getTime() < now.getTime())
     .sort((a, b) => new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime())[0];
-  const lastMatchDay = Math.floor(now.getTime() / 86_400_000) % 2 === 0;
+  // Use the viewer's calendar day, not a UTC boundary that can switch the card during their
+  // evening. Interpreting the local date parts as UTC gives a stable ordinal across DST changes.
+  const localDay = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+  const lastMatchDay = localDay % 2 === 0;
   if (last && !recentShown && lastMatchDay) return { kind: 'last-match', match: last };
   const stats: HomeStat[] = [
     { label: 'Matches', value: String(viewer.matchesPlayed) },
     { label: 'Show rate', value: showRateCopy(viewer.showRate, viewer.matchesPlayed) },
   ];
-  if (viewer.rating !== null) stats.push({ label: 'Rating', value: String(viewer.rating) });
+  if (viewer.rating !== null) stats.push({ label: 'Rating', value: String(Math.round(viewer.rating)) });
   return { kind: 'record', stats };
 }
