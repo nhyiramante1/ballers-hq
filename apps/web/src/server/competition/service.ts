@@ -14,7 +14,10 @@ import { ApiError } from "../errors";
 import { acceptableName } from "../moderation/name-filter";
 import { loadOrganizerFixtureSquads } from "../match/organizer-fixture";
 import type { DbLike } from "../match/repository";
-import { assertCreateTiming, createMatchService, projectMatchResult } from "../match/service";
+import { insertCompetitionFixture, type CompetitionFixtureEffect } from "../match/competition-fixture";
+import { assertCreateTiming, projectMatchResult } from "../match/service";
+import { qstashClientFromEnv } from "../qstash/client";
+import { scheduleMatchReminders } from "../qstash/service";
 
 async function requireSquadController(tx: DbLike, squadId: string, userId: string): Promise<void> {
   const [membership] = await tx.select({ role: squadMembers.role })
@@ -42,8 +45,23 @@ function countedFixture(row: typeof matches.$inferSelect, now: Date): boolean {
   }, now);
 }
 
+async function loadFixtures(db: DbLike, competitionId: string, now: Date): Promise<CompetitionFixture[]> {
+  const matchRows = await db.select({ match: matches, venueName: venues.name })
+    .from(matches).innerJoin(venues, eq(venues.id, matches.venueId))
+    .where(and(eq(matches.competitionId, competitionId), isNull(matches.cancelledAt)))
+    .orderBy(asc(matches.competitionRound), asc(matches.kickoffAt));
+  return matchRows.map(({ match, venueName }) => ({
+    matchId: match.id, slug: match.slug, round: match.competitionRound ?? 0,
+    homeSquadId: match.squadId, awaySquadId: match.awaySquadId ?? "",
+    kickoffAt: match.kickoffAt.toISOString(), venueName,
+    result: projectMatchResult(match, now), counted: countedFixture(match, now),
+    tiebreakWinnerSquadId: match.tiebreakWinnerSquadId,
+  }));
+}
+
 function publicStatus(row: typeof competitions.$inferSelect, fixtures: readonly CompetitionFixture[],
   acceptedCount: number, now: Date): Competition["status"] {
+  if (row.cancelledAt !== null || row.status === "cancelled") return "cancelled";
   if (row.finishedAt !== null) return "finished";
   if (fixtures.length === 0) return "inviting";
   if (row.format === "league") {
@@ -73,16 +91,7 @@ export function createCompetitionService(db: Db) {
           inArray(squadMembers.squadId, visibleSquadIds))).limit(1);
       if (!membership) throw new ApiError("not_found", "Competition not found");
     }
-    const matchRows = await db.select({ match: matches, venueName: venues.name })
-      .from(matches).innerJoin(venues, eq(venues.id, matches.venueId))
-      .where(eq(matches.competitionId, id)).orderBy(asc(matches.competitionRound), asc(matches.kickoffAt));
-    const fixtures: CompetitionFixture[] = matchRows.map(({ match, venueName }) => ({
-      matchId: match.id, slug: match.slug, round: match.competitionRound ?? 0,
-      homeSquadId: match.squadId, awaySquadId: match.awaySquadId ?? "",
-      kickoffAt: match.kickoffAt.toISOString(), venueName,
-      result: projectMatchResult(match, now), counted: countedFixture(match, now),
-      tiebreakWinnerSquadId: match.tiebreakWinnerSquadId,
-    }));
+    const fixtures = await loadFixtures(db, id, now);
     const entries: CompetitionEntry[] = entryRows.map(({ entry, squadName }) => ({
       squadId: entry.squadId, squadName, seed: entry.seed ?? 0, status: entryStatus(entry),
     }));
@@ -151,59 +160,94 @@ export function createCompetitionService(db: Db) {
   }
 
   async function schedule(competitionId: string, input: ScheduleCompetitionRoundInput, actorId: string) {
-    const [competition] = await db.select().from(competitions).where(eq(competitions.id, competitionId));
-    if (!competition) throw new ApiError("not_found", "Competition not found");
-    if (competition.organizerUserId !== actorId) throw new ApiError("forbidden", "Only the organiser can schedule");
-    const entries = await db.select().from(competitionEntries)
-      .where(eq(competitionEntries.competitionId, competitionId)).orderBy(asc(competitionEntries.seed));
-    if (entries.some(entry => entry.acceptedAt === null && entry.declinedAt === null)) {
-      throw new ApiError("validation_failed", "Every squad must answer before scheduling");
-    }
-    const accepted = entries.filter(entry => entry.acceptedAt !== null && entry.respondedBy !== null);
-    const existing = (await load(competitionId, actorId)).fixtures;
-    let pairings: { homeSquadId: string; awaySquadId: string }[];
-    try {
-      pairings = competition.format === "league"
-        ? roundRobin(accepted.map(entry => entry.squadId)).filter(pairing => pairing.round === input.round)
-        : knockoutBracket(entries.map(entry => ({ squadId: entry.squadId, squadName: entry.squadId,
-            seed: entry.seed ?? 0, status: entryStatus(entry) })), existing)
-          .find(round => round.round === input.round)?.ties
-          .filter(tie => tie.home !== null && tie.away !== null && tie.matchId === null)
-          .map(tie => ({ homeSquadId: tie.home!.squadId, awaySquadId: tie.away!.squadId })) ?? [];
-    } catch {
-      throw new ApiError("validation_failed", "This competition cannot schedule that round yet");
-    }
-    if (existing.some(fixture => fixture.round === input.round) || pairings.length !== input.fixtures.length) {
-      throw new ApiError("validation_failed", "Supply one time and venue for every unscheduled tie");
-    }
     const now = new Date();
-    input.fixtures.forEach(fixture => assertCreateTiming(new Date(fixture.kickoffAt), now, 90));
-    const venueIds = [...new Set(input.fixtures.map(fixture => fixture.venueId))];
-    const availableVenues = venueIds.length === 0 ? [] : await db.select({ id: venues.id }).from(venues)
-      .where(and(inArray(venues.id, venueIds), eq(venues.isActive, true)));
-    if (availableVenues.length !== venueIds.length) {
-      throw new ApiError("validation_failed", "Venue is not available");
-    }
-    const byId = new Map(accepted.map(entry => [entry.squadId, entry]));
-    const createdIds: string[] = [];
-    try {
+    // Resolve configuration before any rows are written; delivery itself stays after commit.
+    const qstash = qstashClientFromEnv();
+    const effects = await db.transaction(async (tx): Promise<CompetitionFixtureEffect[]> => {
+      const [previewCompetition] = await tx.select({ organizerUserId: competitions.organizerUserId })
+        .from(competitions).where(eq(competitions.id, competitionId));
+      if (!previewCompetition) throw new ApiError("not_found", "Competition not found");
+      if (previewCompetition.organizerUserId !== actorId) {
+        throw new ApiError("forbidden", "Only the organiser can schedule");
+      }
+      const previewEntries = await tx.select().from(competitionEntries)
+        .where(eq(competitionEntries.competitionId, competitionId)).orderBy(asc(competitionEntries.seed));
+      if (previewEntries.some(entry => entry.acceptedAt === null && entry.declinedAt === null)) {
+        throw new ApiError("validation_failed", "Every squad must answer before scheduling");
+      }
+      // Lifecycle paths already hold the affected squad before cancelling its competitions.
+      // Lock every accepted squad first as well, then the competition row, so schedule versus
+      // archive/suspension cannot deadlock with opposite lock ordering.
+      await loadOrganizerFixtureSquads(tx,
+        previewEntries.filter(entry => entry.acceptedAt !== null).map(entry => entry.squadId).sort(),
+        actorId);
+      const [competition] = await tx.select().from(competitions)
+        .where(eq(competitions.id, competitionId)).for("update");
+      if (!competition) throw new ApiError("not_found", "Competition not found");
+      if (competition.organizerUserId !== actorId) throw new ApiError("forbidden", "Only the organiser can schedule");
+      if (competition.status === "cancelled" || competition.cancelledAt !== null) {
+        throw new ApiError("validation_failed", "A cancelled competition cannot be scheduled");
+      }
+      const entries = await tx.select().from(competitionEntries)
+        .where(eq(competitionEntries.competitionId, competitionId)).orderBy(asc(competitionEntries.seed));
+      if (entries.some(entry => entry.acceptedAt === null && entry.declinedAt === null)) {
+        throw new ApiError("validation_failed", "Every squad must answer before scheduling");
+      }
+      const accepted = entries.filter(entry => entry.acceptedAt !== null && entry.respondedBy !== null);
+      const existing = await loadFixtures(tx, competitionId, now);
+      let pairings: { homeSquadId: string; awaySquadId: string }[];
+      try {
+        pairings = competition.format === "league"
+          ? roundRobin(accepted.map(entry => entry.squadId)).filter(pairing => pairing.round === input.round)
+          : knockoutBracket(entries.map(entry => ({ squadId: entry.squadId, squadName: entry.squadId,
+              seed: entry.seed ?? 0, status: entryStatus(entry) })), existing)
+            .find(round => round.round === input.round)?.ties
+            .filter(tie => tie.home !== null && tie.away !== null && tie.matchId === null)
+            .map(tie => ({ homeSquadId: tie.home!.squadId, awaySquadId: tie.away!.squadId })) ?? [];
+      } catch {
+        throw new ApiError("validation_failed", "This competition cannot schedule that round yet");
+      }
+      if (existing.some(fixture => fixture.round === input.round) || pairings.length !== input.fixtures.length) {
+        throw new ApiError("validation_failed", "Supply one time and venue for every unscheduled tie");
+      }
+      input.fixtures.forEach(fixture => assertCreateTiming(new Date(fixture.kickoffAt), now, 90));
+      const venueIds = [...new Set(input.fixtures.map(fixture => fixture.venueId))];
+      const availableVenues = venueIds.length === 0 ? [] : await tx.select({ id: venues.id }).from(venues)
+        .where(and(inArray(venues.id, venueIds), eq(venues.isActive, true)));
+      if (availableVenues.length !== venueIds.length) {
+        throw new ApiError("validation_failed", "Venue is not available");
+      }
+      const byId = new Map(accepted.map(entry => [entry.squadId, entry]));
+      const created: CompetitionFixtureEffect[] = [];
       for (const [index, pairing] of pairings.entries()) {
         const fixture = input.fixtures[index]!;
         const home = byId.get(pairing.homeSquadId)!;
         const away = byId.get(pairing.awaySquadId)!;
-        const created = await createMatchService(db).createSquadMatch({
+        created.push(await insertCompetitionFixture(tx, {
+          id: crypto.randomUUID(),
+          input: {
           homeSquadId: home.squadId, awaySquadId: away.squadId,
           venueId: fixture.venueId, kickoffAt: fixture.kickoffAt,
           durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: ["ball"], notes: null,
           asOrganizer: true,
-        }, actorId, { competitionId, round: input.round,
+          },
+          organizerUserId: actorId,
+          competition: { competitionId, round: input.round,
           homeResponse: { at: home.acceptedAt!, by: home.respondedBy! },
-          awayResponse: { at: away.acceptedAt!, by: away.respondedBy! } });
-        createdIds.push(created.id);
+            awayResponse: { at: away.acceptedAt!, by: away.respondedBy! } },
+          title: null,
+          notes: null,
+          kickoffAt: new Date(fixture.kickoffAt),
+        }));
       }
-    } catch (error) {
-      if (createdIds.length > 0) await db.delete(matches).where(inArray(matches.id, createdIds));
-      throw error;
+      return created;
+    });
+    // The competition row lock has been released and the whole round is durable. A losing
+    // concurrent request reaches no transport; only the committed winner schedules reminders.
+    if (qstash) {
+      for (const effect of effects) {
+        await scheduleMatchReminders(db, qstash, effect);
+      }
     }
     return load(competitionId, actorId);
   }

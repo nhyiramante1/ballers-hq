@@ -271,7 +271,7 @@ export const competitionSchema = z.object({
   id,
   name: z.string().min(2).max(60),
   format: competitionFormatSchema,
-  status: z.enum(["inviting", "scheduled", "in_play", "finished"]),
+  status: z.enum(["inviting", "scheduled", "in_play", "finished", "cancelled"]),
   entries: z.array(competitionEntrySchema),
 });
 export type Competition = z.infer<typeof competitionSchema>;

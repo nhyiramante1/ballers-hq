@@ -410,7 +410,7 @@ export const competitionEntries = pgTable(
     squadId: uuid("squad_id")
       .notNull()
       .references(() => squads.id),
-    seed: integer("seed"),
+    seed: integer("seed").notNull(),
     invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     declinedAt: timestamp("declined_at", { withTimezone: true }),
@@ -418,8 +418,9 @@ export const competitionEntries = pgTable(
   },
   (t) => [
     uniqueIndex("competition_entries_competition_squad_idx").on(t.competitionId, t.squadId),
+    uniqueIndex("competition_entries_competition_seed_idx").on(t.competitionId, t.seed),
     index("competition_entries_squad_idx").on(t.squadId),
-    check("competition_entries_seed_valid", sql`${t.seed} is null or ${t.seed} > 0`),
+    check("competition_entries_seed_valid", sql`${t.seed} > 0`),
     check("competition_entries_response_exclusive", sql`${t.acceptedAt} is null or ${t.declinedAt} is null`),
     check("competition_entries_response_actor_complete", sql`
       (${t.acceptedAt} is null and ${t.declinedAt} is null and ${t.respondedBy} is null) or

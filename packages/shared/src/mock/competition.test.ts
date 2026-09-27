@@ -37,6 +37,19 @@ describe('competition mock', () => {
     expect(detail.viewer).toEqual({ isOrganizer: false });
   });
 
+  it('cancels a competition and drops its unplayed fixtures when an entered squad is archived', async () => {
+    const state = createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z'));
+    const competition = state.competitions?.[0];
+    if (!competition) throw new Error('Review state needs a competition');
+    const squad = state.squads.find(candidate => candidate.id === competition.competition.entries[0]!.squadId)!;
+    state.currentUserId = squad.createdBy;
+    const api = createMockApi(state);
+    await api.archiveSquad(squad.id);
+    const detail = await api.getCompetition!(competition.competition.id);
+    expect(detail.competition.status).toBe('cancelled');
+    expect(detail.fixtures.every(fixture => fixture.result !== null)).toBe(true);
+  });
+
   it('creates, answers and schedules a league through the C2-shaped methods', async () => {
     const state = createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z'));
     const selected = state.squads.slice(0, 3);

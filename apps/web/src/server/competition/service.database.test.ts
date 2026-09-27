@@ -119,6 +119,12 @@ describe("competition invitations against a real database", () => {
     expect(created.competition.entries.map((entry) => [entry.squadId, entry.seed])).toEqual(
       invited.map(({ squad }, index) => [squad.id, index + 1]),
     );
+    const stored = await harness.db.select().from(competitionEntries)
+      .where(eq(competitionEntries.competitionId, created.competition.id));
+    await expect(harness.db.update(competitionEntries).set({ seed: stored[0]!.seed })
+      .where(eq(competitionEntries.id, stored[1]!.id))).rejects.toThrow();
+    await expect(harness.db.update(competitionEntries).set({ seed: null as unknown as number })
+      .where(eq(competitionEntries.id, stored[1]!.id))).rejects.toThrow();
   });
 
   it.each([
@@ -506,7 +512,11 @@ describe("competition invitations against a real database", () => {
       organizer.id,
       new Date(Date.now() + 48 * 60 * 60_000),
     );
-    expect(projectedAfterKickoff.competition.status).not.toBe("in_play");
+    expect(projectedAfterKickoff.competition.status).toBe("cancelled");
+    expect(projectedAfterKickoff.fixtures).toHaveLength(0);
+    expect((await harness.db.select().from(competitions)
+      .where(eq(competitions.id, created.competition.id)))[0])
+      .toMatchObject({ status: "cancelled", cancelledAt: expect.any(Date) });
   });
 
   it("preserves a played competition fixture when its squad is archived", async () => {

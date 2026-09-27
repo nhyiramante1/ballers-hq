@@ -1,5 +1,5 @@
 {
-  "id": "217d4c64-2115-4f03-9d24-66d1ff06c69d",
+  "id": "1bd5dbd0-69f4-404d-be85-e167246f37b4",
   "prevId": "b5c2052a-745d-4362-afad-3b6a75c2dc33",
   "version": "7",
   "dialect": "postgresql",
@@ -294,7 +294,7 @@
           "name": "seed",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "invited_at": {
           "name": "invited_at",
@@ -334,6 +334,27 @@
             },
             {
               "expression": "squad_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "competition_entries_competition_seed_idx": {
+          "name": "competition_entries_competition_seed_idx",
+          "columns": [
+            {
+              "expression": "competition_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seed",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -407,7 +428,7 @@
       "checkConstraints": {
         "competition_entries_seed_valid": {
           "name": "competition_entries_seed_valid",
-          "value": "\"competition_entries\".\"seed\" is null or \"competition_entries\".\"seed\" > 0"
+          "value": "\"competition_entries\".\"seed\" > 0"
         },
         "competition_entries_response_exclusive": {
           "name": "competition_entries_response_exclusive",

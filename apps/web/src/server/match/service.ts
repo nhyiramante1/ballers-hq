@@ -76,6 +76,7 @@ import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
 import { suggestSquadOpponents as loadSquadOpponentSuggestions } from "./opponent-suggestions";
 import { loadOrganizerFixtureSquads } from "./organizer-fixture";
+import { insertCompetitionFixture, type CompetitionFixtureContext } from "./competition-fixture";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -183,13 +184,7 @@ export type MatchService = {
   releaseRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
 };
 
-/** Server-only provenance supplied by the competition scheduler. */
-export type CompetitionFixtureContext = {
-  competitionId: string;
-  round: number;
-  homeResponse: { at: Date; by: string };
-  awayResponse: { at: Date; by: string };
-};
+export type { CompetitionFixtureContext } from "./competition-fixture";
 
 /**
  * Both ends of the window a match can be created in.
@@ -1558,6 +1553,33 @@ export function createMatchService(db: Db = getDb()): MatchService {
       const qstash = qstashClientFromEnv();
       const id = crypto.randomUUID();
 
+      if (competition !== undefined) {
+        await db.transaction((tx) => insertCompetitionFixture(tx, {
+          id,
+          input,
+          organizerUserId: userId,
+          competition,
+          title,
+          notes,
+          kickoffAt,
+        }));
+        if (qstash) {
+          try {
+            await scheduleMatchReminders(db, qstash, {
+              matchId: id,
+              kickoffAt,
+              durationMin: input.durationMin,
+            });
+          } catch (error) {
+            await db.delete(matches).where(eq(matches.id, id));
+            throw error;
+          }
+        }
+        // The notifier itself also verifies carried acceptance, keeping direct callers safe.
+        await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
+        return loadDetail(db, id, userId);
+      }
+
       await db.transaction(async (tx) => {
         const sideIds = [input.homeSquadId, input.awaySquadId].sort();
         const sides = asOrganizer
@@ -1589,22 +1611,18 @@ export function createMatchService(db: Db = getDb()): MatchService {
           awaySquadId: away.id,
           hostId: userId,
           organizerUserId: asOrganizer ? userId : null,
-          competitionId: competition?.competitionId ?? null,
-          competitionRound: competition?.round ?? null,
+          competitionId: null,
+          competitionRound: null,
           venueId: input.venueId,
           kickoffAt,
           durationMin: input.durationMin,
-          minPlayers: competition === undefined ? input.homeMinPlayers ?? 2 : 4,
-          homeMinPlayers: competition === undefined
-            ? (asOrganizer ? null : input.homeMinPlayers)
-            : 2,
-          awayMinPlayers: competition === undefined ? null : 2,
-          homeSharesLineup: competition === undefined
-            ? (asOrganizer ? null : input.shareLineupWithOpponent ?? true)
-            : true,
-          awaySharesLineup: competition === undefined ? (asOrganizer ? null : true) : true,
-          homeSquadAcceptedAt: competition?.homeResponse.at ?? null,
-          awaySquadAcceptedAt: competition?.awayResponse.at ?? null,
+          minPlayers: input.homeMinPlayers ?? 2,
+          homeMinPlayers: asOrganizer ? null : input.homeMinPlayers,
+          awayMinPlayers: null,
+          homeSharesLineup: asOrganizer ? null : input.shareLineupWithOpponent ?? true,
+          awaySharesLineup: asOrganizer ? null : true,
+          homeSquadAcceptedAt: null,
+          awaySquadAcceptedAt: null,
           maxPlayers: input.maxPlayers,
           // Side is independent from generated teams. Squad matches begin without a lineup.
           teamMode: "none",
@@ -1635,21 +1653,6 @@ export function createMatchService(db: Db = getDb()): MatchService {
           userId,
           payload: { homeSquadId: home.id, awaySquadId: away.id },
         });
-        if (competition !== undefined) {
-          await recordEvent(tx, {
-            kind: "match.opponent_accepted",
-            matchId: id,
-            userId: competition.homeResponse.by,
-            payload: { squadId: home.id, carriedFromCompetition: true },
-          });
-          await recordEvent(tx, {
-            kind: "match.opponent_accepted",
-            matchId: id,
-            userId: competition.awayResponse.by,
-            payload: { squadId: away.id, carriedFromCompetition: true },
-          });
-          await recordEvent(tx, { kind: "match.published", matchId: id, userId });
-        }
         if (!asOrganizer) {
           await recordEvent(tx, {
             kind: "rsvp.in",

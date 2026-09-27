@@ -2,12 +2,12 @@ CREATE TABLE "competition_entries" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"competition_id" uuid NOT NULL,
 	"squad_id" uuid NOT NULL,
-	"seed" integer,
+	"seed" integer NOT NULL,
 	"invited_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"accepted_at" timestamp with time zone,
 	"declined_at" timestamp with time zone,
 	"responded_by" uuid,
-	CONSTRAINT "competition_entries_seed_valid" CHECK ("competition_entries"."seed" is null or "competition_entries"."seed" > 0),
+	CONSTRAINT "competition_entries_seed_valid" CHECK ("competition_entries"."seed" > 0),
 	CONSTRAINT "competition_entries_response_exclusive" CHECK ("competition_entries"."accepted_at" is null or "competition_entries"."declined_at" is null),
 	CONSTRAINT "competition_entries_response_actor_complete" CHECK (
       ("competition_entries"."accepted_at" is null and "competition_entries"."declined_at" is null and "competition_entries"."responded_by" is null) or
@@ -42,6 +42,7 @@ ALTER TABLE "competition_entries" ADD CONSTRAINT "competition_entries_squad_id_s
 ALTER TABLE "competition_entries" ADD CONSTRAINT "competition_entries_responded_by_users_id_fk" FOREIGN KEY ("responded_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "competitions" ADD CONSTRAINT "competitions_organizer_user_id_users_id_fk" FOREIGN KEY ("organizer_user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "competition_entries_competition_squad_idx" ON "competition_entries" USING btree ("competition_id","squad_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "competition_entries_competition_seed_idx" ON "competition_entries" USING btree ("competition_id","seed");--> statement-breakpoint
 CREATE INDEX "competition_entries_squad_idx" ON "competition_entries" USING btree ("squad_id");--> statement-breakpoint
 CREATE INDEX "competitions_organizer_idx" ON "competitions" USING btree ("organizer_user_id");--> statement-breakpoint
 ALTER TABLE "matches" ADD CONSTRAINT "matches_competition_id_competitions_id_fk" FOREIGN KEY ("competition_id") REFERENCES "public"."competitions"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
