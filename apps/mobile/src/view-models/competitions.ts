@@ -7,6 +7,23 @@ import type {
   CompetitionFormat,
 } from '@campus-ball/shared/contract';
 
+type ViewerAwareCompetitionDetail = CompetitionDetail & {
+  viewer?: { isOrganizer: boolean };
+};
+
+/**
+ * C2 owns the authoritative viewer flag. The fallback keeps the C1-only mock
+ * inspectable until that contract is integrated; an explicit server answer
+ * always wins over the account's currently selected mode.
+ */
+export function canManageCompetition(
+  detail: CompetitionDetail,
+  appMode: 'playing' | 'organizing',
+): boolean {
+  return (detail as ViewerAwareCompetitionDetail).viewer?.isOrganizer
+    ?? appMode === 'organizing';
+}
+
 /**
  * **What the organiser's competition screens say — owner, 2026-09-26.**
  *

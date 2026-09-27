@@ -16,6 +16,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppMode } from '@/providers/app-mode-provider';
 import {
+  canManageCompetition,
   competitionStatusLabel,
   entryTally,
   fixtureResultNote,
@@ -36,14 +37,13 @@ import { loadFailureMessage } from '@/view-models/load-failure';
  * — a league's table and its fixtures by round, or a knockout's bracket. Results arrive through each
  * fixture's normal report-and-confirm flow; nothing here enters a score.
  *
- * **Who may act.** The contract does not yet say whether the viewer runs this competition, so the
- * organiser's controls follow the account's mode and the server refuses anyone else; the refusal is
- * shown in words. (Raised for C2: a `viewer.isOrganizer` field would make this exact.)
+ * **Who may act.** C2's `viewer.isOrganizer` answer owns the decision. While this screen is inspected
+ * against C1 alone, the mock has no viewer field and falls back to the selected account mode.
  */
 export default function CompetitionScreen() {
   const api = useMatchApi();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const organising = useAppMode().appMode === 'organizing';
+  const { appMode } = useAppMode();
   const [detail, setDetail] = useState<CompetitionDetail | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -86,6 +86,7 @@ export default function CompetitionScreen() {
   }
 
   const { competition } = detail;
+  const canManage = canManageCompetition(detail, appMode);
   const tally = entryTally(competition);
   const next = nextRoundToSchedule(detail);
 
@@ -112,7 +113,7 @@ export default function CompetitionScreen() {
         </View>
       )}
 
-      {organising && next && (
+      {canManage && next && (
         <NextRoundCard
           title={`Next: ${next.name} · ${next.pairings.length} fixture${next.pairings.length === 1 ? '' : 's'}`}
           lines={next.pairings.map((pairing) => `${pairing.homeName} v ${pairing.awayName}`)}
@@ -136,7 +137,7 @@ export default function CompetitionScreen() {
           <KnockoutBracket
             rounds={detail.bracket}
             fixtures={detail.fixtures}
-            canRecordWinner={organising}
+            canRecordWinner={canManage}
             pendingMatchId={pendingMatchId}
             onRecordWinner={(matchId, winner) => { void recordWinner(matchId, winner); }}
           />
