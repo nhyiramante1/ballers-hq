@@ -33,6 +33,11 @@ view-model helper, are removed.
 - All four workspace TypeScript compilers passed. They were invoked directly because this fresh
   worktree reused the already-installed dependency tree and pnpm correctly refuses to manage a
   cross-worktree modules junction.
+- Release-equivalent gate: collection parity passed at **309 files** and all **3,239 tests passed**.
+  The command exited nonzero only after the Windows sandbox denied `chmod` on embedded-PostgreSQL
+  executables and the concurrency suite timed out in `afterAll`. Rerunning that one environmental
+  failure outside the sandbox passed **1 file / 8 tests** in **10.47 s**, including clean shutdown.
+- `git diff --check`: clean.
 
 No API contract, native configuration, schema, migration, production data, `feature/matchday`, or
 `main` state is changed by this slice.
