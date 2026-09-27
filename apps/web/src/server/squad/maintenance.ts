@@ -12,6 +12,7 @@ import { ApiError } from "../errors";
 import type { DbLike } from "../match/repository";
 import { acceptableName } from "../moderation/name-filter";
 import { loadSquadResultRecords } from "./results";
+import { cancelUnplayedCompetitionFixtures } from "../competition/lifecycle";
 
 async function memberSquadView(
   db: DbLike,
@@ -116,6 +117,7 @@ export async function archiveSquad(
     if (squad.archivedAt !== null) return memberSquadView(tx, squad, args.ownerId, "owner");
 
     await tx.update(squads).set({ archivedAt: now }).where(eq(squads.id, args.squadId));
+    await cancelUnplayedCompetitionFixtures(tx, args.squadId, now);
     await tx.insert(events).values({
       kind: "squad.archived",
       matchId: null,

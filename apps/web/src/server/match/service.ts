@@ -75,6 +75,8 @@ import { loadSquadMatchAuthority } from "./authority";
 import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
 import { suggestSquadOpponents as loadSquadOpponentSuggestions } from "./opponent-suggestions";
+import { loadOrganizerFixtureSquads } from "./organizer-fixture";
+import { insertCompetitionFixture, type CompetitionFixtureContext } from "./competition-fixture";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -167,7 +169,8 @@ export type MatchService = {
     supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   updateDetails(matchId: string, input: UpdateMatchDetailsInput, userId: string): Promise<MatchDetail>;
-  createSquadMatch(input: CreateSquadMatchInput, userId: string): Promise<MatchDetail>;
+  createSquadMatch(input: CreateSquadMatchInput, userId: string,
+    competition?: CompetitionFixtureContext): Promise<MatchDetail>;
   searchSquadOpponents(homeSquadId: string, query: string, userId: string): Promise<SquadSearchResult[]>;
   suggestSquadOpponents(homeSquadId: string, userId: string): Promise<SquadOpponentSuggestion[]>;
   acceptSquadMatch(matchId: string, userId: string, input?: AcceptSquadMatchInput): Promise<MatchDetail>;
@@ -180,6 +183,8 @@ export type MatchService = {
   claimRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput, userId: string): Promise<MatchDetail>;
 };
+
+export type { CompetitionFixtureContext } from "./competition-fixture";
 
 /**
  * Both ends of the window a match can be created in.
@@ -1524,10 +1529,13 @@ export function createMatchService(db: Db = getDb()): MatchService {
       return loadDetail(db, id, userId);
     },
 
-    async createSquadMatch(input, userId) {
+    async createSquadMatch(input, userId, competition) {
       const title = input.title == null ? null : acceptableText(input.title, "Title");
       const notes = input.notes == null ? null : acceptableText(input.notes, "Notes");
       const asOrganizer = input.asOrganizer === true;
+      if (competition !== undefined && !asOrganizer) {
+        throw new ApiError("validation_failed", "A competition fixture requires a neutral organiser");
+      }
       if (!asOrganizer && (input.homeMinPlayers === undefined ||
         !squadCreationFitsCapacity(input.homeMinPlayers, input.maxPlayers))) {
         throw new ApiError("validation_failed", "Choose a home threshold that leaves capacity for the opponent");
@@ -1545,26 +1553,49 @@ export function createMatchService(db: Db = getDb()): MatchService {
       const qstash = qstashClientFromEnv();
       const id = crypto.randomUUID();
 
+      if (competition !== undefined) {
+        await db.transaction((tx) => insertCompetitionFixture(tx, {
+          id,
+          input,
+          organizerUserId: userId,
+          competition,
+          title,
+          notes,
+          kickoffAt,
+        }));
+        if (qstash) {
+          try {
+            await scheduleMatchReminders(db, qstash, {
+              matchId: id,
+              kickoffAt,
+              durationMin: input.durationMin,
+            });
+          } catch (error) {
+            await db.delete(matches).where(eq(matches.id, id));
+            throw error;
+          }
+        }
+        // The notifier itself also verifies carried acceptance, keeping direct callers safe.
+        await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
+        return loadDetail(db, id, userId);
+      }
+
       await db.transaction(async (tx) => {
         const sideIds = [input.homeSquadId, input.awaySquadId].sort();
-        const sides = await tx.select().from(squads)
-          .where(inArray(squads.id, sideIds))
-          .orderBy(asc(squads.id))
-          .for("update");
+        const sides = asOrganizer
+          ? await loadOrganizerFixtureSquads(tx, sideIds, userId)
+          : await tx.select().from(squads)
+              .where(inArray(squads.id, sideIds))
+              .orderBy(asc(squads.id))
+              .for("update");
         const home = sides.find((squad) => squad.id === input.homeSquadId);
         const away = sides.find((squad) => squad.id === input.awaySquadId);
         if (!home || home.archivedAt !== null || home.suspendedAt !== null) {
           throw new ApiError("squad_not_found", "Home squad not found");
         }
-        const memberships = await tx.select({ squadId: squadMembers.squadId })
+        const memberships = asOrganizer ? [] : await tx.select({ squadId: squadMembers.squadId })
           .from(squadMembers)
-          .where(and(
-            eq(squadMembers.userId, userId),
-            inArray(squadMembers.squadId, sideIds),
-          ));
-        if (asOrganizer && memberships.length > 0) {
-          throw new ApiError("validation_failed", "An organiser cannot belong to either squad in this match");
-        }
+          .where(and(eq(squadMembers.userId, userId), inArray(squadMembers.squadId, sideIds)));
         if (!asOrganizer && !memberships.some((membership) => membership.squadId === home.id)) {
           throw new ApiError("not_a_squad_member", "Join the home squad before calling this match");
         }
@@ -1580,20 +1611,25 @@ export function createMatchService(db: Db = getDb()): MatchService {
           awaySquadId: away.id,
           hostId: userId,
           organizerUserId: asOrganizer ? userId : null,
+          competitionId: null,
+          competitionRound: null,
           venueId: input.venueId,
           kickoffAt,
           durationMin: input.durationMin,
           minPlayers: input.homeMinPlayers ?? 2,
           homeMinPlayers: asOrganizer ? null : input.homeMinPlayers,
+          awayMinPlayers: null,
           homeSharesLineup: asOrganizer ? null : input.shareLineupWithOpponent ?? true,
           awaySharesLineup: asOrganizer ? null : true,
+          homeSquadAcceptedAt: null,
+          awaySquadAcceptedAt: null,
           maxPlayers: input.maxPlayers,
           // Side is independent from generated teams. Squad matches begin without a lineup.
           teamMode: "none",
           title,
           notes,
           ratingsRevealAt: scheduledRatingRevealAt(kickoffAt, input.durationMin),
-          status: asOrganizer ? "draft" : "filling",
+          status: asOrganizer && competition === undefined ? "draft" : "filling",
         });
         if (!asOrganizer) {
           await tx.insert(matchPlayers).values({
@@ -1762,6 +1798,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
         const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
         if (!match || match.organizerUserId !== userId) {
           throw new ApiError("forbidden", "Only the organiser can step down");
+        }
+        if (match.competitionId !== null) {
+          throw new ApiError("validation_failed", "A competition organiser cannot step down from one fixture");
         }
         await assertOrganizerHandoverSquadsAvailable(tx, match);
         if (match.cancelledAt !== null || match.resultRevision > 0) {
