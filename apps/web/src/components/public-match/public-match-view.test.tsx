@@ -87,7 +87,7 @@ describe("PublicMatchView", () => {
 
     expect(withoutBanner).not.toContain("Tap this icon");
     expect(withBanner).toContain('data-handoff-icon="open-in-browser"');
-    expect(withBanner).toContain("Tap this icon at the bottom of your screen to open Calvin Ballers.");
+    expect(withBanner).toContain("Tap this icon at the bottom of your screen to open Ballers HQ.");
     expect(withBanner).not.toContain("Choose Open in Browser");
     expect(withBanner).not.toContain("Button not opening the app?");
   });
@@ -96,7 +96,7 @@ describe("PublicMatchView", () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser />);
 
-    expect(html.indexOf("Tap this icon")).toBeLessThan(html.indexOf(">Open in Calvin Ballers<"));
+    expect(html.indexOf("Tap this icon")).toBeLessThan(html.indexOf(">Open in Ballers HQ<"));
     expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
   });
 

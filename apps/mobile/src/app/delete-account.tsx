@@ -22,7 +22,6 @@ import {
   DELETION_CONSEQUENCES,
   canDelete,
   deletionOutcomeLines,
-  postDeletionNavigation,
 } from '@/view-models/account-deletion';
 
 /**
@@ -123,9 +122,9 @@ export default function DeleteAccountScreen() {
      * assuming the reader wants to create another one is no more honest than retaining the old
      * account stack.
      */
-    const next = postDeletionNavigation(router.canDismiss());
-    if (next.dismissAll) router.dismissAll();
-    router.replace(next.href);
+    // Same as sign-out (codex-third/sign-out-navigation-tidy): resetting the experience unmounts the
+    // product tree and ExperienceRoot replaces the stale route with `/entry`. Dispatching dismissAll
+    // first sent POP_TO_TOP to a navigator that was disappearing — a development red box.
     returnToChoices();
   }, [authClient, returnToChoices]);
 
@@ -134,7 +133,7 @@ export default function DeleteAccountScreen() {
     return (
       <Screen>
         <ThemedText type="caption" themeColor="primary">ACCOUNT DELETED</ThemedText>
-        <ThemedText type="title">That is done</ThemedText>
+        <ThemedText type="title">Thanks for playing</ThemedText>
         {lines.length === 0 ? (
           <ThemedText themeColor="textSecondary">
             Nothing you were hosting needed handing over.

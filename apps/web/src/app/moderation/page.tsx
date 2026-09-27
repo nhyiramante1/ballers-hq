@@ -1,6 +1,7 @@
 "use client";
 
 import { moderationReportV19Schema, type ModerationReport } from "@campus-ball/shared";
+import { APP_NAME } from "@campus-ball/shared/config";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -100,7 +101,7 @@ export default function ModerationPage() {
         <div className="flex items-center gap-3">
           <BallMark size={28} className="text-primary" />
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Calvin Ballers</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">{APP_NAME}</p>
             <h1 className="text-3xl font-bold">Moderation queue</h1>
           </div>
         </div>

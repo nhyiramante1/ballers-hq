@@ -17,6 +17,9 @@ import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { punctualityCopy, showRateCopy } from '@/view-models/player';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { tabScreenState } from '@/view-models/tab-screen-state';
+import { showsPlayerSettings } from '@/view-models/organiser-account';
+import { useAppMode } from '@/providers/app-mode-provider';
+import AccountScreen from '@/app/account';
 
 /**
  * The player card.
@@ -30,7 +33,16 @@ import { tabScreenState } from '@/view-models/tab-screen-state';
  * plus a plain sentence keeps it as football banter rather than a performance review,
  * which DESIGN_DIRECTION calls for explicitly.
  */
-export default function ProfileScreen() {
+/**
+ * **Organising mode shows Account here, not the player card — owner, 2026-09-26 (option A).** The
+ * shirt, rating and reliability describe a player; an organiser's third tab is their account.
+ */
+export default function ProfileTab() {
+  const { appMode } = useAppMode();
+  return showsPlayerSettings(appMode) ? <ProfileScreen /> : <AccountScreen asTab />;
+}
+
+function ProfileScreen() {
   const api = useMatchApi();
   const [player, setPlayer] = useState<PlayerSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -138,7 +150,7 @@ export default function ProfileScreen() {
 
       {player && (
         <>
-          <JerseyCard player={player} />
+          <JerseyCard player={player} isOwn />
 
           <RatingCrest player={player} nameShown={false} />
 

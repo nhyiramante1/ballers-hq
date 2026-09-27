@@ -147,6 +147,10 @@ export const profiles = pgTable("profiles", {
   /** Private item-10 default; never add it to a public player projection. */
   lineupViewMode: text("lineup_view_mode").$type<"both" | "ours">().notNull().default("both"),
   lineupViewRevision: integer("lineup_view_revision").notNull().default(0),
+  /** Server-owned product mode. */
+  appMode: text("app_mode").$type<"playing" | "organizing">().notNull().default("playing"),
+  /** First explicit answer to the build-20 role choice; null means this account has not been asked. */
+  appModeChosenAt: timestamp("app_mode_chosen_at", { withTimezone: true }),
 
   /**
    * Who may see this person beyond the squads they share — `VISIBILITY_BRIEF.md`, stage 2.
@@ -363,6 +367,68 @@ export const squadInvitations = pgTable(
   ],
 );
 
+/* ------------------------------------------------------------------ *
+ * Competitions
+ * ------------------------------------------------------------------ */
+
+export const competitions = pgTable(
+  "competitions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizerUserId: uuid("organizer_user_id")
+      .notNull()
+      .references(() => users.id),
+    name: text("name").notNull(),
+    format: text("format").$type<"league" | "knockout">().notNull(),
+    status: text("status").$type<"inviting" | "active" | "finished" | "cancelled">()
+      .notNull()
+      .default("inviting"),
+    createdAt,
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("competitions_organizer_idx").on(t.organizerUserId),
+    check("competitions_name_length", sql`char_length(btrim(${t.name})) between 2 and 60`),
+    check("competitions_format_valid", sql`${t.format} in ('league', 'knockout')`),
+    check("competitions_status_valid", sql`${t.status} in ('inviting', 'active', 'finished', 'cancelled')`),
+    check("competitions_terminal_state", sql`
+      (${t.status} = 'finished' and ${t.finishedAt} is not null and ${t.cancelledAt} is null) or
+      (${t.status} = 'cancelled' and ${t.cancelledAt} is not null and ${t.finishedAt} is null) or
+      (${t.status} in ('inviting', 'active') and ${t.finishedAt} is null and ${t.cancelledAt} is null)
+    `),
+  ],
+);
+
+export const competitionEntries = pgTable(
+  "competition_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    competitionId: uuid("competition_id")
+      .notNull()
+      .references(() => competitions.id, { onDelete: "cascade" }),
+    squadId: uuid("squad_id")
+      .notNull()
+      .references(() => squads.id),
+    seed: integer("seed").notNull(),
+    invitedAt: timestamp("invited_at", { withTimezone: true }).notNull().defaultNow(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    declinedAt: timestamp("declined_at", { withTimezone: true }),
+    respondedBy: uuid("responded_by").references(() => users.id),
+  },
+  (t) => [
+    uniqueIndex("competition_entries_competition_squad_idx").on(t.competitionId, t.squadId),
+    uniqueIndex("competition_entries_competition_seed_idx").on(t.competitionId, t.seed),
+    index("competition_entries_squad_idx").on(t.squadId),
+    check("competition_entries_seed_valid", sql`${t.seed} > 0`),
+    check("competition_entries_response_exclusive", sql`${t.acceptedAt} is null or ${t.declinedAt} is null`),
+    check("competition_entries_response_actor_complete", sql`
+      (${t.acceptedAt} is null and ${t.declinedAt} is null and ${t.respondedBy} is null) or
+      ((${t.acceptedAt} is not null or ${t.declinedAt} is not null) and ${t.respondedBy} is not null)
+    `),
+  ],
+);
+
 export const matches = pgTable(
   "matches",
   {
@@ -391,6 +457,11 @@ export const matches = pgTable(
     title: text("title"),
     /** Neutral fixture owner. When set, the host is not inferred to control either squad. */
     organizerUserId: uuid("organizer_user_id").references(() => users.id),
+    /** Competition provenance. Null preserves every standalone fixture. */
+    competitionId: uuid("competition_id").references(() => competitions.id),
+    /** One-based round number within a competition. */
+    competitionRound: integer("competition_round"),
+    organizerOfferUserId: uuid("organizer_offer_user_id").references(() => users.id),
     /** Organiser fixtures require an explicit answer from both squads. */
     homeSquadAcceptedAt: timestamp("home_squad_accepted_at", { withTimezone: true }),
     homeSquadDeclinedAt: timestamp("home_squad_declined_at", { withTimezone: true }),
@@ -420,6 +491,8 @@ export const matches = pgTable(
     /** The squad that owns the active dispute; a timestamp alone cannot authorize withdrawal. */
     resultDisputedBySquadId: uuid("result_disputed_by_squad_id").references(() => squads.id),
     resultRevision: integer("result_revision").notNull().default(0),
+    /** Knockout advancement for a counted draw; never changes the reported match result. */
+    tiebreakWinnerSquadId: uuid("tiebreak_winner_squad_id").references(() => squads.id),
     hostId: uuid("host_id")
       .notNull()
       .references(() => users.id),
@@ -463,6 +536,16 @@ export const matches = pgTable(
     // the access path rather than a nice-to-have.
     index("matches_squad_idx").on(t.squadId),
     index("matches_away_squad_idx").on(t.awaySquadId),
+    index("matches_competition_round_idx").on(t.competitionId, t.competitionRound),
+    check("matches_competition_shape", sql`
+      (${t.competitionId} is null and ${t.competitionRound} is null) or
+      (${t.competitionId} is not null and ${t.competitionRound} > 0)
+    `),
+    check("matches_tiebreak_draw_only", sql`
+      ${t.tiebreakWinnerSquadId} is null or
+      (${t.competitionId} is not null and ${t.resultOutcome} = 'draw' and
+       (${t.tiebreakWinnerSquadId} = ${t.squadId} or ${t.tiebreakWinnerSquadId} = ${t.awaySquadId}))
+    `),
     check(
       "matches_home_squad_response_exclusive",
       sql`${t.homeSquadAcceptedAt} is null or ${t.homeSquadDeclinedAt} is null`,
@@ -857,12 +940,36 @@ export const pushTokens = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     token: text("token").notNull().unique(),
     platform: text("platform").$type<"ios" | "android">().notNull(),
+    /** Null means a pre-CV-181 installation and therefore an always-playing client. */
+    clientBuild: text("client_build"),
     createdAt,
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [index("push_tokens_user_idx").on(t.userId)],
+);
+
+/**
+ * Notifications withheld only because the account is in its other product mode.
+ * Rows leave this queue only after APNs accepts a delivery in that mode.
+ */
+export const pendingModeNotifications = pgTable(
+  "pending_mode_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    mode: text("mode").$type<"playing" | "organizing">().notNull(),
+    matchId: uuid("match_id").references(() => matches.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    slug: text("slug").notNull(),
+    createdAt,
+  },
+  (t) => [
+    index("pending_mode_notifications_user_mode_idx").on(t.userId, t.mode, t.createdAt),
+    check("pending_mode_notifications_mode", sql`${t.mode} in ('playing', 'organizing')`),
+  ],
 );
 
 /** Item-10 private explicit choices only. The account revision is the durable

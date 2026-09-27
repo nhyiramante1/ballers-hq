@@ -1,4 +1,4 @@
-import { usePathname } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import {
   createContext,
   type PropsWithChildren,
@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 
-import { useAuthClient } from '@/providers/auth-session-provider';
+import { hasStoredAuthSession, useAuthClient } from '@/providers/auth-session-provider';
 import type { ExperienceMode } from '@/view-models/experience-entry';
 import {
   type ExperienceEffect,
@@ -26,9 +26,11 @@ export type { ExperienceMode } from '@/view-models/experience-entry';
 type ExperienceModeContextValue = {
   mode: ExperienceMode | null;
   checkingSession: boolean;
+  sessionUnavailable: boolean;
   browseAsGuest(): void;
   useRealAccount(): void;
   returnToChoices(): void;
+  retrySession(): void;
   /** A 401 from the API. Distinct from `returnToChoices`, which is a person pressing a button. */
   sessionExpired(): void;
 };
@@ -99,6 +101,9 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
       case 'schedule-grace':
         timersRef.current.push(setTimeout(() => send({ type: 'grace-elapsed' }), effect.delayMs));
         return;
+      case 'enter-real-app':
+        router.replace('/');
+        return;
     }
   }, [authClient]);
 
@@ -115,7 +120,7 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     mountedRef.current = true;
     const timers = timersRef.current;
-    dispatchRef.current({ type: 'launch' });
+    dispatchRef.current({ type: 'launch', storedSession: hasStoredAuthSession() });
 
     /**
      * **The second chance a finite backoff needs.** A launch with no signal gives up after three
@@ -137,14 +142,18 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
   const value = useMemo<ExperienceModeContextValue>(() => ({
     mode: state.mode,
     checkingSession: state.covered,
+    sessionUnavailable: state.mode === null
+      && state.storedSession
+      && state.cycle.phase === 'exhausted',
     browseAsGuest: () => dispatchRef.current({ type: 'chose', mode: 'guest' }),
     useRealAccount: () => dispatchRef.current({ type: 'chose', mode: 'real' }),
     returnToChoices: () => dispatchRef.current({ type: 'chose', mode: null }),
+    retrySession: () => dispatchRef.current({ type: 'foreground' }),
     sessionExpired: () => dispatchRef.current({
       type: 'unauthorized',
       pathname: pathnameRef.current,
     }),
-  }), [state.mode, state.covered]);
+  }), [state]);
 
   return (
     <ExperienceModeContext.Provider value={value}>

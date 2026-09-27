@@ -11,12 +11,13 @@ import { ExperienceEntry } from '@/components/experience-entry';
 import { ClientUpdateGate } from '@/components/client-update-gate';
 import { OnboardingRedirect } from '@/components/onboarding-redirect';
 import { TourRedirect } from '@/components/tour-redirect';
+import { AppModeProvider } from '@/providers/app-mode-provider';
 import { UpdateRuntime } from '@/components/update-runtime';
 import { AuthSessionProvider } from '@/providers/auth-session-provider';
 import { ExperienceModeProvider, useExperienceMode } from '@/providers/experience-mode-provider';
 import { MatchApiProvider } from '@/providers/match-api-provider';
 import { ThemePreferenceProvider } from '@/providers/theme-preference-provider';
-import { experienceEntryOverlayVisible, experienceEntryRedirect } from '@/view-models/experience-entry';
+import { experienceEntryRedirect, experienceProductTreeVisible } from '@/view-models/experience-entry';
 
 export default function RootLayout() {
   // The script face for the jersey signature. Loaded non-blocking on purpose: the app must not
@@ -45,7 +46,10 @@ export default function RootLayout() {
 function ExperienceRoot() {
   const { mode, checkingSession } = useExperienceMode();
   const pathname = usePathname();
-  const entryOverlayVisible = experienceEntryOverlayVisible(mode, checkingSession, pathname);
+  // Until the mode is known there is deliberately no product tree underneath the entry layer.
+  // A restored lineup route therefore cannot draw the guest demo formation for even one frame.
+  const entryOverlayVisible = mode === null;
+  const productTreeVisible = experienceProductTreeVisible(mode);
 
   useEffect(() => {
     const redirect = experienceEntryRedirect(mode, checkingSession, pathname);
@@ -71,7 +75,7 @@ function ExperienceRoot() {
           aria-hidden={entryOverlayVisible}
           accessibilityElementsHidden={entryOverlayVisible}
           importantForAccessibility={entryOverlayVisible ? 'no-hide-descendants' : 'auto'}>
-          <MatchApiProvider key={mode ?? 'choosing'}>
+          {productTreeVisible && mode !== null && <MatchApiProvider key={mode}><AppModeProvider>
             {/* CB-14. Renders nothing; it exists so device registration runs once per app
                 launch, inside the provider whose API it needs. */}
             {mode === 'real' && (
@@ -90,12 +94,13 @@ function ExperienceRoot() {
               <Stack.Screen name="entry" />
               <Stack.Screen name="sign-in" />
               <Stack.Screen name="match/[id]" />
+              <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
               <Stack.Screen name="onboarding" />
               <Stack.Screen name="create" options={{ presentation: 'modal' }} />
               <Stack.Screen name="report" options={{ presentation: 'modal' }} />
               <Stack.Screen name="og-badge-reveal" options={{ presentation: 'modal' }} />
             </Stack>
-          </MatchApiProvider>
+          </AppModeProvider></MatchApiProvider>}
         </View>
         {entryOverlayVisible && (
           <View style={styles.entryLayer}>

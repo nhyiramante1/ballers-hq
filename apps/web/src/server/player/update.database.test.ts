@@ -128,6 +128,35 @@ describe("profile updates against a real database", () => {
     expect(row?.matchNotificationsEnabled).toBe(false);
   });
 
+  it("lets a marked client choose either mode and stamps the first answer exactly once", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+    expect(await service.getMine(userId, true)).toMatchObject({
+      appMode: "playing", appModeChosen: false, canOrganize: true,
+    });
+    await expect(service.update(userId, { appMode: "playing" }, false))
+      .rejects.toMatchObject({ code: "forbidden" });
+    expect((await harness.db.select({ chosenAt: profiles.appModeChosenAt }).from(profiles)
+      .where(eq(profiles.userId, userId)))[0]?.chosenAt).toBeNull();
+
+    expect(await service.update(userId, { appMode: "playing" }, true))
+      .toMatchObject({ appMode: "playing", appModeChosen: true, canOrganize: true });
+    const firstChosenAt = (await harness.db.select({ chosenAt: profiles.appModeChosenAt }).from(profiles)
+      .where(eq(profiles.userId, userId)))[0]?.chosenAt;
+    expect(firstChosenAt).toBeInstanceOf(Date);
+    expect(await service.update(userId, { appMode: "organizing" }, true))
+      .toMatchObject({ appMode: "organizing", appModeChosen: true, canOrganize: true });
+    expect(await service.getMine(userId, false))
+      .toMatchObject({ appMode: "playing", appModeChosen: true, canOrganize: false });
+    const [stored] = await harness.db.select({
+      appMode: profiles.appMode,
+      chosenAt: profiles.appModeChosenAt,
+    }).from(profiles)
+      .where(eq(profiles.userId, userId));
+    expect(stored?.appMode).toBe("organizing");
+    expect(stored?.chosenAt).toEqual(firstChosenAt);
+  });
+
   it("defaults opponent-rating consent off and persists opt-in and opt-out", async () => {
     const userId = await seedPlayer();
     const service = createPlayerService(harness.db);

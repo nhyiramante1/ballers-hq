@@ -17,6 +17,7 @@ import { loadMatchForUpdate, recordEvent, type DbLike } from "../match/repositor
 import { deriveStatus } from "../match/state";
 import { transferHostLocked, type HostCandidate } from "../match/host";
 import { assertCancellationAllowed } from "../qstash/service";
+import { cancelUnplayedCompetitionFixtures } from "../competition/lifecycle";
 
 /**
  * Leaving a squad, and what happens to the balls you were hosting.
@@ -188,6 +189,9 @@ export async function leaveSquad(
      */
     const departure = await removeSquadMembershipLocked(tx, { ...args, now });
     const { remainingMemberIds } = departure;
+    if (departure.archived) {
+      await cancelUnplayedCompetitionFixtures(tx, args.squadId, now);
+    }
 
     const hosted = await tx
       .select({ id: matches.id, slug: matches.slug })

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   }) => ({ id: 'expo' })),
   getItem: vi.fn<() => string | null>(() => null),
   setItem: vi.fn(),
+  deleteItemAsync: vi.fn(async () => undefined),
   storedCookie: vi.fn<() => string | null>(() => null),
   parseStoredCookie: vi.fn<(cookie: string) => string>(() => ''),
   storageAdapter: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('@better-auth/expo/client', () => ({
 vi.mock('expo-secure-store', () => ({
   getItem: mocks.getItem,
   setItem: mocks.setItem,
+  deleteItemAsync: mocks.deleteItemAsync,
   AFTER_FIRST_UNLOCK: 'after-first-unlock',
 }));
 vi.mock('react-native', () => ({ Platform: mocks.platform }));
@@ -73,11 +75,26 @@ describe('mobile auth session', () => {
     await import('./auth-session-provider');
 
     const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
-    storage?.setItem('realballers_cookie', 'issued');
+    await storage?.setItem('realballers_cookie', 'issued');
 
     expect(mocks.setItem).toHaveBeenCalledWith('realballers_cookie', 'issued', {
       keychainAccessible: 'after-first-unlock',
     });
+  });
+
+  /**
+   * **#7 review, P1.** Nothing is deleted on the way in: Better Auth's chunk marker and its empty
+   * pre-chunk write both go to the base key, and a sign-out's `{}` is read as no session without
+   * removing anything. `auth-session-storage.test.ts` proves the chunked round trip end to end.
+   */
+  it('writes every value as Better Auth sends it, and deletes nothing', async () => {
+    await import('./auth-session-provider');
+    const storage = mocks.expoClient.mock.calls[0]?.[0]?.storage;
+
+    for (const value of ['', '\u0001ba-chunks:2', '{}']) await storage?.setItem('realballers_cookie', value);
+
+    expect(mocks.setItem.mock.calls.map((call) => call[1])).toEqual(['', '\u0001ba-chunks:2', '{}']);
+    expect(mocks.deleteItemAsync).not.toHaveBeenCalled();
   });
 
   it('honours the configured API origin for local or preview environments', async () => {
@@ -105,5 +122,12 @@ describe('mobile auth session', () => {
 
     expect(getAuthCookie()).toBeNull();
     expect(mocks.storedCookie).not.toHaveBeenCalled();
+  });
+
+  it('treats a temporarily unreadable keychain as a session worth waiting for', async () => {
+    mocks.storedCookie.mockImplementation(() => { throw new Error('device locked'); });
+    const { hasStoredAuthSession } = await import('./auth-session-provider');
+
+    expect(hasStoredAuthSession()).toBe(true);
   });
 });

@@ -17,16 +17,19 @@ import { useTheme } from '@/hooks/use-theme';
 export function VenueChoice({
   venue,
   selected,
+  multiple = false,
   onPress,
 }: {
   venue: Venue;
   selected: boolean;
+  /** One of several that can be picked together (a round across pitches): announced as a checkbox. */
+  multiple?: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={multiple ? 'checkbox' : 'radio'}
       // Both spellings on purpose. Native reads `accessibilityState.checked`; on web,
       // react-native-web did not emit an aria attribute from it, which left the radios
       // with no announced selection at all — the one thing a radio has to convey.

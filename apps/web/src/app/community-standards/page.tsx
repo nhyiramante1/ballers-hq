@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { APP_NAME } from "@campus-ball/shared/config";
 
 import { PolicySection, PolicyShell } from "@/components/legal/policy-shell";
 
 export const metadata: Metadata = {
   title: "Community standards",
-  description: "The conduct expected from every Calvin Ballers player and squad.",
+  description: `The conduct expected from every ${APP_NAME} player and squad.`,
 };
 
 export default function CommunityStandardsPage() {
@@ -48,8 +49,8 @@ export default function CommunityStandardsPage() {
       <PolicySection title="Enforcement">
         <p>
           Reports are reviewed with their category, details, reported-name snapshot, relevant
-          product records, and prior enforcement. Depending on severity and context, Calvin
-          Ballers may refuse content, warn or restrict a participant, suspend an account, or
+          product records, and prior enforcement. Depending on severity and context, {APP_NAME}
+          may refuse content, warn or restrict a participant, suspend an account, or
           suspend a squad. Serious or repeated conduct may lead to permanent removal. Safety and
           legal obligations can require retaining a limited audit record after other identity
           information is deleted.

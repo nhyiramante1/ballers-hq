@@ -1,4 +1,5 @@
 import type { MyProfile } from '@campus-ball/shared/contract';
+import { APP_NAME } from '@campus-ball/shared/config';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -52,7 +53,9 @@ export default function OgBadgeRevealScreen() {
   }, [api]);
 
   const goToProfile = () => {
-    router.dismissAll();
+    // Only when something is stacked: with nothing to dismiss, POP_TO_TOP is unhandled and React
+    // Navigation shows its development red box (owner's device pass, 2026-09-27).
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/(tabs)/profile' as never);
   };
 
@@ -83,7 +86,7 @@ export default function OgBadgeRevealScreen() {
       </View>
 
       <ThemedText type="caption" themeColor="primary">BADGE EARNED</ThemedText>
-      <ThemedText type="title">You've earned the Calvin Ballers OG badge</ThemedText>
+      <ThemedText type="title">You've earned the {APP_NAME} OG badge</ThemedText>
       <ThemedText themeColor="textSecondary">
         For joining early and turning up. It's on your profile now — anyone who sees your card
         sees it too.

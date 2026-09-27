@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matchPlayers, matches, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { events, matchPlayers, matches, profiles, squadMembers, squads, users, venues } from "@campus-ball/db";
 import type { CreateMatchInput, CreateSquadMatchInput } from "@campus-ball/shared";
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -139,6 +139,7 @@ describe("multi-squad match creation against a real database", () => {
     }, host.id);
     expect(created).toMatchObject({
       title: "Class is out at six", notes: "Pass the bibs to Sam and bring cones.",
+      organizerName: null,
     });
 
     const edited = await service.updateDetails(created.id, {
@@ -620,6 +621,11 @@ describe("multi-squad match creation against a real database", () => {
   it("keeps a neutral organiser off the roster and draft until both squads accept", async () => {
     const world = await seedSquadMatchWorld();
     const organiser = world.stranger;
+    await harness.db.insert(profiles).values({
+      userId: organiser.id,
+      displayName: "Neutral Organiser",
+      nickname: "Whistle",
+    });
     const service = createMatchService(harness.db);
     const { homeMinPlayers: _homeMinimum, ...baseInput } = squadInput(
       world.venue.id,
@@ -631,6 +637,12 @@ describe("multi-squad match creation against a real database", () => {
     expect(created).toMatchObject({
       status: "draft",
       organizerId: organiser.id,
+      organizerName: "Whistle",
+      organizerSquadContacts: {
+        home: { displayName: world.host.name },
+        away: { displayName: world.awayOwner.name },
+      },
+      organizerCheckInCounts: { home: 0, away: 0 },
       homeSquadResponse: { status: "pending", respondedAt: null },
       opponentResponse: { status: "pending", respondedAt: null },
       counts: { confirmed: 0 },
@@ -639,8 +651,54 @@ describe("multi-squad match creation against a real database", () => {
     expect(created.players).toEqual([]);
     expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, created.id))).toEqual([]);
 
+    const trailStart = new Date("2026-09-25T01:00:00.000Z");
+    await harness.db.insert(events).values([
+      { matchId: created.id, kind: "match.opponent_accepted", userId: world.homeMember.id,
+        payload: { squadId: world.home.id }, createdAt: trailStart },
+      { matchId: created.id, kind: "match.opponent_declined", userId: world.awayOwner.id,
+        payload: { squadId: world.away.id }, createdAt: new Date(trailStart.getTime() + 1_000) },
+      { matchId: created.id, kind: "match.result_reported", userId: organiser.id,
+        payload: { representedSide: "organizer" }, createdAt: new Date(trailStart.getTime() + 2_000) },
+      { matchId: created.id, kind: "match.result_corrected", userId: organiser.id,
+        payload: { representedSide: "organizer" }, createdAt: new Date(trailStart.getTime() + 3_000) },
+      { matchId: created.id, kind: "match.result_disputed", userId: world.host.id,
+        payload: { representedSide: "home" }, createdAt: new Date(trailStart.getTime() + 4_000) },
+      { matchId: created.id, kind: "match.kickoff_changed", userId: organiser.id,
+        createdAt: new Date(trailStart.getTime() + 5_000) },
+      { matchId: created.id, kind: "match.venue_changed", userId: organiser.id,
+        createdAt: new Date(trailStart.getTime() + 6_000) },
+      { matchId: created.id, kind: "rsvp.in", userId: world.homeMember.id,
+        payload: { displayName: "Must not leak" }, createdAt: new Date(trailStart.getTime() + 7_000) },
+      { matchId: created.id, kind: "lineup.updated", userId: world.host.id,
+        createdAt: new Date(trailStart.getTime() + 8_000) },
+      { matchId: created.id, kind: "role.claimed", userId: world.awayMember.id,
+        createdAt: new Date(trailStart.getTime() + 9_000) },
+    ]);
+    expect((await service.get(created.id, organiser.id)).organizerTrail).toEqual([
+      { kind: "squad_accepted", occurredAt: trailStart.toISOString(), actorName: null,
+        squadName: world.home.name },
+      { kind: "squad_declined", occurredAt: new Date(trailStart.getTime() + 1_000).toISOString(),
+        actorName: world.awayOwner.name, squadName: world.away.name },
+      { kind: "result_reported", occurredAt: new Date(trailStart.getTime() + 2_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+      { kind: "result_corrected", occurredAt: new Date(trailStart.getTime() + 3_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+      { kind: "result_disputed", occurredAt: new Date(trailStart.getTime() + 4_000).toISOString(),
+        actorName: world.host.name, squadName: world.home.name },
+      { kind: "kickoff_changed", occurredAt: new Date(trailStart.getTime() + 5_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+      { kind: "venue_changed", occurredAt: new Date(trailStart.getTime() + 6_000).toISOString(),
+        actorName: "Whistle", squadName: null },
+    ]);
+
     const homeView = await service.get(created.id, world.host.id);
     const awayView = await service.get(created.id, world.awayOwner.id);
+    expect(homeView.organizerTrail).toBeNull();
+    expect(awayView.organizerTrail).toBeNull();
+    expect(homeView.organizerName).toBe("Whistle");
+    expect(awayView.organizerName).toBe("Whistle");
+    expect(homeView).toMatchObject({ organizerSquadContacts: null, organizerCheckInCounts: null });
+    expect(awayView).toMatchObject({ organizerSquadContacts: null, organizerCheckInCounts: null });
     expect(homeView.viewer).toMatchObject({ canRespondForHomeSquad: true, canRespondForAwaySquad: false });
     expect(awayView.viewer).toMatchObject({ canRespondForHomeSquad: false, canRespondForAwaySquad: true });
     await expectCode(service.updateDetails(created.id, { title: "Side edit", notes: null }, world.host.id), "not_found");
@@ -675,6 +733,54 @@ describe("multi-squad match creation against a real database", () => {
       },
     });
     expect(opened.players).toEqual([]);
+    await harness.db.insert(matchPlayers).values([
+      { matchId: created.id, squadId: world.home.id, userId: world.host.id,
+        rsvp: "in", checkedInAt: new Date(), team: "a", lineupPosition: "def", lineupOrdinal: 1 },
+      { matchId: created.id, squadId: world.home.id, userId: world.homeMember.id,
+        rsvp: "in", checkedInAt: new Date(), team: "a", lineupPosition: "fwd", lineupOrdinal: 1 },
+      { matchId: created.id, squadId: world.away.id, userId: world.awayOwner.id,
+        rsvp: "in", checkedInAt: new Date(), team: "b", lineupPosition: "gk", lineupOrdinal: 1 },
+      { matchId: created.id, squadId: world.away.id, userId: world.awayMember.id,
+        rsvp: "in", team: "b", lineupPosition: "mid", lineupOrdinal: 1 },
+    ]);
+    const organizerView = await service.get(created.id, organiser.id);
+    expect(organizerView).toMatchObject({
+      organizerSquadContacts: {
+        home: { displayName: world.host.name },
+        away: { displayName: world.awayOwner.name },
+      },
+      organizerCheckInCounts: { home: 2, away: 1 },
+    });
+    expect(organizerView.players).toEqual([]);
+    expect(organizerView.organizerTeamSheets).toEqual({
+      home: [
+        { displayName: world.host.name, jerseyNo: null, team: "a", lineupSlot: { position: "def", ordinal: 1 } },
+        { displayName: world.homeMember.name, jerseyNo: null, team: "a", lineupSlot: { position: "fwd", ordinal: 1 } },
+      ].sort((left, right) => left.displayName.localeCompare(right.displayName)),
+      away: null,
+    });
+
+    await harness.db.update(matches).set({
+      homeSharesLineup: false,
+      awaySharesLineup: true,
+    }).where(eq(matches.id, created.id));
+    const mirroredOrganizerView = await service.get(created.id, organiser.id);
+    expect(mirroredOrganizerView.players).toEqual([]);
+    expect(mirroredOrganizerView.organizerTeamSheets).toEqual({
+      home: null,
+      away: [
+        { displayName: world.awayOwner.name, jerseyNo: null, team: "b", lineupSlot: { position: "gk", ordinal: 1 } },
+        { displayName: world.awayMember.name, jerseyNo: null, team: "b", lineupSlot: { position: "mid", ordinal: 1 } },
+      ].sort((left, right) => left.displayName.localeCompare(right.displayName)),
+    });
+    for (const viewerId of [world.host.id, world.awayOwner.id, world.homeMember.id]) {
+      expect(await service.get(created.id, viewerId)).toMatchObject({
+        organizerSquadContacts: null,
+        organizerCheckInCounts: null,
+        organizerTeamSheets: null,
+      });
+    }
+    expect((await service.get(created.id, world.homeMember.id)).organizerTrail).toBeNull();
     // The neutral seat is a per-match identity, not a snapshot of membership at creation.
     // Joining home later as a manager must not recover response, roster, or lineup authority.
     await harness.db.insert(squadMembers).values({

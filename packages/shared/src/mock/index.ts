@@ -19,6 +19,7 @@ import type {
   CreateMatchInput,
   CreateSquadMatchInput,
   AcceptSquadMatchInput,
+  OfferOrganizerInput,
   DeclineSquadMatchInput,
   CreateModerationReportInput,
   ConvertSquadMatchInput,
@@ -54,6 +55,12 @@ import type {
   UpdateSquadVisibilityInput,
   UserBlock,
   Venue,
+  Competition,
+  CompetitionDetail,
+  CreateCompetitionInput,
+  RespondCompetitionEntryInput,
+  ScheduleCompetitionRoundInput,
+  CompetitionTiebreakInput,
 } from "../contract";
 import {
   submitFeedbackInput,
@@ -71,7 +78,13 @@ import {
   updateMatchLineupViewInput,
   updateMatchDetailsInput,
   pitchClashInput,
+  offerOrganizerInput,
+  createCompetitionInput,
+  respondCompetitionEntryInput,
+  scheduleCompetitionRoundInput,
+  competitionTiebreakInput,
 } from "../contract";
+import { knockoutBracket, leagueTable, roundRobin } from "../competition";
 import { matchTitle } from "../match-title";
 import { canChallengeMatchResult, canReportMatchResult } from "../match-result-authority";
 import { containsObjectionableName, containsObjectionableText } from "../moderation/text";
@@ -114,13 +127,15 @@ import {
   fixtureVenues,
   type MockPlayerFixture,
   type MockLineupNotification,
+  type MockOrganizerTrailEvent,
   type MockPushToken,
   type MockRating,
   type MockSquad,
   type MockState,
+  type MockCompetition,
 } from "./fixtures";
 
-export type { MockLineupNotification, MockPushToken, MockRating, MockState } from "./fixtures";
+export type { MockCompetition, MockLineupNotification, MockOrganizerTrailEvent, MockPushToken, MockRating, MockState } from "./fixtures";
 export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./fixtures";
 
 /*
@@ -139,6 +154,17 @@ export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
+  /** C1/C2 competition endpoints, implemented by both the mock and HTTP adapters. */
+  listCompetitions(): Promise<Competition[]>;
+  getCompetition(competitionId: string): Promise<CompetitionDetail>;
+  createCompetition(input: CreateCompetitionInput): Promise<CompetitionDetail>;
+  respondCompetitionEntry(
+    competitionId: string, squadId: string, input: RespondCompetitionEntryInput,
+  ): Promise<CompetitionDetail>;
+  scheduleCompetitionRound(
+    competitionId: string, input: ScheduleCompetitionRoundInput,
+  ): Promise<CompetitionDetail>;
+  setCompetitionTiebreak(matchId: string, input: CompetitionTiebreakInput): Promise<CompetitionDetail>;
   checkPitchClashes(input: PitchClashInput): Promise<PitchClash[]>;
   getMatch(matchId: string, sideSquadId?: string): Promise<MatchDetail>;
   /**
@@ -158,6 +184,9 @@ export interface MatchApi {
   acceptSquadMatch(matchId: string, input?: AcceptSquadMatchInput): Promise<MatchDetail>;
   declineSquadMatch(matchId: string, input?: DeclineSquadMatchInput): Promise<MatchDetail>;
   convertSquadMatch(matchId: string, input: ConvertSquadMatchInput): Promise<MatchDetail>;
+  offerOrganizer(matchId: string, input: OfferOrganizerInput): Promise<MatchDetail>;
+  acceptOrganizerOffer(matchId: string): Promise<MatchDetail>;
+  stepDownOrganizer(matchId: string): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
   transferHost(matchId: string, input: TransferHostInput): Promise<MatchDetail>;
   /** Generate the first deterministic two-team proposal from the locked roster. */
@@ -380,9 +409,11 @@ function mockSquadMembers(state: MockState, squad: MockSquad): SquadMember[] {
 
 function cloneState(seed: MockState): MockState {
   return {
+    organizerOffers: { ...(seed.organizerOffers ?? {}) },
     resultReportedBy: { ...(seed.resultReportedBy ?? {}) },
     lineupNotifications: copy(seed.lineupNotifications ?? []),
     lineupPreferences: copy(seed.lineupPreferences ?? []),
+    organizerTrailEvents: copy(seed.organizerTrailEvents ?? []),
     currentUserId: seed.currentUserId,
     now: new Date(seed.now),
     checkInGeofenceBypass: seed.checkInGeofenceBypass,
@@ -403,6 +434,7 @@ function cloneState(seed: MockState): MockState {
       })),
     })),
     matches: copy(seed.matches),
+    competitions: copy(seed.competitions ?? []),
     // Copied rather than shared: `registerPushToken` mutates these in place, and a seed
     // reused across two `createMockApi` calls would otherwise carry one's registrations
     // into the other.
@@ -561,6 +593,32 @@ function recompute(
     ? mockSquadRole(currentAwaySquad, currentUserId)
     : undefined;
   const isOrganizer = match.organizerId === currentUserId;
+  const organizer = match.organizerId === null || match.organizerId === undefined
+    ? undefined
+    : players.find((player) => player.id === match.organizerId);
+  const organizerContactFor = (squad: MockSquad | undefined) => {
+    if (!squad) return null;
+    const ownerId = squad.memberIds.find((candidateId) =>
+      mockSquadRole(squad, candidateId) === "owner");
+    const managerId = squad.memberIds.find((candidateId) =>
+      mockSquadRole(squad, candidateId) === "manager");
+    const contact = players.find((player) => player.id === (ownerId ?? managerId));
+    return contact ? { displayName: footballDisplayName(contact) } : null;
+  };
+  const organizerSquadContacts = isOrganizer && currentAwaySquad
+    ? {
+        home: organizerContactFor(homeSquad),
+        away: organizerContactFor(currentAwaySquad),
+      }
+    : null;
+  const organizerCheckInCounts = isOrganizer && currentAwaySquad
+    ? {
+        home: match.players.filter((player) =>
+          (player.squadId ?? match.squad.id) === match.squad.id && player.checkedInAt !== null).length,
+        away: match.players.filter((player) =>
+          player.squadId === currentAwaySquad.id && player.checkedInAt !== null).length,
+      }
+    : null;
   const controlsHome = !isOrganizer && (
     (match.organizerId == null && match.hostId === currentUserId) ||
     homeRole === "owner" || homeRole === "manager"
@@ -597,6 +655,9 @@ function recompute(
 
   return {
     ...match,
+    organizerName: organizer ? footballDisplayName(organizer) : null,
+    organizerSquadContacts,
+    organizerCheckInCounts,
     result: visibleResult,
     squad: currentSquad
       ? {
@@ -669,6 +730,12 @@ function recompute(
       canManageMatch: isOrganizer || (match.organizerId == null &&
         (controlsHome || (responseStatus === "accepted" && controlsAway))),
       isOrganizer,
+      canOfferOrganizer: match.organizerId == null && match.awaySquad != null &&
+        match.status !== "cancelled" && activeResultSides &&
+        (match.result?.revision ?? 0) === 0 && (homeRole === "owner" || homeRole === "manager"),
+      canAcceptOrganizerOffer: false,
+      canStepDownOrganizer: isOrganizer && match.status !== "cancelled" &&
+        activeResultSides && (match.result?.revision ?? 0) === 0,
       canRespondForHomeSquad:
         match.organizerId != null && homeResponseStatus === "pending" &&
         match.status !== "cancelled" && kickoff > now && controlsHome,
@@ -869,15 +936,195 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const competitions = state.competitions ??= [];
+  const organizerOffers = state.organizerOffers ??= {};
   const organizerSettings = new Map<string, {
     home?: { minPlayers: number; sharesLineup: boolean };
     away?: { minPlayers: number; sharesLineup: boolean };
   }>();
   let idCounter = 0;
 
+  /**
+   * **A competition fixture as a real match the demo can open.** The server creates every competition
+   * fixture as an organiser match; the demo kept most of them only inside the competition row, so
+   * "Open match" on Campus Cup and league rows answered "Match not found" (owner's device pass,
+   * 2026-09-27 — and App Review uses the demo). Squads that exist only as competition entrants (the
+   * review cup's West End FC and friends) are drawn from their entry; `competitionMatchIds` lets
+   * those matches open although no full demo squad exists for them.
+   */
+  const competitionMatchIds = new Set<string>();
+  function competitionMatch(
+    fixture: {
+      matchId: string; slug: string; homeSquadId: string; awaySquadId: string;
+      kickoffAt: string; venue: Venue; result: MatchDetail["result"];
+    },
+    row: MockCompetition,
+  ): MatchDetail {
+    const side = (squadId: string) => {
+      const squad = state.squads.find(candidate => candidate.id === squadId);
+      const entry = row.competition.entries.find(candidate => candidate.squadId === squadId);
+      return {
+        id: squadId,
+        name: squad?.name ?? entry?.squadName ?? "Squad",
+        timezone: squad?.timezone ?? state.squads[0]?.timezone ?? "America/Detroit",
+        crest: squad?.crest ?? entry?.crest ?? null,
+      };
+    };
+    const acceptedAt = state.now.toISOString();
+    competitionMatchIds.add(fixture.matchId);
+    organizerSettings.set(fixture.matchId, {
+      home: { minPlayers: 2, sharesLineup: true },
+      away: { minPlayers: 2, sharesLineup: true },
+    });
+    return {
+      id: fixture.matchId,
+      slug: fixture.slug,
+      status: fixture.result?.outcome ? "settled" : "filling",
+      squad: side(fixture.homeSquadId),
+      awaySquad: side(fixture.awaySquadId),
+      squadMatchSettings: {
+        homeMinPlayers: 2, awayMinPlayers: 2, homeConfirmed: 0, awayConfirmed: 0,
+        homeSharesLineup: true, awaySharesLineup: true, revision: 0,
+      },
+      organizerId: state.currentUserId,
+      homeSquadResponse: { status: "accepted", respondedAt: acceptedAt },
+      opponentResponse: { status: "accepted", respondedAt: acceptedAt },
+      hostId: state.currentUserId,
+      venue: fixture.venue,
+      kickoffAt: fixture.kickoffAt,
+      durationMin: 90,
+      minPlayers: 4,
+      maxPlayers: null,
+      lockedAt: null,
+      teamMode: "none",
+      title: null,
+      notes: null,
+      counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+      ratingReceived: null,
+      lineup: {
+        revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false,
+        teamColours: { a: "green", b: "white" },
+      },
+      players: [],
+      roles: [{ kind: "ball", isRequired: true, claimedBy: null }],
+      result: fixture.result,
+      viewer: {
+        isHost: true, isOrganizer: true, canManageMatch: true, rsvp: null,
+        canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false,
+        attendance: "unknown", ratingsGiven: [],
+      },
+    };
+  }
+  /**
+   * A seeded competition fixture becomes a match the first time something opens it, not at start:
+   * seeding them all up front would add them to every demo projection (records, head-to-head,
+   * pitch clashes, opponent suggestions) that the demo's other screens and tests are built on.
+   */
+  function openCompetitionFixture(matches: (fixture: { matchId: string; slug: string }) => boolean): MatchDetail | undefined {
+    for (const row of competitions) {
+      const fixture = row.fixtures.find(matches);
+      if (!fixture) continue;
+      const venue = fixtureVenues.find(candidate => candidate.name === fixture.venueName)
+        ?? { ...fixtureVenues[0]!, name: fixture.venueName };
+      const match = competitionMatch({ ...fixture, venue }, row);
+      state.matches.push(match);
+      return match;
+    }
+    return undefined;
+  }
+
+
+  const trailKind = (kind: string): NonNullable<MatchDetail["organizerTrail"]>[number]["kind"] | null => ({
+    "match.opponent_accepted": "squad_accepted",
+    "match.opponent_declined": "squad_declined",
+    "match.result_reported": "result_reported",
+    "match.result_corrected": "result_corrected",
+    "match.result_disputed": "result_disputed",
+    "match.kickoff_changed": "kickoff_changed",
+    "match.venue_changed": "venue_changed",
+  } as Record<string, NonNullable<MatchDetail["organizerTrail"]>[number]["kind"]>)[kind] ?? null;
+
+  function recordOrganizerTrailEvent(event: Omit<MockOrganizerTrailEvent, "createdAt">): void {
+    (state.organizerTrailEvents ??= []).push({ ...event, createdAt: state.now.toISOString() });
+  }
+
+  function organizerTrail(match: MatchDetail): MatchDetail["organizerTrail"] {
+    if (match.organizerId !== state.currentUserId || !match.awaySquad) return null;
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    const away = state.squads.find((squad) => squad.id === match.awaySquad?.id);
+    const contactFor = (squad: MockSquad | undefined) => {
+      if (!squad) return null;
+      const ownerId = squad.memberIds.find((id) => mockSquadRole(squad, id) === "owner");
+      const managerId = squad.memberIds.find((id) => mockSquadRole(squad, id) === "manager");
+      const profile = state.players.find((player) => player.id === (ownerId ?? managerId));
+      return profile ? { userId: profile.id, displayName: footballDisplayName(profile) } : null;
+    };
+    const homeContact = contactFor(home);
+    const awayContact = contactFor(away);
+    const organizer = state.players.find((player) => player.id === match.organizerId);
+    return (state.organizerTrailEvents ?? []).filter((event) => event.matchId === match.id)
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+      .flatMap((event): NonNullable<MatchDetail["organizerTrail"]> => {
+        const kind = trailKind(event.kind);
+        if (kind === null) return [];
+        const payloadSquadId = typeof event.payload?.squadId === "string" ? event.payload.squadId : null;
+        const representedSide = event.payload?.representedSide === "home" || event.payload?.representedSide === "away"
+          ? event.payload.representedSide
+          : null;
+        const squadId = payloadSquadId ?? (representedSide === "home"
+          ? match.squad.id
+          : representedSide === "away" ? match.awaySquad!.id : null);
+        const contact = squadId === match.squad.id ? homeContact
+          : squadId === match.awaySquad!.id ? awayContact : null;
+        return [{
+          kind,
+          occurredAt: event.createdAt,
+          actorName: event.userId === match.organizerId
+            ? organizer ? footballDisplayName(organizer) : null
+            : contact?.userId === event.userId ? contact.displayName : null,
+          squadName: squadId === match.squad.id ? match.squad.name
+            : squadId === match.awaySquad!.id ? match.awaySquad!.name : null,
+        }];
+      });
+  }
+
   function createId(): string {
     idCounter += 1;
     return `90000000-0000-4000-8000-${String(idCounter).padStart(12, "0")}`;
+  }
+
+  function maySeeCompetition(row: MockCompetition): boolean {
+    if (row.organizerUserId === state.currentUserId) return true;
+    return row.competition.entries.some(entry => entry.status !== "declined" &&
+      state.squads.find(squad => squad.id === entry.squadId)?.memberIds.includes(state.currentUserId));
+  }
+
+  function findCompetition(competitionId: string): MockCompetition {
+    const row = competitions.find(candidate => candidate.competition.id === competitionId);
+    if (!row || !maySeeCompetition(row)) throw new ApiClientError("not_found", "Competition not found");
+    return row;
+  }
+
+  function competitionDetail(row: MockCompetition): CompetitionDetail {
+    const accepted = row.competition.entries.filter(entry => entry.status === "accepted");
+    return copy({
+      competition: row.competition,
+      fixtures: row.fixtures,
+      viewer: { isOrganizer: row.organizerUserId === state.currentUserId },
+      ...(row.competition.format === "league"
+        ? { table: leagueTable(row.competition.entries, row.fixtures) }
+        : { bracket: accepted.length >= 4 ? knockoutBracket(row.competition.entries, row.fixtures) : [] }),
+    });
+  }
+
+  function cancelCompetitionsForSquad(squadId: string): void {
+    for (const row of competitions) {
+      if (!row.competition.entries.some(entry =>
+        entry.squadId === squadId && entry.status !== "declined")) continue;
+      row.competition.status = "cancelled";
+      // The server preserves played history and excludes cancelled future fixtures.
+      row.fixtures = row.fixtures.filter(fixture => fixture.result !== null);
+    }
   }
 
   function aggregateRows(): SquadResultRow[] {
@@ -900,7 +1147,8 @@ export function createMockApi(
   }
 
   function findMatch(matchId: string): MatchDetail {
-    const match = state.matches.find((candidate) => candidate.id === matchId);
+    const match = state.matches.find((candidate) => candidate.id === matchId)
+      ?? openCompetitionFixture(fixture => fixture.matchId === matchId);
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
@@ -909,7 +1157,8 @@ export function createMockApi(
   }
 
   function findBySlug(slug: string): MatchDetail {
-    const match = state.matches.find((candidate) => candidate.slug === slug);
+    const match = state.matches.find((candidate) => candidate.slug === slug)
+      ?? openCompetitionFixture(fixture => fixture.slug === slug);
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
@@ -918,6 +1167,7 @@ export function createMockApi(
   }
 
   function assertMatchSquadsAvailable(match: MatchDetail): void {
+    if (competitionMatchIds.has(match.id)) return;
     const home = state.squads.find((squad) => squad.id === match.squad.id);
     const away = match.awaySquad
       ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
@@ -928,7 +1178,28 @@ export function createMockApi(
     }
   }
 
+  function organizerHandoverSquadsAvailable(match: MatchDetail): boolean {
+    const home = state.squads.find((squad) => squad.id === match.squad.id);
+    const away = match.awaySquad
+      ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
+      : undefined;
+    return Boolean(home && away && home.archivedAt === null && home.suspendedAt == null &&
+      away.archivedAt === null && away.suspendedAt == null);
+  }
+
+  function assertOrganizerHandoverSquadsAvailable(match: MatchDetail): void {
+    if (!organizerHandoverSquadsAvailable(match)) {
+      throw new ApiClientError("not_found", "Match not found");
+    }
+  }
+
+  function organizerCandidateAvailable(userId: string): boolean {
+    const candidate = state.players.find((player) => player.id === userId);
+    return candidate !== undefined && !state.deletedUserIds.includes(userId) && candidate.suspendedAt == null;
+  }
+
   function visibleToCurrentUser(match: MatchDetail): boolean {
+    if (organizerOffers[match.id] === state.currentUserId) return true;
     if (match.status === "draft") {
       if (match.hostId === state.currentUserId) return true;
       if (match.organizerId == null) return false;
@@ -1122,10 +1393,19 @@ export function createMockApi(
     });
     const detail = copy({
       ...match,
+      organizerTrail: organizerTrail(canonical),
       headToHead: context.viewerSquadId && opponent
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
         : null,
-      viewer: { ...match.viewer, viewerSquadId: context.viewerSquadId,
+      viewer: { ...match.viewer,
+        canOfferOrganizer: match.viewer.canOfferOrganizer === true &&
+          (organizerOffers[match.id] == null || !organizerCandidateAvailable(organizerOffers[match.id]!)),
+        canAcceptOrganizerOffer: organizerOffers[match.id] === state.currentUserId &&
+          organizerCandidateAvailable(state.currentUserId) &&
+          canonical.organizerId == null && canonical.status !== "cancelled" &&
+          organizerHandoverSquadsAvailable(canonical) &&
+          (canonical.result?.revision ?? 0) === 0,
+        viewerSquadId: context.viewerSquadId,
         sideSelectionNeeded: context.selectionNeeded, lineupView: null, lineupPreferenceRevision: null },
       lineup: { ...match.lineup, preference: match.squadMatchSettings ? {
         accountMode: account?.lineupViewMode ?? "both", overrideMode: override?.mode ?? null,
@@ -1161,10 +1441,12 @@ export function createMockApi(
   function privateProfileForCurrentViewer(): MyProfile {
     const player = state.players.find(candidate => candidate.id === state.currentUserId);
     if (!player) throw new ApiClientError("unauthorized", "No signed-in player");
-    const { history: _history, ...summaryPlayer } = player;
+    const { history: _history, appModeChosenAt: _appModeChosenAt, ...summaryPlayer } = player;
     return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
       lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0,
-      allowCrossSquadRatings: player.allowCrossSquadRatings ?? false });
+      allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
+      appMode: player.appMode ?? "playing", appModeChosen: player.appModeChosenAt != null,
+      canOrganize: true });
   }
 
   function generatedLineup(match: MatchDetail): SaveLineupInput["assignments"] {
@@ -1458,7 +1740,12 @@ export function createMockApi(
       return copy(
         state.matches.filter((match) => {
           const home = state.squads.find((squad) => squad.id === match.squad.id);
-          return Boolean(home && home.suspendedAt == null && visibleToCurrentUser(match));
+          const player = state.players.find(candidate => candidate.id === state.currentUserId);
+          const modeVisible = player?.appMode === "organizing"
+            ? match.organizerId === state.currentUserId
+            : match.organizerId == null || match.organizerId !== state.currentUserId || match.players.some(candidate =>
+                candidate.userId === state.currentUserId && countsAsConfirmed(candidate));
+          return Boolean(home && home.suspendedAt == null && visibleToCurrentUser(match) && modeVisible);
         }).map((match) =>
           summary(detailForCurrentViewer(recompute(
             match, state.players, state.squads, state.currentUserId, state.now, state.ratings,
@@ -1466,6 +1753,117 @@ export function createMockApi(
           ))),
         ),
       );
+    },
+
+    async listCompetitions() {
+      return copy(competitions.filter(maySeeCompetition).map(row => row.competition));
+    },
+
+    async getCompetition(competitionId) {
+      return competitionDetail(findCompetition(competitionId));
+    },
+
+    async createCompetition(input) {
+      const parsed = createCompetitionInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose valid competition squads");
+      refuseObjectionableName(parsed.data.name, "Competition name");
+      const selected = parsed.data.squadIds.map(squadId => state.squads.find(squad => squad.id === squadId));
+      if (selected.some(squad => !squad || squad.archivedAt !== null || squad.suspendedAt != null)) {
+        throw new ApiClientError("validation_failed", "Choose available squads");
+      }
+      const row: MockCompetition = {
+        organizerUserId: state.currentUserId,
+        competition: {
+          id: createId(), name: parsed.data.name, format: parsed.data.format, status: "inviting",
+          entries: selected.map((squad, index) => ({
+            squadId: squad!.id, squadName: squad!.name, crest: squad!.crest ?? null,
+            seed: index + 1, status: "invited",
+          })),
+        },
+        fixtures: [],
+      };
+      competitions.push(row);
+      return competitionDetail(row);
+    },
+
+    async respondCompetitionEntry(competitionId, squadId, input) {
+      const parsed = respondCompetitionEntryInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose accept or decline");
+      const row = findCompetition(competitionId);
+      if (row.competition.status === "cancelled") {
+        throw new ApiClientError("validation_failed", "Competition invitations are closed");
+      }
+      const squad = state.squads.find(candidate => candidate.id === squadId);
+      const entry = row.competition.entries.find(candidate => candidate.squadId === squadId);
+      if (!squad || !entry) throw new ApiClientError("not_found", "Competition entry not found");
+      const role = mockSquadRole(squad, state.currentUserId);
+      if (!squad.memberIds.includes(state.currentUserId) || (role !== "owner" && role !== "manager")) {
+        throw new ApiClientError("forbidden", "Only a squad owner or manager can answer");
+      }
+      if (entry.status !== "invited") throw new ApiClientError("validation_failed", "This invitation was already answered");
+      entry.status = parsed.data.accept ? "accepted" : "declined";
+      return competitionDetail(row);
+    },
+
+    async scheduleCompetitionRound(competitionId, input) {
+      const parsed = scheduleCompetitionRoundInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose valid round fixtures");
+      const row = findCompetition(competitionId);
+      if (row.competition.status === "cancelled") {
+        throw new ApiClientError("validation_failed", "A cancelled competition cannot be scheduled");
+      }
+      if (row.organizerUserId !== state.currentUserId) throw new ApiClientError("forbidden", "Only the organiser can schedule");
+      if (row.competition.entries.some(entry => entry.status === "invited")) {
+        throw new ApiClientError("validation_failed", "Every squad must answer before scheduling");
+      }
+      const accepted = row.competition.entries.filter(entry => entry.status === "accepted");
+      const pairings = row.competition.format === "league"
+        ? roundRobin(accepted.map(entry => entry.squadId)).filter(pairing => pairing.round === parsed.data.round)
+        : knockoutBracket(row.competition.entries, row.fixtures).find(round => round.round === parsed.data.round)?.ties
+          .filter(tie => tie.home !== null && tie.away !== null && tie.matchId === null)
+          .map(tie => ({ homeSquadId: tie.home!.squadId, awaySquadId: tie.away!.squadId })) ?? [];
+      if (pairings.length !== parsed.data.fixtures.length) {
+        throw new ApiClientError("validation_failed", "Supply one time and venue for every tie");
+      }
+      pairings.forEach((pairing, index) => {
+        const schedule = parsed.data.fixtures[index]!;
+        const venue = fixtureVenues.find(candidate => candidate.id === schedule.venueId);
+        if (!venue) throw new ApiClientError("validation_failed", "Choose a valid venue");
+        const home = state.squads.find(candidate => candidate.id === pairing.homeSquadId);
+        const away = state.squads.find(candidate => candidate.id === pairing.awaySquadId);
+        if (!home || !away) throw new ApiClientError("squad_not_found", "Opponent squad not found");
+        const matchId = createId();
+        const slug = `competition-${matchId}`;
+        row.fixtures.push({
+          matchId, slug, round: parsed.data.round,
+          homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
+          kickoffAt: schedule.kickoffAt, venueName: venue.name, result: null, counted: false,
+          tiebreakWinnerSquadId: null,
+        });
+        state.matches.push(competitionMatch({
+          matchId, slug, homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
+          kickoffAt: schedule.kickoffAt, venue, result: null,
+        }, row));
+
+      });
+      row.competition.status = "scheduled";
+      return competitionDetail(row);
+    },
+
+    async setCompetitionTiebreak(matchId, input) {
+      const parsed = competitionTiebreakInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose a valid winner");
+      const row = competitions.find(candidate => candidate.fixtures.some(fixture => fixture.matchId === matchId));
+      if (!row || !maySeeCompetition(row)) throw new ApiClientError("not_found", "Competition fixture not found");
+      if (row.organizerUserId !== state.currentUserId) throw new ApiClientError("forbidden", "Only the organiser can resolve a tie");
+      const fixture = row.fixtures.find(candidate => candidate.matchId === matchId)!;
+      if (row.competition.format !== "knockout" || !fixture.counted || fixture.result?.outcome !== "draw" ||
+        row.competition.status === "cancelled" ||
+          (parsed.data.winnerSquadId !== fixture.homeSquadId && parsed.data.winnerSquadId !== fixture.awaySquadId)) {
+        throw new ApiClientError("validation_failed", "Choose a squad from a counted knockout draw");
+      }
+      fixture.tiebreakWinnerSquadId = parsed.data.winnerSquadId;
+      return competitionDetail(row);
     },
 
     async getMatch(matchId, sideSquadId) {
@@ -1484,7 +1882,8 @@ export function createMockApi(
      * withholds.
      */
     async getMatchBySlug(slug, sideSquadId) {
-      const match = state.matches.find((candidate) => candidate.slug === slug);
+      const match = state.matches.find((candidate) => candidate.slug === slug)
+        ?? openCompetitionFixture(fixture => fixture.slug === slug);
       if (!match) {
         throw new ApiClientError("not_found", "Match not found");
       }
@@ -1877,6 +2276,12 @@ export function createMockApi(
       } else {
         match.opponentResponse = { status: "accepted", respondedAt: state.now.toISOString() };
       }
+      recordOrganizerTrailEvent({
+        kind: "match.opponent_accepted",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { squadId: respondingSquadId },
+      });
       return copy(updated(match));
     },
 
@@ -1921,6 +2326,12 @@ export function createMockApi(
       if (isHome) match.homeSquadResponse = { status: "declined", respondedAt: state.now.toISOString() };
       else match.opponentResponse = { status: "declined", respondedAt: state.now.toISOString() };
       if (match.organizerId != null) match.status = "cancelled";
+      recordOrganizerTrailEvent({
+        kind: "match.opponent_declined",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { squadId: respondingSquadId },
+      });
       return copy(updated(match));
     },
 
@@ -1954,6 +2365,73 @@ export function createMockApi(
       match.lineup.sideSources = null;
       match.opponentResponse = null;
       match.teamMode = input.teamMode;
+      return copy(updated(match));
+    },
+
+    async offerOrganizer(matchId, input) {
+      const parsed = offerOrganizerInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Choose a valid organiser");
+      input = parsed.data;
+      const match = findMatch(matchId);
+      assertOrganizerHandoverSquadsAvailable(match);
+      const home = state.squads.find((squad) => squad.id === match.squad.id);
+      const role = home?.memberIds.includes(state.currentUserId)
+        ? mockSquadRole(home, state.currentUserId) : undefined;
+      if (!match.awaySquad || (role !== "owner" && role !== "manager")) {
+        throw new ApiClientError("forbidden", "A home owner or manager must offer the organiser role");
+      }
+      const pendingOffer = organizerOffers[match.id];
+      if (match.status === "cancelled" || match.organizerId != null ||
+          (pendingOffer !== undefined && organizerCandidateAvailable(pendingOffer)) ||
+          (match.result?.revision ?? 0) > 0) {
+        throw new ApiClientError("validation_failed", "This match cannot receive an organiser offer");
+      }
+      const candidate = state.players.find((player) => player.id === input.organizerId);
+      const isMember = state.squads.some((squad) =>
+        (squad.id === match.squad.id || squad.id === match.awaySquad?.id) && squad.memberIds.includes(input.organizerId));
+      if (!candidate || !organizerCandidateAvailable(input.organizerId) || isMember ||
+          blockedByUsers.has(input.organizerId) || blockedUsers.some((block) => block.blockedUserId === input.organizerId)) {
+        throw new ApiClientError("validation_failed", "Choose an eligible person outside both squads");
+      }
+      organizerOffers[match.id] = input.organizerId;
+      const result = updated(match);
+      result.viewer.canOfferOrganizer = false;
+      return copy(result);
+    },
+
+    async acceptOrganizerOffer(matchId) {
+      const match = findMatch(matchId);
+      assertOrganizerHandoverSquadsAvailable(match);
+      if (organizerOffers[match.id] !== state.currentUserId || match.organizerId != null ||
+          match.status === "cancelled" || (match.result?.revision ?? 0) > 0 || !match.awaySquad) {
+        throw new ApiClientError("forbidden", "This organiser offer is not available");
+      }
+      if (!organizerCandidateAvailable(state.currentUserId)) {
+        throw new ApiClientError("validation_failed", "This organiser offer is no longer available");
+      }
+      if (state.squads.some((squad) =>
+        (squad.id === match.squad.id || squad.id === match.awaySquad?.id) && squad.memberIds.includes(state.currentUserId))) {
+        throw new ApiClientError("validation_failed", "An organiser cannot belong to either squad in this match");
+      }
+      match.organizerId = state.currentUserId;
+      match.homeSquadResponse = { status: "accepted", respondedAt: state.now.toISOString() };
+      delete organizerOffers[match.id];
+      return copy(updated(match));
+    },
+
+    async stepDownOrganizer(matchId) {
+      const match = findMatch(matchId);
+      assertOrganizerHandoverSquadsAvailable(match);
+      if (match.organizerId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the organiser can step down");
+      }
+      if (match.status === "cancelled" || (match.result?.revision ?? 0) > 0) {
+        throw new ApiClientError("validation_failed", "An organiser cannot step down after cancellation or a result");
+      }
+      match.organizerId = null;
+      match.homeSquadResponse = null;
+      if (match.status === "draft") match.status = "filling";
+      delete organizerOffers[match.id];
       return copy(updated(match));
     },
 
@@ -2019,6 +2497,12 @@ export function createMockApi(
         forfeitSuggestedFor: match.result?.forfeitSuggestedFor ?? [],
       };
       (state.resultReportedBy ??= {})[match.id] = state.currentUserId;
+      recordOrganizerTrailEvent({
+        kind: revision === 0 ? "match.result_reported" : "match.result_corrected",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { representedSide: organizerUserId === null ? "home" : "organizer" },
+      });
       return copy(updated(match));
     },
 
@@ -2080,6 +2564,12 @@ export function createMockApi(
       }
       match.result = { ...result, status: "disputed", revision: result.revision + 1,
         disputedBySide: represented.side };
+      recordOrganizerTrailEvent({
+        kind: "match.result_disputed",
+        matchId: match.id,
+        userId: state.currentUserId,
+        payload: { representedSide: represented.side },
+      });
       return copy(updated(match));
     },
 
@@ -2912,6 +3402,10 @@ export function createMockApi(
       if (update.onboardingVersion !== undefined) {
         player.onboardingVersion = update.onboardingVersion;
       }
+      if (update.appMode !== undefined) {
+        player.appMode = update.appMode;
+        player.appModeChosenAt ??= state.now.toISOString();
+      }
       return privateProfileForCurrentViewer();
     },
 
@@ -3018,6 +3512,8 @@ export function createMockApi(
         onboardingVersion: _onboardingVersion,
         lineupViewMode: _lineupViewMode,
         lineupViewRevision: _lineupViewRevision,
+        appMode: _appMode,
+        appModeChosenAt: _appModeChosenAt,
         ...summary
       } = player;
       return copy(summary);
@@ -3050,6 +3546,8 @@ export function createMockApi(
             onboardingVersion: _onboardingVersion,
             lineupViewMode: _lineupViewMode,
             lineupViewRevision: _lineupViewRevision,
+            appMode: _appMode,
+            appModeChosenAt: _appModeChosenAt,
             ...player
           }) => player));
       }
@@ -3065,6 +3563,8 @@ export function createMockApi(
           onboardingVersion: _onboardingVersion,
           lineupViewMode: _lineupViewMode,
           lineupViewRevision: _lineupViewRevision,
+          appMode: _appMode,
+          appModeChosenAt: _appModeChosenAt,
           ...player
         }) => player),
       );
@@ -3117,7 +3617,7 @@ export function createMockApi(
 
     async listMySquads() {
       return state.squads
-        .filter((squad) => squad.memberIds.includes(state.currentUserId))
+        .filter((squad) => squad.suspendedAt == null && squad.memberIds.includes(state.currentUserId))
         .map(memberSquad);
     },
 
@@ -3138,6 +3638,7 @@ export function createMockApi(
       return state.squads
         .filter((squad) =>
           squad.archivedAt === null &&
+          squad.suspendedAt == null &&
           squad.visibility === "public" &&
           (squad.name.toLowerCase().includes(needle) || squad.handle.includes(needle)))
         .map((squad) => ({
@@ -3280,6 +3781,7 @@ export function createMockApi(
         throw new ApiClientError("forbidden", "Only the squad owner can archive it");
       }
       squad.archivedAt ??= state.now.toISOString();
+      cancelCompetitionsForSquad(squadId);
       return memberSquad(squad);
     },
 
@@ -3524,6 +4026,7 @@ export function createMockApi(
       const successor = squad.memberIds[0];
       if (successor === undefined) {
         squad.archivedAt ??= state.now.toISOString();
+        cancelCompetitionsForSquad(squadId);
       } else if (!squad.memberIds.includes(squad.createdBy)) {
         squad.createdBy = successor;
       }
@@ -3587,8 +4090,33 @@ export function createMockApi(
       const transferred: DeleteAccountOutcome["transferred"] = [];
       const cancelled: DeleteAccountOutcome["cancelled"] = [];
       const organizerResolutions = new Map(input.organizerFixtures.map((entry) => [entry.matchId, entry]));
+      const cancelledCompetitionFixtureIds = new Set<string>();
+
+      // A competition has no successor organiser seat. Cancelling only one fixture or handing it
+      // to a squad would strand every later round, so mirror the server's terminal competition
+      // lifecycle and preserve only fixtures with a reported result.
+      for (const row of competitions) {
+        if (row.organizerUserId !== me || row.competition.status === "finished" ||
+            row.competition.status === "cancelled") continue;
+        row.competition.status = "cancelled";
+        const unplayed = row.fixtures.filter((fixture) => fixture.result === null);
+        row.fixtures = row.fixtures.filter((fixture) => fixture.result !== null);
+        for (const fixture of unplayed) {
+          cancelledCompetitionFixtureIds.add(fixture.matchId);
+          organizerResolutions.delete(fixture.matchId);
+          const match = state.matches.find((candidate) => candidate.id === fixture.matchId);
+          if (match) match.status = "cancelled";
+          cancelled.push({
+            matchId: fixture.matchId,
+            slug: fixture.slug,
+            venueName: fixture.venueName,
+            reason: "The organiser deleted their account and the fixture was called off.",
+          });
+        }
+      }
 
       for (const match of state.matches) {
+        if (cancelledCompetitionFixtureIds.has(match.id)) continue;
         if (match.hostId !== me) continue;
         if (!acceptsMatchActions(match.status) && !(match.organizerId === me && match.status === "draft")) {
           continue;
@@ -3604,7 +4132,15 @@ export function createMockApi(
               ? [{ squadId: match.awaySquad.id, at: match.opponentResponse.respondedAt }]
               : []),
           ].sort((left, right) => left.at.localeCompare(right.at));
-          const targetSquadId = resolution?.action === "cancel"
+          const homeSquad = state.squads.find((squad) => squad.id === match.squad.id);
+          const awaySquad = match.awaySquad
+            ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
+            : undefined;
+          const participantsAvailable = Boolean(
+            homeSquad && homeSquad.archivedAt === null && homeSquad.suspendedAt == null &&
+            awaySquad && awaySquad.archivedAt === null && awaySquad.suspendedAt == null,
+          );
+          const targetSquadId = !participantsAvailable || resolution?.action === "cancel"
             ? null
             : resolution?.action === "handover"
               ? resolution.squadId
@@ -3710,6 +4246,15 @@ export function createMockApi(
 
       if (organizerResolutions.size > 0) {
         throw new ApiClientError("validation_failed", "An organiser-fixture choice named an unavailable fixture");
+      }
+
+      // Mirrors the server transaction: an offer to an identity that is being tombstoned no
+      // longer occupies the fixture's single handover slot. Keep this after every validation
+      // that can reject deletion: unlike the database transaction, this in-memory mock has no
+      // rollback, so clearing it earlier would consume the offer on a failed deletion.
+      // Accepted organiser seats are a separate lifecycle and are intentionally untouched.
+      for (const [matchId, offeredUserId] of Object.entries(organizerOffers)) {
+        if (offeredUserId === me) delete organizerOffers[matchId];
       }
 
       // Leaves every future roster; finished ones keep the row, which is the whole argument

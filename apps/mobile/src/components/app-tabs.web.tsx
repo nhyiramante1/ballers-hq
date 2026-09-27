@@ -1,9 +1,12 @@
 import { TabList, TabSlot, Tabs, TabTrigger, type TabListProps, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { APP_NAME } from '@campus-ball/shared/config';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { useAppMode } from '@/providers/app-mode-provider';
+import { accountTabLabel } from '@/view-models/organiser-account';
 
 /**
  * No theme control here — walk-through, 2026-09-15: web showed two moons on every tab screen. `Screen`
@@ -19,10 +22,15 @@ export default function AppTabs() {
   // the JSX to match the visual order lets the column layout reserve the nav's space
   // for free, for whatever height the nav actually is, rather than a number that goes
   // stale the next time a touch-target pass changes it.
-  return <Tabs><TabList asChild><CustomTabList><TabTrigger name="home" href="/" asChild><TabButton>Home</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton>Squad</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>Profile</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs>;
+  // Organising swaps Squad for Competitions (owner, 2026-09-26). Both triggers stay registered so
+  // either route resolves; the one that does not belong to this mode is simply not drawn.
+  const { appMode } = useAppMode();
+  const organising = appMode === 'organizing';
+  return <Tabs><TabList asChild><CustomTabList><TabTrigger name="home" href="/" asChild><TabButton>{organising ? 'Fixtures' : 'Home'}</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton hidden={organising}>Squad</TabButton></TabTrigger><TabTrigger name="competitions" href={'/competitions' as never} asChild><TabButton hidden={!organising}>Competitions</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>{accountTabLabel(appMode)}</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs>;
 }
 
-function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
+function TabButton({ children, isFocused, hidden = false, ...props }: TabTriggerSlotProps & { hidden?: boolean }) {
+  if (hidden) return null;
   return <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}><ThemedView type={isFocused ? 'backgroundSelected' : 'backgroundElement'} style={styles.button}><ThemedText type="caption" themeColor={isFocused ? 'primary' : 'textSecondary'}>{children}</ThemedText></ThemedView></Pressable>;
 }
 
@@ -34,7 +42,7 @@ function CustomTabList(props: TabListProps) {
   // split across two rows at an arbitrary place. Grouping them makes the only possible
   // break the one between identity and controls, which is the meaningful seam, and it
   // needs no width threshold to go stale.
-  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>Calvin Ballers</ThemedText><View style={styles.controls}>{props.children}</View></ThemedView></View>;
+  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>{APP_NAME}</ThemedText><View style={styles.controls}>{props.children}</View></ThemedView></View>;
 }
 
 const styles = StyleSheet.create({

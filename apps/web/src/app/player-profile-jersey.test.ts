@@ -22,7 +22,9 @@ describe("another player's profile identity — CV-125", () => {
   it("lets the jersey own the name and number without repeating them in the crest", () => {
     const source = readFileSync(SCREEN, "utf8");
 
-    expect(source).toContain("<JerseyCard player={player} />");
+    // `isOwn={false}`: somebody else's shirt shows as it is, with none of the "your shirt" prompts
+    // (owner 2026-09-25). The prop is required, so this is the one place that choice is made here.
+    expect(source).toContain("<JerseyCard player={player} isOwn={false} />");
     expect(source).toContain("<RatingCrest player={player} nameShown={false} />");
     // The old bespoke identity block is gone rather than sitting unused beside the jersey.
     expect(source).not.toContain("const nameLine =");

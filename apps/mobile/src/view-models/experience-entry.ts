@@ -1,5 +1,10 @@
 export type ExperienceMode = 'real' | 'guest';
 
+/** The real/demo route tree must not exist until launch has chosen which data source owns it. */
+export function experienceProductTreeVisible(mode: ExperienceMode | null): boolean {
+  return mode !== null;
+}
+
 /** Keeps signed-out readers on a top-level route, never inside the authenticated tab tree. */
 export function experienceEntryRedirect(
   mode: ExperienceMode | null,
@@ -41,12 +46,4 @@ export function experienceEntryOverlayVisible(
  */
 export function unauthorizedClearsMode(pathname: string): boolean {
   return pathname !== '/entry' && pathname !== '/sign-in';
-}
-
-/** Clears account-owned history before the entry choices replace it. */
-export function postSessionNavigation(canDismiss: boolean): {
-  dismissAll: boolean;
-  href: '/entry';
-} {
-  return { dismissAll: canDismiss, href: '/entry' };
 }

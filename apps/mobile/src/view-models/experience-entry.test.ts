@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { experienceEntryOverlayVisible, experienceEntryRedirect, postSessionNavigation, unauthorizedClearsMode } from './experience-entry';
+import {
+  experienceEntryOverlayVisible,
+  experienceEntryRedirect,
+  experienceProductTreeVisible,
+  unauthorizedClearsMode,
+} from './experience-entry';
+
+describe('experienceProductTreeVisible', () => {
+  it('mounts no real or demo route underneath an unresolved launch', () => {
+    expect(experienceProductTreeVisible(null)).toBe(false);
+    expect(experienceProductTreeVisible('real')).toBe(true);
+    expect(experienceProductTreeVisible('guest')).toBe(true);
+  });
+});
 
 describe('experienceEntryRedirect', () => {
   it('moves a resolved signed-out session outside the tab tree', () => {
@@ -38,13 +51,6 @@ describe('experienceEntryOverlayVisible', () => {
     expect(experienceEntryOverlayVisible(null, true, '/entry')).toBe(false);
     expect(experienceEntryOverlayVisible(null, false, '/entry')).toBe(false);
     expect(experienceEntryOverlayVisible('real', false, '/sign-in')).toBe(false);
-  });
-});
-
-describe('postSessionNavigation', () => {
-  it('clears account history and lands on the choice route', () => {
-    expect(postSessionNavigation(true)).toEqual({ dismissAll: true, href: '/entry' });
-    expect(postSessionNavigation(false)).toEqual({ dismissAll: false, href: '/entry' });
   });
 });
 

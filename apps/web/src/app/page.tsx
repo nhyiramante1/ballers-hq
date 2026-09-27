@@ -45,7 +45,7 @@ export default async function Home() {
                 they never see the branch below. */}
             <Link href="/beta">
               <Button variant="ghost" size="sm">
-                For testers
+                Get the app
               </Button>
             </Link>
             <SessionNav session={session} />
@@ -84,7 +84,7 @@ export default async function Home() {
           ) : null}
           <Link href="/beta">
             <Button variant="ghost" size="sm">
-              For testers
+              Get the app
             </Button>
           </Link>
           <SessionNav session={session} />

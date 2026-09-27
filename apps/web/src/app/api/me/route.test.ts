@@ -51,10 +51,11 @@ const summary = {
   onboardingVersion: 0,
 };
 
-function patch(body: unknown) {
+function patch(body: unknown, marked = false) {
   return new Request("https://ball.example/api/me", {
     method: "PATCH",
     body: JSON.stringify(body),
+    ...(marked ? { headers: { "X-Client-Build": "20" } } : {}),
   });
 }
 
@@ -88,6 +89,39 @@ describe("PATCH /api/me", () => {
 
     expect(update.mock.calls[0]?.[1]).toMatchObject({ jerseyNo: 7 });
   });
+
+  it("lets only a marked client ask the service to change account mode", async () => {
+    await PATCH(patch({ appMode: "organizing" }, true));
+    expect(update.mock.calls[0]?.[2]).toBe(true);
+
+    vi.clearAllMocks();
+    requireUserId.mockResolvedValue(SESSION_USER);
+    update.mockResolvedValue(summary);
+    await PATCH(patch({ appMode: "playing" }));
+    expect(update.mock.calls[0]?.[2]).toBe(false);
+  });
+
+  it("does not let the shipped Build 19 identification header write account mode", async () => {
+    await PATCH(new Request("https://ball.example/api/me", {
+      method: "PATCH",
+      body: JSON.stringify({ appMode: "organizing" }),
+      headers: { "X-Client-Build": "19" },
+    }));
+
+    expect(update.mock.calls[0]?.[2]).toBe(false);
+  });
+
+  it.each(["not-a-build", "19.5", "20.5"])(
+    "does not treat invalid build header %s as app-mode capable",
+    async (build) => {
+      await PATCH(new Request("https://ball.example/api/me", {
+        method: "PATCH",
+        body: JSON.stringify({ appMode: "organizing" }),
+        headers: { "X-Client-Build": build },
+      }));
+      expect(update.mock.calls[0]?.[2]).toBe(false);
+    },
+  );
 
   it("accepts only the account-setup version this client contract understands", async () => {
     const completed = await PATCH(patch({ onboardingVersion: 1 }));
@@ -137,6 +171,28 @@ describe("PATCH /api/me", () => {
     await GET(new Request("https://ball.example/api/me"));
 
     expect(getMine).toHaveBeenCalledTimes(1);
+    expect(getMine.mock.calls[0]?.[1]).toBe(false);
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it("exposes stored mode state only to a marked client", async () => {
+    await GET(new Request("https://ball.example/api/me", {
+      headers: { "X-Client-Build": "20" },
+    }));
+    expect(getMine.mock.calls[0]?.[1]).toBe(true);
+  });
+
+  it("does not expose app-mode capability to the shipped Build 19 client", async () => {
+    await GET(new Request("https://ball.example/api/me", {
+      headers: { "X-Client-Build": "19" },
+    }));
+    expect(getMine.mock.calls[0]?.[1]).toBe(false);
+  });
+
+  it("accepts a future integer build for app-mode capability", async () => {
+    await GET(new Request("https://ball.example/api/me", {
+      headers: { "X-Client-Build": "21" },
+    }));
+    expect(getMine.mock.calls[0]?.[1]).toBe(true);
   });
 });

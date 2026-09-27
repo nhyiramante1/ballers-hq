@@ -9,10 +9,10 @@
  */
 
 /** Display name. Safe to change at any time. */
-export const APP_NAME = "Calvin Ballers";
+export const APP_NAME = "Ballers HQ";
 
 /** Short form for tight spaces — nav bars, push titles, the share card header. */
-export const APP_SHORT_NAME = "Calvin";
+export const APP_SHORT_NAME = "Ballers HQ";
 
 /** One-liner used on the landing page and the store listing. */
 export const APP_TAGLINE = "Know who's actually coming.";
@@ -30,9 +30,8 @@ export const APP_TAGLINE = "Know who's actually coming.";
  * **Deliberately de-branded from "calvin" on 2026-08-14, at the owner's decision, while
  * both values are still free to change** — nothing exists in App Store Connect yet, so
  * this cost one line today and would have cost a new listing and every install later. The
- * display name stays `Calvin Ballers`; that one is mutable and is not what this block is
- * protecting. If the squad ever outgrows one campus, the permanent strings already do not
- * say otherwise.
+ * display name is mutable and is not what this block protects. The Build 20 rename to
+ * `Ballers HQ` therefore leaves installed-app identity and existing links intact.
  *
  * The claim above only holds if every consumer reads these constants. When this changed,
  * `public-match-view.tsx` was found hardcoding `calvinballers://` in the "open in app"

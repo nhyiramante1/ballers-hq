@@ -9,10 +9,31 @@ import { LoadingBall } from '@/components/ui/loading-ball';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
+import { GUEST_ENTRY_ROUTE } from '@/view-models/role-choice';
 
 export function ExperienceEntry() {
   const theme = useTheme();
-  const { browseAsGuest, checkingSession, useRealAccount } = useExperienceMode();
+  const {
+    browseAsGuest,
+    checkingSession,
+    retrySession,
+    sessionUnavailable,
+    useRealAccount,
+  } = useExperienceMode();
+
+  if (sessionUnavailable) {
+    return (
+      <SafeAreaView style={[styles.safeArea, styles.centered, { backgroundColor: theme.background }]}>
+        <View style={styles.unavailable}>
+          <ThemedText type="title">Can’t reach {APP_NAME}</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            Your account is still on this phone. Check your connection and try again.
+          </ThemedText>
+          <ActionButton label="Try again" onPress={retrySession} />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   if (checkingSession) {
     return (
@@ -29,7 +50,8 @@ export function ExperienceEntry() {
 
   function enterDemoApp() {
     browseAsGuest();
-    setTimeout(() => router.replace('/'), 0);
+    // Owner, 2026-09-27: the demo starts at the role choice every time.
+    setTimeout(() => router.replace(GUEST_ENTRY_ROUTE), 0);
   }
 
   return (
@@ -72,6 +94,12 @@ export function ExperienceEntry() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center' },
+  unavailable: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
   content: {
     flex: 1,
     width: '100%',

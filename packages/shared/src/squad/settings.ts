@@ -197,12 +197,35 @@ export function projectSquadMatchDetail(detail: MatchDetail, args: {
   const homeSource = view.visibleHome ? args.homeSource : null;
   const awaySource = view.visibleAway ? args.awaySource : null;
   const visibleSources = [homeSource, awaySource].filter(source => source !== null);
+  const organizerTeamSheets = detail.viewer.isOrganizer && settings
+    ? {
+        home: settings.homeSharesLineup
+          ? players.filter(player => player.squadId === detail.squad.id).map(player => ({
+              displayName: player.displayName,
+              jerseyNo: player.jerseyNo ?? null,
+              team: player.team,
+              lineupSlot: player.lineupSlot,
+            })).sort((left, right) => left.displayName.localeCompare(right.displayName))
+          : null,
+        away: settings.awaySharesLineup
+          ? players.filter(player => player.squadId === awaySquadId).map(player => ({
+              displayName: player.displayName,
+              jerseyNo: player.jerseyNo ?? null,
+              team: player.team,
+              lineupSlot: player.lineupSlot,
+            })).sort((left, right) => left.displayName.localeCompare(right.displayName))
+          : null,
+      }
+    : null;
   const colours = { ...detail.lineup.teamColours };
   if (!view.visibleHome) colours.a = view.visibleAway && colours.b === "green" ? "white" : "green";
   if (!view.visibleAway) colours.b = colours.a === "white" ? "green" : "white";
   return {
     ...detail,
-    players,
+    // A neutral organiser never receives roster rows. Shared sheets use the deliberately small
+    // projection above, which has no account id, RSVP, check-in, attendance, badge, or rating.
+    players: detail.viewer.isOrganizer ? [] : players,
+    organizerTeamSheets,
     viewer: {
       ...detail.viewer,
       viewerSquadId: args.context.viewerSquadId,

@@ -131,6 +131,26 @@ export function showsPreMatchSections(status: MatchSummary['status']): boolean {
 }
 
 /**
+ * **A number nobody has chosen is worse than no number.**
+ *
+ * An organiser fixture is `draft` until both squads accept (§2 of the organiser design), and a
+ * neutral organiser sets no minimum for anybody — the server stores `homeMinPlayers ?? 2` precisely
+ * because there is nothing to store. So the lock bar rendered "2 MORE TO LOCK" against a threshold
+ * no squad had agreed, on a match where `draft` refuses check-in and nobody can answer yet.
+ *
+ * **Narrow on purpose.** An ordinary draft keeps its lock bar: its host chose that number and is
+ * setting the match up to publish. The only case removed is the one where the number is a
+ * placeholder and the roster is closed to everybody.
+ */
+export function showsLockProgress(match: {
+  status: MatchSummary['status'];
+  organizerId?: string | null;
+}): boolean {
+  if ((match.organizerId ?? null) !== null && match.status === 'draft') return false;
+  return showsPreMatchSections(match.status);
+}
+
+/**
  * Upcoming matches in the order a person needs to act on them.
  *
  * Published matches form the first bucket because Home and Squad use element zero as the hero:

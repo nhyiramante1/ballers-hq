@@ -1,6 +1,7 @@
 import { PROVISIONAL_MATCHES, type Position, type SquadVisibility } from "../types";
-import type { SquadCrestChoice } from "../contract";
+import type { Competition, CompetitionFixture, MatchResult, SquadCrestChoice } from "../contract";
 import { assignLineupSide, balanceLineup } from "../lineup";
+import { roundRobin } from "../competition";
 import type {
   SquadInvitation,
   MatchDetail,
@@ -15,6 +16,11 @@ import { CURRENT_ONBOARDING_VERSION, TIMEZONE } from "../config";
 import { demoAvatarUrl, type DemoAvatar } from "../avatar";
 
 export type MockPlayerFixture = PlayerSummary & {
+  /** Private moderation state; absent legacy fixtures are active. */
+  suspendedAt?: string | null;
+  appMode?: "playing" | "organizing";
+  /** Private first-answer marker; absent fixtures model a new server row that has not chosen yet. */
+  appModeChosenAt?: string | null;
   lineupViewMode?: "both" | "ours";
   lineupViewRevision?: number;
   /** Private account preference; stripped from roster and player-card responses. */
@@ -54,6 +60,15 @@ export type MockLineupNotification = {
   matchId: string;
   kind: "released" | "updated" | "changed_in_play";
   userIds: string[];
+};
+
+/** Private mock equivalent of the server's append-only `events` rows used by the organiser trail. */
+export type MockOrganizerTrailEvent = {
+  matchId: string;
+  kind: string;
+  userId: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
 };
 
 /**
@@ -97,16 +112,26 @@ export type MockSquad = {
   suspendedAt?: string | null;
 };
 
+export type MockCompetition = {
+  organizerUserId: string;
+  competition: Competition;
+  fixtures: CompetitionFixture[];
+};
+
 export type MockState = {
+  /** Pending organiser offers are private workflow state, not part of the match wire shape. */
+  organizerOffers?: Record<string, string>;
   /** Mock-only storage mirror of matches.result_reported_by, keyed by match id. */
   resultReportedBy?: Record<string, string>;
   /** Mock-only push outbox used to prove recipient and no-op parity with the server. */
   lineupNotifications?: MockLineupNotification[];
   lineupPreferences?: Array<{ userId: string; matchId: string; squadId: string; mode: "both" | "ours" }>;
+  organizerTrailEvents?: MockOrganizerTrailEvent[];
   currentUserId: string;
   players: MockPlayerFixture[];
   matches: MatchDetail[];
   squads: MockSquad[];
+  competitions?: MockCompetition[];
   /**
    * CV-77. Empty by default and that is the point: most people have no invitation waiting, so a
    * screen built against this mock sees the empty state unless a test seeds one.
@@ -253,6 +278,112 @@ function fixtureId(group: number, item: number): string {
   return `${group}0000000-0000-4000-8000-${String(item).padStart(12, "0")}`;
 }
 
+function finalCompetitionResult(
+  outcome: MatchResult["outcome"], homeScore: number | null, awayScore: number | null,
+  forfeitedSide: MatchResult["forfeitedSide"] = null,
+): MatchResult {
+  return {
+    status: "final", reportClosesAt: "2026-09-01T12:00:00.000Z", revision: 1,
+    outcome, forfeitedSide, homeScore, awayScore,
+    reportedAt: "2026-09-01T12:00:00.000Z", challengeClosesAt: "2026-09-04T12:00:00.000Z",
+    disputeWindowOpen: false, disputedBySide: null, forfeitSuggestedFor: [],
+  };
+}
+
+function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: string, anchor: Date): MockCompetition[] {
+  const extra = [
+    [fixtureId(6, 90), "Caledonia City"],
+    [fixtureId(6, 91), "Heritage Athletic"],
+    [fixtureId(6, 92), "West End FC"],
+    [fixtureId(6, 93), "Ada United"],
+    [fixtureId(6, 94), "Creston Rovers"],
+    [fixtureId(6, 95), "Fulton Athletic"],
+    [fixtureId(6, 96), "Garfield Park"],
+    [fixtureId(6, 97), "Highland FC"],
+    [fixtureId(6, 98), "John Ball City"],
+    [fixtureId(6, 99), "Kentwood Town"],
+    [fixtureId(6, 100), "Midtown Wanderers"],
+  ] as const;
+  const entrants = [...squads.slice(0, 5).map(squad => ({
+    id: squad.id, name: squad.name, crest: squad.crest ?? null,
+  })), ...extra.map(([id, name]) => ({ id, name, crest: null }))];
+  const entry = (index: number) => ({
+    squadId: entrants[index]!.id, squadName: entrants[index]!.name,
+    crest: entrants[index]!.crest, seed: index + 1,
+    status: "accepted" as const,
+  });
+  const kickoff = (days: number) => new Date(anchor.getTime() + days * 86_400_000).toISOString();
+  const leagueEntries = Array.from({ length: 6 }, (_, index) => entry(index));
+  const leagueFixtures = roundRobin(leagueEntries.map(row => row.squadId)).filter(row => row.round <= 2)
+    .map((pairing, index): CompetitionFixture => ({
+      matchId: fixtureId(4, 901 + index), slug: `review-league-${index + 1}`, round: pairing.round,
+      homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
+      kickoffAt: kickoff(-8 + index), venueName: "Test Pitch",
+      result: index === 0 ? finalCompetitionResult("draw", 1, 1)
+        : index === 1 ? finalCompetitionResult("away_win", null, null, "home")
+        : finalCompetitionResult("home_win", 2, 0),
+      counted: true, tiebreakWinnerSquadId: null,
+    }));
+
+  const cupEntries = Array.from({ length: 8 }, (_, index) => entry(index));
+  const quarterFinalSeeds = [[1, 8], [4, 5], [2, 7], [3, 6]] as const;
+  const quarterFinals = quarterFinalSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
+    matchId: fixtureId(4, 920 + index), slug: `review-cup-quarter-final-${index + 1}`, round: 1,
+    homeSquadId: cupEntries[homeSeed - 1]!.squadId, awaySquadId: cupEntries[awaySeed - 1]!.squadId,
+    kickoffAt: kickoff(-4 + index), venueName: "Test Pitch",
+    result: index === 1 ? finalCompetitionResult("draw", 2, 2) : finalCompetitionResult("home_win", 2, 0),
+    counted: true,
+    tiebreakWinnerSquadId: index === 1 ? cupEntries[4]!.squadId : null,
+  }));
+  const semiFinalSeeds = [[1, 5], [2, 3]] as const;
+  const semiFinals: CompetitionFixture[] = semiFinalSeeds.map((seeds, index) => {
+    const homeSeed = seeds[0];
+    const awaySeed = seeds[1];
+    return {
+      matchId: fixtureId(4, 930 + index), slug: `review-cup-semi-final-${index + 1}`, round: 2,
+      homeSquadId: cupEntries[homeSeed - 1]!.squadId, awaySquadId: cupEntries[awaySeed - 1]!.squadId,
+      kickoffAt: kickoff(3 + index), venueName: "Test Pitch", result: null, counted: false,
+      tiebreakWinnerSquadId: null,
+    };
+  });
+
+  // Review-only four-round bracket: the first round is decided and the quarter-finals are active,
+  // so the 390 px demo can prove it opens with the current round and its successor in view.
+  const sixteenEntries = Array.from({ length: 16 }, (_, index) => entry(index));
+  const roundOfSixteenSeeds = [[1, 16], [8, 9], [4, 13], [5, 12], [2, 15], [7, 10], [3, 14], [6, 11]] as const;
+  const roundOfSixteen = roundOfSixteenSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
+    matchId: fixtureId(4, 940 + index), slug: `review-sixteen-round-one-${index + 1}`, round: 1,
+    homeSquadId: sixteenEntries[homeSeed - 1]!.squadId, awaySquadId: sixteenEntries[awaySeed - 1]!.squadId,
+    kickoffAt: kickoff(-6 + index), venueName: "Test Pitch",
+    result: finalCompetitionResult("home_win", 2, 0), counted: true, tiebreakWinnerSquadId: null,
+  }));
+  const sixteenQuarterFinalSeeds = [[1, 8], [4, 5], [2, 7], [3, 6]] as const;
+  const sixteenQuarterFinals = sixteenQuarterFinalSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
+    matchId: fixtureId(4, 950 + index), slug: `review-sixteen-quarter-final-${index + 1}`, round: 2,
+    homeSquadId: sixteenEntries[homeSeed - 1]!.squadId, awaySquadId: sixteenEntries[awaySeed - 1]!.squadId,
+    kickoffAt: kickoff(5 + index), venueName: "Test Pitch", result: null, counted: false,
+    tiebreakWinnerSquadId: null,
+  }));
+
+  return [
+    {
+      organizerUserId,
+      competition: { id: fixtureId(3, 901), name: "Calvin Autumn League", format: "league", status: "in_play", entries: leagueEntries },
+      fixtures: leagueFixtures,
+    },
+    {
+      organizerUserId,
+      competition: { id: fixtureId(3, 902), name: "Campus Cup", format: "knockout", status: "in_play", entries: cupEntries },
+      fixtures: [...quarterFinals, ...semiFinals],
+    },
+    {
+      organizerUserId,
+      competition: { id: fixtureId(3, 903), name: "Sixteen Squad Cup", format: "knockout", status: "in_play", entries: sixteenEntries },
+      fixtures: [...roundOfSixteen, ...sixteenQuarterFinals],
+    },
+  ];
+}
+
 /**
  * The one squad every fixture match belongs to, declared once.
  *
@@ -358,6 +489,7 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
     punctualityMinutes: pattern.length === 0 ? null : index % 3 === 0 ? 9 : -4,
     matchNotificationsEnabled: true,
+    appMode: "playing",
     allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,
@@ -620,6 +752,7 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     showRate: null,
     punctualityMinutes: null,
     matchNotificationsEnabled: true,
+    appMode: "playing",
     allowCrossSquadRatings: false,
     visibility: "public",
     onboardingVersion: CURRENT_ONBOARDING_VERSION,
@@ -918,7 +1051,54 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     const consentingOpponent = players[byName("Riley Chen")];
     if (!consentingOpponent) throw new Error("Demo squad match needs an opponent rating candidate");
     consentingOpponent.allowCrossSquadRatings = true;
-    state.matches.push(upcoming, incoming, offApp, played);
+
+    /**
+     * 4. **A neutral organiser's fixture, which nobody has answered yet.**
+     *
+     * The only demo state where the viewer's own squad is *asked* rather than asking, and the only
+     * one that reaches the organiser invitation card at all. It is deliberately the hardest shape:
+     *
+     * - **`squadMatchSettings` is null.** A neutral sets no minimum for anybody (§2), so there is no
+     *   number to mirror — the state in which a one-tap accept used to be offered and then refused
+     *   by the server.
+     * - **No player rows.** An organiser fixture is `draft` until both squads accept and `draft`
+     *   refuses check-in, so nobody can be confirmed yet. A seeded roster here would show a state
+     *   the product forbids.
+     * - **The organiser is `hostId` and is on neither squad** — §4's "host who is not on the
+     *   roster", which is the largest correctness risk in the feature and therefore the one the
+     *   demo should carry rather than avoid.
+     */
+    const organiser = discoveryPlayers[0];
+    if (!organiser) throw new Error("Demo organiser fixture needs a non-member to arrange it");
+    const arranged = makeMatch(clock, players, 9, "draft", 6);
+    arranged.slug = "review-organiser-fixture";
+    arranged.kickoffAt = new Date(anchor.getTime() + 3 * DAY).toISOString();
+    arranged.squad = ref(primarySquad);
+    arranged.awaySquad = ref(lakeshore);
+    arranged.organizerId = organiser.id;
+    arranged.hostId = organiser.id;
+    arranged.homeSquadResponse = { status: "pending", respondedAt: null };
+    arranged.opponentResponse = { status: "pending", respondedAt: null };
+    arranged.squadMatchSettings = null;
+    arranged.players = [];
+    arranged.counts = { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 };
+    /**
+     * **Roles and the lock number have to go with the roster, not merely beside it.**
+     *
+     * `makeMatch` seeds a claimed ball and cones from the player list, and clearing `players` alone
+     * left the match screen crediting two people who are not on it — visible on the running demo as
+     * "BALL · DANNY OKAFOR" above an empty squad. Nobody can claim a role in a fixture nobody has
+     * been able to join.
+     *
+     * The threshold goes the same way. A neutral organiser sets no minimum (§2), and the server
+     * stores `input.homeMinPlayers ?? 2` for exactly that reason, so a seeded 6 rendered as
+     * "10 MORE TO LOCK" — a number nobody has chosen yet, on a fixture that cannot lock until both
+     * squads answer.
+     */
+    arranged.roles = arranged.roles.map((row) => ({ ...row, claimedBy: null }));
+    arranged.minPlayers = 2;
+
+    state.matches.push(upcoming, incoming, offApp, played, arranged);
 
   }
   const pendingPlayer = discoveryPlayers[0];
@@ -942,5 +1122,6 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
       },
     });
   }
+  state.competitions = reviewCompetitions(state.squads, state.currentUserId, anchor);
   return state;
 }

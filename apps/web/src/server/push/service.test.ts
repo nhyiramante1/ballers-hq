@@ -22,8 +22,14 @@ describe("push token registration", () => {
       userId: ALICE,
       token: "device-abc",
       platform: "ios",
+      clientBuild: null,
       lastSeenAt: NOW,
     });
+  });
+
+  it("remembers header presence so a marked device may follow the stored account mode", () => {
+    expect(pushTokenRow({ userId: ALICE, input: IOS, now: NOW, clientBuild: "20" }))
+      .toMatchObject({ clientBuild: "20" });
   });
 
   /**

@@ -102,6 +102,11 @@ export const playerSummarySchema = z.object({
 });
 export type PlayerSummary = z.infer<typeof playerSummarySchema>;
 
+/** The two mutually exclusive product surfaces backed by one signed-in account. */
+export const APP_MODE = ["playing", "organizing"] as const;
+export const appModeSchema = z.enum(APP_MODE);
+export type AppMode = z.infer<typeof appModeSchema>;
+
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
   supportsSquadMatchSettings: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
@@ -114,6 +119,12 @@ export const myProfileSchema = playerSummarySchema.extend({
   visibility: z.enum(PROFILE_VISIBILITY),
   /** Private first-run state. Never expose it on PlayerSummary or roster surfaces. */
   onboardingVersion: z.number().int().nonnegative(),
+  /** Stored by the server; an older response safely means the existing playing experience. */
+  appMode: z.preprocess(value => value === undefined ? "playing" : value, appModeSchema.optional()),
+  /** Missing means an older server that cannot persist the answer, so never force its client prompt. */
+  appModeChosen: z.preprocess(value => value === undefined ? true : value, z.boolean().optional()),
+  /** New app-mode clients may always choose either surface. */
+  canOrganize: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
 });
 export type MyProfile = z.infer<typeof myProfileSchema>;
 
@@ -170,6 +181,15 @@ export const matchPlayerSchema = z.object({
   message: "Team and lineup slot must be assigned together",
 });
 export type MatchPlayer = z.infer<typeof matchPlayerSchema>;
+
+/** Privacy-minimal row from a squad sheet that its controllers chose to share with an organiser. */
+export const organizerTeamSheetPlayerSchema = z.object({
+  displayName: z.string(),
+  jerseyNo: z.number().int().nullable(),
+  team: z.enum(TEAM).nullable(),
+  lineupSlot: lineupSlotSchema.nullable(),
+});
+export type OrganizerTeamSheetPlayer = z.infer<typeof organizerTeamSheetPlayerSchema>;
 
 export const matchRoleSchema = z.object({
   kind: z.enum(ROLE_KIND),
@@ -236,6 +256,114 @@ export const publicMatchResultSchema = z.object({
 });
 export type PublicMatchResult = z.infer<typeof publicMatchResultSchema>;
 
+/**
+ * **A crest is a shape and two colours, so the contract carries it as one thing.**
+ *
+ * Three sibling fields would have been three chances for a squad to hold a shape with no colours,
+ * or colours with no shape. Nesting makes that unrepresentable: the whole crest is present or the
+ * whole crest is `null`, which is also the state every squad that predates this feature is in.
+ *
+ * It also cost nothing to adopt — every consumer already handled `crest: null`, so widening the
+ * shape behind that null touched no fixture.
+ */
+export const squadCrestSchema = z.object({
+  id: z.enum(SQUAD_CREST),
+  primary: z.enum(CREST_COLOUR),
+  secondary: z.enum(CREST_COLOUR),
+});
+export type SquadCrestChoice = z.infer<typeof squadCrestSchema>;
+
+export const competitionFormatSchema = z.enum(["league", "knockout"]);
+export type CompetitionFormat = z.infer<typeof competitionFormatSchema>;
+
+export const competitionEntrySchema = z.object({
+  squadId: id,
+  squadName: z.string().min(1),
+  /** Additive: clients and servers predating competition crests read a missing field as initials. */
+  crest: squadCrestSchema.nullable().default(null),
+  seed: z.number().int().positive(),
+  status: z.enum(["invited", "accepted", "declined"]),
+});
+export type CompetitionEntry = z.infer<typeof competitionEntrySchema>;
+
+export const competitionSchema = z.object({
+  id,
+  name: z.string().min(2).max(60),
+  format: competitionFormatSchema,
+  status: z.enum(["inviting", "scheduled", "in_play", "finished", "cancelled"]),
+  entries: z.array(competitionEntrySchema),
+});
+export type Competition = z.infer<typeof competitionSchema>;
+
+export const competitionFixtureSchema = z.object({
+  matchId: id,
+  slug: z.string().min(1),
+  round: z.number().int().positive(),
+  homeSquadId: id,
+  awaySquadId: id,
+  kickoffAt: isoDateTime,
+  venueName: z.string().min(1),
+  result: matchResultSchema.nullable(),
+  counted: z.boolean(),
+  tiebreakWinnerSquadId: id.nullable(),
+}).superRefine((fixture, context) => {
+  if (fixture.homeSquadId === fixture.awaySquadId) {
+    context.addIssue({ code: "custom", message: "A competition fixture needs two squads" });
+  }
+  if (fixture.tiebreakWinnerSquadId !== null) {
+    if (fixture.tiebreakWinnerSquadId !== fixture.homeSquadId && fixture.tiebreakWinnerSquadId !== fixture.awaySquadId) {
+      context.addIssue({ code: "custom", message: "The tiebreak winner must be in the fixture" });
+    }
+    if (fixture.result?.outcome !== "draw") {
+      context.addIssue({ code: "custom", message: "Only a drawn fixture can have a tiebreak winner" });
+    }
+  }
+});
+export type CompetitionFixture = z.infer<typeof competitionFixtureSchema>;
+
+export const leagueTableRowSchema = z.object({
+  position: z.number().int().positive(),
+  squadId: id,
+  squadName: z.string().min(1),
+  played: z.number().int().nonnegative(),
+  won: z.number().int().nonnegative(),
+  drawn: z.number().int().nonnegative(),
+  lost: z.number().int().nonnegative(),
+  goalsFor: z.number().int().nonnegative(),
+  goalsAgainst: z.number().int().nonnegative(),
+  goalDifference: z.number().int(),
+  points: z.number().int().nonnegative(),
+});
+export type LeagueTableRow = z.infer<typeof leagueTableRowSchema>;
+
+export const knockoutSideSchema = z.object({
+  squadId: id,
+  squadName: z.string().min(1),
+  seed: z.number().int().positive(),
+});
+export type KnockoutSide = z.infer<typeof knockoutSideSchema>;
+
+export const knockoutRoundSchema = z.object({
+  round: z.number().int().positive(),
+  name: z.string().min(1),
+  ties: z.array(z.object({
+    home: knockoutSideSchema.nullable(),
+    away: knockoutSideSchema.nullable(),
+    matchId: id.nullable(),
+    winnerSquadId: id.nullable(),
+  })),
+});
+export type KnockoutRound = z.infer<typeof knockoutRoundSchema>;
+
+export const competitionDetailSchema = z.object({
+  competition: competitionSchema,
+  fixtures: z.array(competitionFixtureSchema),
+  viewer: z.object({ isOrganizer: z.boolean() }),
+  table: z.array(leagueTableRowSchema).optional(),
+  bracket: z.array(knockoutRoundSchema).optional(),
+});
+export type CompetitionDetail = z.infer<typeof competitionDetailSchema>;
+
 /** Viewer-relative state. Lets the UI render without re-deriving permissions. */
 export const matchViewerSchema = z.object({
   /** Durable read context, not the expiring invitation-answer capability. */
@@ -251,6 +379,18 @@ export const matchViewerSchema = z.object({
     z.boolean().optional(),
   ),
   isOrganizer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canOfferOrganizer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canAcceptOrganizerOffer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  canStepDownOrganizer: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
@@ -371,23 +511,6 @@ export type ReceivedRatingResult = z.infer<typeof receivedRatingResultSchema>;
  * and `memberCount`/`isOwner`/`isArchived` are answers to questions nobody asks while
  * reading a list of matches. Whoever needs them here should have to decide to add them.
  */
-/**
- * **A crest is a shape and two colours, so the contract carries it as one thing.**
- *
- * Three sibling fields would have been three chances for a squad to hold a shape with no colours,
- * or colours with no shape. Nesting makes that unrepresentable: the whole crest is present or the
- * whole crest is `null`, which is also the state every squad that predates this feature is in.
- *
- * It also cost nothing to adopt — every consumer already handled `crest: null`, so widening the
- * shape behind that null touched no fixture.
- */
-export const squadCrestSchema = z.object({
-  id: z.enum(SQUAD_CREST),
-  primary: z.enum(CREST_COLOUR),
-  secondary: z.enum(CREST_COLOUR),
-});
-export type SquadCrestChoice = z.infer<typeof squadCrestSchema>;
-
 export const squadRefSchema = z.object({
   /**
    * **The bundled crest this squad chose, or `null` for its initials — 2026-08-26.**
@@ -504,7 +627,59 @@ export const matchSummarySchema = z.object({
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
+export const organizerTrailEntrySchema = z.object({
+  kind: z.enum([
+    "squad_accepted",
+    "squad_declined",
+    "result_reported",
+    "result_corrected",
+    "result_disputed",
+    "kickoff_changed",
+    "venue_changed",
+  ]),
+  occurredAt: isoDateTime,
+  /** Present only for the organiser or the selected contact already visible for that squad. */
+  actorName: z.string().min(1).nullable(),
+  /** Present for a squad action even when its actor is not the selected visible contact. */
+  squadName: z.string().min(1).nullable(),
+});
+export type OrganizerTrailEntry = z.infer<typeof organizerTrailEntrySchema>;
+
 export const matchDetailSchema = matchSummarySchema.extend({
+  /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */
+  organizerName: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.string().min(1).nullable().optional(),
+  ),
+  /** Fixture-officer contacts; never projected to either squad or an ordinary viewer. */
+  organizerSquadContacts: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.object({ displayName: z.string().min(1) }).nullable(),
+      away: z.object({ displayName: z.string().min(1) }).nullable(),
+    }).nullable().optional(),
+  ),
+  /** Fixture-officer readiness counts; individual check-ins remain private. */
+  organizerCheckInCounts: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.number().int().nonnegative(),
+      away: z.number().int().nonnegative(),
+    }).nullable().optional(),
+  ),
+  /** Shared sheets for the neutral organiser; null per side means that squad kept its sheet private. */
+  organizerTeamSheets: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.object({
+      home: z.array(organizerTeamSheetPlayerSchema).nullable(),
+      away: z.array(organizerTeamSheetPlayerSchema).nullable(),
+    }).nullable().optional(),
+  ),
+  /** A deliberately bounded fixture trail, visible only to the neutral organiser. */
+  organizerTrail: z.preprocess(
+    (value) => value === undefined ? null : value,
+    z.array(organizerTrailEntrySchema).nullable().optional(),
+  ),
   headToHead: squadHeadToHeadSchema.nullable().optional(),
   players: z.array(matchPlayerSchema),
   roles: z.array(matchRoleSchema),
@@ -1008,6 +1183,9 @@ export const acceptSquadMatchInput = z.object({
 });
 export type AcceptSquadMatchInput = z.infer<typeof acceptSquadMatchInput>;
 
+export const offerOrganizerInput = z.object({ organizerId: id });
+export type OfferOrganizerInput = z.infer<typeof offerOrganizerInput>;
+
 export const declineSquadMatchInput = z.object({ actingSquadId: id.optional() });
 export type DeclineSquadMatchInput = z.infer<typeof declineSquadMatchInput>;
 
@@ -1099,6 +1277,31 @@ export const updateMatchLineupViewInput = z.object({
   expectedPreferenceRevision: z.number().int().nonnegative(),
 });
 export type UpdateMatchLineupViewInput = z.infer<typeof updateMatchLineupViewInput>;
+
+export const createCompetitionInput = z.object({
+  name: z.string().trim().min(2).max(60),
+  format: competitionFormatSchema,
+  squadIds: z.array(id),
+}).superRefine((input, context) => {
+  if (new Set(input.squadIds).size !== input.squadIds.length) {
+    context.addIssue({ code: "custom", message: "Competition squads must be unique", path: ["squadIds"] });
+  }
+  const [minimum, maximum] = input.format === "league" ? [3, 12] : [4, 16];
+  if (input.squadIds.length < minimum || input.squadIds.length > maximum) {
+    context.addIssue({ code: "custom", message: `${input.format} competitions need ${minimum}-${maximum} squads`, path: ["squadIds"] });
+  }
+});
+export type CreateCompetitionInput = z.infer<typeof createCompetitionInput>;
+
+export const respondCompetitionEntryInput = z.object({ accept: z.boolean() });
+export type RespondCompetitionEntryInput = z.infer<typeof respondCompetitionEntryInput>;
+export const scheduleCompetitionRoundInput = z.object({
+  round: z.number().int().positive(),
+  fixtures: z.array(z.object({ kickoffAt: isoDateTime, venueId: id })),
+});
+export type ScheduleCompetitionRoundInput = z.infer<typeof scheduleCompetitionRoundInput>;
+export const competitionTiebreakInput = z.object({ winnerSquadId: id });
+export type CompetitionTiebreakInput = z.infer<typeof competitionTiebreakInput>;
 
 const resultReportCoreInput = z.object({
   expectedRevision: z.number().int().nonnegative(),
@@ -1227,6 +1430,8 @@ export const updateProfileInput = z.object({
   visibility: z.enum(PROFILE_VISIBILITY).optional(),
   /** A client may complete only the setup flow version it actually understands. */
   onboardingVersion: z.literal(CURRENT_ONBOARDING_VERSION).optional(),
+  /** New clients may switch the server-owned product mode; legacy requests cannot. */
+  appMode: appModeSchema.optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInput>;
 
@@ -1348,6 +1553,12 @@ export const routes = {
   searchPlayers: (query: string) => `/api/players?q=${encodeURIComponent(query)}`,
   player: (playerId: string) => `/api/players/${playerId}`,
   venues: "/api/venues",
+  competitions: "/api/competitions",
+  competition: (competitionId: string) => `/api/competitions/${competitionId}`,
+  respondCompetitionEntry: (competitionId: string, squadId: string) =>
+    `/api/competitions/${competitionId}/entries/${squadId}`,
+  scheduleCompetitionRound: (competitionId: string) => `/api/competitions/${competitionId}/rounds`,
+  competitionTiebreak: (matchId: string) => `/api/competition-fixtures/${matchId}/tiebreak`,
 
   matches: "/api/matches",
   pitchClashes: "/api/matches/pitch-clashes",
@@ -1360,6 +1571,9 @@ export const routes = {
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,
   declineSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/decline`,
   convertSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/convert`,
+  offerOrganizer: (matchId: string) => `/api/matches/${matchId}/organizer/offer`,
+  acceptOrganizerOffer: (matchId: string) => `/api/matches/${matchId}/organizer/accept`,
+  stepDownOrganizer: (matchId: string) => `/api/matches/${matchId}/organizer/step-down`,
   publish: (matchId: string) => `/api/matches/${matchId}/publish`,
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,

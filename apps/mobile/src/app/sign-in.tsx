@@ -1,6 +1,6 @@
 import { APP_NAME } from '@campus-ball/shared/config';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AppleSignInButton } from '@/components/auth/apple-sign-in-button';
@@ -11,8 +11,16 @@ import { Spacing } from '@/constants/theme';
 import { useAuthClient } from '@/providers/auth-session-provider';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
-import { PROVIDER_LABEL, signInLanding, startSocialSignIn, type SocialProvider } from '@/view-models/sign-in';
+import {
+  PROVIDER_LABEL,
+  signInLanding,
+  socialButtonDimmed,
+  socialSignInStatus,
+  startSocialSignIn,
+  type SocialProvider,
+} from '@/view-models/sign-in';
 import { needsOnboarding } from '@/view-models/onboarding';
+import { needsRoleChoice } from '@/view-models/role-choice';
 
 /**
  * Signing in, on the phone.
@@ -36,6 +44,13 @@ export default function SignInScreen() {
   const { browseAsGuest, returnToChoices } = useExperienceMode();
   const [pending, setPending] = useState<SocialProvider | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * The guard against two concurrent flows, now that Google stays pressable-looking while Apple is
+   * in flight. A ref, not `pending`: a second tap can land before the render that sets it.
+   */
+  const inFlight = useRef<SocialProvider | null>(null);
+  const googleDimmed = socialButtonDimmed('google', pending);
+  const status = socialSignInStatus(pending);
   const localBrowserPreview = Platform.OS === 'web' && __DEV__ && !process.env.EXPO_PUBLIC_API_URL;
 
   async function signIn(provider: SocialProvider) {
@@ -43,6 +58,8 @@ export default function SignInScreen() {
       setError(`Sign-in is not connected in this local browser preview. Use an installed ${APP_NAME} development build.`);
       return;
     }
+    if (inFlight.current) return;
+    inFlight.current = provider;
     setPending(provider);
     setError(null);
     // Both wrapped, and the asymmetry that used to be here is settled rather than tidied.
@@ -60,11 +77,17 @@ export default function SignInScreen() {
     );
     if (!outcome.ok) {
       setError(outcome.message);
+      inFlight.current = null;
       setPending(null);
       return;
     }
     try {
       const profile = await api.me();
+      // The role choice before setup: what setup asks depends on the answer.
+      if (needsRoleChoice(profile)) {
+        router.replace('/welcome');
+        return;
+      }
       if (needsOnboarding(profile.onboardingVersion)) {
         router.replace('/onboarding');
         return;
@@ -104,15 +127,24 @@ export default function SignInScreen() {
           looks like theirs and not like ours — deliberately.
 
           Prominence parity still holds and still matters: both are full width and 48 tall,
-          and Apple renders first. Both disable while either is in flight, because two
+          and Apple renders first. Both are unavailable while either is in flight, because two
           concurrent OAuth flows overwrite each other's `state` and would open two browsers
-          over the app. */}
+          over the app. Google opts out of the disabled dim while Apple is working. */}
       <AppleSignInButton disabled={pending !== null || localBrowserPreview} onPress={() => signIn('apple')} />
+      {/* Dimmed only while Google itself is in flight; while Apple is, it keeps its look but is
+          disabled for touch and assistive technology. `inFlight` still guards two taps arriving
+          before this state commits. See `socialButtonDimmed`. */}
       <ActionButton
         label={pending === 'google' ? 'Opening…' : PROVIDER_LABEL.google}
         disabled={pending !== null || localBrowserPreview}
+        dimWhenDisabled={googleDimmed || localBrowserPreview}
         onPress={() => signIn('google')}
       />
+      {status && (
+        <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+          {status}
+        </ThemedText>
+      )}
 
       {localBrowserPreview && (
         <ThemedText type="small" themeColor="textSecondary">

@@ -1,0 +1,2 @@
+ALTER TABLE "matches" ADD COLUMN "organizer_offer_user_id" uuid;--> statement-breakpoint
+ALTER TABLE "matches" ADD CONSTRAINT "matches_organizer_offer_user_id_users_id_fk" FOREIGN KEY ("organizer_offer_user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;

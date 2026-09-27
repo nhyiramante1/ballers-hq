@@ -5,7 +5,6 @@ import {
   DELETION_CONSEQUENCES,
   canDelete,
   deletionOutcomeLines,
-  postDeletionNavigation,
 } from './account-deletion';
 
 describe('DELETION_CONSEQUENCES', () => {
@@ -84,17 +83,25 @@ describe('canDelete', () => {
   });
 });
 
-describe('postDeletionNavigation', () => {
-  /**
-   * **CV-71, found on a device and not by anything here.** Replacing only the top entry left
-   * `/account` in the stack, and `signInLanding` returns you *back* when it can — so signing in
-   * on a new account landed on the deleted account's screen, still showing its data.
-   */
-  it('empties the stack when there is anything to dismiss', () => {
-    expect(postDeletionNavigation(true)).toEqual({ dismissAll: true, href: '/entry' });
-  });
+describe('deletionOutcomeLines grouping', () => {
+  it('folds repeated venues into one counted line, so no line repeats', () => {
+    const lines = deletionOutcomeLines({
+      transferred: [
+        { matchId: 'm1', slug: 'a', venueName: 'Phi Chi Field', newHostName: 'Danny' },
+        { matchId: 'm2', slug: 'b', venueName: 'Phi Chi Field', newHostName: 'Danny' },
+        { matchId: 'm3', slug: 'c', venueName: 'Grandville', newHostName: 'Danny' },
+      ],
+      cancelled: [
+        { matchId: 'm4', slug: 'd', venueName: 'Test Pitch', reason: 'host_deleted' },
+        { matchId: 'm5', slug: 'e', venueName: 'Test Pitch', reason: 'host_deleted' },
+      ],
+    });
 
-  it('does not try to dismiss what is not there', () => {
-    expect(postDeletionNavigation(false)).toEqual({ dismissAll: false, href: '/entry' });
+    expect(lines).toEqual([
+      '2 balls at Phi Chi Field are now hosted by Danny.',
+      'Grandville is now hosted by Danny.',
+      '2 balls at Test Pitch were cancelled. Everyone who was in has been told.',
+    ]);
+    expect(new Set(lines).size).toBe(lines.length);
   });
 });

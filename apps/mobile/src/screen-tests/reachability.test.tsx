@@ -1,10 +1,16 @@
-import type { MatchDetail, MyProfile, PlayerSummary, UserBlock } from '@campus-ball/shared/contract';
+import type { AppMode, MatchDetail, MyProfile, PlayerSummary, UserBlock } from '@campus-ball/shared/contract';
 import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const checkInSeams = vi.hoisted(() => ({
   submit: null as null | (() => Promise<void>),
   skipped: [] as boolean[],
+}));
+
+const ogRevealSeams = vi.hoisted(() => ({
+  seenByAccount: {} as Record<string, string>,
+  reads: [] as string[],
+  writes: [] as Array<[string, string]>,
 }));
 
 const screenStateSeams = vi.hoisted(() => ({
@@ -18,6 +24,8 @@ const ratingSeams = vi.hoisted(() => ({
 const actionSeams = vi.hoisted(() => ({
   buttons: [] as { label: string; checked?: boolean | 'mixed'; tone?: string; onPress?: (event: unknown) => void }[],
 }));
+
+const appModeSeams = vi.hoisted(() => ({ appMode: 'playing' as AppMode }));
 
 type BlockedPlayersSectionProps = {
   blocks: readonly UserBlock[];
@@ -86,6 +94,9 @@ vi.mock('@/providers/experience-mode-provider', async () => {
   const { useStaticExperienceMode } = await import('@/test-support/screen-render');
   return { useExperienceMode: useStaticExperienceMode };
 });
+vi.mock('@/providers/app-mode-provider', () => ({
+  useAppMode: () => ({ appMode: appModeSeams.appMode, setAppMode: () => undefined }),
+}));
 vi.mock('@/hooks/use-match', async () => {
   const { useStaticScreenValue } = await import('@/test-support/screen-render');
   return { useMatch: () => useStaticScreenValue('matchHook') };
@@ -95,8 +106,14 @@ vi.mock('@/hooks/use-blocked-ids', () => ({
 }));
 vi.mock('@/hooks/use-og-reveal-store', () => ({
   useOgRevealStore: () => ({
-    read: () => { throw new Error('OG reveal read ran during static render'); },
-    write: () => { throw new Error('OG reveal write ran during static render'); },
+    read: async (accountId: string) => {
+      ogRevealSeams.reads.push(accountId);
+      return ogRevealSeams.seenByAccount[accountId] ?? null;
+    },
+    write: async (accountId: string, revealedAt: string) => {
+      ogRevealSeams.writes.push([accountId, revealedAt]);
+      ogRevealSeams.seenByAccount[accountId] = revealedAt;
+    },
   }),
 }));
 vi.mock('@/view-models/check-in-location', async (importOriginal) => {
@@ -173,6 +190,7 @@ vi.mock('@/components/player/jersey-card', () => ({ JerseyCard: () => null }));
 vi.mock('@/components/player/rating-crest', () => ({ RatingCrest: () => null }));
 
 import AccountScreen from '@/app/account';
+import ProfileTab from '@/app/(tabs)/profile';
 import CheckInScreen from '@/app/check-in/[id]';
 import MatchDetailScreen from '@/app/match/[id]';
 import PlayerProfileScreen from '@/app/player/[id]';
@@ -227,6 +245,20 @@ describe('mobile screen composition', () => {
     expect(actionSeams.buttons).toEqual([]);
   });
 
+  it('keeps sign out reachable when the resolved profile request failed', () => {
+    actionSeams.buttons = [];
+    const markup = renderStaticScreen(AccountScreen, {
+      api,
+      pathname: '/account',
+      state: [null, false],
+    });
+
+    expect(markup).toContain('Sign out');
+    expect(actionSeams.buttons).toEqual(expect.arrayContaining([
+      expect.objectContaining({ label: 'Sign out' }),
+    ]));
+  });
+
   it('passes loaded blocks and removes only the row whose working unblock action succeeds', async () => {
     blockedPlayerSeams.props = null;
     screenStateSeams.updates = [];
@@ -264,7 +296,9 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('BLOCKED_PLAYERS_SECTION');
-    expect(markup).toContain('CROSS-SQUAD RATINGS');
+    // Account redesign, owner 2026-09-25: the setting is a row titled for what it does, in PRIVACY.
+    expect(markup).toContain('PRIVACY');
+    expect(markup).toContain('Let opponents rate me');
     expect(markup).toContain('Opponents&#x27; ratings count toward your player rating');
     expect(markup).toContain('When both squads share lineups');
     expect(actionSeams.buttons).toEqual(expect.arrayContaining([
@@ -293,6 +327,67 @@ describe('mobile screen composition', () => {
     if (!removeBlock) throw new Error('Successful unblock did not update the loaded block rows');
     const otherBlock = { blockedUserId: 'user-lin', displayName: 'Lin Midfielder' } as UserBlock;
     expect(removeBlock([block, otherBlock])).toEqual([otherBlock]);
+  });
+
+  /**
+   * **The account page's grouping — owner 2026-09-25.** Three things the redesign states, each of
+   * which a well-meant later edit could undo: Sign out sits by your name, not mid-page; the help and
+   * policy links are rows, not five full-width buttons; Delete account is last, far from Sign out.
+   */
+  it('groups the account page: sign out by your name, help as rows, delete last', () => {
+    actionSeams.buttons = [];
+    const markup = renderStaticScreen(AccountScreen, {
+      api,
+      pathname: '/account',
+      state: [player, false, initial, initial, initial, false, false, false, false, false, false, [], false, null, null],
+    });
+    const at = (text: string) => markup.indexOf(text);
+
+    expect(at('Sign out')).toBeGreaterThan(-1);
+    expect(at('Sign out')).toBeLessThan(at('NOTIFICATIONS'));
+    for (const group of ['NOTIFICATIONS', 'PRIVACY', 'MATCHES', 'HELP &amp; POLICIES']) {
+      expect(markup).toContain(group);
+    }
+    expect(at('Copyright')).toBeGreaterThan(at('HELP &amp; POLICIES'));
+    expect(at('Delete account')).toBeGreaterThan(at('Copyright'));
+    const buttonLabels = actionSeams.buttons.map((button) => button.label);
+    for (const link of ['Show me around', 'Support', 'Privacy policy', 'Community standards', 'Copyright']) {
+      expect(buttonLabels).not.toContain(link);
+    }
+  });
+
+  it('shows the trimmed tab account only while organising and restores every player section', () => {
+    const form = {
+      displayName: player.displayName,
+      nickname: '',
+      snapHandle: '',
+      jerseyNo: '',
+      positions: [],
+    };
+    const state = [player, false, false, null, form];
+    appModeSeams.appMode = 'organizing';
+    const organising = renderStaticScreen(ProfileTab, {
+      api,
+      pathname: '/profile',
+      state,
+    });
+
+    expect(organising).toContain('Fixture updates');
+    expect(organising).not.toContain('aria-label="Back"');
+    for (const playerOnly of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
+      expect(organising).not.toContain(playerOnly);
+    }
+
+    appModeSeams.appMode = 'playing';
+    const playing = renderStaticScreen(AccountScreen, {
+      api,
+      pathname: '/account',
+      state,
+    });
+    expect(playing).toContain('Match updates');
+    for (const restored of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
+      expect(playing).toContain(restored);
+    }
   });
 
   it('renders the ratings-screen entry for a revealed match result', async () => {
@@ -414,7 +509,7 @@ describe('mobile screen composition', () => {
       values: { matchHook },
     });
     expect(screen).toContain('Eastside Rovers');
-    expect(screen).toContain('on Calvin Ballers, so there');
+    expect(screen).toContain('on Ballers HQ, so there');
     expect(screen).toContain('no Eastside Rovers lineup on the app');
     expect(screen).toContain('Regenerate our lineup');
     expect(screen).not.toContain('Regenerate balanced lineup');
@@ -521,6 +616,113 @@ describe('mobile screen composition', () => {
 
     expect(markup).toContain('You are present');
     expect(markup).toContain(notice);
+  });
+
+  it('does not announce an OG badge that was already visible before this check-in', async () => {
+    checkInSeams.submit = null;
+    ogRevealSeams.seenByAccount = {};
+    ogRevealSeams.reads = [];
+    ogRevealSeams.writes = [];
+    const match = {
+      id: 'match-one',
+      venue: {
+        name: 'Civic Pitch',
+        latitude: 40.7128,
+        longitude: -74.006,
+        checkinRadiusM: 100,
+      },
+      players: [],
+    } as unknown as MatchDetail;
+    const checkedIn = {
+      ...match,
+      checkInVerificationSkipped: false,
+      players: [{ id: 'player-one', checkedInAt: '2026-09-26T09:52:00.000Z', attendance: 'present' }],
+    } as MatchDetail;
+    const alreadyVisible = {
+      ...player,
+      id: 'player-one',
+      isFoundingMember: true,
+      ogBadgeRevealedAt: '2026-09-26T09:50:00.000Z',
+    } as MyProfile;
+    const me = vi.fn().mockResolvedValue(alreadyVisible);
+    const checkInApi = Object.assign(Object.create(api) as typeof api, {
+      checkIn: async () => checkedIn,
+      me,
+    });
+    const push = vi.fn();
+    const originalPush = staticRouter.push;
+    staticRouter.push = push as unknown as typeof staticRouter.push;
+    try {
+      renderStaticScreen(CheckInScreen, {
+        api: checkInApi,
+        params: { id: 'match-one' },
+        pathname: '/check-in/match-one',
+        state: [match, false, false, null, false, null, null],
+      });
+      await (checkInSeams.submit as unknown as () => Promise<void>)();
+      await vi.waitFor(() => expect(me).toHaveBeenCalledTimes(2));
+
+      expect(push).not.toHaveBeenCalled();
+      expect(ogRevealSeams.writes).toEqual([]);
+    } finally {
+      staticRouter.push = originalPush;
+    }
+  });
+
+  it('announces only the check-in that changes the viewer from hidden to visible', async () => {
+    checkInSeams.submit = null;
+    ogRevealSeams.seenByAccount = {};
+    ogRevealSeams.reads = [];
+    ogRevealSeams.writes = [];
+    const match = {
+      id: 'match-one',
+      venue: {
+        name: 'Civic Pitch',
+        latitude: 40.7128,
+        longitude: -74.006,
+        checkinRadiusM: 100,
+      },
+      players: [],
+    } as unknown as MatchDetail;
+    const checkedIn = {
+      ...match,
+      checkInVerificationSkipped: false,
+      players: [{ id: 'player-one', checkedInAt: '2026-09-26T09:52:00.000Z', attendance: 'present' }],
+    } as MatchDetail;
+    const before = {
+      ...player,
+      id: 'player-one',
+      isFoundingMember: true,
+      ogBadgeRevealedAt: null,
+    } as MyProfile;
+    const after = {
+      ...before,
+      ogBadgeRevealedAt: '2026-09-26T09:52:00.000Z',
+    } as MyProfile;
+    const me = vi.fn().mockResolvedValueOnce(before).mockResolvedValueOnce(after);
+    const checkInApi = Object.assign(Object.create(api) as typeof api, {
+      checkIn: async () => checkedIn,
+      me,
+    });
+    const push = vi.fn();
+    const originalPush = staticRouter.push;
+    staticRouter.push = push as unknown as typeof staticRouter.push;
+    try {
+      renderStaticScreen(CheckInScreen, {
+        api: checkInApi,
+        params: { id: 'match-one' },
+        pathname: '/check-in/match-one',
+        state: [match, false, false, null, false, null, null],
+      });
+      await (checkInSeams.submit as unknown as () => Promise<void>)();
+      await vi.waitFor(() => expect(push).toHaveBeenCalledWith('/og-badge-reveal'));
+
+      expect(ogRevealSeams.writes).toEqual([
+        ['player-one', '2026-09-26T09:52:00.000Z'],
+      ]);
+    } finally {
+      staticRouter.push = originalPush;
+    }
   });
 
   it('renders player safety actions with the resolved block state', () => {

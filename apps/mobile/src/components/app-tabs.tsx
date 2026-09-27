@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 
 import { nativeTabChrome } from '@/components/native-tab-chrome';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppMode } from '@/providers/app-mode-provider';
+import { accountTabLabel } from '@/view-models/organiser-account';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 
 /**
@@ -25,11 +27,16 @@ export default function AppTabs() {
   const theme = useTheme();
   const { mode } = useThemePreference();
   const chrome = nativeTabChrome(mode, Platform.OS, theme.background);
+  // Owner, 2026-09-26: one account, both roles, separate screens. Organising swaps Squad for
+  // Competitions and reads the first tab as Fixtures; the route underneath is the same `index`.
+  const { appMode } = useAppMode();
+  const organising = appMode === 'organizing';
   return (
     <NativeTabs {...chrome} indicatorColor={theme.backgroundSelected} tintColor={theme.primary}>
-      <NativeTabs.Trigger name="index"><NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" /></NativeTabs.Trigger>
-      <NativeTabs.Trigger name="squad"><NativeTabs.Trigger.Label>Squad</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile"><NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="index"><NativeTabs.Trigger.Label>{organising ? 'Fixtures' : 'Home'}</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" /></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="squad" hidden={organising}><NativeTabs.Trigger.Label>Squad</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="competitions" hidden={!organising}><NativeTabs.Trigger.Label>Competitions</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="profile"><NativeTabs.Trigger.Label>{accountTabLabel(appMode)}</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
     </NativeTabs>
   );
 }

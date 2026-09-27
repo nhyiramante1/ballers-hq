@@ -34,10 +34,16 @@ import { clientBuildHeaders } from '@/lib/client-build';
  * a reboot, readable by background work from then on. It is a real reduction in protection and a
  * deliberate one — the alternative is an app that signs you out for locking your phone.
  *
- * **This only governs writes.** A cookie already stored by build 13 keeps the accessibility it was
- * written with until Better Auth next rewrites it, which happens on the next `Set-Cookie` from the
- * server. The 401 rule in `http-match-api` is what protects the interval, and it protects the case
- * where the keychain is unreadable for any other reason too.
+ * **This only governs writes, and only for a new Keychain item.** expo-secure-store updates an existing
+ * item's data and leaves its accessibility as it was first created, so a cookie item first written
+ * before build 14 keeps `WHEN_UNLOCKED`. That is guarded, not migrated: a locked-phone read throws,
+ * the launch probe reads as `indeterminate`, and the 401 rule in `http-match-api` covers requests.
+ *
+ * **Every write goes through exactly as Better Auth sends it — #7 review, P1.** Better Auth's
+ * `storageAdapter` splits a large value into `{key}.{n}` chunks, and writes `""` and then a non-JSON
+ * chunk marker to the base key as its commit point. Deleting before each write, or dropping a value
+ * that does not parse as a cookie jar, destroyed that marker and lost the session. Sign-out needs no
+ * deletion either: it writes `{}`, which `getAuthCookie` already reads as no session.
  */
 const nativeStorage = {
   getItem: (key: string) => SecureStore.getItem(key),
@@ -88,4 +94,18 @@ export function getAuthCookie(): string | null {
   if (Platform.OS === 'web') return null;
   const storedCookie = secureStorage.getItem(`${APP_SCHEME}_cookie`);
   return parseStoredCookie(storedCookie ?? '{}') || null;
+}
+
+/**
+ * A launch hint, not an authentication decision. If the keychain is temporarily unreadable we
+ * conservatively wait for the server probe instead of exposing signed-out choices to a person
+ * whose session may still be valid.
+ */
+export function hasStoredAuthSession(): boolean {
+  if (Platform.OS === 'web') return false;
+  try {
+    return getAuthCookie() !== null;
+  } catch {
+    return true;
+  }
 }

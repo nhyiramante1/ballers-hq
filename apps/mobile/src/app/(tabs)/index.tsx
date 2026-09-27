@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { APP_NAME } from '@campus-ball/shared/config';
 
 import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
-import { ExampleMatch } from '@/components/ui/example-match';
+import { StatTile } from '@/components/player/stat-tile';
+import { HowItWorks } from '@/components/ui/how-it-works';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
@@ -17,11 +19,24 @@ import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { orderMatches, playedOnLabel, recentMatches, statusLabel } from '@/view-models/match';
 import { matchAwaitingRating } from '@/view-models/rating';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
+import { FixturesHome } from '@/components/organiser/fixtures-home';
+import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 import { homeTitle } from '@/view-models/home-title';
+import { homeHighlight } from '@/view-models/home-highlight';
+import { PLAYER_STEPS, showsPlayerHowItWorks } from '@/view-models/organiser-home';
 
-export default function HomeScreen() {
+/**
+ * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
+ * playing shows Home. A wrapper rather than an early return inside `HomeScreen`, so switching mode
+ * swaps whole components instead of changing which hooks one component calls.
+ */
+export default function FirstTab() {
+  return useAppMode().appMode === 'organizing' ? <FixturesHome /> : <HomeScreen />;
+}
+
+function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
@@ -31,6 +46,7 @@ export default function HomeScreen() {
   const rest = ordered.slice(1);
   const recent = recentMatches(matches);
   const awaitingRating = matchAwaitingRating(recent);
+  const highlight = homeHighlight(viewer, matches, recent.length > 0);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
 
   if (state === 'loading') {
@@ -39,7 +55,7 @@ export default function HomeScreen() {
 
   return (
     <Screen>
-      <ThemedText type="caption" themeColor="primary">CALVIN BALLERS</ThemedText>
+      <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
         <ThemedText type="section" numberOfLines={1} style={styles.playerName}>
           {homeTitle(viewer)}
@@ -119,12 +135,27 @@ export default function HomeScreen() {
             onPress={() => router.push('/squads' as never)}
           />
           {/*
-            Below the action, never above it. Someone who already knows what this app does
-            wants the button, and an example pushed ahead of it would make them scroll past
-            an explanation they did not ask for every time the squad is between matches.
-            It earns its place on the first run and gets out of the way after.
+            Below the actions, never above them — someone who knows the app wants the button. #12
+            (owner, 2026-09-26): the made-up example match read as a real one, so a drawing of how it
+            works replaces it, and it stops showing once the player has a few matches behind them.
           */}
-          <ExampleMatch />
+          {showsPlayerHowItWorks(viewer) && <HowItWorks steps={PLAYER_STEPS} />}
+          {/* L6 (owner, 2026-09-27): once past the drawing, an experienced player's empty Home shows
+              their last match or their record, alternating by day — never an empty screen. */}
+          {highlight?.kind === 'last-match' && (
+            <View style={styles.highlight}>
+              <ThemedText type="label" themeColor="textSecondary">YOUR LAST MATCH</ThemedText>
+              <MatchRowCompact match={highlight.match} onPress={() => router.push(`/match/${highlight.match.id}` as never)} />
+            </View>
+          )}
+          {highlight?.kind === 'record' && (
+            <View style={styles.highlight}>
+              <ThemedText type="label" themeColor="textSecondary">YOUR RECORD</ThemedText>
+              <View style={styles.stats}>
+                {highlight.stats.map((stat) => <StatTile key={stat.label} label={stat.label} value={stat.value} />)}
+              </View>
+            </View>
+          )}
         </View>
       )}
       {next && (
@@ -200,6 +231,8 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   hero: { gap: Spacing.three },
   empty: { gap: Spacing.three },
+  highlight: { gap: Spacing.two },
+  stats: { flexDirection: 'row', gap: Spacing.two },
   upcoming: { gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   playerName: { flex: 1, minWidth: 0 },

@@ -30,7 +30,7 @@ const IN_APP_BROWSER_SIGNATURES = [
 /**
  * Whether this request's user agent names a sandboxed in-app browser — CV-92.
  *
- * **What it is for**: the owner reported "Open in Calvin Ballers" doing nothing from a
+ * **What it is for**: the owner reported "Open in Ballers HQ" doing nothing from a
  * Snapchat-shared link. `publicMatchUrl` (see `@campus-ball/shared/linking`) fixes the
  * half of that which was this app's own bug — a custom-scheme href sandboxed browsers
  * block on principle. What a link fix cannot fix is a browser that also suppresses the
