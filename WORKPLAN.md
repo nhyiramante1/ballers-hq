@@ -134,6 +134,13 @@ Codex seats build everything else.**
 
 ### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
 
+**Owner, 11:45 Sunday — plan for today.** The owner is remote 12:00–16:00; every seat's usage resets ~13:55 and resumes
+by itself; Claude OG drives the seats from this board. **Production build at 16:00, from whatever is accepted and merged
+by ~15:30** — anything that can go in, goes in. Web half to `main` at 16:00, just before the build (owner's go).
+**Priorities (owner):** basic organiser features working, and a **polished player experience** (Ballers HQ, new
+screenshots, squad links) — players first; organisers come once people use the app. **Not now:** per-tie match details
+in the knockout; publishing #10 to build 19 (build 20 carries it).
+
 **Owner, 01:45 Sunday — device pass on the dev build. Build 20 is submitted Sunday as it stands; the items below ship
 to build 20 phones as live updates Mon–Wed (all app-only). Migrations `0028`–`0031` are applied to production.**
 (The dev build showed only the demo world because the dev server ran without `EXPO_PUBLIC_MATCH_API=real` — a dev
@@ -141,10 +148,11 @@ setup artifact, `match-api-provider.tsx:30`; production builds always use the se
 
 | # | Live update (owner's device pass) | Who |
 |---|---|---|
-| L1 | **Scheduling: sensible defaults, every fixture editable.** Pre-fill same day, parallel across the chosen pitches, then a gap; each fixture's date, time and pitch can be changed — another day, or the same time as another fixture on a different pitch. Never two fixtures overlapping on one pitch. Replaces the fixed 90-min / 2-hour gap. Server already takes a kickoff + venue per fixture. | Codex Third, after C3 |
+| L1 | **Scheduling — the organiser decides, per fixture (owner, 11:45, clarified):** for each fixture in the round the organiser picks **the pitch** and **the kickoff (date + time)** — several fixtures on one pitch at chosen times, or all at once on different pitches. The app may pre-fill a suggestion but decides nothing. Only guard: no two fixtures overlapping on one pitch. **Moved to Claude OG (11:45, not started by Codex Third); reviewer Codex Third.** Previous wording: **Scheduling: sensible defaults, every fixture editable.** Pre-fill same day, parallel across the chosen pitches, then a gap; each fixture's date, time and pitch can be changed — another day, or the same time as another fixture on a different pitch. Never two fixtures overlapping on one pitch. Replaces the fixed 90-min / 2-hour gap. Server already takes a kickoff + venue per fixture. | Codex Third, after C3 |
 | L2 | **Knockout "what's next".** The bracket shows no organiser action once a round is scheduled. Add the league-style next-step card ("Waiting on semi-final results", "Schedule the final") and make each tie open its match (where time and pitch can change). | Codex New, after the bracket |
 | L3 ✅ merged `a9992e4` (in build 20) | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
 | L4 | **Fixtures list with intent** — the white rounded boxes read as a form. Model on real fixture lists: grouped by date, time/score centred, squad badges, compact rows. League rounds and knockout ties. | Claude OG |
+| L6 | **Home for an experienced player with no upcoming match** — alternate "your last match" with a stat or two (matches played, people rated…); spec later (owner, 11:45). | Claude OG, after build 20 |
 | L4b | **Crests** in the bracket, league table and fixture rows (needs C4 — Codex OG) | Claude OG, with L4 |
 | L5 | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
 
@@ -710,7 +718,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
   `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
   Reviewer: Claude OG. Small. `Sol · medium`.
-- **When back: C3 first, then L1 — scheduling with editable fixtures** (table under *Build 20 to Apple*; owner's
+- **13:54 reset: finish C3; then review L1** (Claude OG builds it now — `claude-og/schedule-per-fixture`); then the small
+  sign-out tidy: `account.tsx` `leaveToChoices` dispatches `dismissAll` while `returnToChoices` unmounts the product tree
+  — React Navigation's dev-only "POP_TO_TOP was not handled" box on every sign-out (owner saw it on device). Reviewer
+  Claude OG.
+- ~~When back: C3 first, then L1 — scheduling with editable fixtures~~ (L1 moved to Claude OG) (table under *Build 20 to Apple*; owner's
   device pass: "the organiser should be able to organise the matches on different days, on the same day"). Branch
   `codex-third/schedule-editable-fixtures` from `feature/matchday` (+ `claude-og/multi-pitch-schedule` once merged —
   its `roundSlots` is the default fill). Reviewer: Claude OG. `Sol · medium`.
