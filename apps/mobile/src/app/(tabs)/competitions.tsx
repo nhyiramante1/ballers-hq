@@ -14,7 +14,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { competitionStatusLabel, competitionSubtitle } from '@/view-models/competitions';
+import { competitionStatusProgress, competitionSubtitle } from '@/view-models/competitions';
 
 /**
  * **Competitions — the organiser's second tab (owner, 2026-09-26).**
@@ -93,7 +93,7 @@ function CompetitionRow({ competition }: { competition: Competition }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${competition.name}, ${competitionSubtitle(competition)}, ${competitionStatusLabel(competition.status)}`}
+      accessibilityLabel={`${competition.name}, ${competitionSubtitle(competition)}, ${competitionStatusProgress(competition)}`}
       onPress={() => router.push(`/competition/${competition.id}` as never)}
       style={({ pressed }) => [
         styles.row,
@@ -113,7 +113,7 @@ function CompetitionRow({ competition }: { competition: Competition }) {
       </View>
       <View style={[styles.status, { borderColor: waiting ? theme.warning : theme.border }]}>
         <ThemedText type="small" themeColor={waiting ? 'warning' : 'textSecondary'}>
-          {competitionStatusLabel(competition.status)}
+          {competitionStatusProgress(competition)}
         </ThemedText>
       </View>
     </Pressable>

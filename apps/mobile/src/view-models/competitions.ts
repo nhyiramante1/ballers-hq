@@ -46,6 +46,15 @@ export function competitionStatusLabel(status: Competition['status']): string {
   } as const)[status];
 }
 
+/** The compact list pill. Older servers omit progress, so the status remains a safe fallback. */
+export function competitionStatusProgress(competition: Competition): string {
+  const status = competitionStatusLabel(competition.status);
+  if (competition.status !== 'in_play' || !competition.progress || competition.progress.total === 0) {
+    return status;
+  }
+  return `${status} · ${competition.progress.completed}/${competition.progress.total}`;
+}
+
 /**
  * Whether the competition still takes organiser actions. C2: a competition is cancelled when one of
  * its squads is archived, suspended or loses its last member, and its unplayed fixtures are called

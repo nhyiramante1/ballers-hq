@@ -312,13 +312,15 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
     crest: entrants[index]!.crest, seed: index + 1,
     status: "accepted" as const,
   });
+  // Real demo venues in turn, not a placeholder: "Test Pitch" showed in the App Store screenshots.
+  const venueFor = (index: number) => fixtureVenues[index % fixtureVenues.length]!.name;
   const kickoff = (days: number) => new Date(anchor.getTime() + days * 86_400_000).toISOString();
   const leagueEntries = Array.from({ length: 6 }, (_, index) => entry(index));
   const leagueFixtures = roundRobin(leagueEntries.map(row => row.squadId)).filter(row => row.round <= 2)
     .map((pairing, index): CompetitionFixture => ({
       matchId: fixtureId(4, 901 + index), slug: `review-league-${index + 1}`, round: pairing.round,
       homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
-      kickoffAt: kickoff(-8 + index), venueName: "Test Pitch",
+      kickoffAt: kickoff(-8 + index), venueName: venueFor(index),
       result: index === 0 ? finalCompetitionResult("draw", 1, 1)
         : index === 1 ? finalCompetitionResult("away_win", null, null, "home")
         : finalCompetitionResult("home_win", 2, 0),
@@ -330,7 +332,7 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
   const quarterFinals = quarterFinalSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
     matchId: fixtureId(4, 920 + index), slug: `review-cup-quarter-final-${index + 1}`, round: 1,
     homeSquadId: cupEntries[homeSeed - 1]!.squadId, awaySquadId: cupEntries[awaySeed - 1]!.squadId,
-    kickoffAt: kickoff(-4 + index), venueName: "Test Pitch",
+    kickoffAt: kickoff(-4 + index), venueName: venueFor(index),
     result: index === 1 ? finalCompetitionResult("draw", 2, 2) : finalCompetitionResult("home_win", 2, 0),
     counted: true,
     tiebreakWinnerSquadId: index === 1 ? cupEntries[4]!.squadId : null,
@@ -342,7 +344,7 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
     return {
       matchId: fixtureId(4, 930 + index), slug: `review-cup-semi-final-${index + 1}`, round: 2,
       homeSquadId: cupEntries[homeSeed - 1]!.squadId, awaySquadId: cupEntries[awaySeed - 1]!.squadId,
-      kickoffAt: kickoff(3 + index), venueName: "Test Pitch", result: null, counted: false,
+      kickoffAt: kickoff(3 + index), venueName: venueFor(index), result: null, counted: false,
       tiebreakWinnerSquadId: null,
     };
   });
@@ -354,31 +356,40 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
   const roundOfSixteen = roundOfSixteenSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
     matchId: fixtureId(4, 940 + index), slug: `review-sixteen-round-one-${index + 1}`, round: 1,
     homeSquadId: sixteenEntries[homeSeed - 1]!.squadId, awaySquadId: sixteenEntries[awaySeed - 1]!.squadId,
-    kickoffAt: kickoff(-6 + index), venueName: "Test Pitch",
+    kickoffAt: kickoff(-6 + index), venueName: venueFor(index),
     result: finalCompetitionResult("home_win", 2, 0), counted: true, tiebreakWinnerSquadId: null,
   }));
   const sixteenQuarterFinalSeeds = [[1, 8], [4, 5], [2, 7], [3, 6]] as const;
   const sixteenQuarterFinals = sixteenQuarterFinalSeeds.map(([homeSeed, awaySeed], index): CompetitionFixture => ({
     matchId: fixtureId(4, 950 + index), slug: `review-sixteen-quarter-final-${index + 1}`, round: 2,
     homeSquadId: sixteenEntries[homeSeed - 1]!.squadId, awaySquadId: sixteenEntries[awaySeed - 1]!.squadId,
-    kickoffAt: kickoff(5 + index), venueName: "Test Pitch", result: null, counted: false,
+    kickoffAt: kickoff(5 + index), venueName: venueFor(index), result: null, counted: false,
     tiebreakWinnerSquadId: null,
   }));
 
   return [
     {
       organizerUserId,
-      competition: { id: fixtureId(3, 901), name: "Calvin Autumn League", format: "league", status: "in_play", entries: leagueEntries },
+      competition: {
+        id: fixtureId(3, 901), name: "Autumn League", format: "league", status: "in_play",
+        entries: leagueEntries,
+      },
       fixtures: leagueFixtures,
     },
     {
       organizerUserId,
-      competition: { id: fixtureId(3, 902), name: "Campus Cup", format: "knockout", status: "in_play", entries: cupEntries },
+      competition: {
+        id: fixtureId(3, 902), name: "Campus Cup", format: "knockout", status: "in_play",
+        entries: cupEntries,
+      },
       fixtures: [...quarterFinals, ...semiFinals],
     },
     {
       organizerUserId,
-      competition: { id: fixtureId(3, 903), name: "Sixteen Squad Cup", format: "knockout", status: "in_play", entries: sixteenEntries },
+      competition: {
+        id: fixtureId(3, 903), name: "Sixteen Squad Cup", format: "knockout", status: "in_play",
+        entries: sixteenEntries,
+      },
       fixtures: [...roundOfSixteen, ...sixteenQuarterFinals],
     },
   ];
