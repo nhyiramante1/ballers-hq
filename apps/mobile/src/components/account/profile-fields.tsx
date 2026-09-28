@@ -6,7 +6,8 @@ import { ActionButton } from '@/components/ui/action-button';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ProfileForm, ProfileFormError } from '@/view-models/profile-edit';
-import { SOCIAL_PLATFORM_OPTIONS, socialPlatformLabel } from '@/view-models/social-platform';
+import { socialPlatformLabel } from '@/view-models/social-platform';
+import { SocialPlatformPicker } from '@/components/account/social-platform-picker';
 
 /**
  * The editable half of the Account screen — CB-31.
@@ -116,18 +117,11 @@ export function ProfileFields({ form, errors, disabled = false, playerFields = t
       <View style={styles.field_group}>
         <ThemedText type="caption" themeColor="textSecondary">SOCIAL HANDLE</ThemedText>
         {/* C3 (owner option 2): the handle names its platform. Snapchat first — most squads use it. */}
-        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Which app is this handle for?">
-          {SOCIAL_PLATFORM_OPTIONS.map((option) => (
-            <ActionButton
-              key={option.value}
-              label={option.label}
-              tone={form.socialPlatform === option.value ? 'primary' : 'secondary'}
-              accessibilityState={{ selected: form.socialPlatform === option.value }}
-              disabled={disabled}
-              onPress={() => onChange({ socialPlatform: option.value })}
-            />
-          ))}
-        </View>
+        <SocialPlatformPicker
+          value={form.socialPlatform}
+          disabled={disabled}
+          onChange={(socialPlatform) => onChange({ socialPlatform })}
+        />
         <TextInput
           accessibilityLabel={`Your ${socialPlatformLabel(form.socialPlatform)} handle`}
           // Never auto-capitalised or auto-corrected: this is an identifier somebody else
