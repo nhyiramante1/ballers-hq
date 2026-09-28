@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { createMemoryHintStore, createWebHintStore } from '@/lib/hint-store';
+import {
+  createMemoryHintStore,
+  createSequencedHintStore,
+  createWebHintStore,
+  type HintStore,
+} from '@/lib/hint-store';
 import { FIRST_VISIT_HINTS, hintIsDue, markHintSeen } from './first-visit-hints';
 
 describe('first-visit hints', () => {
@@ -14,6 +19,11 @@ describe('first-visit hints', () => {
   it('records a hint once', () => {
     expect(markHintSeen(['squad'], 'squad')).toEqual(['squad']);
     expect(markHintSeen(['squad'], 'profile')).toEqual(['squad', 'profile']);
+  });
+
+  it('states that a conditional pledge counts before the match locks', () => {
+    expect(FIRST_VISIT_HINTS['match-rsvp'].body).toContain('counts toward the lock number');
+    expect(FIRST_VISIT_HINTS['match-rsvp'].body).toContain('becomes a firm yes when the match locks');
   });
 
   it('keeps every hint to two short sentences at most', () => {
@@ -37,5 +47,34 @@ describe('first-visit hints', () => {
     });
     expect(await blocked.read()).toEqual([]);
     await expect(blocked.write(['squad'])).resolves.toBeUndefined();
+  });
+
+  it('serializes mounted-tab dismissals so a slower earlier write cannot resurrect one', async () => {
+    let persisted: readonly string[] = [];
+    let releaseFirst: (() => void) | undefined;
+    let calls = 0;
+    const inner: HintStore = {
+      async read() { return persisted; },
+      write(next) {
+        calls += 1;
+        if (calls === 1) {
+          return new Promise<void>((resolve) => {
+            releaseFirst = () => { persisted = [...next]; resolve(); };
+          });
+        }
+        persisted = [...next];
+        return Promise.resolve();
+      },
+    };
+    const sequenced = createSequencedHintStore(inner);
+
+    const first = sequenced.write(['squad']);
+    const second = sequenced.write(['squad', 'profile']);
+    await Promise.resolve();
+    expect(calls).toBe(1);
+
+    releaseFirst?.();
+    await Promise.all([first, second]);
+    expect(persisted).toEqual(['squad', 'profile']);
   });
 });

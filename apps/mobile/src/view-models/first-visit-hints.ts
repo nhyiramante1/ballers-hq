@@ -9,7 +9,7 @@
 export const FIRST_VISIT_HINTS = {
   'match-rsvp': {
     title: 'Say if you’re in',
-    body: '“In if it locks” counts you only once enough people are in, so nobody turns up to half a team. Check in when you reach the pitch.',
+    body: '“In if it locks” counts toward the lock number, then becomes a firm yes when the match locks. Check in when you reach the pitch.',
   },
   'squad': {
     title: 'Your squad',

@@ -12,12 +12,12 @@ export const NEW_PLAYER_GUIDE: readonly GuideCard[] = [
   {
     drawing: 'rsvp',
     title: 'Three answers, not two',
-    body: '“In if it locks” means you’ll play once enough others are in. You’re counted automatically when the number is reached.',
+    body: '“In if it locks” counts toward the lock number, then becomes a firm yes only when the match locks.',
   },
   {
     drawing: 'lock',
     title: 'The match locks itself',
-    body: 'When the number is hit, the match locks and every place is confirmed. No more “are we still on?”',
+    body: 'When the confirmed count and required roles are ready, the match locks. No more “are we still on?”',
   },
   {
     drawing: 'teams',

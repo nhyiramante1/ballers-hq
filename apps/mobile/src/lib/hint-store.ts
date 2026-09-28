@@ -17,6 +17,24 @@ export interface HintStore {
   write(seen: readonly string[]): Promise<void>;
 }
 
+/**
+ * Several mounted tabs can dismiss different hints in the same tick. Preserve the order in which
+ * those snapshots were accepted, so a slower earlier write cannot finish last and resurrect a
+ * later dismissal on the next launch.
+ */
+export function createSequencedHintStore(inner: HintStore): HintStore {
+  let writes: Promise<void> = Promise.resolve();
+  return {
+    read: () => inner.read(),
+    write(seen) {
+      const snapshot = [...seen];
+      const pending = writes.then(() => inner.write(snapshot));
+      writes = pending.catch(() => undefined);
+      return pending;
+    },
+  };
+}
+
 function parse(raw: string | null): string[] {
   if (raw === null) return [];
   try {
@@ -81,10 +99,13 @@ export function createMemoryHintStore(initial: readonly string[] = []): HintStor
 }
 
 export function createDefaultHintStore(secureStore?: SecureStoreLike | null): HintStore {
+  let selected: HintStore;
   try {
-    if (typeof localStorage !== 'undefined') return createWebHintStore(localStorage);
+    if (typeof localStorage !== 'undefined') selected = createWebHintStore(localStorage);
+    else selected = secureStore ? createSecureStoreHintStore(secureStore) : createMemoryHintStore();
   } catch {
     // Touching `localStorage` can itself throw when storage is blocked.
+    selected = secureStore ? createSecureStoreHintStore(secureStore) : createMemoryHintStore();
   }
-  return secureStore ? createSecureStoreHintStore(secureStore) : createMemoryHintStore();
+  return createSequencedHintStore(selected);
 }

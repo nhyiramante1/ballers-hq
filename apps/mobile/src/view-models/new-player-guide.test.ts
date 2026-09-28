@@ -10,6 +10,8 @@ describe('new-player guide', () => {
     expect(all).toContain('locks');
     expect(all).toContain('ratings');
     expect(all).toContain('show rate');
+    expect(NEW_PLAYER_GUIDE[0]?.body).toContain('counts toward the lock number');
+    expect(NEW_PLAYER_GUIDE[0]?.body).toContain('only when the match locks');
   });
 
   it('keeps each card short enough to read at a glance', () => {
