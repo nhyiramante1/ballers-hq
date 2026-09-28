@@ -142,9 +142,38 @@ describe('launch update budget (owner, 2026-09-28)', () => {
     expect(updates.reloadAsync).not.toHaveBeenCalled();
   });
 
+  it('opens on the current bundle when the update check never settles', async () => {
+    const updates = client({
+      checkForUpdateAsync: vi.fn(() => new Promise<{
+        isAvailable: boolean;
+        isRollBackToEmbedded: boolean;
+      }>(() => undefined)),
+    });
+
+    await expect(checkAndApplyLaunchUpdate(updates, { budgetMs: 1500, wait: async () => undefined }))
+      .resolves.toBe('deferred');
+    expect(updates.fetchUpdateAsync).not.toHaveBeenCalled();
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it('opens on the current bundle when reload never settles', async () => {
+    let expireBudget: () => void = () => undefined;
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false })),
+      reloadAsync: vi.fn(() => new Promise<void>(() => undefined)),
+    });
+
+    const result = checkAndApplyLaunchUpdate(updates, {
+      budgetMs: 1500,
+      wait: () => new Promise<void>((resolve) => { expireBudget = resolve; }),
+    });
+    await vi.waitFor(() => expect(updates.reloadAsync).toHaveBeenCalledOnce());
+    expireBudget();
+    await expect(result).resolves.toBe('deferred');
+  });
+
   it('passes straight through when there is nothing new', async () => {
     await expect(checkAndApplyLaunchUpdate(client(), { budgetMs: 1500, wait: () => new Promise(() => undefined) }))
       .resolves.toBe('current');
   });
 });
-
