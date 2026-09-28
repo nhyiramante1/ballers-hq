@@ -10,6 +10,8 @@ const runtime = vi.hoisted(() => ({
   probe: { current: 'idle' as 'idle' | 'checking' | 'done' },
   push: vi.fn(),
   readTour: vi.fn(),
+  readAnnounced: vi.fn(async () => [] as string[]),
+  writeAnnounced: vi.fn(async () => undefined),
   setNotice: vi.fn(),
 }));
 
@@ -29,6 +31,9 @@ vi.mock('@/hooks/use-match-api', () => ({
   useMatchApi: () => ({ me: runtime.me, listMyInvitations: runtime.listMyInvitations }),
 }));
 vi.mock('@/hooks/use-tour-store', () => ({ useTourStore: () => ({ read: runtime.readTour }) }));
+vi.mock('@/lib/dismissed-invitations-store', () => ({
+  dismissedInvitationsStore: () => ({ read: runtime.readAnnounced, write: runtime.writeAnnounced }),
+}));
 vi.mock('@/providers/experience-mode-provider', () => ({
   useExperienceMode: () => ({ mode: runtime.mode }),
 }));
@@ -105,6 +110,7 @@ describe('pending invitation notice runtime', () => {
     await vi.waitFor(() => expect(runtime.setNotice).toHaveBeenCalledWith({
       title: 'Squad invitation',
       message: 'Ada Keeper invited you to join Riverside FC.',
+      ids: ['invite-one'],
     }));
     expect(runtime.probe.current).toBe('done');
 
@@ -143,7 +149,7 @@ describe('pending invitation notice runtime', () => {
   });
 
   it('routes the preferred action to the existing answer screen and closes the notice', () => {
-    runtime.notice = { title: 'Squad invitation', message: 'Ada invited you to join Riverside FC.' };
+    runtime.notice = { title: 'Squad invitation', message: 'Ada invited you to join Riverside FC.', ids: ['invite-one'] } as never;
     runtime.probe.current = 'done';
     const dialog = runtimeProps(PendingInvitationNotice());
 
@@ -151,5 +157,7 @@ describe('pending invitation notice runtime', () => {
 
     expect(runtime.setNotice).toHaveBeenCalledWith(null);
     expect(runtime.push).toHaveBeenCalledWith('/squads');
+    // Either answer records the invitation as announced, so it is not raised again next launch.
+    expect(runtime.writeAnnounced).toHaveBeenCalledWith(['invite-one']);
   });
 });

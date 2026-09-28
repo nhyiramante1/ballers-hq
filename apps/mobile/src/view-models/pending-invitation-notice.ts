@@ -43,7 +43,21 @@ export function pendingInvitationNoticeAccountReady(
   seenTourVersion: number | null,
 ): boolean {
   if (needsRoleChoice(profile) || needsOnboarding(profile.onboardingVersion)) return false;
+  // Squad invitations are a player's question; organising mode has no squads to join (Claude OG review).
+  if (profile.appMode === 'organizing') return false;
   return !(tourAppliesTo(profile.appMode) && needsTour(seenTourVersion));
+}
+
+/**
+ * **Announce each invitation once — Claude OG review of #9.** The brief was a notice that never nags:
+ * an invitation this device has already announced is not announced again, while a new one still
+ * is. Returns the full pending list (so the copy keeps the complete count) or nothing to announce.
+ */
+export function invitationsToAnnounce(
+  invitations: readonly SquadInvitation[],
+  announced: readonly string[],
+): readonly SquadInvitation[] {
+  return invitations.some((invitation) => !announced.includes(invitation.id)) ? invitations : [];
 }
 
 /** Copy is derived from the complete pending list, never from a cached count. */

@@ -2,6 +2,7 @@ import type { SquadInvitation } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
 import {
+  invitationsToAnnounce,
   pendingInvitationNoticeAccountReady,
   pendingInvitationNoticeCopy,
   pendingInvitationNoticeMayProbe,
@@ -40,13 +41,14 @@ describe('pending invitation notice entry gates', () => {
     }, 2)).toBe(false);
   });
 
-  it('waits for an owed player tour but does not invent an organiser tour', () => {
+  it('waits for an owed player tour, and never interrupts organising mode', () => {
     expect(pendingInvitationNoticeAccountReady({
       appMode: 'playing', onboardingVersion: 2, appModeChosen: true,
     }, 1)).toBe(false);
+    // Squad invitations are a player's question (Claude OG review).
     expect(pendingInvitationNoticeAccountReady({
       appMode: 'organizing', onboardingVersion: 2, appModeChosen: true,
-    }, null)).toBe(true);
+    }, 2)).toBe(false);
     expect(pendingInvitationNoticeAccountReady({
       appMode: 'playing', onboardingVersion: 2, appModeChosen: true,
     }, 2)).toBe(true);
@@ -77,3 +79,23 @@ describe('pending invitation notice copy', () => {
     });
   });
 });
+
+describe('announce each invitation once (Claude OG review)', () => {
+  const invite = (id: string) => ({
+    id,
+    squad: { id: `squad-${id}`, name: 'Riverside FC', handle: 'riverside-fc', crest: null, memberCount: 4 },
+    invitedByName: 'Ada Keeper',
+    createdAt: '2026-09-28T12:00:00.000Z',
+  });
+
+  it('stays quiet about invitations already announced on this device', () => {
+    expect(invitationsToAnnounce([invite('a')], ['a'])).toEqual([]);
+  });
+
+  it('announces again when a new one arrives, with the complete count', () => {
+    const due = invitationsToAnnounce([invite('a'), invite('b')], ['a']);
+    expect(due.map((invitation) => invitation.id)).toEqual(['a', 'b']);
+    expect(pendingInvitationNoticeCopy(due)?.title).toBe('2 squad invitations');
+  });
+});
+
