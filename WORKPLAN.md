@@ -874,6 +874,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **▶ MON LATE MORNING.** Polish server half live (`main` @ `616fad4`, Vercel ✓); owner publishing the polish live update.
+  - **C3 accepted with a P1 fix by Claude OG** (`claude-og/review-c3` @ `a6baaae`, record `docs/product/C3_SOCIAL_PLATFORM_CLAUDE_OG_REVIEW.md`):
+    social identity is now released on `X-Client-Capabilities: social-platform`, not `X-Client-Build >= 20` — build 20 labels every
+    handle "Snapchat" and the picker arrives as a live update that keeps build 20. Legacy edits reset the platform to Snapchat.
+    `feature/matchday` → **`a6baaae`** (fast-forward; gate fast 2,668 · db 621 · typecheck; runtime `0b4273df…`).
+    **Release order (owner): apply migration `0032` to production → then Claude OG pushes `main` → then the picker live update.**
+  - **Owner's order for Claude OG:** (1) first-visit hints, (1.5) Home for a new person — more diagrams/explanations below the
+    empty Home so a new player understands the app (backlog #12), then the social picker screen (sends the capability).
+  - Codex New: #9 invite notice in flight, out till ~noon. Codex Third: C3 done — standby (low usage). Codex OG: out for the week.
 - **▶ RESUMED Mon 28 Sep (morning). Seats: Codex OG OUT for the week (until the owner says otherwise) — no work routes to it.**
   Codex Third in, low usage (C3 only; not a reviewer this week). Codex New in flight on #9 (`codex-new/pending-invite-notice`).
   **Claude OG reviews everything this week** (Codex New #9, Codex Third C3).
