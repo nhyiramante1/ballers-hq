@@ -1,12 +1,15 @@
-Status: in progress
+Status: submitted
 
 # Pending squad invitation notice — evidence
 
 ## Scope
 
 - Branch: `codex-new/pending-invite-notice`
-- Base: `feature/matchday@55c62049`
+- Assigned base: `feature/matchday@55c62049`
+- Settled review base: `feature/matchday@a6baaaef` (the branch first absorbed `2c68a61f`, then
+  refreshed again after C3 advanced the shared line)
 - Claim: `93ab1ef6` (`start: pending squad invite notice`)
+- Implementation: `4cdce176`; runtime-boundary tests: `01470e84`
 - Owner brief: an invitee should see that a squad invitation is waiting when the app opens, rather
   than finding it only after navigating to the invitation list.
 
@@ -43,14 +46,36 @@ override, forced dialog, capture script, and demo-checkout edits were all restor
 
 ## Mutation evidence
 
-- Pending final probes.
+Each mutation was applied alone, observed failing, and restored before the clean gate:
+
+| Removed or corrupted boundary | Observed witness |
+|---|---|
+| Let guest mode pass the cheap gate | 2/12 failed: the pure real-account gate and the runtime no-read assertion |
+| Bypass role choice and onboarding | 2/12 failed: account readiness and the retryable entry-obligation runtime |
+| Treat an owed player tour as settled | 1/6 failed: the player-tour ordering assertion |
+| Return a notice for an empty invitation list | 1/6 failed: the ordinary empty-state assertion |
+| Replace the one-invite sender/squad copy with generic copy | 1/6 failed: the personalised-copy assertion |
+| Collapse a multi-invite result to a singular message | 1/6 failed: the complete-count assertion |
+| Omit the completed-probe transition | 1/6 failed: the once-per-launch runtime assertion |
+| Route the preferred action home instead of to `/squads` | 1/6 failed: the destination assertion |
+| Surface a speculative notice after a failed account read | 1/7 failed: the best-effort fall-through assertion |
 
 ## Validation
 
-- Focused entry-flow/mobile tests: **7 files / 55 tests passed**.
-- Mobile typecheck: passed.
-- Collection parity and the single full release gate: pending final settled-base validation.
+- Focused feature gate after all restored probes: **2 files / 13 tests passed**.
+- Workspace typechecks: shared, database, mobile, and web (including `next typegen`) passed.
+  The root `pnpm typecheck` wrapper itself refused the intentionally external dependency junction
+  before running scripts (`ERR_PNPM_UNSAFE_MODULES_DIR`); no install was performed. The same four
+  workspace scripts were therefore run directly against local package junctions and all passed.
+- Collection parity: **318 files**, passed.
+- Single full `test:release` execution: **318 files / 3,309 tests passed** in **134.80 s**. The
+  production source was final. The focused error-path witness was added afterward as validation-only
+  work and passed in the 13-test feature gate; the independent reviewer therefore owns the next full
+  run, expected to collect one additional test.
+- Diff hygiene: passed after every mutation was restored.
 
 ## Review request
 
-- Pending final settled-base validation and submission.
+Independent one-round review requested. Verify the launch-time ownership boundary, the one-probe
+lifetime, the existing `/squads` answer path, the two 390 × 844 captures, and the mutation table.
+No production, server, schema, native, build, release, or publication action is requested.

@@ -132,6 +132,16 @@ describe('pending invitation notice runtime', () => {
     expect(runtime.listMyInvitations).not.toHaveBeenCalled();
   });
 
+  it('falls through after a failed account read without opening a notice loop', async () => {
+    runtime.me.mockRejectedValue(new Error('offline'));
+    runtime.readTour.mockResolvedValue(999);
+
+    expect(PendingInvitationNotice()).toBeNull();
+    await vi.waitFor(() => expect(runtime.probe.current).toBe('done'));
+    expect(runtime.listMyInvitations).not.toHaveBeenCalled();
+    expect(runtime.setNotice).not.toHaveBeenCalled();
+  });
+
   it('routes the preferred action to the existing answer screen and closes the notice', () => {
     runtime.notice = { title: 'Squad invitation', message: 'Ada invited you to join Riverside FC.' };
     runtime.probe.current = 'done';
