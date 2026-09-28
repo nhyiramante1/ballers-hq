@@ -54,7 +54,7 @@ export function FixturesHome() {
 
       {state === 'ready' && !hasAnyFixture(sections) && (
         <View style={styles.block}>
-          <ThemedText type="section">Run your first fixture</ThemedText>
+          <ThemedText style={styles.emptyHeading}>Run your first fixture</ThemedText>
           <ThemedText themeColor="textSecondary">
             Put two squads on a pitch. You run it; you do not need to play in it.
           </ThemedText>
@@ -98,5 +98,6 @@ function FixtureList({ title, matches }: { title: string; matches: ReturnType<ty
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   title: { flexShrink: 1 },
+  emptyHeading: { fontWeight: '800' },
   block: { gap: Spacing.compact },
 });

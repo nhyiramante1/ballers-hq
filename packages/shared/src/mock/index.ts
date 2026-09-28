@@ -1109,10 +1109,24 @@ export function createMockApi(
     return row;
   }
 
+  /** Keep the demo adapter on the server's projection boundary instead of persisting a stale count. */
+  function projectedCompetition(row: MockCompetition): Competition {
+    const acceptedCount = row.competition.entries.filter(entry => entry.status === "accepted").length;
+    return {
+      ...row.competition,
+      progress: {
+        completed: row.fixtures.filter(fixture => fixture.counted).length,
+        total: row.competition.format === "league"
+          ? acceptedCount < 2 ? 0 : acceptedCount * (acceptedCount - 1) / 2
+          : Math.max(0, acceptedCount - 1),
+      },
+    };
+  }
+
   function competitionDetail(row: MockCompetition): CompetitionDetail {
     const accepted = row.competition.entries.filter(entry => entry.status === "accepted");
     return copy({
-      competition: row.competition,
+      competition: projectedCompetition(row),
       fixtures: row.fixtures,
       viewer: { isOrganizer: row.organizerUserId === state.currentUserId },
       ...(row.competition.format === "league"
@@ -1764,7 +1778,7 @@ export function createMockApi(
     },
 
     async listCompetitions() {
-      return copy(competitions.filter(maySeeCompetition).map(row => row.competition));
+      return copy(competitions.filter(maySeeCompetition).map(projectedCompetition));
     },
 
     async getCompetition(competitionId) {
