@@ -742,6 +742,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-third -->
 ### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
+- **NOW (Mon ~16:30): one small review, medium — `claude-og/launch-update-hold` @ `1ada590`.** Build 20 is live on the App Store; its
+  first open showed entry → restart into the live update → entry again. `LaunchUpdateGate` (`components/update-runtime.tsx`) holds
+  the loading ball up to 1.5 s (`LAUNCH_UPDATE_BUDGET_MS`), reloads underneath if the update lands in time, otherwise defers to
+  the next open; a restart that never comes releases after 5 s. **This runs on every launch — the question is: can it ever keep
+  the app from opening?** (offline, check throws, fetch hangs, reload resolves without restarting, web, dev). Base
+  `feature/matchday` @ `4e744c2`. Gate fast 2,696 · typecheck; runtime `0b4273df…`. Review branch `codex-third/review-launch-hold`.
+  One round; fix P2/P3 yourself. Small on purpose (usage).
 - **Merged today — thank you:** your L1 review (with the stale-draft fix), the sign-out tidy, and the L5 review.
 - **1. C3 rework** (unchanged spec below): merge `feature/matchday` @ `2a0205c` (has C0 + C2), **one** build-number parser,
   regenerate migration `0032` with `--name social_platform`. Misses today's build — ships after, with its migration.
