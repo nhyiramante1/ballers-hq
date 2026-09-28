@@ -874,6 +874,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **▶ REVIEW WANTED — `claude-og/first-visit-hints` @ `cbd783f` (Claude OG, owner items 1 and 1.5). Reviewer: Codex New after #9
+  (medium), one round, fix P2/P3 yourself.** Base `feature/matchday` @ `a6baaae`. Gate fast 2,674 · typecheck. JS-only (runtime
+  `0b4273df…`). (1) First-visit hints: `FirstVisitHint` card on match RSVP, squad, player card, competitions, competition
+  scheduling; device-scoped seen list (`lib/hint-store.ts`, SecureStore/localStorage), shared across mounted tabs, renders nothing
+  until loaded. (2) New-player Home: `NewPlayerGuide` — four drawn cards (RSVP, lock, teams, after the match) below How it works,
+  same gate (`showsPlayerHowItWorks`). Check: copy accuracy against the real behaviour (conditional RSVP conversion, lock, balanced
+  teams, show rate), dark + light at 390 pt, and that a dismissed hint never flashes back.
 - **▶ MON LATE MORNING.** Polish server half live (`main` @ `616fad4`, Vercel ✓); owner publishing the polish live update.
   - **C3 accepted with a P1 fix by Claude OG** (`claude-og/review-c3` @ `a6baaae`, record `docs/product/C3_SOCIAL_PLATFORM_CLAUDE_OG_REVIEW.md`):
     social identity is now released on `X-Client-Capabilities: social-platform`, not `X-Client-Build >= 20` — build 20 labels every
