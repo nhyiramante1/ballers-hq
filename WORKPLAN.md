@@ -874,6 +874,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **▶ RESUMED Mon 28 Sep (morning). Seats: Codex OG OUT for the week (until the owner says otherwise) — no work routes to it.**
+  Codex Third in, low usage (C3 only; not a reviewer this week). Codex New in flight on #9 (`codex-new/pending-invite-notice`).
+  **Claude OG reviews everything this week** (Codex New #9, Codex Third C3).
+  - Polish batch accepted by Codex OG (00:13, parity fixes) → `feature/matchday` @ **`2c68a61`** (gate fast 2,643 · db 619 ·
+    typecheck; runtime `0b4273df…`). Server half: trial `main` merge **`4c21670`** gated (fast 2,649 · db 621) — **awaits the owner's
+    go** (server deploy). After Vercel is live: owner publishes the live update from `feature/matchday` @ `2c68a61`.
 - **⏸ PAUSED Sun 22:35 — all seats out for the night; monitor disarmed. Read this first.**
   - `main` @ copyright merge (`d86d978`, owner go): copyright page "Independence" section, "name" dropped. Live on Vercel.
   - `feature/matchday` @ **`55c6204`** (build 20 line + Codex OG's post-merge fixes). Nothing user-visible since the published
