@@ -7,6 +7,7 @@ import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
 import { StatTile } from '@/components/player/stat-tile';
 import { HowItWorks } from '@/components/ui/how-it-works';
+import { NewPlayerGuide } from '@/components/ui/new-player-guide';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
@@ -140,6 +141,8 @@ function HomeScreen() {
             works replaces it, and it stops showing once the player has a few matches behind them.
           */}
           {showsPlayerHowItWorks(viewer) && <HowItWorks steps={PLAYER_STEPS} />}
+          {/* 1.5 (owner, 2026-09-28): a few more drawings below the strip, for the same newcomers. */}
+          {showsPlayerHowItWorks(viewer) && <NewPlayerGuide />}
           {/* L6 (owner, 2026-09-27): once past the drawing, an experienced player's empty Home shows
               their last match or their record, alternating by day — never an empty screen. */}
           {highlight?.kind === 'last-match' && (

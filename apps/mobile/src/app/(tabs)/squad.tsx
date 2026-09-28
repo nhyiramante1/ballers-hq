@@ -10,6 +10,7 @@ import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { SquadRecordCard } from '@/components/squad/squad-record-card';
 import { ThemedText } from '@/components/themed-text';
+import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
@@ -179,6 +180,8 @@ export default function SquadScreen() {
           joinOrStart
         />
       )}
+
+      {state === 'ready' && selected && <FirstVisitHint id="squad" />}
 
       {state === 'ready' && selected && (
         <View style={styles.callBallAction}>

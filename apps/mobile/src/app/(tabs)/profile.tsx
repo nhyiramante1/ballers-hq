@@ -7,6 +7,7 @@ import { JerseyCard } from '@/components/player/jersey-card';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
+import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
@@ -150,6 +151,8 @@ function ProfileScreen() {
 
       {player && (
         <>
+          <FirstVisitHint id="profile" />
+
           <JerseyCard player={player} isOwn />
 
           <RatingCrest player={player} nameShown={false} />
