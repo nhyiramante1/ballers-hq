@@ -13,13 +13,13 @@ import { flushPendingModeNotifications } from "@/server/push/transactional";
 import { qstashClientFromEnv } from "@/server/qstash/client";
 import { cancelScheduledMatchReminders } from "@/server/qstash/service";
 import { createPlayerService } from "@/server/player/service";
-import { supportsBuild20 } from "@/server/client-build";
+import { supportsBuild20, supportsSocialPlatform } from "@/server/client-build";
 
 export async function GET(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
     const build20 = supportsBuild20(request);
-    return myProfileSchema.parse(await createPlayerService().getMine(userId, build20, build20));
+    return myProfileSchema.parse(await createPlayerService().getMine(userId, build20, supportsSocialPlatform(request)));
   });
 }
 
@@ -41,7 +41,7 @@ export async function PATCH(request: Request) {
     const input = await parseJson(request, updateProfileInput);
     const db = getDb();
     const build20 = supportsBuild20(request);
-    const profile = await createPlayerService(db).update(userId, input, build20, build20);
+    const profile = await createPlayerService(db).update(userId, input, build20, supportsSocialPlatform(request));
     if (input.appMode !== undefined) {
       await flushPendingModeNotifications(db, bestEffortApnsSender(), userId, input.appMode);
     }

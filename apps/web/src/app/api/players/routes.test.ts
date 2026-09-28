@@ -122,7 +122,7 @@ describe("player routes", () => {
     await expect(response.json()).resolves.toEqual(playerSummarySchema.parse(player));
   });
 
-  it("enables social-platform identity only at the numeric Build 20 boundary", async () => {
+  it("enables social-platform identity only for a bundle declaring it, not by build number", async () => {
     await listPlayers(new Request("https://ball.example/api/players", {
       headers: { "X-Client-Build": "19" },
     }));
@@ -130,6 +130,11 @@ describe("player routes", () => {
 
     await listPlayers(new Request("https://ball.example/api/players", {
       headers: { "X-Client-Build": "20" },
+    }));
+    expect(mocks.list).toHaveBeenLastCalledWith(undefined, USER_ID, undefined, false);
+
+    await listPlayers(new Request("https://ball.example/api/players", {
+      headers: { "X-Client-Build": "20", "X-Client-Capabilities": "social-platform" },
     }));
     expect(mocks.list).toHaveBeenLastCalledWith(undefined, USER_ID, undefined, true);
   });

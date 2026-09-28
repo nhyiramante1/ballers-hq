@@ -337,7 +337,14 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
      * here would paper over that invariant breaking and leave the failure to be discovered
      * somewhere with less context.
      */
-    async update(playerId, input, supportsAppMode = true, supportsSocialPlatform = true) {
+    async update(playerId, rawInput, supportsAppMode = true, supportsSocialPlatform = true) {
+      // A bundle that cannot name a platform edits a Snapchat handle: its new handle resets the
+      // platform to the legacy meaning, and it cannot set one.
+      const { socialPlatform: requestedPlatform, ...rest } = rawInput;
+      const input: UpdateProfileInput = supportsSocialPlatform
+        ? rawInput
+        : { ...rest, ...(rawInput.snapHandle !== undefined ? { socialPlatform: "snapchat" as const } : {}) };
+      void requestedPlatform;
       assertVisiblePlayerId(playerId);
       if (input.appMode !== undefined && !supportsAppMode) {
         throw new ApiError("forbidden", "This app version cannot change account mode");

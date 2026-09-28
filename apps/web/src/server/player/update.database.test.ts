@@ -241,6 +241,19 @@ describe("profile updates against a real database", () => {
       .where(eq(profiles.userId, userId)))[0]?.platform).toBeNull();
   });
 
+  it("resets the platform when a bundle that cannot name one edits the handle", async () => {
+    const userId = await seedPlayer();
+    const service = createPlayerService(harness.db);
+    await service.update(userId, { snapHandle: "ama.plays", socialPlatform: "instagram" });
+
+    // Build 20's own bundle calls the field "Snapchat": a new handle typed there is a Snapchat handle.
+    const legacy = await service.update(userId, { snapHandle: "amasnaps", socialPlatform: "x" }, true, false);
+    expect(legacy.socialPlatform).toBe("snapchat");
+    expect(legacy.snapHandle).toBe("amasnaps");
+    expect((await harness.db.select({ platform: profiles.socialPlatform }).from(profiles)
+      .where(eq(profiles.userId, userId)))[0]?.platform).toBeNull();
+  });
+
   it("refuses a user with no profile row rather than creating one", async () => {
     const user = inserted(await harness.db.insert(users).values({
       id: crypto.randomUUID(),

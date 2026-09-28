@@ -1,7 +1,7 @@
 import { playerSummarySchema } from "@campus-ball/shared";
 import { apiResponse, parseId, requireUserId } from "@/server/http";
 import { createPlayerService } from "@/server/player/service";
-import { supportsBuild20 } from "@/server/client-build";
+import { supportsSocialPlatform } from "@/server/client-build";
 
 export async function GET(request: Request) {
   return apiResponse(async () => {
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     if (rawQuery !== undefined && rawQuery.length < 2) return [];
     const query = rawQuery && rawQuery.length >= 2 ? rawQuery : undefined;
     return playerSummarySchema.array().parse(await createPlayerService().list(
-      squadId, userId, query, supportsBuild20(request),
+      squadId, userId, query, supportsSocialPlatform(request),
     ));
   });
 }

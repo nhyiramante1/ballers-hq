@@ -5,14 +5,14 @@ import {
 } from "@campus-ball/shared";
 import { apiResponse, parseJson, requireUserId } from "@/server/http";
 import { createMatchService } from "@/server/match/service";
-import { supportsBuild20 } from "@/server/client-build";
+import { supportsBuild20, supportsSocialPlatform } from "@/server/client-build";
 
 export async function GET(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
     const build20 = supportsBuild20(request);
     return matchSummarySchema.array().parse(await createMatchService().list(
-      userId, build20, build20, build20,
+      userId, build20, build20, supportsSocialPlatform(request),
     ));
   });
 }

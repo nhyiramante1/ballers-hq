@@ -109,7 +109,7 @@ describe("PATCH /api/me", () => {
     ["21", true],
     ["20.5", false],
     ["not-a-build", false],
-  ])("applies the numeric Build 20 boundary to social identity (%s)", async (build, supported) => {
+  ])("applies the numeric Build 20 boundary to app mode, never to social identity (%s)", async (build, supported) => {
     const request = new Request("https://ball.example/api/me", {
       method: "PATCH",
       body: JSON.stringify({ socialPlatform: "instagram" }),
@@ -118,8 +118,23 @@ describe("PATCH /api/me", () => {
 
     await PATCH(request);
 
-    expect(update.mock.calls[0]?.[3]).toBe(supported);
+    // Build 20 labels every handle "Snapchat"; the picker ships as a live update that keeps build 20.
+    expect(update.mock.calls[0]?.[3]).toBe(false);
     expect(update.mock.calls[0]?.[2]).toBe(supported);
+  });
+
+  it.each([
+    ["social-platform", true],
+    ["lineup, social-platform", true],
+    ["social-platforms", false],
+    ["", false],
+  ])("enables social identity only for a bundle declaring it (%j)", async (capabilities, supported) => {
+    await PATCH(new Request("https://ball.example/api/me", {
+      method: "PATCH",
+      body: JSON.stringify({ socialPlatform: "instagram" }),
+      headers: { "X-Client-Build": "20", "X-Client-Capabilities": capabilities },
+    }));
+    expect(update.mock.calls[0]?.[3]).toBe(supported);
   });
   it("accepts only the account-setup version this client contract understands", async () => {
     const completed = await PATCH(patch({ onboardingVersion: 1 }));
@@ -178,7 +193,12 @@ describe("PATCH /api/me", () => {
       headers: { "X-Client-Build": "20" },
     }));
     expect(getMine.mock.calls[0]?.[1]).toBe(true);
-    expect(getMine.mock.calls[0]?.[2]).toBe(true);
+    expect(getMine.mock.calls[0]?.[2]).toBe(false);
+
+    await GET(new Request("https://ball.example/api/me", {
+      headers: { "X-Client-Build": "20", "X-Client-Capabilities": "social-platform" },
+    }));
+    expect(getMine.mock.calls[1]?.[2]).toBe(true);
   });
 
   it("does not expose app-mode capability to the shipped Build 19 client", async () => {

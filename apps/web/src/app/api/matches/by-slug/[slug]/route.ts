@@ -2,7 +2,7 @@ import { getDb } from "@campus-ball/db";
 import { matchDetailSchema } from "@campus-ball/shared";
 import { apiResponse, parseId, requireUserId } from "@/server/http";
 import { createMatchService } from "@/server/match/service";
-import { supportsBuild20 } from "@/server/client-build";
+import { supportsBuild20, supportsSocialPlatform } from "@/server/client-build";
 
 /**
  * `GET /api/matches/by-slug/[slug]` — CB-32.
@@ -27,7 +27,7 @@ export async function GET(
     const build20 = supportsBuild20(request);
     const service = createMatchService(db);
     return matchDetailSchema.parse(await service.getBySlug(
-      slug, userId, side === null ? undefined : parseId(side), build20, build20,
+      slug, userId, side === null ? undefined : parseId(side), build20, supportsSocialPlatform(request),
     ));
   });
 }
