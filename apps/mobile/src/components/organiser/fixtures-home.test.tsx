@@ -53,5 +53,8 @@ describe('empty organiser Fixtures hierarchy', () => {
     expect(markup).toContain(
       '<span data-type="default" data-font-weight="800">Run your first fixture</span>',
     );
+    expect(markup.indexOf('>Fixtures</span>')).toBeLessThan(
+      markup.indexOf('>Run your first fixture</span>'),
+    );
   });
 });

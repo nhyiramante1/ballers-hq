@@ -104,6 +104,7 @@ describe("competition invitations against a real database", () => {
 
     expect(created.competition).toMatchObject({
       name: "Fall League", format: "league", status: "inviting",
+      progress: { completed: 0, total: 0 },
     });
     expect(created.viewer).toEqual({ isOrganizer: true });
     expect(created.competition.entries).toHaveLength(3);
@@ -200,20 +201,25 @@ describe("competition invitations against a real database", () => {
     const secondAt = new Date("2026-09-26T18:01:00.000Z");
     const finalAt = new Date("2026-09-26T18:02:00.000Z");
 
-    expect((await service.respond(created.competition.id, invited[0]!.squad.id,
-      { accept: true }, invited[0]!.owner.id, firstAt)).competition.status).toBe("inviting");
+    const first = await service.respond(created.competition.id, invited[0]!.squad.id,
+      { accept: true }, invited[0]!.owner.id, firstAt);
+    expect(first.competition.status).toBe("inviting");
+    expect(first.competition.progress).toEqual({ completed: 0, total: 0 });
     expect((await service.respond(created.competition.id, invited[1]!.squad.id,
       { accept: false }, invited[1]!.owner.id, secondAt)).competition.status).toBe("inviting");
     const active = await service.respond(created.competition.id, invited[2]!.squad.id,
       { accept: true }, invited[2]!.owner.id, finalAt);
 
     expect(active.competition.status).toBe("inviting");
+    expect(active.competition.progress).toEqual({ completed: 0, total: 1 });
     expect(active.competition.entries).toEqual(expect.arrayContaining([
       expect.objectContaining({ squadId: invited[0]!.squad.id, status: "accepted" }),
       expect.objectContaining({ squadId: invited[1]!.squad.id, status: "declined" }),
     ]));
     expect(await service.list(invited[1]!.owner.id)).toHaveLength(0);
-    expect(await service.list(organizer.id)).toHaveLength(1);
+    expect(await service.list(organizer.id)).toEqual([
+      expect.objectContaining({ progress: { completed: 0, total: 1 } }),
+    ]);
     await expectCode(service.respond(created.competition.id, invited[0]!.squad.id,
       { accept: false }, invited[0]!.owner.id), "validation_failed");
   });
@@ -319,6 +325,7 @@ describe("competition invitations against a real database", () => {
     }, organizer.id);
 
     expect(detail.competition.status).toBe("scheduled");
+    expect(detail.competition.progress).toEqual({ completed: 0, total: 6 });
     expect(detail.fixtures).toHaveLength(2);
     expect(detail.fixtures.every(fixture => fixture.round === 1 && fixture.counted === false)).toBe(true);
     expect(detail.fixtures.map(({ homeSquadId, awaySquadId }) => ({ homeSquadId, awaySquadId })))

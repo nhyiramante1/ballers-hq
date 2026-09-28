@@ -86,7 +86,7 @@ function publicProgress(
   return {
     completed: fixtures.filter(fixture => fixture.counted).length,
     total: format === "league"
-      ? acceptedCount * (acceptedCount - 1) / 2
+      ? acceptedCount < 2 ? 0 : acceptedCount * (acceptedCount - 1) / 2
       : Math.max(0, acceptedCount - 1),
   };
 }

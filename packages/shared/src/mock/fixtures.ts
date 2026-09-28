@@ -372,7 +372,7 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
       organizerUserId,
       competition: {
         id: fixtureId(3, 901), name: "Autumn League", format: "league", status: "in_play",
-        progress: { completed: 6, total: 15 }, entries: leagueEntries,
+        entries: leagueEntries,
       },
       fixtures: leagueFixtures,
     },
@@ -380,7 +380,7 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
       organizerUserId,
       competition: {
         id: fixtureId(3, 902), name: "Campus Cup", format: "knockout", status: "in_play",
-        progress: { completed: 4, total: 7 }, entries: cupEntries,
+        entries: cupEntries,
       },
       fixtures: [...quarterFinals, ...semiFinals],
     },
@@ -388,7 +388,7 @@ function reviewCompetitions(squads: readonly MockSquad[], organizerUserId: strin
       organizerUserId,
       competition: {
         id: fixtureId(3, 903), name: "Sixteen Squad Cup", format: "knockout", status: "in_play",
-        progress: { completed: 8, total: 15 }, entries: sixteenEntries,
+        entries: sixteenEntries,
       },
       fixtures: [...roundOfSixteen, ...sixteenQuarterFinals],
     },

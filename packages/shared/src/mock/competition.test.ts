@@ -9,6 +9,11 @@ describe('competition mock', () => {
     const api = createMockApi(state);
     const competitions = await api.listCompetitions!();
     expect(competitions).toHaveLength(3);
+    expect(competitions.map(competition => competition.progress)).toEqual([
+      { completed: 6, total: 15 },
+      { completed: 4, total: 7 },
+      { completed: 8, total: 15 },
+    ]);
     competitions.forEach(competition => expect(competitionSchema.parse(competition)).toEqual(competition));
 
     const league = await api.getCompetition!(competitions.find(row => row.format === 'league')!.id);
@@ -70,9 +75,14 @@ describe('competition mock', () => {
     let detail = await api.createCompetition!({
       name: 'Review League', format: 'league', squadIds: selected.map(squad => squad.id),
     });
+    expect(detail.competition.progress).toEqual({ completed: 0, total: 0 });
     expect(detail.competition.entries.map(entry => entry.crest)).toEqual(selected.map(squad => squad.crest));
-    for (const squad of selected) {
+    for (const [index, squad] of selected.entries()) {
       detail = await api.respondCompetitionEntry!(detail.competition.id, squad.id, { accept: true });
+      expect(detail.competition.progress).toEqual({
+        completed: 0,
+        total: (index + 1) * index / 2,
+      });
     }
     const venues = await api.listVenues();
     detail = await api.scheduleCompetitionRound!(detail.competition.id, {
@@ -82,7 +92,12 @@ describe('competition mock', () => {
       })),
     });
     expect(detail.competition.status).toBe('scheduled');
+    expect(detail.competition.progress).toEqual({ completed: 0, total: 3 });
     expect(detail.fixtures).toHaveLength(1);
+    expect((await api.getCompetition!(detail.competition.id)).competition.progress)
+      .toEqual({ completed: 0, total: 3 });
+    expect((await api.listCompetitions!()).find(row => row.id === detail.competition.id)?.progress)
+      .toEqual({ completed: 0, total: 3 });
     const scheduledMatch = (await api.listMatches()).find(match => match.id === detail.fixtures[0]!.matchId);
     expect(scheduledMatch).toMatchObject({
       id: detail.fixtures[0]!.matchId,

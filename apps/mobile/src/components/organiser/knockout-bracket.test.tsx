@@ -155,10 +155,14 @@ describe('knockout tie crests', () => {
     expect(crestMark.mock.calls[0]?.[0]).toEqual({ name: 'Ada United', crest, size: 16 });
   });
 
-  it('shrinks a long whole word before splitting it inside a 390 pt bracket card', () => {
+  it('gives both sides the same two-line font-fitting boundary', () => {
     const markup = renderToStaticMarkup(
       <KnockoutTieCard
-        tie={{ ...tie, home: { ...tie.home!, squadName: 'Riverside FC' } }}
+        tie={{
+          ...tie,
+          home: { ...tie.home!, squadName: 'Riverside FC' },
+          away: { ...tie.away!, squadName: 'Knollcrest United' },
+        }}
         firstRound={false}
         fixture={fixture}
         canRecordWinner
@@ -170,6 +174,9 @@ describe('knockout tie crests', () => {
 
     expect(markup).toContain(
       '<span data-lines="2" data-adjusts="true" data-minimum-scale="0.78">Riverside FC</span>',
+    );
+    expect(markup).toContain(
+      '<span data-lines="2" data-adjusts="true" data-minimum-scale="0.78">Knollcrest United</span>',
     );
   });
 });

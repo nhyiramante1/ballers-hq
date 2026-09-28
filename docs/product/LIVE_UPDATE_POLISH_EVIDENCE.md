@@ -20,8 +20,10 @@ state. Publishing remains the owner's operation.
 - **Distinct organiser tab icons.** SDK 57 native symbols give Competitions a trophy and
   Account/Profile a person, with explicit iOS and Android choices. No image or native asset was
   added.
-- **Readable bracket names at 390 pt.** Tie names retain two lines and now shrink to 78% when needed,
-  keeping a whole word such as `Riverside` together while preserving the 16 px real crest and score.
+- **Readable bracket names at 390 pt.** Both tie sides retain two lines and opt into native font
+  fitting down to 78%. The 390 pt web witness keeps `Riverside` whole while preserving the 16 px
+  real crest and score; the automated test pins the shared home/away font-fitting props, not native
+  text-layout measurement.
 - **Mode card says what the named mode is.** `Playing mode` describes squads, matches, and the player
   profile; `Organising mode` describes the fixtures and competitions being run. The two notification
   consequences remain visible below that description before the switch button.
@@ -56,8 +58,8 @@ Each probe was applied alone, observed failing, and restored before the clean ch
 | Rule | Mutation | Observed failure |
 | --- | --- | --- |
 | Competitions and Account have distinct phone icons | Replaced Account's person symbols with the trophy symbols | Native-tab symbol test rejected equal iOS icon objects |
-| A long bracket word shrinks before an internal split | Removed `adjustsFontSizeToFit` | Rendered tie-card witness lost `data-adjusts="true"` |
-| A Mode card describes its named current mode | Replaced Playing's current-mode copy with Organising's copy | Exact current-mode copy witness failed |
+| Both bracket sides opt into the same native font fitting | Removed `adjustsFontSizeToFit` | Rendered home/away tie-card witness lost `data-adjusts="true"` |
+| A Mode card describes its named current mode | Replaced Playing's current-mode copy with Organising's copy | Current-mode copy witness failed |
 | The empty Fixtures prompt is subordinate to the screen title | Promoted `Run your first fixture` back to `section` | Rendered hierarchy witness saw two section-level headings |
 | The in-play pill carries progress | Returned the bare status from the progress formatter | Exact `In play · 4/7` witness failed |
 | Completed progress counts confirmed fixtures | Forced completed count to zero | Real-database witness received `{ completed: 0, total: 3 }` instead of `2/3` |
