@@ -213,6 +213,7 @@ const styles = StyleSheet.create({
   action: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.two },
   actionGrow: { flex: 1 },
   actionDivide: { borderLeftWidth: StyleSheet.hairlineWidth },
-  actionLabel: { fontSize: 17 },
+  // Centred even when a label wraps — owner, 2026-09-28: "View invitations" sat off centre.
+  actionLabel: { fontSize: 17, textAlign: 'center' },
   actionPreferred: { fontWeight: '600' },
 });

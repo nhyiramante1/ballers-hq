@@ -61,7 +61,7 @@ describe('pending invitation notice actions', () => {
     }));
 
     expect(dialog.dismissible).toBe(true);
-    expect(dialog.actions?.map((action) => action.label)).toEqual(['Later', 'View invitations']);
+    expect(dialog.actions?.map((action) => action.label)).toEqual(['Later', 'View']);
     expect(dialog.actions?.[1]?.emphasis).toBe('preferred');
   });
 

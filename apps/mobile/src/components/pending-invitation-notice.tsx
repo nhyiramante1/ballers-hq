@@ -34,7 +34,7 @@ export function PendingInvitationNoticeDialog({
       onDismiss={onDismiss}
       actions={[
         { label: 'Later', onPress: onDismiss },
-        { label: 'View invitations', emphasis: 'preferred', onPress: onView },
+        { label: 'View', emphasis: 'preferred', onPress: onView },
       ]}
     />
   );

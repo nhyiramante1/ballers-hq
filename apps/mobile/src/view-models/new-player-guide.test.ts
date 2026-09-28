@@ -6,7 +6,7 @@ describe('new-player guide', () => {
   it('explains the four things a newcomer would not guess, each with its own drawing', () => {
     expect(NEW_PLAYER_GUIDE.map((card) => card.drawing)).toEqual(['rsvp', 'lock', 'teams', 'after']);
     const all = NEW_PLAYER_GUIDE.map((card) => card.body).join(' ');
-    expect(all).toContain('In if it locks');
+    expect(NEW_PLAYER_GUIDE[0]?.title).toContain('In if it locks');
     expect(all).toContain('locks');
     expect(all).toContain('ratings');
     expect(all).toContain('show rate');
