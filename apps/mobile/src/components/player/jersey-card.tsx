@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useThemePreference } from '@/providers/theme-preference-provider';
-import { jerseyFace } from '@/view-models/jersey';
+import { jerseyFace, jerseyNameFontUnits } from '@/view-models/jersey';
 
 /**
  * The player's shirt, hung in a case, as the first thing on their card.
@@ -96,6 +96,9 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
               {/*
                 **Ellipsis before illegibility — owner-reported 2026-08-26.**
 
+                (2026-09-28: sized by `jerseyNameFontUnits` now, not `adjustsFontSizeToFit`, which
+                shrank a short name to a fraction of its size on iOS.)
+
                 `minimumFontScale` was `0.6`, so a long nickname shrank to 60% and used every
                 pixel of the band rather than truncating. That put the text out where the shirt's
                 shoulders curve away and there is no flat fabric left to sit on. Raising the floor
@@ -103,10 +106,8 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
                 printed shirt does with a name that will not fit.
               */}
               <ThemedText
-                style={[styles.name, { fontSize: 6.5 * u }]}
+                style={[styles.name, { fontSize: jerseyNameFontUnits(face.name) * u }]}
                 numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.82}
                 ellipsizeMode="tail"
               >
                 {face.name.toUpperCase()}
