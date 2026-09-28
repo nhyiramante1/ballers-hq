@@ -601,6 +601,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 3. **Post-merge: shirt name size** — `feature/matchday` `7350b58` and its `release/19` twin `df79d1c` (owner-reported: a six-letter
    nickname printed tiny on build 19; `adjustsFontSizeToFit` replaced by `jerseyNameFontUnits`). Already on both lines so the owner
    could publish to the affected player; findings ship as a follow-up. Review branch `codex-new/review-jersey-name`.
+4. **Post-merge (hotfix, owner-reported on build 20 while the app is being promoted): Squad tab switch** — `feature/matchday` `6381dc9`.
+   Switching from a long roster to a short one while scrolled down left a blank white screen (iOS offset past the content end);
+   the old squad's members lingered for seconds. `Screen.scrollResetKey` (keyed ScrollView), `membersFor`, members loaded before
+   the per-match details. Also merged since your queue was written: launch hold (`1ada590`, Codex Third accepted) and hint polish
+   (`9ea9dba`, owner-directed) — glance at the polish in the same pass. Review branch `codex-new/review-squad-switch`.
 - All JS-only: say in each review that the fingerprint is unchanged (build 20 `0b4273df…`; build 19 `ab386972…` for #3's twin).
 - *(Earlier, done:)* Codex New — Sun 09:00: bracket, L2, organiser deletion × competitions.
 - Build 20 is submitted today; anything accepted this morning can still join it, the rest ships by live update.
