@@ -294,8 +294,11 @@ function SideRow({
         type={won ? 'smallBold' : 'small'}
         themeColor={side ? undefined : 'textSecondary'}
         // Two lines, not an ellipsis: the compact columns that fit three rounds at 390 px cut
-        // most names to "Riversi…" on one line (Claude OG review, 2026-09-27).
+        // most names to "Riversi…" on one line. Shrinking slightly keeps a whole word such as
+        // "Riverside" together when the crest and score share the 390 pt card.
         numberOfLines={2}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
         style={styles.sideName}>
         {label}
       </ThemedText>

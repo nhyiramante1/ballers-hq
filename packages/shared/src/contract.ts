@@ -291,6 +291,11 @@ export const competitionSchema = z.object({
   name: z.string().min(2).max(60),
   format: competitionFormatSchema,
   status: z.enum(["inviting", "scheduled", "in_play", "finished", "cancelled"]),
+  /** Additive so an older server still renders the status without progress. */
+  progress: z.object({
+    completed: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  }).optional(),
   entries: z.array(competitionEntrySchema),
 });
 export type Competition = z.infer<typeof competitionSchema>;

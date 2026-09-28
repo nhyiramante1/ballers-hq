@@ -8,6 +8,7 @@ import {
   canManageCompetition,
   COMPETITION_MATCH_DURATION_MIN,
   competitionStatusLabel,
+  competitionStatusProgress,
   competitionSubtitle,
   createCompetitionProblem,
   fixtureResultNote,
@@ -89,6 +90,13 @@ describe('competition words', () => {
     expect(competitionStatusLabel('inviting')).toBe('Waiting on squads');
     expect(competitionStatusLabel('in_play')).toBe('In play');
     expect(competitionStatusLabel('cancelled')).toBe('Cancelled');
+  });
+
+  it('adds confirmed progress to an in-play pill and falls back for an older server', async () => {
+    const detail = await demo('knockout');
+    expect(competitionStatusProgress(detail.competition)).toBe('In play · 4/7');
+    const { progress: _progress, ...withoutProgress } = detail.competition;
+    expect(competitionStatusProgress(withoutProgress)).toBe('In play');
   });
 
   /** C2: a squad removed or leaving cancels the competition — nothing left to schedule or settle. */

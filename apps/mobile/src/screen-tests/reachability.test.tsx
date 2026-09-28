@@ -364,7 +364,8 @@ describe('mobile screen composition', () => {
       jerseyNo: '',
       positions: [],
     };
-    const state = [player, false, false, null, form];
+    const organisingPlayer = { ...player, canOrganize: true, appMode: 'organizing' };
+    const state = [organisingPlayer, false, false, null, form];
     appModeSeams.appMode = 'organizing';
     const organising = renderStaticScreen(ProfileTab, {
       api,
@@ -373,6 +374,7 @@ describe('mobile screen composition', () => {
     });
 
     expect(organising).toContain('Fixture updates');
+    expect(organising).toContain('The fixtures and competitions you run are in view.');
     expect(organising).not.toContain('aria-label="Back"');
     for (const playerOnly of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
       expect(organising).not.toContain(playerOnly);
@@ -382,9 +384,10 @@ describe('mobile screen composition', () => {
     const playing = renderStaticScreen(AccountScreen, {
       api,
       pathname: '/account',
-      state,
+      state: [{ ...organisingPlayer, appMode: 'playing' }, false, false, null, form],
     });
     expect(playing).toContain('Match updates');
+    expect(playing).toContain('Your squads, matches and player profile are in view.');
     for (const restored of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
       expect(playing).toContain(restored);
     }

@@ -26,6 +26,7 @@ describe('what switching says it costs', () => {
       const copy = modeSwitchCopy(mode);
       expect(copy.goesQuiet).not.toBe('');
       expect(copy.keeps).not.toBe('');
+      expect(copy.current).not.toBe('');
       expect(copy.target).not.toBe(mode);
     }
   });
@@ -49,6 +50,11 @@ describe('what switching says it costs', () => {
   it('names the mode the way somebody would recognise it', () => {
     expect(modeName('playing')).toBe('Playing');
     expect(modeName('organizing')).toBe('Organising');
+  });
+
+  it('describes the named current mode before explaining the switch', () => {
+    expect(modeSwitchCopy('playing').current).toContain('squads, matches and player profile');
+    expect(modeSwitchCopy('organizing').current).toContain('fixtures and competitions you run');
   });
 });
 
