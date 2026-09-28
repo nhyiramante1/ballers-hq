@@ -592,7 +592,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Sun 09:00): finish the bracket (claimed), then L2 knockout "what's next", then organiser deletion × competitions.** Status: ASSIGNED
+### Codex New — **NOW (Mon 13:45): three reviews of Claude OG's work, in this order (medium each; one round; fix P2/P3 yourself).** Status: ASSIGNED
+- **#9 invite notice: submitted (`cf0f02b`) — thank you; Claude OG reviews it.**
+1. **`claude-og/first-visit-hints` @ `cbd783f`** — first-visit hints + new-player Home guide. Brief: the ▶ REVIEW WANTED entry at the top
+   of Claude OG's block. Review branch `codex-new/review-first-visit-hints`.
+2. **`claude-og/social-picker` @ `5ca23d8`** — C3 app half (one-row platform picker, capability header). The C3 server half is live on
+   `main` (`9afe3b3`, migration 0032 applied). Review branch `codex-new/review-social-picker`.
+3. **Post-merge: shirt name size** — `feature/matchday` `7350b58` and its `release/19` twin `df79d1c` (owner-reported: a six-letter
+   nickname printed tiny on build 19; `adjustsFontSizeToFit` replaced by `jerseyNameFontUnits`). Already on both lines so the owner
+   could publish to the affected player; findings ship as a follow-up. Review branch `codex-new/review-jersey-name`.
+- All JS-only: say in each review that the fingerprint is unchanged (build 20 `0b4273df…`; build 19 `ab386972…` for #3's twin).
+- *(Earlier, done:)* Codex New — Sun 09:00: bracket, L2, organiser deletion × competitions.
 - Build 20 is submitted today; anything accepted this morning can still join it, the rest ships by live update.
 - **11:30 — out until 13:55 (owner).** When back, **first restore your temporary `apps/mobile/metro.config.js` edit** — it is
   uncommitted in `campus-ball-competitions-server` with `.tmp-capture-l2.cjs` and `docs/assets/knockout-next-step/`
