@@ -26,7 +26,7 @@ describe("match detail installed-client result boundary", () => {
       params: Promise.resolve({ id: matchId }),
     });
     expect(response.status).toBe(200);
-    expect(mocks.get).toHaveBeenCalledWith(matchId, userId, undefined, false);
+    expect(mocks.get).toHaveBeenCalledWith(matchId, userId, undefined, false, false);
   });
 
   it("enables the explicit two-sided contract for a marked client", async () => {
@@ -34,6 +34,13 @@ describe("match detail installed-client result boundary", () => {
       headers: { "X-Client-Build": "20" },
     }), { params: Promise.resolve({ id: matchId }) });
     expect(response.status).toBe(200);
-    expect(mocks.get).toHaveBeenCalledWith(matchId, userId, undefined, true);
+    expect(mocks.get).toHaveBeenCalledWith(matchId, userId, undefined, true, false);
+  });
+
+  it("shows social platforms only to a bundle declaring the capability", async () => {
+    await GET(new Request(`https://local.test/api/matches/${matchId}`, {
+      headers: { "X-Client-Build": "20", "X-Client-Capabilities": "social-platform" },
+    }), { params: Promise.resolve({ id: matchId }) });
+    expect(mocks.get).toHaveBeenCalledWith(matchId, userId, undefined, true, true);
   });
 });

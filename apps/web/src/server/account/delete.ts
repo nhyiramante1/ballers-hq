@@ -356,8 +356,13 @@ async function deleteAccountOnce(
       updatedAt: now,
     }).where(eq(users.id, args.userId));
 
-    // The name every roster actually renders, plus the one social handle a profile carries.
-    await tx.update(profiles).set({ displayName: TOMBSTONE_NAME, nickname: null, snapHandle: null })
+    // The name every roster actually renders, plus both parts of the social identity.
+    await tx.update(profiles).set({
+      displayName: TOMBSTONE_NAME,
+      nickname: null,
+      snapHandle: null,
+      socialPlatform: null,
+    })
       .where(eq(profiles.userId, args.userId));
 
     /**

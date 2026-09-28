@@ -29,6 +29,11 @@ describe("profilePatch", () => {
     expect(profilePatch({ snapHandle: null })).toEqual({ snapHandle: null });
   });
 
+  it("stores Snapchat as the legacy null and preserves every other explicit platform", () => {
+    expect(profilePatch({ socialPlatform: "snapchat" })).toEqual({ socialPlatform: null });
+    expect(profilePatch({ socialPlatform: "instagram" })).toEqual({ socialPlatform: "instagram" });
+  });
+
   it("does not alias the caller's positions array", () => {
     const positions: Array<"gk" | "fwd"> = ["gk"];
     const patch = profilePatch({ positions });
@@ -107,6 +112,7 @@ describe("player projection", () => {
       displayName: "Nhyira",
       nickname: null,
       snapHandle: "nhyira",
+      socialPlatform: "instagram" as const,
       positions: ["mid" as const],
       jerseyNo: 8,
       matchNotificationsEnabled: true,
@@ -143,17 +149,20 @@ describe("player projection", () => {
       }),
     ], NOW);
 
-    const summary = toPlayerSummary({
+    const view = {
       userId: USER_ID,
       userName: "OAuth fallback",
       userImage: "https://example.com/avatar.png",
       profile,
-    }, histories);
+    };
+    const summary = toPlayerSummary(view, histories);
+    const legacySummary = toPlayerSummary(view, histories, false);
 
     expect(summary).toMatchObject({
       id: USER_ID,
       displayName: "Nhyira",
       avatarUrl: "https://example.com/avatar.png",
+      socialPlatform: "instagram",
       // Stored 82.6. `displayRating` floors as of 2026-08-25 — a rating holds its number until
       // the next whole one is genuinely crossed — so this reads 82 rather than the rounded 83.
       rating: 82,
@@ -163,6 +172,8 @@ describe("player projection", () => {
     });
     expect(summary?.showRate).toBeGreaterThan(0);
     expect(summary?.punctualityMinutes).toBe(0);
+    expect(summary).toMatchObject({ snapHandle: "nhyira", socialPlatform: "instagram" });
+    expect(legacySummary).toMatchObject({ snapHandle: null, socialPlatform: "snapchat" });
   });
 
   it("keeps a player with no completed history new instead of showing zero percent", () => {
@@ -173,7 +184,9 @@ describe("player projection", () => {
       profile: null,
     }, new Map());
 
-    expect(summary).toMatchObject({ badge: "new", showRate: null, matchesPlayed: 0 });
+    expect(summary).toMatchObject({
+      badge: "new", showRate: null, matchesPlayed: 0, socialPlatform: "snapchat",
+    });
   });
 
   it("excludes the synthetic demo account from the registered squad", () => {

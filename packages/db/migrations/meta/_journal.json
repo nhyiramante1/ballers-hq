@@ -225,6 +225,13 @@
       "when": 1790480307948,
       "tag": "0031_competitions",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1790513930946,
+      "tag": "0032_social_platform",
+      "breakpoints": true
     }
   ]
 }

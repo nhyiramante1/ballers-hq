@@ -16,6 +16,7 @@ import type {
   PlayerSummary,
   Position,
   ProfileVisibility,
+  SocialPlatform,
   UpdateProfileInput,
 } from "@campus-ball/shared";
 import { displayRating } from "@campus-ball/shared/rating";
@@ -59,6 +60,7 @@ function historyFor(
 export function toPlayerSummary(
   view: PlayerProfileView,
   histories: ReadonlyMap<string, MatchOutcome[]>,
+  supportsSocialPlatform = true,
 ): PlayerSummary | null {
   const userId = view.userId;
   if (!userId) return null;
@@ -66,13 +68,17 @@ export function toPlayerSummary(
   const history = historyFor(userId, histories);
   const rate = history.length === 0 ? null : showRate(history);
   const matchesPlayed = Math.max(view.profile?.matchesPlayed ?? 0, history.length);
+  const socialPlatform = view.profile?.socialPlatform ?? "snapchat";
 
   return {
     id: userId,
     displayName: view.profile?.displayName ?? view.userName ?? "Player",
     nickname: view.profile?.nickname ?? null,
     avatarUrl: view.userImage,
-    snapHandle: view.profile?.snapHandle ?? null,
+    snapHandle: !supportsSocialPlatform && socialPlatform !== "snapchat"
+      ? null
+      : view.profile?.snapHandle ?? null,
+    socialPlatform: supportsSocialPlatform ? socialPlatform : "snapchat",
     positions: view.profile?.positions ?? [],
     jerseyNo: view.profile?.jerseyNo ?? null,
     rating: view.profile ? displayRating(view.profile.rating) : null,
@@ -106,10 +112,11 @@ export function isFoundingMember(createdAt: Date | null): boolean {
 export function toPlayerSummaries(
   views: readonly PlayerProfileView[],
   histories: ReadonlyMap<string, MatchOutcome[]>,
+  supportsSocialPlatform = true,
 ): PlayerSummary[] {
   return views.flatMap((view) => {
     if (isDemoHost(view.userId)) return [];
-    const summary = toPlayerSummary(view, histories);
+    const summary = toPlayerSummary(view, histories, supportsSocialPlatform);
     return summary ? [summary] : [];
   });
 }
@@ -182,6 +189,7 @@ type ProfilePatch = {
   displayName?: string;
   nickname?: string | null;
   snapHandle?: string | null;
+  socialPlatform?: SocialPlatform | null;
   positions?: Position[];
   jerseyNo?: number | null;
   matchNotificationsEnabled?: boolean;
@@ -226,6 +234,10 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   if (input.snapHandle !== undefined) {
     patch.snapHandle = input.snapHandle === null ? null : normalizedSnapHandle(input.snapHandle);
   }
+  if (input.socialPlatform !== undefined) {
+    // Null is the database's legacy/default representation of Snapchat.
+    patch.socialPlatform = input.socialPlatform === "snapchat" ? null : input.socialPlatform;
+  }
   if (input.positions !== undefined) patch.positions = [...input.positions];
   if (input.jerseyNo !== undefined) patch.jerseyNo = input.jerseyNo;
   if (input.matchNotificationsEnabled !== undefined) {
@@ -243,20 +255,22 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
 }
 
 export type PlayerService = {
-  get(playerId: string, viewerId: string): Promise<PlayerSummary>;
+  get(playerId: string, viewerId: string, supportsSocialPlatform?: boolean): Promise<PlayerSummary>;
   /** Private account view; the preference is intentionally absent from public player cards. */
-  getMine(playerId: string, supportsAppMode?: boolean): Promise<MyProfile>;
+  getMine(playerId: string, supportsAppMode?: boolean, supportsSocialPlatform?: boolean): Promise<MyProfile>;
   /** Absent lists profiles visible to the viewer; a `squadId` lists that viewer's squad. */
-  list(squadId?: string, viewerId?: string, query?: string): Promise<PlayerSummary[]>;
+  list(squadId?: string, viewerId?: string, query?: string,
+    supportsSocialPlatform?: boolean): Promise<PlayerSummary[]>;
   /** CB-31. Editing your own profile; the caller is the session user, never a path parameter. */
-  update(playerId: string, input: UpdateProfileInput, supportsAppMode?: boolean): Promise<MyProfile>;
+  update(playerId: string, input: UpdateProfileInput, supportsAppMode?: boolean,
+    supportsSocialPlatform?: boolean): Promise<MyProfile>;
 };
 
 export function createPlayerService(db: Db = getDb()): PlayerService {
   // Named rather than `this.get`, so `update` still works for a caller who destructures the
   // service — which the route does not do today and should not have to know not to.
   const service: PlayerService = {
-    async get(playerId, viewerId) {
+    async get(playerId, viewerId, supportsSocialPlatform = true) {
       assertVisiblePlayerId(playerId);
       const [view] = await db
         .select({
@@ -271,14 +285,14 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       if (!view) throw new ApiError("not_found", "Player not found");
 
       const histories = await loadHistories(db, [playerId], new Date());
-      const summary = toPlayerSummary(view, histories);
+      const summary = toPlayerSummary(view, histories, supportsSocialPlatform);
       if (!summary) throw new ApiError("not_found", "Player not found");
       return summary;
     },
 
-    async getMine(playerId, supportsAppMode = true) {
+    async getMine(playerId, supportsAppMode = true, supportsSocialPlatform = true) {
       const [summary, preference] = await Promise.all([
-        service.get(playerId, playerId),
+        service.get(playerId, playerId, supportsSocialPlatform),
         db.select({
           notificationsEnabled: profiles.matchNotificationsEnabled,
           allowCrossSquadRatings: profiles.allowCrossSquadRatings,
@@ -323,7 +337,14 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
      * here would paper over that invariant breaking and leave the failure to be discovered
      * somewhere with less context.
      */
-    async update(playerId, input, supportsAppMode = true) {
+    async update(playerId, rawInput, supportsAppMode = true, supportsSocialPlatform = true) {
+      // A bundle that cannot name a platform edits a Snapchat handle: its new handle resets the
+      // platform to the legacy meaning, and it cannot set one.
+      const { socialPlatform: requestedPlatform, ...rest } = rawInput;
+      const input: UpdateProfileInput = supportsSocialPlatform
+        ? rawInput
+        : { ...rest, ...(rawInput.snapHandle !== undefined ? { socialPlatform: "snapchat" as const } : {}) };
+      void requestedPlatform;
       assertVisiblePlayerId(playerId);
       if (input.appMode !== undefined && !supportsAppMode) {
         throw new ApiError("forbidden", "This app version cannot change account mode");
@@ -379,10 +400,10 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         if (updated.length !== 1) throw new ApiError("not_found", "Player not found");
       }
 
-      return service.getMine(playerId, supportsAppMode);
+      return service.getMine(playerId, supportsAppMode, supportsSocialPlatform);
     },
 
-    async list(squadId?: string, viewerId?: string, query?: string) {
+    async list(squadId?: string, viewerId?: string, query?: string, supportsSocialPlatform = true) {
       /**
        * **Unfiltered means every registered profile, and that is no longer "the squad" — CV-79.**
        *
@@ -465,7 +486,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         .limit(query ? 20 : 10_000);
       const userIds = views.map((view) => view.userId);
       const histories = await loadHistories(db, userIds, new Date());
-      return toPlayerSummaries(views, histories);
+      return toPlayerSummaries(views, histories, supportsSocialPlatform);
     },
   };
 

@@ -390,6 +390,8 @@ describe("account deletion against a real database", () => {
   describe("the identity", () => {
     it("replaces the name a roster actually renders, not only the account name", async () => {
       const user = await seedUser("Ada", "ada_snap");
+      await harness.db.update(profiles).set({ socialPlatform: "instagram" })
+        .where(eq(profiles.userId, user.id));
 
       await deleteAccount(harness.db, { userId: user.id, now: NOW });
 
@@ -401,7 +403,9 @@ describe("account deletion against a real database", () => {
        * The one that would have been missed. Every surface resolves `displayName ?? userName`,
        * so anonymising only `users` leaves the person's chosen name on every roster.
        */
-      expect(profile).toMatchObject({ displayName: TOMBSTONE_NAME, snapHandle: null });
+      expect(profile).toMatchObject({
+        displayName: TOMBSTONE_NAME, snapHandle: null, socialPlatform: null,
+      });
     });
 
     it("frees the real address, because re-signup is meant to work", async () => {

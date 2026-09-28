@@ -1,4 +1,4 @@
-import { myProfileSchema } from "@campus-ball/shared";
+import { myProfileSchema, playerSummarySchema } from "@campus-ball/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const USER_ID = "10000000-0000-4000-8000-000000000001";
@@ -65,7 +65,7 @@ describe("player routes", () => {
   it("loads the signed-in player's own profile", async () => {
     const response = await getMe(new Request("https://ball.example/api/me"));
 
-    expect(mocks.getMine).toHaveBeenCalledWith(USER_ID, false);
+    expect(mocks.getMine).toHaveBeenCalledWith(USER_ID, false, false);
     /**
      * **The expectation is parsed by the same schema the route parses with.**
      *
@@ -86,8 +86,8 @@ describe("player routes", () => {
     const response = await listPlayers(request);
 
     expect(mocks.requireUserId).toHaveBeenCalledWith(request);
-    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID, undefined);
-    await expect(response.json()).resolves.toEqual([player]);
+    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID, undefined, false);
+    await expect(response.json()).resolves.toEqual([playerSummarySchema.parse(player)]);
   });
 
   it("validates and scopes a requested squad roster to the signed-in viewer", async () => {
@@ -95,14 +95,14 @@ describe("player routes", () => {
     await listPlayers(request);
 
     expect(mocks.parseId).toHaveBeenCalledWith(PLAYER_ID);
-    expect(mocks.list).toHaveBeenCalledWith(PLAYER_ID, USER_ID, undefined);
+    expect(mocks.list).toHaveBeenCalledWith(PLAYER_ID, USER_ID, undefined, false);
   });
 
   it("passes a trimmed player search to the service", async () => {
     const request = new Request("https://ball.example/api/players?q=%20Ada%20");
     await listPlayers(request);
 
-    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID, "Ada");
+    expect(mocks.list).toHaveBeenCalledWith(undefined, USER_ID, "Ada", false);
   });
 
   it("does not turn a one-character search into a global player listing", async () => {
@@ -118,7 +118,24 @@ describe("player routes", () => {
 
     expect(mocks.requireUserId).toHaveBeenCalledWith(request);
     expect(mocks.parseId).toHaveBeenCalledWith(PLAYER_ID);
-    expect(mocks.get).toHaveBeenCalledWith(PLAYER_ID, USER_ID);
-    await expect(response.json()).resolves.toEqual(player);
+    expect(mocks.get).toHaveBeenCalledWith(PLAYER_ID, USER_ID, false);
+    await expect(response.json()).resolves.toEqual(playerSummarySchema.parse(player));
+  });
+
+  it("enables social-platform identity only for a bundle declaring it, not by build number", async () => {
+    await listPlayers(new Request("https://ball.example/api/players", {
+      headers: { "X-Client-Build": "19" },
+    }));
+    expect(mocks.list).toHaveBeenLastCalledWith(undefined, USER_ID, undefined, false);
+
+    await listPlayers(new Request("https://ball.example/api/players", {
+      headers: { "X-Client-Build": "20" },
+    }));
+    expect(mocks.list).toHaveBeenLastCalledWith(undefined, USER_ID, undefined, false);
+
+    await listPlayers(new Request("https://ball.example/api/players", {
+      headers: { "X-Client-Build": "20", "X-Client-Capabilities": "social-platform" },
+    }));
+    expect(mocks.list).toHaveBeenLastCalledWith(undefined, USER_ID, undefined, true);
   });
 });

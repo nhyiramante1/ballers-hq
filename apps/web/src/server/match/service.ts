@@ -171,12 +171,12 @@ export function projectMatchResult(
 
 export type MatchService = {
   list(userId: string, supportsTwoSidedResultDisputes?: boolean,
-    supportsAppMode?: boolean): Promise<MatchSummary[]>;
+    supportsAppMode?: boolean, supportsSocialPlatform?: boolean): Promise<MatchSummary[]>;
   get(matchId: string, userId: string, sideSquadId?: string,
-    supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
+    supportsTwoSidedResultDisputes?: boolean, supportsSocialPlatform?: boolean): Promise<MatchDetail>;
   /** CB-32: the same match, addressed by the slug a shared link carries. */
   getBySlug(slug: string, userId: string, sideSquadId?: string,
-    supportsTwoSidedResultDisputes?: boolean): Promise<MatchDetail>;
+    supportsTwoSidedResultDisputes?: boolean, supportsSocialPlatform?: boolean): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   updateDetails(matchId: string, input: UpdateMatchDetailsInput, userId: string): Promise<MatchDetail>;
   createSquadMatch(input: CreateSquadMatchInput, userId: string,
@@ -307,13 +307,14 @@ export function assertPublishAllowed(args: {
 function playerSummary(
   view: PlayerView,
   histories: ReadonlyMap<string, MatchOutcome[]>,
+  supportsSocialPlatform = true,
 ): PlayerSummary | null {
   return toPlayerSummary({
     userId: view.matchPlayer.userId,
     userName: view.userName,
     userImage: view.userImage,
     profile: view.profile,
-  }, histories);
+  }, histories, supportsSocialPlatform);
 }
 
 /**
@@ -458,7 +459,7 @@ async function loadDetail(
   matchId: string,
   userId: string,
   options: { now?: Date; allowUnavailableAwaySquad?: boolean; sideSquadId?: string;
-    supportsTwoSidedResultDisputes?: boolean } = {},
+    supportsTwoSidedResultDisputes?: boolean; supportsSocialPlatform?: boolean } = {},
 ): Promise<MatchDetail> {
   const now = options.now ?? new Date();
   const [base] = await db
@@ -697,7 +698,7 @@ async function loadDetail(
   const histories = await loadHistories(db, userIds, now);
   const summaries = new Map<string, PlayerSummary>();
   for (const view of playerRows) {
-    const summary = playerSummary(view, histories);
+    const summary = playerSummary(view, histories, options.supportsSocialPlatform);
     if (summary) summaries.set(summary.id, summary);
   }
   /**
@@ -1373,7 +1374,8 @@ async function convertSquadMatchToOrdinary(
 
 export function createMatchService(db: Db = getDb()): MatchService {
   return {
-    async list(userId, supportsTwoSidedResultDisputes = false, supportsAppMode = false) {
+    async list(userId, supportsTwoSidedResultDisputes = false, supportsAppMode = false,
+      supportsSocialPlatform = true) {
       const [account] = supportsAppMode
         ? await db.select({ appMode: profiles.appMode }).from(profiles)
             .where(eq(profiles.userId, userId)).limit(1)
@@ -1425,11 +1427,15 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .map(async (row) => summary(await loadDetail(db, row.id, userId, {
           allowUnavailableAwaySquad: true,
           supportsTwoSidedResultDisputes,
+          supportsSocialPlatform,
         }))));
     },
 
-    get(matchId, userId, sideSquadId, supportsTwoSidedResultDisputes = false) {
-      return loadDetail(db, matchId, userId, { sideSquadId, supportsTwoSidedResultDisputes });
+    get(matchId, userId, sideSquadId, supportsTwoSidedResultDisputes = false,
+      supportsSocialPlatform = true) {
+      return loadDetail(db, matchId, userId, {
+        sideSquadId, supportsTwoSidedResultDisputes, supportsSocialPlatform,
+      });
     },
 
     /**
@@ -1443,13 +1449,16 @@ export function createMatchService(db: Db = getDb()): MatchService {
      * somebody a match exists but is not theirs to see is information the public poster is
      * built to withhold.
      */
-    async getBySlug(slug, userId, sideSquadId, supportsTwoSidedResultDisputes = false) {
+    async getBySlug(slug, userId, sideSquadId, supportsTwoSidedResultDisputes = false,
+      supportsSocialPlatform = true) {
       const [match] = await db
         .select({ id: matches.id })
         .from(matches)
         .where(eq(matches.slug, slug));
       if (!match) throw new ApiError("not_found", "Match not found");
-      return loadDetail(db, match.id, userId, { sideSquadId, supportsTwoSidedResultDisputes });
+      return loadDetail(db, match.id, userId, {
+        sideSquadId, supportsTwoSidedResultDisputes, supportsSocialPlatform,
+      });
     },
 
     async create(input, userId) {
