@@ -39,6 +39,13 @@ type ScreenProps = PropsWithChildren<{
    * `presentedAsModal`, rather than inferred here from what the children happen to be.
    */
   placeholder?: boolean;
+  /**
+   * **Back to the top when what the page shows changes — owner, 2026-09-28 (build 20).** Switching
+   * from a 12-member squad to a 4-member one while scrolled down left iOS holding an offset past the
+   * end of the shorter content: an empty, white screen until a drag happened to correct it. A page
+   * whose content can be swapped wholesale passes a key for what it is showing.
+   */
+  scrollResetKey?: string;
 }>;
 
 export function Screen({
@@ -49,6 +56,7 @@ export function Screen({
   contentStyle,
   presentedAsModal = false,
   placeholder = false,
+  scrollResetKey,
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -168,6 +176,8 @@ export function Screen({
       */}
       {scroll ? (
         <ScrollView
+          // A new key is a new scroll view, starting at the top (`scrollResetKey`).
+          key={scrollResetKey}
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator={Platform.OS !== 'web'}
           /**
