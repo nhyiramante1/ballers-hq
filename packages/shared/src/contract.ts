@@ -48,6 +48,13 @@ export const venueSchema = z.object({
 });
 export type Venue = z.infer<typeof venueSchema>;
 
+export const SOCIAL_PLATFORM = ["snapchat", "instagram", "x", "other"] as const;
+export const socialPlatformSchema = z.preprocess(
+  (value) => value === undefined || value === null ? "snapchat" : value,
+  z.enum(SOCIAL_PLATFORM).optional(),
+);
+export type SocialPlatform = z.infer<typeof socialPlatformSchema>;
+
 export const playerSummarySchema = z.object({
   id,
   displayName: z.string(),
@@ -58,6 +65,8 @@ export const playerSummarySchema = z.object({
   nickname: z.string().nullable().default(null),
   avatarUrl: z.string().nullable(),
   snapHandle: z.string().nullable(),
+  /** Missing/null is the legacy Snapchat meaning; Build 20 can name another platform. */
+  socialPlatform: socialPlatformSchema,
   positions: z.array(z.enum(POSITION)),
   jerseyNo: z.number().int().nullable(),
   /** Rounded for display. Null until the viewer is allowed to see it. */
@@ -762,6 +771,7 @@ export const publicMatchSchema = z.object({
       preferredPosition: z.enum(POSITION).nullable().default(null),
       /** Visible only when this reader may see the member's full identity. */
       snapHandle: z.string().nullable().default(null),
+      socialPlatform: socialPlatformSchema,
     }),
   ),
   roles: z.array(
@@ -1419,6 +1429,7 @@ export const updateProfileInput = z.object({
    * typed text, only by verified ownership of the handle.
    */
   snapHandle: z.string().min(2).max(40).nullable().optional(),
+  socialPlatform: z.enum(SOCIAL_PLATFORM).optional(),
   /**
    * **Two, not four.** The owner decided a primary and a secondary on 2026-08-15; this said
    * `.max(4)` from the day it was written and no caller ever tested the difference. Order is

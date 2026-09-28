@@ -1,0 +1,2 @@
+ALTER TABLE "profiles" ADD COLUMN "social_platform" text;--> statement-breakpoint
+ALTER TABLE "profiles" ADD CONSTRAINT "profiles_social_platform_valid" CHECK ("profiles"."social_platform" is null or "profiles"."social_platform" in ('snapchat', 'instagram', 'x', 'other'));

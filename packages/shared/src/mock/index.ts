@@ -889,6 +889,7 @@ function publicMatch(match: MatchDetail, state: MockState, viewerId: string | nu
             : player.squadId === match.awaySquad?.id ? !match.squadMatchSettings.awaySharesLineup : true
         ) ? null : player.preferredPositions?.[0] ?? null,
         snapHandle: profile && maySeeIdentity ? profile.snapHandle : null,
+        socialPlatform: profile?.socialPlatform ?? "snapchat",
       };
     }),
     roles: match.roles.map((matchRole) => {
@@ -3413,6 +3414,7 @@ export function createMockApi(
       if (update.displayName !== undefined) player.displayName = update.displayName;
       if (update.nickname !== undefined) player.nickname = update.nickname;
       if (update.snapHandle !== undefined) player.snapHandle = update.snapHandle;
+      if (update.socialPlatform !== undefined) player.socialPlatform = update.socialPlatform;
       if (update.positions !== undefined) player.positions = [...update.positions];
       if (update.jerseyNo !== undefined) player.jerseyNo = update.jerseyNo;
       if (update.matchNotificationsEnabled !== undefined) {

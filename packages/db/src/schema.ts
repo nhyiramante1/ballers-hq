@@ -136,6 +136,8 @@ export const profiles = pgTable("profiles", {
   /** Optional short football name used on formations and other match-facing labels. */
   nickname: text("nickname"),
   snapHandle: text("snap_handle"),
+  /** Null preserves the pre-Build-20 meaning: every existing handle is Snapchat. */
+  socialPlatform: text("social_platform").$type<"snapchat" | "instagram" | "x" | "other">(),
   positions: jsonb("positions").$type<Position[]>().notNull().default([]),
   jerseyNo: integer("jersey_no"),
   /** One owner-facing switch for every match notification. New accounts opt in by default. */
@@ -198,6 +200,7 @@ export const profiles = pgTable("profiles", {
 }, (t) => [
   check("profiles_lineup_view_mode_valid", sql`${t.lineupViewMode} in ('both', 'ours')`),
   check("profiles_lineup_view_revision_valid", sql`${t.lineupViewRevision} >= 0`),
+  check("profiles_social_platform_valid", sql`${t.socialPlatform} is null or ${t.socialPlatform} in ('snapchat', 'instagram', 'x', 'other')`),
 ]);
 
 /* ------------------------------------------------------------------ *

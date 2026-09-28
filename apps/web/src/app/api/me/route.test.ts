@@ -101,28 +101,41 @@ describe("PATCH /api/me", () => {
     expect(update.mock.calls[0]?.[2]).toBe(false);
   });
 
-  it("does not let the shipped Build 19 identification header write account mode", async () => {
-    await PATCH(new Request("https://ball.example/api/me", {
+  it.each([
+    [undefined, false],
+    ["19", false],
+    ["19.5", false],
+    ["20", true],
+    ["21", true],
+    ["20.5", false],
+    ["not-a-build", false],
+  ])("applies the numeric Build 20 boundary to app mode, never to social identity (%s)", async (build, supported) => {
+    const request = new Request("https://ball.example/api/me", {
       method: "PATCH",
-      body: JSON.stringify({ appMode: "organizing" }),
-      headers: { "X-Client-Build": "19" },
-    }));
+      body: JSON.stringify({ socialPlatform: "instagram" }),
+      ...(build === undefined ? {} : { headers: { "X-Client-Build": build } }),
+    });
 
-    expect(update.mock.calls[0]?.[2]).toBe(false);
+    await PATCH(request);
+
+    // Build 20 labels every handle "Snapchat"; the picker ships as a live update that keeps build 20.
+    expect(update.mock.calls[0]?.[3]).toBe(false);
+    expect(update.mock.calls[0]?.[2]).toBe(supported);
   });
 
-  it.each(["not-a-build", "19.5", "20.5"])(
-    "does not treat invalid build header %s as app-mode capable",
-    async (build) => {
-      await PATCH(new Request("https://ball.example/api/me", {
-        method: "PATCH",
-        body: JSON.stringify({ appMode: "organizing" }),
-        headers: { "X-Client-Build": build },
-      }));
-      expect(update.mock.calls[0]?.[2]).toBe(false);
-    },
-  );
-
+  it.each([
+    ["social-platform", true],
+    ["lineup, social-platform", true],
+    ["social-platforms", false],
+    ["", false],
+  ])("enables social identity only for a bundle declaring it (%j)", async (capabilities, supported) => {
+    await PATCH(new Request("https://ball.example/api/me", {
+      method: "PATCH",
+      body: JSON.stringify({ socialPlatform: "instagram" }),
+      headers: { "X-Client-Build": "20", "X-Client-Capabilities": capabilities },
+    }));
+    expect(update.mock.calls[0]?.[3]).toBe(supported);
+  });
   it("accepts only the account-setup version this client contract understands", async () => {
     const completed = await PATCH(patch({ onboardingVersion: 1 }));
     expect(completed.status).toBe(200);
@@ -180,6 +193,12 @@ describe("PATCH /api/me", () => {
       headers: { "X-Client-Build": "20" },
     }));
     expect(getMine.mock.calls[0]?.[1]).toBe(true);
+    expect(getMine.mock.calls[0]?.[2]).toBe(false);
+
+    await GET(new Request("https://ball.example/api/me", {
+      headers: { "X-Client-Build": "20", "X-Client-Capabilities": "social-platform" },
+    }));
+    expect(getMine.mock.calls[1]?.[2]).toBe(true);
   });
 
   it("does not expose app-mode capability to the shipped Build 19 client", async () => {

@@ -270,6 +270,7 @@ export async function getPublicMatch(
       profileName: profiles.displayName,
       nickname: profiles.nickname,
       snapHandle: profiles.snapHandle,
+      socialPlatform: profiles.socialPlatform,
       suspendedAt: profiles.suspendedAt,
       matchesPlayed: profiles.matchesPlayed,
     })
@@ -402,6 +403,7 @@ export async function getPublicMatch(
         snapHandle: row.suspendedAt || !row.player.userId || !maySeeIdentity
           ? null
           : row.snapHandle,
+        socialPlatform: row.socialPlatform ?? "snapchat",
       };
     }),
     roles: roleRows.map((row) => ({
