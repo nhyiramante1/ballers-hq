@@ -46,6 +46,15 @@ export function competitionStatusLabel(status: Competition['status']): string {
   } as const)[status];
 }
 
+/** The compact list pill. Older servers omit progress, so the status remains a safe fallback. */
+export function competitionStatusProgress(competition: Competition): string {
+  const status = competitionStatusLabel(competition.status);
+  if (competition.status !== 'in_play' || !competition.progress || competition.progress.total === 0) {
+    return status;
+  }
+  return `${status} · ${competition.progress.completed}/${competition.progress.total}`;
+}
+
 /**
  * Whether the competition still takes organiser actions. C2: a competition is cancelled when one of
  * its squads is archived, suspended or loses its last member, and its unplayed fixtures are called
@@ -142,6 +151,21 @@ export function nextRoundToSchedule(detail: CompetitionDetail): RoundToSchedule 
     };
   }
   return null;
+}
+
+/**
+ * The knockout card's one progress sentence. Scheduling wins when the next sides are known;
+ * otherwise the first scheduled, unresolved round explains which results are still needed.
+ */
+export function knockoutNextStep(detail: CompetitionDetail): string | null {
+  if (detail.competition.format !== 'knockout' || !competitionIsOpen(detail.competition)) return null;
+  const next = nextRoundToSchedule(detail);
+  if (next) return `Schedule the ${next.name.toLowerCase()}`;
+  const waiting = detail.bracket?.find((round) => round.ties.some((tie) =>
+    tie.matchId !== null && tie.winnerSquadId === null));
+  if (!waiting) return null;
+  const roundName = waiting.name.toLowerCase().replace(/-finals$/, '-final');
+  return `Waiting on ${roundName} results`;
 }
 
 export type FixtureRound = { round: number; fixtures: CompetitionFixture[] };

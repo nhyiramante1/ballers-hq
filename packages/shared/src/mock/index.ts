@@ -945,6 +945,100 @@ export function createMockApi(
   }>();
   let idCounter = 0;
 
+  /**
+   * **A competition fixture as a real match the demo can open.** The server creates every competition
+   * fixture as an organiser match; the demo kept most of them only inside the competition row, so
+   * "Open match" on Campus Cup and league rows answered "Match not found" (owner's device pass,
+   * 2026-09-27 — and App Review uses the demo). Squads that exist only as competition entrants (the
+   * review cup's West End FC and friends) are drawn from their entry; `lazyCompetitionMatchIds` lets
+   * those matches open although no full demo squad exists for them.
+   */
+  const lazyCompetitionMatchIds = new Set<string>();
+  const openedCompetitionMatches = new Map<string, MatchDetail>();
+  function competitionMatch(
+    fixture: {
+      matchId: string; slug: string; homeSquadId: string; awaySquadId: string;
+      kickoffAt: string; venue: Venue; result: MatchDetail["result"];
+    },
+    row: MockCompetition,
+  ): MatchDetail {
+    const side = (squadId: string) => {
+      const squad = state.squads.find(candidate => candidate.id === squadId);
+      const entry = row.competition.entries.find(candidate => candidate.squadId === squadId);
+      return {
+        id: squadId,
+        name: squad?.name ?? entry?.squadName ?? "Squad",
+        timezone: squad?.timezone ?? state.squads[0]?.timezone ?? "America/Detroit",
+        crest: squad?.crest ?? entry?.crest ?? null,
+      };
+    };
+    const acceptedAt = state.now.toISOString();
+    organizerSettings.set(fixture.matchId, {
+      home: { minPlayers: 2, sharesLineup: true },
+      away: { minPlayers: 2, sharesLineup: true },
+    });
+    return {
+      id: fixture.matchId,
+      slug: fixture.slug,
+      status: fixture.result?.outcome ? "settled" : "filling",
+      squad: side(fixture.homeSquadId),
+      awaySquad: side(fixture.awaySquadId),
+      squadMatchSettings: {
+        homeMinPlayers: 2, awayMinPlayers: 2, homeConfirmed: 0, awayConfirmed: 0,
+        homeSharesLineup: true, awaySharesLineup: true, revision: 0,
+      },
+      organizerId: row.organizerUserId,
+      homeSquadResponse: { status: "accepted", respondedAt: acceptedAt },
+      opponentResponse: { status: "accepted", respondedAt: acceptedAt },
+      hostId: row.organizerUserId,
+      venue: fixture.venue,
+      kickoffAt: fixture.kickoffAt,
+      durationMin: 90,
+      minPlayers: 4,
+      maxPlayers: null,
+      lockedAt: null,
+      teamMode: "none",
+      title: null,
+      notes: null,
+      counts: { confirmed: 0, guestsPending: 0, expectedTurnout: null, checkedIn: 0 },
+      ratingReceived: null,
+      lineup: {
+        revision: 0, generatedAt: null, updatedAt: null, generated: false, isStale: false,
+        teamColours: { a: "green", b: "white" },
+      },
+      players: [],
+      roles: [{ kind: "ball", isRequired: true, claimedBy: null }],
+      result: fixture.result,
+      viewer: {
+        isHost: row.organizerUserId === state.currentUserId,
+        isOrganizer: row.organizerUserId === state.currentUserId,
+        canManageMatch: row.organizerUserId === state.currentUserId,
+        rsvp: null,
+        canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false,
+        attendance: "unknown", ratingsGiven: [],
+      },
+    };
+  }
+  /**
+   * A seeded competition fixture becomes a match the first time something opens it, not at start:
+   * seeding them all up front would add them to every demo projection (records, head-to-head,
+   * pitch clashes, opponent suggestions) that the demo's other screens and tests are built on.
+   */
+  function openCompetitionFixture(matches: (fixture: { matchId: string; slug: string }) => boolean): MatchDetail | undefined {
+    for (const row of competitions) {
+      const fixture = row.fixtures.find(matches);
+      if (!fixture) continue;
+      const venue = fixtureVenues.find(candidate => candidate.name === fixture.venueName)
+        ?? { ...fixtureVenues[0]!, name: fixture.venueName };
+      const match = competitionMatch({ ...fixture, venue }, row);
+      lazyCompetitionMatchIds.add(match.id);
+      openedCompetitionMatches.set(match.id, match);
+      return match;
+    }
+    return undefined;
+  }
+
+
   const trailKind = (kind: string): NonNullable<MatchDetail["organizerTrail"]>[number]["kind"] | null => ({
     "match.opponent_accepted": "squad_accepted",
     "match.opponent_declined": "squad_declined",
@@ -1016,10 +1110,24 @@ export function createMockApi(
     return row;
   }
 
+  /** Keep the demo adapter on the server's projection boundary instead of persisting a stale count. */
+  function projectedCompetition(row: MockCompetition): Competition {
+    const acceptedCount = row.competition.entries.filter(entry => entry.status === "accepted").length;
+    return {
+      ...row.competition,
+      progress: {
+        completed: row.fixtures.filter(fixture => fixture.counted).length,
+        total: row.competition.format === "league"
+          ? acceptedCount < 2 ? 0 : acceptedCount * (acceptedCount - 1) / 2
+          : Math.max(0, acceptedCount - 1),
+      },
+    };
+  }
+
   function competitionDetail(row: MockCompetition): CompetitionDetail {
     const accepted = row.competition.entries.filter(entry => entry.status === "accepted");
     return copy({
-      competition: row.competition,
+      competition: projectedCompetition(row),
       fixtures: row.fixtures,
       viewer: { isOrganizer: row.organizerUserId === state.currentUserId },
       ...(row.competition.format === "league"
@@ -1058,7 +1166,9 @@ export function createMockApi(
   }
 
   function findMatch(matchId: string): MatchDetail {
-    const match = state.matches.find((candidate) => candidate.id === matchId);
+    const match = state.matches.find((candidate) => candidate.id === matchId)
+      ?? openedCompetitionMatches.get(matchId)
+      ?? openCompetitionFixture(fixture => fixture.matchId === matchId);
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
@@ -1067,7 +1177,9 @@ export function createMockApi(
   }
 
   function findBySlug(slug: string): MatchDetail {
-    const match = state.matches.find((candidate) => candidate.slug === slug);
+    const match = state.matches.find((candidate) => candidate.slug === slug)
+      ?? [...openedCompetitionMatches.values()].find(candidate => candidate.slug === slug)
+      ?? openCompetitionFixture(fixture => fixture.slug === slug);
     if (!match) {
       throw new ApiClientError("not_found", "Match not found");
     }
@@ -1076,6 +1188,7 @@ export function createMockApi(
   }
 
   function assertMatchSquadsAvailable(match: MatchDetail): void {
+    if (lazyCompetitionMatchIds.has(match.id)) return;
     const home = state.squads.find((squad) => squad.id === match.squad.id);
     const away = match.awaySquad
       ? state.squads.find((squad) => squad.id === match.awaySquad?.id)
@@ -1422,7 +1535,9 @@ export function createMockApi(
       return storeLineup(match, assignments, true, undefined, undefined, true);
     }
     const index = state.matches.findIndex((candidate) => candidate.id === match.id);
-    state.matches[index] = { ...result, awaySquad: match.awaySquad };
+    const stored = { ...result, awaySquad: match.awaySquad };
+    if (index >= 0) state.matches[index] = stored;
+    else if (openedCompetitionMatches.has(match.id)) openedCompetitionMatches.set(match.id, stored);
     return detailForCurrentViewer(result);
   }
 
@@ -1664,7 +1779,7 @@ export function createMockApi(
     },
 
     async listCompetitions() {
-      return copy(competitions.filter(maySeeCompetition).map(row => row.competition));
+      return copy(competitions.filter(maySeeCompetition).map(projectedCompetition));
     },
 
     async getCompetition(competitionId) {
@@ -1737,13 +1852,22 @@ export function createMockApi(
         const schedule = parsed.data.fixtures[index]!;
         const venue = fixtureVenues.find(candidate => candidate.id === schedule.venueId);
         if (!venue) throw new ApiClientError("validation_failed", "Choose a valid venue");
+        const home = state.squads.find(candidate => candidate.id === pairing.homeSquadId);
+        const away = state.squads.find(candidate => candidate.id === pairing.awaySquadId);
+        if (!home || !away) throw new ApiClientError("squad_not_found", "Opponent squad not found");
         const matchId = createId();
+        const slug = `competition-${matchId}`;
         row.fixtures.push({
-          matchId, slug: `competition-${matchId}`, round: parsed.data.round,
+          matchId, slug, round: parsed.data.round,
           homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
           kickoffAt: schedule.kickoffAt, venueName: venue.name, result: null, counted: false,
           tiebreakWinnerSquadId: null,
         });
+        state.matches.push(competitionMatch({
+          matchId, slug, homeSquadId: pairing.homeSquadId, awaySquadId: pairing.awaySquadId,
+          kickoffAt: schedule.kickoffAt, venue, result: null,
+        }, row));
+
       });
       row.competition.status = "scheduled";
       return competitionDetail(row);
@@ -1781,7 +1905,9 @@ export function createMockApi(
      * withholds.
      */
     async getMatchBySlug(slug, sideSquadId) {
-      const match = state.matches.find((candidate) => candidate.slug === slug);
+      const match = state.matches.find((candidate) => candidate.slug === slug)
+        ?? [...openedCompetitionMatches.values()].find(candidate => candidate.slug === slug)
+        ?? openCompetitionFixture(fixture => fixture.slug === slug);
       if (!match) {
         throw new ApiClientError("not_found", "Match not found");
       }
@@ -3989,8 +4115,33 @@ export function createMockApi(
       const transferred: DeleteAccountOutcome["transferred"] = [];
       const cancelled: DeleteAccountOutcome["cancelled"] = [];
       const organizerResolutions = new Map(input.organizerFixtures.map((entry) => [entry.matchId, entry]));
+      const cancelledCompetitionFixtureIds = new Set<string>();
+
+      // A competition has no successor organiser seat. Cancelling only one fixture or handing it
+      // to a squad would strand every later round, so mirror the server's terminal competition
+      // lifecycle and preserve only fixtures with a reported result.
+      for (const row of competitions) {
+        if (row.organizerUserId !== me || row.competition.status === "finished" ||
+            row.competition.status === "cancelled") continue;
+        row.competition.status = "cancelled";
+        const unplayed = row.fixtures.filter((fixture) => fixture.result === null);
+        row.fixtures = row.fixtures.filter((fixture) => fixture.result !== null);
+        for (const fixture of unplayed) {
+          cancelledCompetitionFixtureIds.add(fixture.matchId);
+          organizerResolutions.delete(fixture.matchId);
+          const match = state.matches.find((candidate) => candidate.id === fixture.matchId);
+          if (match) match.status = "cancelled";
+          cancelled.push({
+            matchId: fixture.matchId,
+            slug: fixture.slug,
+            venueName: fixture.venueName,
+            reason: "The organiser deleted their account and the fixture was called off.",
+          });
+        }
+      }
 
       for (const match of state.matches) {
+        if (cancelledCompetitionFixtureIds.has(match.id)) continue;
         if (match.hostId !== me) continue;
         if (!acceptsMatchActions(match.status) && !(match.organizerId === me && match.status === "draft")) {
           continue;

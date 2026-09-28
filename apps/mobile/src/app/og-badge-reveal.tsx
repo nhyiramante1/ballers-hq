@@ -53,7 +53,9 @@ export default function OgBadgeRevealScreen() {
   }, [api]);
 
   const goToProfile = () => {
-    router.dismissAll();
+    // Only when something is stacked: with nothing to dismiss, POP_TO_TOP is unhandled and React
+    // Navigation shows its development red box (owner's device pass, 2026-09-27).
+    if (router.canDismiss()) router.dismissAll();
     router.replace('/(tabs)/profile' as never);
   };
 

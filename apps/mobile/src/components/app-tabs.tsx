@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Platform } from 'react-native';
 
 import { nativeTabChrome } from '@/components/native-tab-chrome';
+import { TAB_ICONS } from '@/components/native-tab-icons';
 import { useTheme } from '@/hooks/use-theme';
 import { useAppMode } from '@/providers/app-mode-provider';
 import { accountTabLabel } from '@/view-models/organiser-account';
@@ -35,8 +36,8 @@ export default function AppTabs() {
     <NativeTabs {...chrome} indicatorColor={theme.backgroundSelected} tintColor={theme.primary}>
       <NativeTabs.Trigger name="index"><NativeTabs.Trigger.Label>{organising ? 'Fixtures' : 'Home'}</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" /></NativeTabs.Trigger>
       <NativeTabs.Trigger name="squad" hidden={organising}><NativeTabs.Trigger.Label>Squad</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
-      <NativeTabs.Trigger name="competitions" hidden={!organising}><NativeTabs.Trigger.Label>Competitions</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile"><NativeTabs.Trigger.Label>{accountTabLabel(appMode)}</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/explore.png')} renderingMode="template" /></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="competitions" hidden={!organising}><NativeTabs.Trigger.Label>Competitions</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon {...TAB_ICONS.competitions} /></NativeTabs.Trigger>
+      <NativeTabs.Trigger name="profile"><NativeTabs.Trigger.Label>{accountTabLabel(appMode)}</NativeTabs.Trigger.Label><NativeTabs.Trigger.Icon {...TAB_ICONS.account} /></NativeTabs.Trigger>
     </NativeTabs>
   );
 }

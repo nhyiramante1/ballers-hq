@@ -109,9 +109,22 @@ export default function DeleteAccountScreen() {
     } catch {
       // Deliberately swallowed. See above: the account is gone either way.
     }
-    // Resetting the experience unmounts this product tree. ExperienceRoot owns the resulting
-    // `/entry` replace; dispatching dismissAll first sends POP_TO_TOP to the tab navigator just
-    // as it is disappearing, which React Navigation reports as an unhandled action in development.
+    /**
+     * **The stack is emptied before leaving, and CV-71 is what happens when it is not.**
+     *
+     * `replace` swaps the top entry only. This screen was pushed from `/account`, so replacing
+     * it with `/sign-in` left `/account` underneath — and `signInLanding` sent you *back* when
+     * `router.canGoBack()` is true. The owner signed in on a new account and landed on the
+     * account screen of the one they had just deleted, still rendering its state because the
+     * component had never unmounted.
+     *
+     * The new destination is the real/demo entry choice, not sign-in. The account is gone, so
+     * assuming the reader wants to create another one is no more honest than retaining the old
+     * account stack.
+     */
+    // Same as sign-out (codex-third/sign-out-navigation-tidy): resetting the experience unmounts the
+    // product tree and ExperienceRoot replaces the stale route with `/entry`. Dispatching dismissAll
+    // first sent POP_TO_TOP to a navigator that was disappearing — a development red box.
     returnToChoices();
   }, [authClient, returnToChoices]);
 
@@ -120,7 +133,7 @@ export default function DeleteAccountScreen() {
     return (
       <Screen>
         <ThemedText type="caption" themeColor="primary">ACCOUNT DELETED</ThemedText>
-        <ThemedText type="title">That is done</ThemedText>
+        <ThemedText type="title">Thanks for playing</ThemedText>
         {lines.length === 0 ? (
           <ThemedText themeColor="textSecondary">
             Nothing you were hosting needed handing over.

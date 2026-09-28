@@ -8,6 +8,7 @@ import {
   canManageCompetition,
   COMPETITION_MATCH_DURATION_MIN,
   competitionStatusLabel,
+  competitionStatusProgress,
   competitionSubtitle,
   createCompetitionProblem,
   fixtureResultNote,
@@ -17,6 +18,7 @@ import {
   roundsForList,
   squadCrestFor,
   kickoffLabel,
+  knockoutNextStep,
   nextRoundToSchedule,
   roundDraftsReady,
   roundKickoffs,
@@ -88,6 +90,13 @@ describe('competition words', () => {
     expect(competitionStatusLabel('inviting')).toBe('Waiting on squads');
     expect(competitionStatusLabel('in_play')).toBe('In play');
     expect(competitionStatusLabel('cancelled')).toBe('Cancelled');
+  });
+
+  it('adds confirmed progress to an in-play pill and falls back for an older server', async () => {
+    const detail = await demo('knockout');
+    expect(competitionStatusProgress(detail.competition)).toBe('In play · 4/7');
+    const { progress: _progress, ...withoutProgress } = detail.competition;
+    expect(competitionStatusProgress(withoutProgress)).toBe('In play');
   });
 
   /** C2: a squad removed or leaving cancels the competition — nothing left to schedule or settle. */
@@ -169,6 +178,37 @@ describe('the next round to schedule', () => {
     });
     expect(nextRoundToSchedule({ ...detail, bracket: [{ ...bracket[0]!, ties: [{ ...bracket[0]!.ties[0]!, matchId: 'x' }] }] }))
       .toBeNull();
+  });
+
+  it('says which knockout results the organiser is waiting on', async () => {
+    const detail = await demo('knockout');
+    expect(nextRoundToSchedule(detail)).toBeNull();
+    expect(knockoutNextStep(detail)).toBe('Waiting on semi-final results');
+  });
+
+  it('names the next knockout round once its sides can be scheduled', async () => {
+    const detail = await demo('knockout');
+    const entries = detail.competition.entries.filter((entry) => entry.status === 'accepted');
+    const bracket = detail.bracket!.map((round, index, rounds) => index !== rounds.length - 1 ? round : ({
+      ...round,
+      ties: [{
+        ...round.ties[0]!,
+        home: { squadId: entries[0]!.squadId, squadName: entries[0]!.squadName, seed: entries[0]!.seed },
+        away: { squadId: entries[1]!.squadId, squadName: entries[1]!.squadName, seed: entries[1]!.seed },
+      }],
+    }));
+    const ready = { ...detail, bracket };
+
+    expect(nextRoundToSchedule(ready)?.name).toBe('Final');
+    expect(knockoutNextStep(ready)).toBe('Schedule the final');
+  });
+
+  it('offers no knockout next step once the competition is closed', async () => {
+    const detail = await demo('knockout');
+    expect(knockoutNextStep({
+      ...detail,
+      competition: { ...detail.competition, status: 'finished' },
+    })).toBeNull();
   });
 });
 

@@ -46,14 +46,31 @@ export const DELETION_CONSEQUENCES: readonly DeletionConsequence[] = [
  * rendered as such — "nothing happened to anybody else" is information, not an empty state.
  */
 export function deletionOutcomeLines(outcome: DeleteAccountOutcome): string[] {
+  // One line per venue and new host, not per ball: six "Test Pitch was cancelled" lines read as a
+  // glitch (owner's device pass, 2026-09-27) and gave the list duplicate React keys.
+  const transferred = countBy(outcome.transferred, (entry) => JSON.stringify([
+    entry.venueName,
+    entry.newHostName,
+  ]));
+  const cancelled = countBy(outcome.cancelled, (entry) => entry.venueName);
   return [
-    ...outcome.transferred.map(
-      (entry) => `${entry.venueName} is now hosted by ${entry.newHostName}.`,
-    ),
-    ...outcome.cancelled.map(
-      (entry) => `${entry.venueName} was cancelled. Everyone who was in has been told.`,
-    ),
+    ...[...transferred.values()].map(({ entry, count }) => count === 1
+      ? `${entry.venueName} is now hosted by ${entry.newHostName}.`
+      : `${count} balls at ${entry.venueName} are now hosted by ${entry.newHostName}.`),
+    ...[...cancelled.values()].map(({ entry, count }) => count === 1
+      ? `${entry.venueName} was cancelled. Everyone who was in has been told.`
+      : `${count} balls at ${entry.venueName} were cancelled. Everyone who was in has been told.`),
   ];
+}
+
+function countBy<T>(entries: readonly T[], key: (entry: T) => string): Map<string, { entry: T; count: number }> {
+  const groups = new Map<string, { entry: T; count: number }>();
+  for (const entry of entries) {
+    const group = groups.get(key(entry));
+    if (group) group.count += 1;
+    else groups.set(key(entry), { entry, count: 1 });
+  }
+  return groups;
 }
 
 /**
