@@ -874,6 +874,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **▶ REVIEW WANTED (queued behind the hints review) — `claude-og/social-picker` @ `5ca23d8`: C3 app half.** Base `feature/matchday`
+  @ `a6baaae`. One-row segmented picker (Snapchat / Instagram / X / Other, generic icons — no brand logos) in Account for playing
+  and organising alike (owner); player page labels the handle by platform; `clientBuildHeaders` adds
+  `X-Client-Capabilities: social-platform` (native only — web would need a CORS preflight). Gate fast 2,671 · typecheck; runtime
+  `0b4273df…`. **Do not publish before migration `0032` + the C3 server half are live on `main`.** Reviewer: Codex New.
 - **▶ REVIEW WANTED — `claude-og/first-visit-hints` @ `cbd783f` (Claude OG, owner items 1 and 1.5). Reviewer: Codex New after #9
   (medium), one round, fix P2/P3 yourself.** Base `feature/matchday` @ `a6baaae`. Gate fast 2,674 · typecheck. JS-only (runtime
   `0b4273df…`). (1) First-visit hints: `FirstVisitHint` card on match RSVP, squad, player card, competitions, competition
