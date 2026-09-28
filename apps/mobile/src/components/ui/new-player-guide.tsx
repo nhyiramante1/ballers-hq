@@ -38,27 +38,19 @@ export function NewPlayerGuide() {
 function Drawing({ kind }: { kind: GuideDrawing }) {
   const theme = useTheme();
   if (kind === 'rsvp') {
-    const pills = [
-      { label: 'I’m in', tone: 'filled' },
-      { label: 'In if it locks', tone: 'outlined' },
-      { label: 'I’m out', tone: 'quiet' },
-    ] as const;
+    // The answer turning into a place, rather than the three buttons the match screen already shows
+    // (owner, 2026-09-28: three pills in a grey card was not a good use of the space).
     return (
       <View style={styles.row}>
-        {pills.map((pill) => (
-          <View
-            key={pill.label}
-            style={[styles.pill, {
-              backgroundColor: pill.tone === 'filled' ? theme.primary : 'transparent',
-              borderColor: pill.tone === 'quiet' ? theme.border : theme.primary,
-            }]}>
-            <ThemedText
-              type="smallBold"
-              style={{ color: pill.tone === 'filled' ? theme.onPrimary : pill.tone === 'quiet' ? theme.textSecondary : theme.primary }}>
-              {pill.label}
-            </ThemedText>
-          </View>
-        ))}
+        <View style={[styles.pill, { borderColor: theme.primary }]}>
+          <ThemedText type="smallBold" themeColor="primary">In if it locks</ThemedText>
+        </View>
+        <ThemedText type="smallBold" themeColor="textSecondary">→</ThemedText>
+        <SymbolView name={{ ios: 'lock.fill', android: 'lock', web: 'lock' }} size={16} tintColor={theme.primary} />
+        <ThemedText type="smallBold" themeColor="textSecondary">→</ThemedText>
+        <View style={[styles.pill, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
+          <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>✓ You’re in</ThemedText>
+        </View>
       </View>
     );
   }
@@ -114,7 +106,7 @@ const styles = StyleSheet.create({
   drawing: {
     borderWidth: 1,
     borderRadius: Radius.md,
-    minHeight: 76,
+    minHeight: 60,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.two,

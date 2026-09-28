@@ -26,12 +26,14 @@ export function FirstVisitHint({ id }: { id: FirstVisitHintId }) {
       <View style={styles.head}>
         <SymbolView name={HINT_ICON} size={18} weight="semibold" tintColor={theme.primary} />
         <ThemedText type="smallBold" style={styles.title}>{hint.title}</ThemedText>
+        {/* A filled pill, not a text link — owner, 2026-09-28: "the ok doesn't look like a button". */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Got it: ${hint.title}`}
-          hitSlop={12}
-          onPress={dismiss}>
-          <ThemedText type="smallBold" themeColor="primary">Got it</ThemedText>
+          hitSlop={8}
+          onPress={dismiss}
+          style={({ pressed }) => [styles.gotIt, { backgroundColor: theme.primary }, pressed && styles.pressed]}>
+          <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>Got it</ThemedText>
         </Pressable>
       </View>
       <ThemedText type="small" themeColor="textSecondary">{hint.body}</ThemedText>
@@ -43,4 +45,6 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, gap: Spacing.one },
   head: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   title: { flex: 1 },
+  gotIt: { borderRadius: Radius.pill, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
+  pressed: { opacity: 0.8 },
 });

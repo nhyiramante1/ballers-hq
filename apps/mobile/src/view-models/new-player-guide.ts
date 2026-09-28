@@ -11,8 +11,8 @@ export type GuideCard = { drawing: GuideDrawing; title: string; body: string };
 export const NEW_PLAYER_GUIDE: readonly GuideCard[] = [
   {
     drawing: 'rsvp',
-    title: 'Three answers, not two',
-    body: '“In if it locks” counts toward the lock number, then becomes a firm yes only when the match locks.',
+    title: 'Not sure yet? Say “In if it locks”',
+    body: 'It counts toward the lock number, then becomes a firm yes only when the match locks.',
   },
   {
     drawing: 'lock',
