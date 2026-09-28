@@ -874,6 +874,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **⏸ PAUSED Sun 22:35 — all seats out for the night; monitor disarmed. Read this first.**
+  - `main` @ copyright merge (`d86d978`, owner go): copyright page "Independence" section, "name" dropped. Live on Vercel.
+  - `feature/matchday` @ **`55c6204`** (build 20 line + Codex OG's post-merge fixes). Nothing user-visible since the published
+    live update (`d9a0bdc`); batch it with the polish below.
+  - **In flight, resume in the morning:** Codex OG reviewing Codex New's polish (`codex-new/live-update-polish` @ `f8f7542`, review
+    branch `codex-og/review-live-update-polish` started 19:46) — on acceptance the server half (`Competition.progress`) goes to
+    `main` first, then the app half ships as a live update. Codex New: backlog #9 invite notice (not started). Codex Third: C3.
+  - App Review: build 20 submitted Sunday evening; waiting on Apple.
 - **📮 BUILD 20 (1.1.0, Ballers HQ) SUBMITTED TO APP REVIEW — Sun 27 Sep, evening.** All seats up. From here every
   change ships as a live update to runtime `0b4273df…` unless it touches native code (then it waits for build 21).
 - **▶ 19:00 DISPATCH (build 20 1.1.0 submitted; everything below is live-update work on `feature/matchday`).**
