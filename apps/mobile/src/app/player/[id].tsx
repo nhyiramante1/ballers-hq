@@ -13,6 +13,7 @@ import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { socialPlatformLabel } from '@/view-models/social-platform';
 import {
   badgeLabel,
   punctualityCopy,
@@ -126,7 +127,7 @@ export default function PlayerProfileScreen() {
         tombstone shows nothing here rather than a handle belonging to somebody who left.
       */}
       {player.snapHandle !== null && (
-        <StatTile label="Snapchat" value={player.snapHandle} />
+        <StatTile label={socialPlatformLabel(player.socialPlatform)} value={player.snapHandle} />
       )}
 
       {/*
