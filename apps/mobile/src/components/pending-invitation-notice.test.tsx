@@ -1,19 +1,50 @@
 import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('expo-blur', () => ({ BlurView: () => null }));
-vi.mock('expo-router', () => ({ router: { push: vi.fn() }, usePathname: () => '/' }));
-vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({}) }));
-vi.mock('@/hooks/use-tour-store', () => ({ useTourStore: () => ({ read: vi.fn() }) }));
-vi.mock('@/providers/experience-mode-provider', () => ({
-  useExperienceMode: () => ({ mode: 'real' }),
+const runtime = vi.hoisted(() => ({
+  listMyInvitations: vi.fn(),
+  me: vi.fn(),
+  mode: 'real' as 'real' | 'guest' | null,
+  notice: null as null | { title: string; message: string },
+  pathname: '/',
+  probe: { current: 'idle' as 'idle' | 'checking' | 'done' },
+  push: vi.fn(),
+  readTour: vi.fn(),
+  setNotice: vi.fn(),
 }));
 
-import { PendingInvitationNoticeDialog } from './pending-invitation-notice';
+vi.mock('react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react')>();
+  return {
+    ...actual,
+    useEffect: ((effect: () => void | (() => void)) => { effect(); }) as typeof actual.useEffect,
+    useRef: (() => runtime.probe) as typeof actual.useRef,
+    useState: (() => [runtime.notice, runtime.setNotice]) as typeof actual.useState,
+  };
+});
+
+vi.mock('expo-blur', () => ({ BlurView: () => null }));
+vi.mock('expo-router', () => ({ router: { push: runtime.push }, usePathname: () => runtime.pathname }));
+vi.mock('@/hooks/use-match-api', () => ({
+  useMatchApi: () => ({ me: runtime.me, listMyInvitations: runtime.listMyInvitations }),
+}));
+vi.mock('@/hooks/use-tour-store', () => ({ useTourStore: () => ({ read: runtime.readTour }) }));
+vi.mock('@/providers/experience-mode-provider', () => ({
+  useExperienceMode: () => ({ mode: runtime.mode }),
+}));
+
+import { PendingInvitationNotice, PendingInvitationNoticeDialog } from './pending-invitation-notice';
 import type { AlertDialogProps } from './ui/alert-dialog';
 
 function props(node: unknown): AlertDialogProps {
   return (node as ReactElement<AlertDialogProps>).props;
+}
+
+function runtimeProps(node: unknown): {
+  onDismiss: () => void;
+  onView: () => void;
+} {
+  return (node as ReactElement<{ onDismiss: () => void; onView: () => void }>).props;
 }
 
 describe('pending invitation notice actions', () => {
@@ -44,5 +75,71 @@ describe('pending invitation notice actions', () => {
 
     dialog.actions?.[1]?.onPress();
     expect(onView).toHaveBeenCalledOnce();
+  });
+});
+
+describe('pending invitation notice runtime', () => {
+  beforeEach(() => {
+    runtime.listMyInvitations.mockReset();
+    runtime.me.mockReset();
+    runtime.mode = 'real';
+    runtime.notice = null;
+    runtime.pathname = '/';
+    runtime.probe.current = 'idle';
+    runtime.push.mockReset();
+    runtime.readTour.mockReset();
+    runtime.setNotice.mockReset();
+  });
+
+  it('reads the viewer list once and does not probe again after navigation', async () => {
+    runtime.me.mockResolvedValue({ appMode: 'playing', appModeChosen: true, onboardingVersion: 999 });
+    runtime.readTour.mockResolvedValue(999);
+    runtime.listMyInvitations.mockResolvedValue([{
+      id: 'invite-one',
+      squad: { id: 'squad-one', name: 'Riverside FC', handle: 'riverside-fc', crest: null, memberCount: 4 },
+      invitedByName: 'Ada Keeper',
+      createdAt: '2026-09-28T12:00:00.000Z',
+    }]);
+
+    expect(PendingInvitationNotice()).toBeNull();
+    await vi.waitFor(() => expect(runtime.setNotice).toHaveBeenCalledWith({
+      title: 'Squad invitation',
+      message: 'Ada Keeper invited you to join Riverside FC.',
+    }));
+    expect(runtime.probe.current).toBe('done');
+
+    runtime.pathname = '/match/one';
+    PendingInvitationNotice();
+    expect(runtime.me).toHaveBeenCalledOnce();
+    expect(runtime.listMyInvitations).toHaveBeenCalledOnce();
+  });
+
+  it('does not read real invitations from the guest world', () => {
+    runtime.mode = 'guest';
+
+    expect(PendingInvitationNotice()).toBeNull();
+    expect(runtime.me).not.toHaveBeenCalled();
+    expect(runtime.listMyInvitations).not.toHaveBeenCalled();
+  });
+
+  it('leaves the probe available after an entry obligation redirects', async () => {
+    runtime.me.mockResolvedValue({ appMode: 'playing', appModeChosen: false, onboardingVersion: 999 });
+    runtime.readTour.mockResolvedValue(999);
+
+    PendingInvitationNotice();
+    await vi.waitFor(() => expect(runtime.me).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(runtime.probe.current).toBe('idle'));
+    expect(runtime.listMyInvitations).not.toHaveBeenCalled();
+  });
+
+  it('routes the preferred action to the existing answer screen and closes the notice', () => {
+    runtime.notice = { title: 'Squad invitation', message: 'Ada invited you to join Riverside FC.' };
+    runtime.probe.current = 'done';
+    const dialog = runtimeProps(PendingInvitationNotice());
+
+    dialog.onView();
+
+    expect(runtime.setNotice).toHaveBeenCalledWith(null);
+    expect(runtime.push).toHaveBeenCalledWith('/squads');
   });
 });
