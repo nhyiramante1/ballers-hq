@@ -45,8 +45,31 @@ export const venueSchema = z.object({
   lat: z.number(),
   lng: z.number(),
   checkinRadiusM: z.number().int().positive(),
+  /**
+   * **Squad pitches — owner, 2026-09-28.** Null or absent is a Recommended (curated) venue; a squad
+   * id is a pitch that squad's owner or a manager added. All four fields are optional so builds 19
+   * and 20 keep parsing the list, and the server can ship before or after the app.
+   */
+  squadId: id.nullable().optional(),
+  addedByName: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
+  pitchCount: z.number().int().min(1).max(12).nullable().optional(),
 });
 export type Venue = z.infer<typeof venueSchema>;
+
+/** `POST /api/squads/:id/venues` — owners and managers add a pitch for their squad. */
+export const createSquadVenueInput = z.object({
+  name: z.string().trim().min(2).max(60),
+  notes: z.string().trim().max(200).nullable().optional(),
+  pitchCount: z.number().int().min(1).max(12).nullable().optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  /** How the location was chosen: standing on the pitch, or a pin on the map page. */
+  source: z.enum(["here", "pin"]),
+  /** Create even though an existing venue is within 150 m (the app asked first). */
+  confirmNearby: z.boolean().optional(),
+});
+export type CreateSquadVenueInput = z.infer<typeof createSquadVenueInput>;
 
 export const SOCIAL_PLATFORM = ["snapchat", "instagram", "x", "other"] as const;
 export const socialPlatformSchema = z.preprocess(
