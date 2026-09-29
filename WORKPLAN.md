@@ -819,11 +819,46 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Tue 19:50 — first real match follow-ups (owner).** Codex Third: "vouch = there" + check-in nudges (its block). **Claude OG: an inviting
+> check-in** — a prominent card at the top of the match screen and on Home while check-in is open and the viewer is in and not checked in —
+> and **Call a match stops pre-selecting ball** (`create.tsx:94`). Screenshots to the owner first; live update. Production: 39 users
+> (17 this week). Today's match repaired by an owner-approved one-off write (Kevin, Enoch present via the owner's vouch).
+>
 > **Tue ~15:50 — squad pitches are LIVE on build 20.** `main` @ `5b2cf1b` (merge of `feature/matchday` @ `c2198f4`, gate fast 2,767 · db 636 ·
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **Tue 16:50: privacy draft received (`4dd044c`) — thank you. Queue empty: stand by.** Status: IDLE
+### Codex Third — **NOW (Tue 19:50, owner priority): "vouch = there", check-in nudges, no required ball on fixtures.** Status: ASSIGNED
+**Why (owner, Tue evening — first real match, `6153b5c8289f`, Phi Chi):** three played, only the owner checked in, and the owner could
+neither vouch nor rate the other two. Root cause measured on production (read-only): Call a match pre-selects **ball** as a required role;
+nobody claimed it (the organiser brings the ball at intramurals), so the match **never locked** → `final_20m` said "has not locked yet"
+instead of "check in", and `attendance.close.skipped {reason: never_locked}` marked nobody, so no vouch row existed. And rating needs the
+ratee **checked in** — a vouch only clears a no-show. (Today's match was repaired by an owner-approved one-off write; do not touch it.)
+**Owner decisions (Tue 19:45):** (1) **a vouch means the player was there for everything** — a vouched player can rate and be rated;
+(2) **attendance review runs on any match that was played** (kicked off, not cancelled), locked or not; (3) a "not checked in" nudge.
+Branch `codex-third/vouch-means-there` from `feature/matchday`. One branch, four parts:
+1. **Never-locked but played → review anyway.** `adjudicateNoShows` (`apps/web/src/server/match/attendance.ts` ~152): when `lockedAt` is
+   null and not cancelled, use the players confirmed at close (`countsAsConfirmed`) as the snapshot instead of skipping; record the
+   snapshot source in the event payload. Keep every existing exclusion (`host_added`, waitlist, late drop-out rule). Cancelled still skips.
+2. **Vouched = attended, one definition.** In `packages/shared/src/rating/index.ts` add `attendance` to `RatingParticipant` and one
+   exported `attended(p)` = `checkedInAt !== null || attendance === "present"`; use it for rater **and** ratee in `participantsMayRate`,
+   in the server (`rating/service.ts` `ratingWindowIsOpen` ~44 and the ratee check ~172 "Only a checked-in member may be rated"), in
+   the match detail's `viewer.canRate`/candidate projection, and in the app's `apps/mobile/src/view-models/rating.ts` (~90, ~100) — the
+   app half is yours too so the rule cannot split. Vouch rights unchanged (host or a checked-in player; not self). Mock parity.
+3. **Check-in nudges (push, server only).** `final_20m` copy (`server/push/notify.ts` ~66) tells a confirmed player to check in when they
+   arrive **whatever the lock state** (keep the at-risk warning). Add a reminder kind **`checkin_nudge` at kickoff + 10 min**, sent only to
+   confirmed players with no check-in (not waitlist, not out): title "You're at the pitch?", body "Check in at {venue} so your match
+   counts." — opens the match. Schedule it wherever the other QStash reminders are scheduled **and rescheduled on a kickoff edit**; a
+   duplicate delivery must not double-send (follow the existing `due`/`duplicate` handling). Existing matches need not be backfilled.
+4. **Competition fixtures stop requiring the ball** (`server/competition/service.ts:286` `requiredRoles: ["ball"]` → `[]`). Claude OG
+   changes the Call a match default in the app.
+**Evidence:** database tests for (1) never-locked played match marks the confirmed non-checked-in player no-show, then a vouch → present
+→ that player can rate and be rated; cancelled still skips; (2) a mutation of `attended` (drop the `present` arm) fails a test; (3) the
+nudge goes to exactly the confirmed-not-checked-in devices, once. Gate: fast · database · typecheck. **This changes who may rate, so it
+goes to `main` (server) and a live update (app) together — no migration expected; say so if you find you need one.** `Sol · medium`
+(trust rule: mutations are the proof, not effort). Reviewer: Claude OG. Push as you go; if your sandbox is offline, say so on the board.
+
+### *(Earlier)* Codex Third — Tue 16:50: privacy draft received (`4dd044c`). Idle until 19:50.
 - Claude OG read it: complete against the brief, plain language, no em dashes. Codex New fact-checks it against the code now; then the owner
   reads it and decides the open points (controller name, UK/EU representative, age enforcement, provider agreements). Nothing for you unless
   the fact-check needs a product answer from you.
