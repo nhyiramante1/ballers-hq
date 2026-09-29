@@ -24,8 +24,10 @@ import type { DbLike } from "../match/repository";
 import { cancelUnplayedCompetitionFixtures } from "../competition/lifecycle";
 
 function reportView(row: typeof moderationReports.$inferSelect): ModerationReport {
-  const targetType = row.targetUserId ? "user" as const : row.targetSquadId ? "squad" as const : "match" as const;
-  const targetId = row.targetUserId ?? row.targetSquadId ?? row.targetMatchId;
+  const targetType = row.targetUserId ? "user" as const
+    : row.targetSquadId ? "squad" as const
+      : row.targetMatchId ? "match" as const : "venue" as const;
+  const targetId = row.targetUserId ?? row.targetSquadId ?? row.targetMatchId ?? row.targetVenueId;
   if (!targetId) throw new Error("Moderation report has no target");
   return {
     id: row.id,
@@ -72,6 +74,12 @@ async function assertReportTargetExists(
     const [target] = await db.select({ id: squads.id, name: squads.name }).from(squads)
       .where(eq(squads.id, targetId));
     if (!target) throw new ApiError("squad_not_found", "Squad not found");
+    return target.name;
+  }
+  if (targetType === "venue") {
+    const [target] = await db.select({ id: venues.id, name: venues.name }).from(venues)
+      .where(eq(venues.id, targetId));
+    if (!target) throw new ApiError("not_found", "Venue not found");
     return target.name;
   }
   const [target] = await db.select({
@@ -127,7 +135,9 @@ export async function createModerationReport(
     ? eq(moderationReports.targetUserId, args.input.targetId)
     : args.input.targetType === "squad"
       ? eq(moderationReports.targetSquadId, args.input.targetId)
-      : eq(moderationReports.targetMatchId, args.input.targetId);
+      : args.input.targetType === "match"
+        ? eq(moderationReports.targetMatchId, args.input.targetId)
+        : eq(moderationReports.targetVenueId, args.input.targetId);
   const [existing] = await db.select().from(moderationReports).where(and(
     eq(moderationReports.reporterId, args.reporterId),
     targetPredicate,
@@ -142,6 +152,7 @@ export async function createModerationReport(
     targetUserId: args.input.targetType === "user" ? args.input.targetId : null,
     targetSquadId: args.input.targetType === "squad" ? args.input.targetId : null,
     targetMatchId: args.input.targetType === "match" ? args.input.targetId : null,
+    targetVenueId: args.input.targetType === "venue" ? args.input.targetId : null,
     targetLabel,
     category: args.input.category,
     details: args.input.details?.trim() || null,

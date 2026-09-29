@@ -8,6 +8,7 @@ export class ApiError extends Error {
   constructor(
     readonly code: ApiErrorCode,
     message: string,
+    readonly details?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -42,6 +43,8 @@ export const httpStatusFor: Record<ApiErrorCode, number> = {
   // squad's matches, and 403 would confirm the id exists and which squad owns it. Owner's
   // call, 2026-08-16.
   not_a_squad_member: 403,
+  name_rejected: 422,
+  venue_nearby: 409,
   lineup_conflict: 409,
   internal_error: 500,
 };

@@ -999,7 +999,7 @@ export type UpdateSquadVisibilityInput = z.infer<typeof updateSquadVisibilityInp
  * Public-safety moderation
  * ------------------------------------------------------------------ */
 
-export const MODERATION_REPORT_TARGET = ["user", "squad", "match"] as const;
+export const MODERATION_REPORT_TARGET = ["user", "squad", "match", "venue"] as const;
 export const MODERATION_REPORT_CATEGORY = [
   "abusive_content",
   "harassment",
@@ -1563,7 +1563,9 @@ export const API_ERROR = [
    */
   "internal_error",
 ] as const;
-export type ApiErrorCode = (typeof API_ERROR)[number];
+/** Endpoint-only additions kept outside the build-18-frozen global error enum. */
+export const SQUAD_VENUE_API_ERROR = ["name_rejected", "venue_nearby"] as const;
+export type ApiErrorCode = (typeof API_ERROR)[number] | (typeof SQUAD_VENUE_API_ERROR)[number];
 
 export const apiErrorSchema = z.object({
   error: z.enum(API_ERROR),
@@ -1571,6 +1573,12 @@ export const apiErrorSchema = z.object({
   details: z.unknown().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+export const squadVenueApiErrorSchema = z.object({
+  error: z.enum(SQUAD_VENUE_API_ERROR),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
 
 /* ------------------------------------------------------------------ *
  * Routes
@@ -1711,6 +1719,7 @@ export const routes = {
   popularSquads: "/api/squads/popular",
   /** `PATCH` renames; `DELETE` performs the one-way V1 archive. */
   squad: (squadId: string) => `/api/squads/${squadId}`,
+  squadVenues: (squadId: string) => `/api/squads/${squadId}/venues`,
   /** Owner/manager visibility update, separated from owner-only rename. */
   squadVisibility: (squadId: string) => `/api/squads/${squadId}/visibility`,
   joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,
