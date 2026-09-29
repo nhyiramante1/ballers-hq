@@ -935,6 +935,19 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **⏸ CHECKPOINT Tue 01:10 — read this first.** Build 20 (1.1.0) is **live on the App Store**.
+  - **Live on build 20** (production, runtime `0b4273df…`): polish (tab icons, bracket names, In play progress), squad-switch fix,
+    first-visit hints + new-player guide, invite notice, shirt name, launch hold. Build 19 (`ab386972…`): shirt name fix.
+  - **Ready to publish, not yet published (owner):** `feature/matchday` @ **`4c9d081`** — social picker (C3 app half; server live on
+    `main` `9afe3b3`), Pick-your-number card, shirt line-height refinement, invite notice re-check on foreground. `release/19` @
+    `1260907` — shirt line-height refinement (optional).
+  - **In flight:** Codex Third — squad-pitches server half (`codex-third/squad-venues-server`, last push 22:16, not submitted), then
+    invite cancellation on account deletion. Claude OG — squad-pitches app half (`claude-og/squad-venues-app` @ `67005b8`, waits on
+    the server half's mock); pin page after the owner's MapKit JS key. Codex New — post-merge reviews queued (squad switch, shirt
+    number). Codex OG — out for the week.
+  - **Kwesi's invite (prod, read-only query with owner approval):** pending on his *new* account (he deleted and re-signed up); he
+    was invited after his launch check. Reopen the app or open Squads → Invitations. The re-check fix is in `4c9d081`.
+  - **Owner asks still open:** Squad tab refresh on foreground + pull-to-refresh (proposed, not approved); "X joined" notification (later).
 - **▶ REVIEW WANTED (queued behind the hints review) — `claude-og/social-picker` @ `5ca23d8`: C3 app half.** Base `feature/matchday`
   @ `a6baaae`. One-row segmented picker (Snapchat / Instagram / X / Other, generic icons — no brand logos) in Account for playing
   and organising alike (owner); player page labels the handle by platform; `clientBuildHeaders` adds
