@@ -819,6 +819,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Tue ~15:50 — squad pitches are LIVE on build 20.** `main` @ `5b2cf1b` (merge of `feature/matchday` @ `c2198f4`, gate fast 2,767 · db 636 ·
+> typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
+> (Codex New, not yet started at 18:54), then the owner's read of the draft.
+
 ### Codex Third — **Tue 16:50: privacy draft received (`4dd044c`) — thank you. Queue empty: stand by.** Status: IDLE
 - Claude OG read it: complete against the brief, plain language, no em dashes. Codex New fact-checks it against the code now; then the owner
   reads it and decides the open points (controller name, UK/EU representative, age enforcement, provider agreements). Nothing for you unless
