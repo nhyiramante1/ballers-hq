@@ -3,7 +3,7 @@ import type { TeamMode } from '@campus-ball/shared';
 import { APP_NAME } from '@campus-ball/shared/config';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
 import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
@@ -24,6 +24,7 @@ import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
+import { mapsUrl } from '@/view-models/venues';
 import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide, organiserAcceptChoice, organiserInvitationBanner } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { benchPlayers } from '@/view-models/bench';
@@ -331,6 +332,15 @@ export default function MatchDetailScreen() {
             </>
           )}
       </View>
+
+      {/* Squad pitches (owner, 2026-09-28): directions without a map inside the app. */}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`Open ${match.venue.name} in Maps`}
+        onPress={() => { void Linking.openURL(mapsUrl(match.venue, Platform.OS)); }}
+        style={({ pressed }) => [styles.mapsLink, pressed && { opacity: 0.7 }]}>
+        <ThemedText type="smallBold" themeColor="primary">Open in Maps ›</ThemedText>
+      </Pressable>
 
       {awaySquad !== null && banner !== null && (
         <View style={ownResponse?.status === 'accepted'
@@ -929,6 +939,7 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  mapsLink: { alignSelf: 'flex-start', paddingVertical: Spacing.one },
   bench: { gap: Spacing.one },
   viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
   viewChoiceOption: { flex: 1 },

@@ -89,6 +89,29 @@ describe("competition invitations against a real database", () => {
     await expect(promise).rejects.toMatchObject({ code });
   }
 
+  it("gives the organiser, and only the organiser, the accepted squads' pitches to schedule at", async () => {
+    const organizer = await seedUser("Organizer");
+    const invited = await seedInvites(3, organizer.id);
+    const service = createCompetitionService(harness.db);
+    const created = await service.create({
+      name: "Pitch League", format: "league", squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    await service.respond(created.competition.id, invited[0]!.squad.id, { accept: true }, invited[0]!.owner.id);
+    await service.respond(created.competition.id, invited[1]!.squad.id, { accept: false }, invited[1]!.owner.id);
+    await harness.db.insert(venues).values([
+      { name: "Accepted Ground", area: "City", lat: 1, lng: 1, squadId: invited[0]!.squad.id },
+      { name: "Declined Ground", area: "City", lat: 2, lng: 2, squadId: invited[1]!.squad.id },
+      { name: "Retired Ground", area: "City", lat: 3, lng: 3, squadId: invited[0]!.squad.id, isActive: false },
+    ]);
+
+    const asOrganizer = await service.get(created.competition.id, organizer.id);
+    expect(asOrganizer.venues).toEqual([
+      expect.objectContaining({ name: "Accepted Ground", squadId: invited[0]!.squad.id, addedByName: invited[0]!.squad.name }),
+    ]);
+    const asMember = await service.get(created.competition.id, invited[0]!.owner.id);
+    expect(asMember.venues).toBeUndefined();
+  });
+
   it("creates a league and invites each public active squad once", async () => {
     const organizer = await seedUser("Organizer");
     const invited = await seedInvites(3, organizer.id);

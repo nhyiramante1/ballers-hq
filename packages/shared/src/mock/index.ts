@@ -1135,10 +1135,14 @@ export function createMockApi(
 
   function competitionDetail(row: MockCompetition): CompetitionDetail {
     const accepted = row.competition.entries.filter(entry => entry.status === "accepted");
+    const isOrganizer = row.organizerUserId === state.currentUserId;
+    const acceptedIds = new Set(accepted.map(entry => entry.squadId));
     return copy({
       competition: projectedCompetition(row),
       fixtures: row.fixtures,
-      viewer: { isOrganizer: row.organizerUserId === state.currentUserId },
+      viewer: { isOrganizer },
+      // The server's rule: the organiser sees the accepted squads' pitches it may schedule at.
+      ...(isOrganizer ? { venues: venueCatalogue.filter(venue => venue.squadId != null && acceptedIds.has(venue.squadId)) } : {}),
       ...(row.competition.format === "league"
         ? { table: leagueTable(row.competition.entries, row.fixtures) }
         : { bracket: accepted.length >= 4 ? knockoutBracket(row.competition.entries, row.fixtures) : [] }),

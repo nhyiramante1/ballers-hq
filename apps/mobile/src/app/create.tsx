@@ -4,7 +4,7 @@ import type { Squad, Venue } from '@campus-ball/shared/contract';
 import { createMatchInput, createSquadMatchInput } from '@campus-ball/shared/contract';
 import type { SquadSearchResult } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -20,7 +20,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
 import { Field } from '@/components/create/form-field';
-import { VenueChoice } from '@/components/create/venue-choice';
+import { VenueList } from '@/components/create/venue-list';
+import { takeCreatedVenue } from '@/lib/created-venue';
+import { canAddPitch } from '@/view-models/venues';
 import { ResourceRetry } from '@/components/create/resource-retry';
 import { OpponentRows } from '@/components/create/opponent-rows';
 import { resolveCreateSquad } from '@/view-models/selected-squad';
@@ -159,6 +161,14 @@ export default function CreateMatchScreen() {
       },
     );
   }, [api, requestedSquadId]);
+
+  // Back from Add a pitch: reload the list and select the pitch just added.
+  useFocusEffect(useCallback(() => {
+    const created = takeCreatedVenue();
+    if (!created) return;
+    loadVenues();
+    setVenueId(created.id);
+  }, [loadVenues]));
 
   useEffect(() => {
     loadVenues();
@@ -493,24 +503,22 @@ export default function CreateMatchScreen() {
           </>
         ) : venuesLoading ? (
           <ThemedText themeColor="textSecondary">Loading pitches…</ThemedText>
-        ) : venues.length === 0 ? (
-          // Distinguished from loading, which it used to be indistinguishable from: an
-          // empty successful response rendered "Loading venues…" forever, so a real
-          // configuration problem looked like a slow network.
-          <ThemedText themeColor="warning">
-            No pitches are set up yet, so there is nowhere to call a ball.
-          </ThemedText>
         ) : (
-          <View accessibilityRole="radiogroup" style={styles.venues}>
-            {venues.map((venue) => (
-              <VenueChoice
-                key={venue.id}
-                venue={venue}
-                selected={venue.id === venueId}
-                onPress={() => setVenueId(venue.id)}
-              />
-            ))}
-          </View>
+          <>
+            {venues.length === 0 && (
+              <ThemedText themeColor="warning">
+                No pitches are set up yet. Add your squad’s first pitch to call a ball here.
+              </ThemedText>
+            )}
+            <VenueList
+              venues={venues}
+              isSelected={(venue) => venue.id === venueId}
+              onToggle={(venue) => setVenueId(venue.id)}
+              onAddPitch={canAddPitch(homeSquad) && homeSquad
+                ? () => router.push(`/venue/new?squadId=${encodeURIComponent(homeSquad.id)}` as never)
+                : undefined}
+            />
+          </>
         )}
       </Field>
       {/*
