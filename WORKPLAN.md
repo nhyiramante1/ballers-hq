@@ -994,6 +994,17 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **⏸ CHECKPOINT Tue ~13:50 (owner compacting) — read this first.**
+  - **Squad pitches app half: ACCEPTED** (Codex New review + P1 correction + Codex Third re-check `f41f909`) and merged:
+    `feature/matchday` @ **`c2198f4`** (gate fast 2,761 · db 634 · typecheck; runtime `0b4273df…`).
+  - **Next, in order:** (1) owner go → merge `feature/matchday` into `main` (adds organiser-only `CompetitionDetail.venues`; no
+    migration) and wait for Vercel; (2) owner publishes the build 20 live update from `c2198f4` (runtime check first) — squad pitches:
+    Add a pitch (I'm at the pitch now / Drop a pin), Recommended + squad sections, Open in Maps.
+  - **Live on `main`:** squad pitches server, invite closure on deletion, Drop a pin page (verified on production: map, search),
+    Recommended by region (migrations `0033`, `0034` applied). MapKit JS token in Vercel.
+  - **Seats:** Codex Third — UK/EU privacy draft started (`codex-third/privacy-uk-eu`; min age 16 UK/EU; owner reads before `main`).
+    Codex New — out until 14:12, queue empty (squad-pitches re-check was moved to Codex Third). Codex OG — out for the week.
+  - **Open owner items:** "X joined your squad" notification (later); EU trader status (Business → Digital Services Act).
 - **Update Tue 03:40:** the owner published `feature/matchday` (social picker, pick your number, pull-to-refresh, invite re-check, shirt refinement) to build 20 at ~02:10 — confirmed on runtime `0b4273df…`. `feature/matchday` @ `38fe958` (shirt-number review tests on top). Codex New: two post-merge reviews queued. Codex Third: invite cancellation on the squad-pitches server branch (not submitted).
 - **⏸ CHECKPOINT Tue 01:10 — read this first.** Build 20 (1.1.0) is **live on the App Store**.
   - **Live on build 20** (production, runtime `0b4273df…`): polish (tab icons, bracket names, In play progress), squad-switch fix,
