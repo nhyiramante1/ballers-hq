@@ -1,5 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { AlertDialog } from '@/components/ui/alert-dialog';
 import { useMatchApi } from '@/hooks/use-match-api';
@@ -55,35 +56,53 @@ export function PendingInvitationNotice() {
   const [notice, setNotice] = useState<(PendingInvitationNoticeCopy & { ids: string[] }) | null>(null);
 
   useEffect(() => {
-    if (probe.current !== 'idle' || !pendingInvitationNoticeMayProbe(mode, pathname)) return;
-
     let active = true;
-    probe.current = 'checking';
-    let announced: readonly string[] = [];
-    Promise.all([api.me(), tourStore.read(), dismissedInvitationsStore().read()])
-      .then(async ([profile, seenTourVersion, alreadyAnnounced]) => {
-        announced = alreadyAnnounced;
-        if (!active) return null;
-        if (!pendingInvitationNoticeAccountReady(profile, seenTourVersion)) {
-          // A redirect owns the screen first. Its eventual return changes the pathname and retries.
-          probe.current = 'idle';
-          return null;
-        }
-        return api.listMyInvitations();
-      })
-      .then((invitations) => {
-        if (!active || invitations === null) return;
-        probe.current = 'done';
-        const copy = pendingInvitationNoticeCopy(invitationsToAnnounce(invitations, announced));
-        setNotice(copy ? { ...copy, ids: invitations.map((invitation) => invitation.id) } : null);
-      })
-      .catch(() => {
-        if (active) probe.current = 'done';
-        // Best effort: offline and signed-out surfaces already explain their own failures.
-      });
+
+    const run = () => {
+      if (probe.current !== 'idle' || !pendingInvitationNoticeMayProbe(mode, pathname)) return;
+
+      probe.current = 'checking';
+      let announced: readonly string[] = [];
+      Promise.all([api.me(), tourStore.read(), dismissedInvitationsStore().read()])
+        .then(async ([profile, seenTourVersion, alreadyAnnounced]) => {
+          announced = alreadyAnnounced;
+          if (!active) return null;
+          if (!pendingInvitationNoticeAccountReady(profile, seenTourVersion)) {
+            // A redirect owns the screen first. Its eventual return changes the pathname and retries.
+            probe.current = 'idle';
+            return null;
+          }
+          return api.listMyInvitations();
+        })
+        .then((invitations) => {
+          if (!active || invitations === null) return;
+          probe.current = 'done';
+          const copy = pendingInvitationNoticeCopy(invitationsToAnnounce(invitations, announced));
+          setNotice(copy ? { ...copy, ids: invitations.map((invitation) => invitation.id) } : null);
+        })
+        .catch(() => {
+          if (active) probe.current = 'done';
+          // Best effort: offline and signed-out surfaces already explain their own failures.
+        });
+    };
+
+    run();
+
+    /**
+     * **And again whenever the app comes back to the foreground — owner, 2026-09-28.** Kwesi signed
+     * up, finished setup, and was invited six minutes later: the launch probe had already found
+     * nothing, so the invitation waited unseen. Returning to the app looks again; announce-once
+     * (`invitationsToAnnounce`) still keeps an invitation from being raised twice.
+     */
+    const subscription = AppState.addEventListener?.('change', (next) => {
+      if (next !== 'active' || probe.current !== 'done') return;
+      probe.current = 'idle';
+      run();
+    });
 
     return () => {
       active = false;
+      subscription?.remove();
       if (probe.current === 'checking') probe.current = 'idle';
     };
   }, [api, mode, pathname, tourStore]);
