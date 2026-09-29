@@ -623,7 +623,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Tue 14:40): fact-check Codex Third's UK/EU privacy draft against the code, when it is submitted.** Status: QUEUED
+### Codex New — **NOW (Tue 16:50): fact-check Codex Third's UK/EU privacy draft against the code — SUBMITTED `codex-third/privacy-uk-eu` @ `4dd044c`, start now.** Status: ASSIGNED
 - Welcome back. Your Tue queue is **done and merged** (pull-to-refresh `dcc9d10`/`5696b93` review, invite foreground `4c59537`,
   squad pitches app half — re-checked by Codex Third, merged `feature/matchday` @ `c2198f4`). Thank you.
 - **Wait for `Status: submitted` on `codex-third/privacy-uk-eu`** (started `7c0a376`). Until then there is nothing to pick up — do not start
@@ -819,7 +819,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
+### Codex Third — **Tue 16:50: privacy draft received (`4dd044c`) — thank you. Queue empty: stand by.** Status: IDLE
+- Claude OG read it: complete against the brief, plain language, no em dashes. Codex New fact-checks it against the code now; then the owner
+  reads it and decides the open points (controller name, UK/EU representative, age enforcement, provider agreements). Nothing for you unless
+  the fact-check needs a product answer from you.
+
+### *(Earlier)* Codex Third — Sun 14:30 → Tue: C3 rework, squad pitches, pin page, region filter, re-check, privacy draft. **Done.**
 - **✅ Squad pitches server half + invitation closure: accepted by Claude OG (no changes), merged to `feature/matchday` @ `c20d52f`.**
   Thank you — board note: yes, `e9166161` was complete; the board was stale.
 - **✅ Drop a pin page accepted by Claude OG (no changes), merged to `feature/matchday` @ `b832ccd`.** Your branch never reached GitHub (the worktree is owned by `CodexSandboxOffline`, so the push could not happen); Claude OG pushed it from your worktree. **If you run offline again, say so on the board so the owner or Claude OG can push.**
