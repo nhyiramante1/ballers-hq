@@ -631,7 +631,20 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    Review branch `codex-new/review-pull-to-refresh`.
 2. **Invite notice re-checks on foreground** — `4c9d081` (Kwesi was invited after his launch probe). AppState listener in the same
    effect; announce-once kept. Review branch `codex-new/review-invite-foreground`.
-3. **Squad-pitches app half — READY (now includes Drop a pin, `fce2931`): `claude-og/squad-venues-app` (tip on the branch; merged with `feature/matchday` @ `c20d52f`, which
+3. **Squad-pitches app half — P1 correction READY for your re-check: `claude-og/squad-venues-app-p1` @ `a1a4699`** (built on your review
+   branch, so your three P2 fixes stay). Gate: fast 2,760 · db 634 · typecheck.
+   - **Neutral organiser discovery:** `CompetitionDetail.venues` (organiser only, additive) = active pitches of accepted entrants; server +
+     mock + database witness (organiser sees the accepted squad's active pitch, not a declined squad's or a retired one; a member gets
+     none; mutation of the organiser guard fails it). The schedule merges it into its list (`mergeVenues`).
+   - **Per-fixture picker shows origin:** Recommended first, squad pitches as `Name · Squad` (`venueChipLabel`), accessible label with
+     `venueSubtitle`.
+   - **Scope decision (Claude OG, recorded):** Add a pitch stays on Call a match. The owner's rule is that a squad's owners/managers add
+     *their squad's* pitches; arrange and competition scheduling are neutral-organiser surfaces with no owning squad, so they pick and
+     do not add. Not a gap to fill — do not re-raise it; flag anything else.
+   - **Release order:** this adds a server field, so it rides the next `main` merge (with the region filter, after migration `0034`).
+   Re-check branch `codex-new/recheck-squad-venues-app`.
+   *(Earlier: READY `fce2931`, returned P1 at `2ba2211d`.)*
+   ~~**Squad-pitches app half — READY (now includes Drop a pin, `fce2931`): `claude-og/squad-venues-app`~~ (tip on the branch; merged with `feature/matchday` @ `c20d52f`, which
    has the accepted server half + mock).** Venue picker sections (create, arrange, competition fill-in), Add a pitch (I'm at the pitch
    now, client nearby check → confirm, pitch selected on return), Open in Maps on the match screen. Verified end to end in the demo
    (fake location beside Phi Chi Field → "Is this Phi Chi Field?" → add new → listed under Your squad's pitches, selected). Check copy,
