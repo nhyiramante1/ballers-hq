@@ -1543,10 +1543,6 @@ export const API_ERROR = [
   "squad_not_found",
   "squad_archived",
   "not_a_squad_member",
-  /** A public name failed the shared objectionable-name filter. */
-  "name_rejected",
-  /** A squad pitch is within 150 m of an already-visible active venue. */
-  "venue_nearby",
   /** The saved revision or eligible roster changed; refresh before overwriting it. */
   "lineup_conflict",
   /**
@@ -1567,7 +1563,9 @@ export const API_ERROR = [
    */
   "internal_error",
 ] as const;
-export type ApiErrorCode = (typeof API_ERROR)[number];
+/** Endpoint-only additions kept outside the build-18-frozen global error enum. */
+export const SQUAD_VENUE_API_ERROR = ["name_rejected", "venue_nearby"] as const;
+export type ApiErrorCode = (typeof API_ERROR)[number] | (typeof SQUAD_VENUE_API_ERROR)[number];
 
 export const apiErrorSchema = z.object({
   error: z.enum(API_ERROR),
@@ -1575,6 +1573,12 @@ export const apiErrorSchema = z.object({
   details: z.unknown().optional(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+export const squadVenueApiErrorSchema = z.object({
+  error: z.enum(SQUAD_VENUE_API_ERROR),
+  message: z.string(),
+  details: z.unknown().optional(),
+});
 
 /* ------------------------------------------------------------------ *
  * Routes

@@ -1,6 +1,7 @@
 import {
   feedbackReceiptSchema,
   apiErrorSchema,
+  squadVenueApiErrorSchema,
   matchDetailSchema,
   matchSummarySchema,
   moderationReportV19Schema,
@@ -200,6 +201,14 @@ export function createHttpMatchApi({
       const parsed = apiErrorSchema.safeParse(body);
       if (parsed.success) {
         throw new ApiClientError(parsed.data.error, parsed.data.message, parsed.data.details);
+      }
+      const squadVenueError = squadVenueApiErrorSchema.safeParse(body);
+      if (squadVenueError.success) {
+        throw new ApiClientError(
+          squadVenueError.data.error,
+          squadVenueError.data.message,
+          squadVenueError.data.details,
+        );
       }
       throw bodylessFailure(response.status);
     }
