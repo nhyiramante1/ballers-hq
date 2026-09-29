@@ -23,10 +23,22 @@ export const CLIENT_BUILD: number | null = parseClientBuild(nativeBuildVersion()
  * Spread into a request's headers. **Empty when the build is unknown**, so a non-native client
  * sends nothing rather than a header claiming a build it does not have.
  */
+/**
+ * **What this JavaScript bundle can show, declared by the bundle itself — C3 review.** A live update
+ * keeps the native build number, so the server cannot tell from `X-Client-Build` whether this bundle
+ * names social platforms; build 20's first bundle labels every handle "Snapchat". Sent only by a
+ * bundle that really does name them.
+ */
+export const CLIENT_CAPABILITIES_HEADER = 'X-Client-Capabilities';
+export const CLIENT_CAPABILITIES: readonly string[] = ['social-platform'];
+
 export function clientBuildHeaders(
   build: number | null = CLIENT_BUILD,
 ): Record<string, string> {
-  return build === null ? {} : { [CLIENT_BUILD_HEADER]: String(build) };
+  // Native only, like the build header: on web a custom header would turn every request into a
+  // CORS preflight the API does not answer.
+  if (build === null) return {};
+  return { [CLIENT_BUILD_HEADER]: String(build), [CLIENT_CAPABILITIES_HEADER]: CLIENT_CAPABILITIES.join(',') };
 }
 
 /** Fetch the public policy. Any transport, status, or shape failure is left for the gate to fail open. */

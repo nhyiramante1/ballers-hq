@@ -2,6 +2,8 @@ import type { PlayerSummary, UpdateProfileInput } from '@campus-ball/shared/cont
 import { POSITION } from '@campus-ball/shared';
 import { normalizeSnapHandle } from '@campus-ball/shared/handles';
 
+import type { NamedSocialPlatform } from '@/view-models/social-platform';
+
 /**
  * Editing your own profile — CB-31.
  *
@@ -20,6 +22,7 @@ export type ProfileForm = {
   displayName: string;
   nickname: string;
   snapHandle: string;
+  socialPlatform: NamedSocialPlatform;
   jerseyNo: string;
   positions: readonly (typeof POSITION)[number][];
 };
@@ -30,6 +33,7 @@ export function profileFormFrom(player: PlayerSummary): ProfileForm {
     displayName: player.displayName,
     nickname: player.nickname ?? '',
     snapHandle: player.snapHandle ?? '',
+    socialPlatform: player.socialPlatform ?? 'snapchat',
     jerseyNo: player.jerseyNo === null ? '' : String(player.jerseyNo),
     positions: player.positions,
   };
@@ -137,6 +141,7 @@ export function profileUpdateFrom(
   const handle = normalizeSnapHandle(form.snapHandle);
   const nextHandle = handle === '' ? null : handle;
   if (nextHandle !== original.snapHandle) update.snapHandle = nextHandle;
+  if (form.socialPlatform !== (original.socialPlatform ?? 'snapchat')) update.socialPlatform = form.socialPlatform;
 
   const jersey = form.jerseyNo.trim();
   const nextJersey = jersey === '' ? null : Number(jersey);

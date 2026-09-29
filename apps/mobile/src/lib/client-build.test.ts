@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { fetchClientBuildPolicy } from './client-build';
+import { clientBuildHeaders, fetchClientBuildPolicy } from './client-build';
 
 describe('fetchClientBuildPolicy', () => {
   it('reads the public policy from the configured API origin', async () => {
@@ -17,7 +17,7 @@ describe('fetchClientBuildPolicy', () => {
     });
     expect(fetcher).toHaveBeenCalledWith(
       'https://ball.example/api/client-policy',
-      { headers: { 'X-Client-Build': '19' } },
+      { headers: { 'X-Client-Build': '19', 'X-Client-Capabilities': 'social-platform' } },
     );
   });
 
@@ -30,5 +30,12 @@ describe('fetchClientBuildPolicy', () => {
       vi.fn(async () => Response.json({ minimumBuild: 19 })),
       'https://ball.example',
     )).rejects.toThrow('Client policy response was invalid');
+  });
+});
+
+describe('clientBuildHeaders', () => {
+  it('declares the social-platform capability beside the native build, and nothing on web', () => {
+    expect(clientBuildHeaders(20)).toEqual({ 'X-Client-Build': '20', 'X-Client-Capabilities': 'social-platform' });
+    expect(clientBuildHeaders(null)).toEqual({});
   });
 });
