@@ -636,6 +636,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    the old squad's members lingered for seconds. `Screen.scrollResetKey` (keyed ScrollView), `membersFor`, members loaded before
    the per-match details. Also merged since your queue was written: launch hold (`1ada590`, Codex Third accepted) and hint polish
    (`9ea9dba`, owner-directed) — glance at the polish in the same pass. Review branch `codex-new/review-squad-switch`.
+5. **Post-merge: shirt number stands out** — `feature/matchday` `9c4c3a9` (owner: most people never set one). `ShirtNumberPicker` card with quick numbers in Account/setup, faint `?` on the empty shirt, own shirt opens Account while numberless. Glance at copy and 390 pt. Review branch `codex-new/review-shirt-number`.
 - All JS-only: say in each review that the fingerprint is unchanged (build 20 `0b4273df…`; build 19 `ab386972…` for #3's twin).
 - *(Earlier, done:)* Codex New — Sun 09:00: bracket, L2, organiser deletion × competitions.
 - Build 20 is submitted today; anything accepted this morning can still join it, the rest ships by live update.
