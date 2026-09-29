@@ -204,22 +204,6 @@ export const profiles = pgTable("profiles", {
 ]);
 
 /* ------------------------------------------------------------------ *
- * Venues and matches
- * ------------------------------------------------------------------ */
-
-export const venues = pgTable("venues", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  area: text("area").notNull(),
-  lat: doublePrecision("lat").notNull(),
-  lng: doublePrecision("lng").notNull(),
-  checkinRadiusM: integer("checkin_radius_m").notNull().default(250),
-  notes: text("notes"),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt,
-});
-
-/* ------------------------------------------------------------------ *
  * Squads
  * ------------------------------------------------------------------ */
 
@@ -293,6 +277,30 @@ export const squads = pgTable("squads", {
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   suspensionReason: text("suspension_reason"),
 });
+
+/* ------------------------------------------------------------------ *
+ * Venues
+ * ------------------------------------------------------------------ */
+
+export const venues = pgTable("venues", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  area: text("area").notNull(),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  checkinRadiusM: integer("checkin_radius_m").notNull().default(250),
+  notes: text("notes"),
+  /** Null means a curated Recommended venue. */
+  squadId: uuid("squad_id").references(() => squads.id, { onDelete: "set null" }),
+  /** Preserves who supplied a squad pitch while allowing account deletion. */
+  addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
+  pitchCount: integer("pitch_count"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt,
+}, (t) => [
+  index("venues_squad_idx").on(t.squadId),
+  check("venues_pitch_count_valid", sql`${t.pitchCount} is null or ${t.pitchCount} between 1 and 12`),
+]);
 
 /**
  * Membership. Public squads are open-join; private squads admit through accepted invitations.
