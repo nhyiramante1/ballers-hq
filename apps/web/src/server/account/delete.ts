@@ -8,6 +8,7 @@ import {
   profiles,
   pushTokens,
   sessions,
+  squadInvitations,
   squadMembers,
   squads,
   users,
@@ -374,6 +375,19 @@ async function deleteAccountOnce(
     await tx.delete(accounts).where(eq(accounts.userId, args.userId));
     await tx.delete(sessions).where(eq(sessions.userId, args.userId));
     await tx.delete(pushTokens).where(eq(pushTokens.userId, args.userId));
+
+    /**
+     * A squad invitation addressed to an account cannot remain actionable after that account
+     * has gone. Keep the audit row, but close it with the existing terminal `declined` state in
+     * the same transaction as identity deletion. Invitations this person sent are deliberately
+     * untouched: the squad sent those requests, and its surviving members may still honour them.
+     */
+    await tx.update(squadInvitations)
+      .set({ status: "declined", respondedAt: now })
+      .where(and(
+        eq(squadInvitations.inviteeId, args.userId),
+        eq(squadInvitations.status, "pending"),
+      ));
 
     /**
      * A pending organiser offer is authority addressed to an active account, not match

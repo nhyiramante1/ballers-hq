@@ -46,9 +46,16 @@ export async function inviteToSquad(
       throw new ApiError("squad_archived", "This squad has been archived");
     }
 
+    /**
+     * Lock the live identity while creating the request. Account deletion locks this same user
+     * before it removes the OAuth account and closes pending invitations. Without this lock, an
+     * inviter could observe the account, pause, and insert a new pending row after deletion's
+     * cleanup statement had already run.
+     */
     const [invitee] = await tx.select({ id: users.id }).from(users)
       .innerJoin(accounts, eq(accounts.userId, users.id))
-      .where(eq(users.id, args.inviteeId));
+      .where(eq(users.id, args.inviteeId))
+      .for("update");
     if (!invitee) throw new ApiError("not_found", "Player not found");
     await assertDirectInteractionAllowed(tx, args.inviterId, args.inviteeId);
 
