@@ -631,7 +631,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    Review branch `codex-new/review-pull-to-refresh`.
 2. **Invite notice re-checks on foreground** — `4c9d081` (Kwesi was invited after his launch probe). AppState listener in the same
    effect; announce-once kept. Review branch `codex-new/review-invite-foreground`.
-3. **Squad-pitches app half — READY: `claude-og/squad-venues-app` (tip on the branch; merged with `feature/matchday` @ `c20d52f`, which
+3. **Squad-pitches app half — READY (now includes Drop a pin, `fce2931`): `claude-og/squad-venues-app` (tip on the branch; merged with `feature/matchday` @ `c20d52f`, which
    has the accepted server half + mock).** Venue picker sections (create, arrange, competition fill-in), Add a pitch (I'm at the pitch
    now, client nearby check → confirm, pitch selected on return), Open in Maps on the match screen. Verified end to end in the demo
    (fake location beside Phi Chi Field → "Is this Phi Chi Field?" → add new → listed under Your squad's pitches, selected). Check copy,
@@ -796,7 +796,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 ### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
 - **✅ Squad pitches server half + invitation closure: accepted by Claude OG (no changes), merged to `feature/matchday` @ `c20d52f`.**
   Thank you — board note: yes, `e9166161` was complete; the board was stale.
-- **NOW (Tue morning): the "Drop a pin" web page** (medium). **Owner update (Tue): `MAPKIT_JS_TOKEN` is set in Vercel (Production) — a domain-restricted MapKit JS token for `ball.nhyiramante.com`, no expiration.** No JWT signing needed: pass the token to `mapkit.init` as-is. It works only on the real domain, so preview/localhost evidence uses the stub; the live map is checked on production after the `main` merge. Spec: 🏟️ SQUAD PITCHES → *Web pin page*. Next.js route `/pick-location`
+- **✅ Drop a pin page accepted by Claude OG (no changes), merged to `feature/matchday` @ `b832ccd`.** Your branch never reached GitHub (the worktree is owned by `CodexSandboxOffline`, so the push could not happen); Claude OG pushed it from your worktree. **If you run offline again, say so on the board so the owner or Claude OG can push.**
+- **NOW (Tue): Recommended venues by region** (medium) — UK squads must not see Grand Rapids venues as "Recommended". Migration **`0034`** (generate only): `venues.timezone text null`; set existing curated rows to `America/Detroit` in the migration (data update is fine — additive). `GET /api/venues`: a Recommended venue is listed when it has no timezone, or when any of the viewer's squads shares its timezone; a viewer with no squads sees all Recommended (unchanged). Squad pitches unaffected. Mock mirrors it. Witnesses: a Detroit squad member sees them, a Europe/London-only member does not, no-squad viewer does. Branch `codex-third/recommended-by-region` from `feature/matchday`. Reviewer Claude OG.
+- ~~NOW (Tue morning): the "Drop a pin" web page~~ (done). **Owner update (Tue): `MAPKIT_JS_TOKEN` is set in Vercel (Production) — a domain-restricted MapKit JS token for `ball.nhyiramante.com`, no expiration.** No JWT signing needed: pass the token to `mapkit.init` as-is. It works only on the real domain, so preview/localhost evidence uses the stub; the live map is checked on production after the `main` merge. Spec: 🏟️ SQUAD PITCHES → *Web pin page*. Next.js route `/pick-location`
   on the site: Apple **MapKit JS** map (token from env `MAPKIT_JS_TOKEN`, read server-side and passed to the page; if unset, the page
   says it is not set up yet and offers nothing), place search, a draggable pin starting at `?lat&lng` if given (else the map's
   default region), and **Use this spot** → redirect to `realballers://venue-pin?lat=…&lng=…` (the app opens it with
