@@ -779,6 +779,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- seat:codex-third -->
 ### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
 - **NOW (Mon evening): 🏟️ SQUAD PITCHES — server half** (medium; full usage per the owner). Spec: the 🏟️ section above the polish backlog. Branch `codex-third/squad-venues-server` from `feature/matchday`; migration `0033` generated only; reviewer Claude OG. Claude OG builds the app half in parallel against the same contract — keep the contract exactly as written; if it must change, say so on the board first. **The contract is already on `feature/matchday` (Claude OG, `createSquadVenueInput` + optional Venue fields) — branch from its tip and build on it; you add the `venue` report target yourself (it needs the DB side).**
+- **NEXT, after the squad-pitches server half (queued, do not interrupt it): cancel invitations on account deletion** (medium, small).
+  Found in production (owner-approved read-only query, 2026-09-28): a pending Jama Black Stars invitation still points at a deleted
+  account ("Former player", no OAuth account). Account deletion must set every **pending** `squad_invitations` row where the user is
+  the invitee to a terminal status (reuse an existing one — `declined` or add `cancelled` only if the enum allows without a migration;
+  if it needs one, fold it into `0033`), inside the deletion transaction, and `listSquadPendingInvitations` must not show tombstone
+  invitees. Also decide invitations the deleted user *sent* (they stay valid — the squad sent them — unless you find a reason).
+  Witnesses from the invitee's and the squad's chair. Same branch as the squad-pitches server half is fine (one `main` merge).
 - **NOW (Mon ~16:30): one small review, medium — `claude-og/launch-update-hold` @ `1ada590`.** Build 20 is live on the App Store; its
   first open showed entry → restart into the live update → entry again. `LaunchUpdateGate` (`components/update-runtime.tsx`) holds
   the loading ball up to 1.5 s (`LAUNCH_UPDATE_BUDGET_MS`), reloads underneath if the update lands in time, otherwise defers to
