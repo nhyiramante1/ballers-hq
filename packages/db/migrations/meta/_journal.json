@@ -239,6 +239,13 @@
       "when": 1790645972645,
       "tag": "0033_squad_venues",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1790687093987,
+      "tag": "0034_recommended_venue_region",
+      "breakpoints": true
     }
   ]
 }

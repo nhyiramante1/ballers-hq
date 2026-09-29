@@ -93,6 +93,48 @@ describe("squad venues against a real database", () => {
     ]);
   });
 
+  it("scopes regional recommendations by squad timezone while keeping legacy and squad pitches visible", async () => {
+    const f = await seed();
+    const londonId = crypto.randomUUID();
+    const noSquadId = crypto.randomUUID();
+    await harness.db.insert(users).values([
+      { id: londonId, name: "London player", email: `${londonId}@example.com`, emailVerified: false },
+      { id: noSquadId, name: "No squad", email: `${noSquadId}@example.com`, emailVerified: false },
+    ]);
+    const [londonSquad] = await harness.db.insert(squads).values({
+      name: "London Ballers",
+      normalizedHandle: `london-${crypto.randomUUID()}`,
+      timezone: "Europe/London",
+      createdBy: londonId,
+    }).returning();
+    await harness.db.insert(squadMembers).values({
+      squadId: londonSquad!.id,
+      userId: londonId,
+      role: "owner",
+    });
+    await harness.db.insert(venues).values([
+      { name: "Detroit Recommended", area: "Michigan", lat: 1, lng: 1, timezone: "America/Detroit" },
+      { name: "London Recommended", area: "London", lat: 2, lng: 2, timezone: "Europe/London" },
+      { name: "Legacy Global", area: "Anywhere", lat: 3, lng: 3, timezone: null },
+      { name: "Detroit Squad Pitch", area: f.squad.name, lat: 4, lng: 4, squadId: f.squad.id },
+      { name: "London Squad Pitch", area: londonSquad!.name, lat: 5, lng: 5, squadId: londonSquad!.id },
+    ]);
+
+    await expect(listActiveVenues(harness.db, f.memberId)).resolves.toEqual([
+      expect.objectContaining({ name: "Detroit Recommended" }),
+      expect.objectContaining({ name: "Legacy Global" }),
+      expect.objectContaining({ name: "Detroit Squad Pitch", squadId: f.squad.id }),
+    ]);
+    await expect(listActiveVenues(harness.db, londonId)).resolves.toEqual([
+      expect.objectContaining({ name: "Legacy Global" }),
+      expect.objectContaining({ name: "London Recommended" }),
+      expect.objectContaining({ name: "London Squad Pitch", squadId: londonSquad!.id }),
+    ]);
+    expect((await listActiveVenues(harness.db, noSquadId)).map(venue => venue.name)).toEqual([
+      "Detroit Recommended", "Legacy Global", "London Recommended",
+    ]);
+  });
+
   it("refuses creation after the squad is archived", async () => {
     const f = await seed();
     await harness.db.update(squads).set({ archivedAt: new Date() });

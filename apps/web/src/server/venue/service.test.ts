@@ -11,6 +11,7 @@ describe("toVenue", () => {
       lat: 42.9634,
       lng: -85.6681,
       checkinRadiusM: 220,
+      timezone: "America/Detroit",
       notes: "Do not expose this operational note",
       squadId: null,
       addedBy: null,

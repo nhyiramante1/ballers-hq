@@ -105,6 +105,9 @@ describe('pending invitation notice runtime', () => {
     runtime.pathname = '/';
     runtime.probe.current = 'idle';
     runtime.push.mockReset();
+    runtime.appStateListener = null;
+    runtime.readAnnounced.mockReset();
+    runtime.readAnnounced.mockResolvedValue([]);
     runtime.readTour.mockReset();
     runtime.setNotice.mockReset();
   });
@@ -183,6 +186,9 @@ describe('pending invitation notice on returning to the app (owner, 2026-09-28)'
     runtime.notice = null;
     runtime.pathname = '/';
     runtime.probe.current = 'idle';
+    runtime.appStateListener = null;
+    runtime.readAnnounced.mockReset();
+    runtime.readAnnounced.mockResolvedValue([]);
     runtime.readTour.mockReset();
     runtime.setNotice.mockReset();
   });
@@ -208,5 +214,51 @@ describe('pending invitation notice on returning to the app (owner, 2026-09-28)'
       ids: ['invite-late'],
     }));
     expect(runtime.listMyInvitations).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores background transitions and coalesces active signals while a re-check is pending', async () => {
+    let finish!: (invitations: never[]) => void;
+    runtime.me.mockResolvedValue({ appMode: 'playing', appModeChosen: true, onboardingVersion: 999 });
+    runtime.readTour.mockResolvedValue(999);
+    runtime.listMyInvitations
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+
+    PendingInvitationNotice();
+    await vi.waitFor(() => expect(runtime.probe.current).toBe('done'));
+
+    runtime.appStateListener?.('background');
+    runtime.appStateListener?.('inactive');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(runtime.listMyInvitations).toHaveBeenCalledOnce();
+
+    runtime.appStateListener?.('active');
+    runtime.appStateListener?.('active');
+    await vi.waitFor(() => expect(runtime.listMyInvitations).toHaveBeenCalledTimes(2));
+    expect(runtime.probe.current).toBe('checking');
+
+    finish([]);
+    await vi.waitFor(() => expect(runtime.probe.current).toBe('done'));
+    expect(runtime.listMyInvitations).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps an already-announced invitation quiet when foreground discovers it again', async () => {
+    runtime.me.mockResolvedValue({ appMode: 'playing', appModeChosen: true, onboardingVersion: 999 });
+    runtime.readTour.mockResolvedValue(999);
+    runtime.readAnnounced.mockResolvedValue(['invite-late']);
+    runtime.listMyInvitations.mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      id: 'invite-late',
+      squad: { id: 'squad-one', name: 'Jama Black Stars', handle: 'jama', crest: null, memberCount: 9 },
+      invitedByName: 'Nhyira',
+      createdAt: '2026-09-29T02:36:49.083Z',
+    }]);
+
+    PendingInvitationNotice();
+    await vi.waitFor(() => expect(runtime.probe.current).toBe('done'));
+    runtime.appStateListener?.('active');
+    await vi.waitFor(() => expect(runtime.listMyInvitations).toHaveBeenCalledTimes(2));
+
+    expect(runtime.setNotice).not.toHaveBeenCalledWith(expect.objectContaining({ ids: ['invite-late'] }));
+    expect(runtime.setNotice).toHaveBeenLastCalledWith(null);
   });
 });
