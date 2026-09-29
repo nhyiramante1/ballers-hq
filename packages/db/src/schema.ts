@@ -289,6 +289,12 @@ export const venues = pgTable("venues", {
   lat: doublePrecision("lat").notNull(),
   lng: doublePrecision("lng").notNull(),
   checkinRadiusM: integer("checkin_radius_m").notNull().default(250),
+  /**
+   * Curated venues are recommended only to squads in the same IANA timezone.
+   * Null deliberately remains global for legacy or genuinely region-neutral recommendations.
+   * Squad-owned pitches ignore this field and remain visible to their own members.
+   */
+  timezone: text("timezone"),
   notes: text("notes"),
   /** Null means a curated Recommended venue. */
   squadId: uuid("squad_id").references(() => squads.id, { onDelete: "set null" }),

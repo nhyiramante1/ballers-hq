@@ -20,6 +20,36 @@ async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"
 }
 
 describe("mock match API", () => {
+  it("scopes Recommended venues to the viewer's squad timezone and leaves no-squad discovery unchanged", async () => {
+    const londonState = createFixtureState();
+    for (const squad of londonState.squads) {
+      squad.memberIds = squad.memberIds.filter(userId => userId !== londonState.currentUserId);
+    }
+    londonState.squads[0]!.memberIds.push(londonState.currentUserId);
+    londonState.squads[0]!.timezone = "Europe/London";
+    londonState.squads[0]!.createdBy = londonState.currentUserId;
+    londonState.squads[0]!.memberRoles = { [londonState.currentUserId]: "owner" };
+    const londonApi = createMockApi(londonState);
+    await expect(londonApi.listVenues()).resolves.toEqual([]);
+    await londonApi.createSquadVenue(londonState.squads[0]!.id, {
+      name: "London Training Ground",
+      lat: 51.5074,
+      lng: -0.1278,
+      source: "pin",
+    });
+    await expect(londonApi.listVenues()).resolves.toEqual([
+      expect.objectContaining({ name: "London Training Ground", squadId: londonState.squads[0]!.id }),
+    ]);
+
+    const noSquadState = createFixtureState();
+    for (const squad of noSquadState.squads) {
+      squad.memberIds = squad.memberIds.filter(userId => userId !== noSquadState.currentUserId);
+    }
+    await expect(createMockApi(noSquadState).listVenues()).resolves.toHaveLength(3);
+
+    await expect(createMockApi(createFixtureState()).listVenues()).resolves.toHaveLength(3);
+  });
+
   it("creates and edits an ordinary title and notes through the public API seam", async () => {
     const state = createFixtureState();
     const api = createMockApi(state);
