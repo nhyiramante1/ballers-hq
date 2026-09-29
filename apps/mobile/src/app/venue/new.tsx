@@ -72,7 +72,7 @@ export default function AddPitchScreen() {
   };
 
   const save = async (confirmNearby: boolean) => {
-    if (!squadId || !api.createSquadVenue) return;
+    if (!squadId) return;
     setError(null);
     if (!spot) {
       setError('Set where the pitch is first.');

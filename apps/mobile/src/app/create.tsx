@@ -515,7 +515,7 @@ export default function CreateMatchScreen() {
             venues={venues}
             isSelected={(venue) => venue.id === venueId}
             onToggle={(venue) => setVenueId(venue.id)}
-            onAddPitch={canAddPitch(homeSquad) && api.createSquadVenue && homeSquad
+            onAddPitch={canAddPitch(homeSquad) && homeSquad
               ? () => router.push(`/venue/new?squadId=${encodeURIComponent(homeSquad.id)}` as never)
               : undefined}
           />

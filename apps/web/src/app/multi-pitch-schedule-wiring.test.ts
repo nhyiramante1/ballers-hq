@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const MOBILE = (...parts: string[]) => join(process.cwd(), 'apps', 'mobile', 'src', ...parts);
 const schedule = readFileSync(MOBILE('app', 'competition', 'schedule.tsx'), 'utf8');
 const venueChoice = readFileSync(MOBILE('components', 'create', 'venue-choice.tsx'), 'utf8');
+const venueList = readFileSync(MOBILE('components', 'create', 'venue-list.tsx'), 'utf8');
 
 /**
  * The view-model tests prove the rules. These guards prove the organiser-facing screen reaches them.
@@ -38,7 +39,9 @@ describe('round scheduling is wired into the screen', () => {
   it('fills the rows from every selected venue when the organiser asks, as checkboxes', () => {
     expect(schedule).toContain('roundSlots(startIso, next.pairings.length, fillVenueIds, fillGapMin)');
     expect(schedule).toContain('setFillVenueIds((current) => togglePitch(current, venue.id))');
-    expect(schedule).toMatch(/<VenueChoice[\s\S]*?multiple[\s\S]*?onPress=/);
+    // Squad pitches (2026-09-28): the fill-in list is the shared VenueList, which hands `multiple` to each row.
+    expect(schedule).toMatch(/<VenueList[\s\S]*?multiple[\s\S]*?onToggle=/);
+    expect(venueList).toMatch(/<VenueChoice[\s\S]*?multiple=\{multiple\}/);
     expect(venueChoice).toContain("accessibilityRole={multiple ? 'checkbox' : 'radio'}");
   });
 });
