@@ -127,7 +127,8 @@ export function PickLocationClient({
         script.async = true;
         script.crossOrigin = "anonymous";
         script.dataset.callback = "__ballersMapKitReady";
-        script.dataset.libraries = "map,annotations,search";
+        // MapKit JS v6 names: search lives in "services" ("search" is not a library and stops the whole load).
+        script.dataset.libraries = "map,annotations,services";
         script.dataset.token = token;
         script.dataset.ballersMapkit = "true";
         document.head.appendChild(script);

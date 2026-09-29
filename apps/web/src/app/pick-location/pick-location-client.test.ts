@@ -6,7 +6,8 @@ const source = readFileSync(new URL("./pick-location-client.tsx", import.meta.ur
 describe("pick-location MapKit wiring", () => {
   it("loads only the map libraries the picker uses and follows the system theme", () => {
     expect(source).toContain('script.src = MAPKIT_SCRIPT');
-    expect(source).toContain('script.dataset.libraries = "map,annotations,search"');
+    expect(source).toContain('script.dataset.libraries = "map,annotations,services"');
+    expect(source).not.toMatch(/libraries = "[^"]*search/);
     expect(source).toContain("colorScheme: api.ColorScheme.Adaptive");
   });
 
