@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { APP_NAME } from "@campus-ball/shared/config";
+import { APP_NAME, SUPPORT_EMAIL } from "@campus-ball/shared/config";
 
 import { PolicySection, PolicyShell } from "@/components/legal/policy-shell";
 
@@ -14,7 +14,20 @@ export default function PrivacyPage() {
       eyebrow="Privacy"
       title="Privacy policy"
       intro={`This explains what ${APP_NAME} records, why it is needed, what becomes public, and what happens when you delete your account.`}
+      updated="September 29, 2026"
     >
+      <PolicySection title="Who is responsible for your information">
+        <p>
+          Nhyira Mante is the data controller for {APP_NAME}. Questions, privacy requests, and
+          complaints can be sent to{" "}
+          <a className="font-semibold text-primary underline" href={`mailto:${SUPPORT_EMAIL}`}>
+            {SUPPORT_EMAIL}
+          </a>
+          . You can also use the contact route on the{" "}
+          <a className="font-semibold text-primary underline" href="/support">Support page</a>.
+        </p>
+      </PolicySection>
+
       <PolicySection title="Information you provide">
         <ul className="flex list-disc flex-col gap-2 pl-5">
           <li><strong>Account identity:</strong> your sign-in provider identifier, name, email address, verification status, and profile image supplied by Apple or Google.</li>
@@ -32,6 +45,12 @@ export default function PrivacyPage() {
           from the match venue. Raw latitude and longitude are used for that request and are not
           saved in the database. The audit record keeps the rounded distance, reported accuracy,
           venue radius, check-in time, and whether distance enforcement was bypassed for testing.
+        </p>
+        <p>
+          When a squad owner or manager adds a pitch, the coordinates they choose using their
+          current location or a dropped pin are saved as the pitch location. Those coordinates are
+          needed for directions, nearby-pitch checks, and match check-in. Location is requested only
+          when you choose one of these actions.
         </p>
         <p><strong>{APP_NAME} does not request or use background location.</strong></p>
       </PolicySection>
@@ -76,6 +95,34 @@ export default function PrivacyPage() {
         <p>{APP_NAME} does not sell personal information.</p>
       </PolicySection>
 
+      <PolicySection title="Legal bases in the UK and European Union">
+        <p>For people in the UK and European Economic Area, the legal basis depends on the purpose:</p>
+        <ul className="flex list-disc flex-col gap-2 pl-5">
+          <li>
+            <strong>Contract:</strong> information needed to create and secure your account, run
+            squads and matches, record RSVPs and lineups, perform check-in, and provide ratings,
+            attendance, and other features you ask the service to provide.
+          </li>
+          <li>
+            <strong>Legitimate interests:</strong> information needed to keep the service safe,
+            prevent fraud and misuse, investigate reports, enforce blocks and community standards,
+            diagnose failures, and protect accounts. These uses are limited to what is necessary and
+            balanced against players&apos; rights.
+          </li>
+          <li>
+            <strong>Consent:</strong> optional match notifications and precise location when you
+            choose check-in, I&apos;m at the pitch now, or Drop a pin. You can turn notifications off in
+            Account and withdraw device permissions in system settings. Withdrawing consent does not
+            affect processing that was lawful before withdrawal. A pitch location already submitted
+            remains part of the squad&apos;s venue record unless it is deactivated or removed.
+          </li>
+          <li>
+            <strong>Legal obligation:</strong> information used when reasonably necessary to comply
+            with applicable law or a valid legal request.
+          </li>
+        </ul>
+      </PolicySection>
+
       <PolicySection title="Service providers">
         <p>Information is processed only as needed to run the service:</p>
         <ul className="flex list-disc flex-col gap-2 pl-5">
@@ -83,10 +130,27 @@ export default function PrivacyPage() {
           <li><strong>Vercel</strong> hosts the website and API and processes request and deployment logs.</li>
           <li><strong>Neon</strong> hosts the production PostgreSQL database.</li>
           <li><strong>Upstash QStash</strong> schedules callbacks for match reminders and rating reveal jobs using limited match identifiers and timing data.</li>
+          <li><strong>Expo</strong> provides mobile build, update, and notification tooling.</li>
+          <li><strong>Apple MapKit</strong> provides map search and pin placement when Add a pitch uses Drop a pin.</li>
         </ul>
         <p>
-          Expo libraries are used to build the mobile app and obtain the native device token, but
-          runtime notifications are sent directly through Apple rather than the Expo Push relay.
+          Expo notification libraries obtain the native device token, but iOS notifications are
+          currently sent directly through Apple rather than through the Expo Push relay.
+        </p>
+      </PolicySection>
+
+      <PolicySection title="International transfers">
+        <p>
+          The service is operated from and stores or processes information in the United States.
+          This includes processing by Vercel, Neon, Expo, Apple and Google sign-in, Apple push
+          notification services, Upstash QStash, and Apple MapKit when you use the pin page. The
+          United States may not provide the same data-protection rights as your home country.
+        </p>
+        <p>
+          Where UK or EU transfer rules require a safeguard, the service relies on the provider&apos;s
+          applicable Standard Contractual Clauses and, for UK transfers, the UK Addendum where the
+          provider offers them. Other lawful transfer mechanisms may apply where available. Contact
+          support if you want more information about the safeguard used for a particular provider.
         </p>
       </PolicySection>
 
@@ -116,12 +180,36 @@ export default function PrivacyPage() {
         </p>
       </PolicySection>
 
+      <PolicySection title="Your UK and EU rights">
+        <p>
+          Depending on the circumstances, UK and EU data-protection law gives you the right to ask
+          for access to your personal information, correct inaccurate information, erase it,
+          restrict how it is used, receive portable information you supplied, or object to
+          processing based on legitimate interests. You can edit many profile fields in Account and
+          use the in-app deletion flow for erasure. For any other request, email the controller at{" "}
+          <a className="font-semibold text-primary underline" href={`mailto:${SUPPORT_EMAIL}`}>
+            {SUPPORT_EMAIL}
+          </a>
+          . Identity may need to be verified before a request is completed, and some rights have
+          legal exceptions, including retaining anonymised match history and safety records.
+        </p>
+        <p>
+          You may complain to the{" "}
+          <a className="font-semibold text-primary underline" href="https://ico.org.uk/make-a-complaint/" rel="noreferrer">
+            UK Information Commissioner&apos;s Office
+          </a>
+          {" "}or, in the EU, the supervisory authority in the country where you live, work, or
+          believe a data-protection issue occurred.
+        </p>
+      </PolicySection>
+
       <PolicySection title="Children and changes">
         <p>
-          {APP_NAME} is intended for college and adult pickup-football groups and is not
-          directed to children under 13. If information from a child is believed to have been
-          submitted, contact support. Material policy changes will be posted here with a new
-          effective date.
+          {APP_NAME} is intended for student and adult pickup-football groups. You must be at least
+          16 to use the service in the UK or European Union. Elsewhere, the service is not directed
+          to children under 13, and a higher local minimum age applies where required. If information
+          from a child below the applicable age is believed to have been submitted, contact support.
+          Material policy changes will be posted here with a new effective date.
         </p>
       </PolicySection>
     </PolicyShell>

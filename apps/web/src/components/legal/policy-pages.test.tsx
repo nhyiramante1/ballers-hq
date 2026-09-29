@@ -23,16 +23,27 @@ describe("public policy pages", () => {
     const html = renderToStaticMarkup(<PrivacyPage />);
 
     for (const phrase of [
+      "Nhyira Mante is the data controller",
       "Apple and Google",
       "Vercel",
       "Neon",
+      "Expo",
+      "Apple MapKit",
       "Upstash QStash",
       "does not request or use background location",
       "Former player",
       "does not sell personal information",
+      "Legal bases in the UK and European Union",
+      "Standard Contractual Clauses",
+      "UK Addendum",
+      "Your UK and EU rights",
+      "UK Information Commissioner",
+      "at least 16",
     ]) {
       expect(html).toContain(phrase);
     }
+    expect(html).toContain('href="mailto:nhyiramante1@gmail.com"');
+    expect(html).toContain("September 29, 2026");
   });
 
   it("makes reporting, blocking, and enforcement legible", () => {
