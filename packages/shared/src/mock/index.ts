@@ -122,6 +122,7 @@ import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
 import { resolveSquadTimeZone } from "../time";
 import { fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
+import { TIMEZONE } from "../config";
 import { squadHeadToHead, squadResultRecord, type SquadResultRow } from "../squad-results";
 import {
   createFixtureState,
@@ -942,6 +943,9 @@ export function createMockApi(
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
   const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
+  const recommendedVenueTimezones = new Map(
+    fixtureVenues.map((venue) => [venue.id, TIMEZONE] as const),
+  );
   const competitions = state.competitions ??= [];
   const organizerOffers = state.organizerOffers ??= {};
   const organizerSettings = new Map<string, {
@@ -1937,11 +1941,17 @@ export function createMockApi(
     },
 
     async listVenues() {
-      const squadIds = new Set(state.squads
-        .filter(squad => squad.memberIds.includes(state.currentUserId))
-        .map(squad => squad.id));
+      const memberSquads = state.squads
+        .filter(squad => squad.memberIds.includes(state.currentUserId));
+      const squadIds = new Set(memberSquads.map(squad => squad.id));
+      const squadTimezones = new Set(memberSquads.map(squad => squad.timezone));
       return copy(venueCatalogue
-        .filter(venue => venue.squadId == null || squadIds.has(venue.squadId))
+        .filter((venue) => {
+          if (venue.squadId != null) return squadIds.has(venue.squadId);
+          if (memberSquads.length === 0) return true;
+          const timezone = recommendedVenueTimezones.get(venue.id) ?? null;
+          return timezone === null || squadTimezones.has(timezone);
+        })
         .sort((left, right) => Number(left.squadId != null) - Number(right.squadId != null)
           || left.name.localeCompare(right.name)));
     },

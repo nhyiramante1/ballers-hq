@@ -22,13 +22,24 @@ export function toVenue(row: VenueRow, addedByName: string | null = null): Venue
 }
 
 export async function listActiveVenues(db: Db, userId: string): Promise<Venue[]> {
-  const memberships = await db.select({ squadId: squadMembers.squadId })
+  const memberships = await db.select({
+    squadId: squadMembers.squadId,
+    timezone: squads.timezone,
+  })
     .from(squadMembers)
+    .innerJoin(squads, eq(squads.id, squadMembers.squadId))
     .where(eq(squadMembers.userId, userId));
   const squadIds = memberships.map(row => row.squadId);
-  const visible = squadIds.length === 0
+  const squadTimezones = [...new Set(memberships.map(row => row.timezone))];
+  const recommended = squadIds.length === 0
     ? isNull(venues.squadId)
-    : or(isNull(venues.squadId), inArray(venues.squadId, squadIds));
+    : and(
+      isNull(venues.squadId),
+      or(isNull(venues.timezone), inArray(venues.timezone, squadTimezones)),
+    );
+  const visible = squadIds.length === 0
+    ? recommended
+    : or(recommended, inArray(venues.squadId, squadIds));
   const rows = await db
     .select()
     .from(venues)

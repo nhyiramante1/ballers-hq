@@ -1,6 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import { describe, expect, it, vi } from 'vitest';
 
-import { PULL_TO_REFRESH_DISTANCE, pullStage } from './use-pull-to-refresh';
+import { PULL_TO_REFRESH_DISTANCE, pullStage, usePullToRefresh } from './use-pull-to-refresh';
+
+type Pull = ReturnType<typeof usePullToRefresh>;
+
+function dragEndAt(offsetY: number) {
+  return { nativeEvent: { contentOffset: { y: offsetY } } } as NativeSyntheticEvent<NativeScrollEvent>;
+}
 
 describe('deliberate pull-to-refresh (owner, 2026-09-29)', () => {
   it('ignores a small accidental overscroll', () => {
@@ -18,5 +27,29 @@ describe('deliberate pull-to-refresh (owner, 2026-09-29)', () => {
     expect(pullStage(-PULL_TO_REFRESH_DISTANCE, false)).toBe('armed');
     expect(pullStage(-200, false)).toBe('armed');
     expect(pullStage(0, true)).toBe('refreshing');
+  });
+
+  it('starts once on release past the line and stays locked until that refresh settles', async () => {
+    let finish!: () => void;
+    const refresh = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    let pull!: Pull;
+    function Probe() {
+      pull = usePullToRefresh(refresh);
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+
+    pull.scrollProps.onScrollEndDrag(dragEndAt(-PULL_TO_REFRESH_DISTANCE));
+    pull.scrollProps.onScrollEndDrag(dragEndAt(-200));
+    await Promise.resolve();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    finish();
+    await refresh.mock.results[0]?.value;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    pull.scrollProps.onScrollEndDrag(dragEndAt(-PULL_TO_REFRESH_DISTANCE));
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledTimes(2);
   });
 });
