@@ -42,6 +42,36 @@ roll back to fix this.
 4. **Assignments do not move mid-flight.** A stalled seat is raised with the owner, not silently
    reassigned — that is how two seats started the same rebase on 2026-09-24.
 
+## 🏟️ SQUAD PITCHES — squads add their own venues (owner, 2026-09-28) · **live update for build 20**
+
+**Why:** the app only works where we hand-seeded venues. Owners and managers add their squad's pitches; the curated list becomes "Recommended". Everything ships as a live update (build 20 has `expo-location`, `expo-web-browser`, `expo-linking`; **no native map** — the pin is a web page on our site opened in the in-app browser sheet).
+
+**Owner decisions (2026-09-28):** owners and managers add pitches (not members). Check-in trust risk accepted for now with guardrails (visible origin, reportable venue, deactivation by the owner via `is_active`); stricter rule only if abuse appears. Pin via a map page on `ball.nhyiramante.com` (Apple MapKit JS; the owner creates the key when we reach it). No build 21 dependency.
+
+### Contract (both halves build against exactly this; additive — builds 19/20 keep parsing)
+- `venueSchema` gains optional fields: `squadId: id.nullable().optional()` (null/absent = Recommended), `addedByName: z.string().nullable().optional()`, `notes: z.string().nullable().optional()`, `pitchCount: z.number().int().min(1).max(12).nullable().optional()`.
+- `createSquadVenueInput`: `{ name: string 2–60 (trimmed, name filter), notes?: string ≤200 | null, pitchCount?: 1–12 | null, lat: −90..90, lng: −180..180, source: 'here' | 'pin', confirmNearby?: boolean }`.
+- `POST /api/squads/:id/venues` → `201 Venue`. Errors: `forbidden` (not owner/manager), `not_a_squad_member`, `squad_archived`, `name_rejected`, and **`409 venue_nearby`** with `details.nearby: Venue[]` (any active venue the caller can see within **150 m**) unless `confirmNearby: true`.
+- `GET /api/venues` → Recommended (active, `squad_id` null) **plus** active venues of every squad the viewer belongs to, with `squadId`/`addedByName`. Order: Recommended by name, then squad venues by name. Old clients receive the extra rows as ordinary venues (check-in works — coordinates are real).
+- **Where a venue may be used:** match create/update accepts a venue that is active and either Recommended or owned by a squad the actor belongs to. Competition scheduling additionally accepts venues owned by any squad entered in that competition (organisers have no squads of their own).
+- `MODERATION_REPORT_TARGET` gains `"venue"`.
+- Default `checkin_radius_m` for a squad venue: **200**. `area`: the squad's name (the row requires one; the app shows "Added by {squad}").
+
+### Server half — **Codex Third** (branch `codex-third/squad-venues-server` from `feature/matchday`)
+1. Migration **`0033`** (generate, never hand-edit; the owner applies): `venues.squad_id uuid null → squads(id) on delete set null`, `venues.added_by uuid null → users(id) on delete set null`, `venues.pitch_count integer null` with a 1–12 check, index on `squad_id`. Existing rows stay Recommended.
+2. Shared contract + mock (`createSquadVenue`, `listVenues` scoped as above) so the app half runs in the demo.
+3. `POST /api/squads/:id/venues` (owner/manager, name filter, 150 m nearby check — haversine in SQL or JS over the caller's visible venues), `GET /api/venues` scoping, the "where a venue may be used" rule in match create/update and competition scheduling, `venue` report target.
+4. Witnesses: member (not manager) refused; stranger refused; archived squad refused; nearby → 409 with the list, `confirmNearby` creates; list scoping from a member's and a non-member's chair; match create with another squad's venue refused; organiser can schedule at an entered squad's venue; name filter; old-client parse of the extended `Venue`.
+5. Evidence doc, gate, one review round (**reviewer: Claude OG**). Do not touch production or `main`.
+
+### App half — **Claude OG** (branch `claude-og/squad-venues-app`)
+Venue picker (create match, arrange, competition schedule): **Recommended** / **Your squad's pitches**; "+ Add a pitch" for owners/managers → name, directions, pitches; location by **"I'm at the pitch now"** (one-time location, the check-in permission) or **"Drop a pin"** (in-app browser sheet → `/pick-location` → returns coordinates); nearby prompt ("Is this Phi Chi Field?"); "Added by {squad}" on squad pitches; **"Open in Maps"** on the match screen. Sends nothing new to old servers until the server half is live.
+
+### Web pin page — after the server half (Codex Third or Claude OG)
+`/pick-location` on the site: MapKit JS map, search, draggable pin, "Use this spot" → redirects to `realballers://venue-pin?lat=…&lng=…` which `WebBrowser.openAuthSessionAsync` returns to the app. Needs the owner's MapKit JS key (env var).
+
+**Release order:** migration `0033` (owner) → server to `main` (owner go) → app live update → pin page when the key exists ("Drop a pin" hidden until then).
+
 ## Polish backlog — the owner adds to it from the demo
 
 | # | Polish | Seat | State |
@@ -747,6 +777,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-third -->
 ### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
+- **NOW (Mon evening): 🏟️ SQUAD PITCHES — server half** (medium; full usage per the owner). Spec: the 🏟️ section above the polish backlog. Branch `codex-third/squad-venues-server` from `feature/matchday`; migration `0033` generated only; reviewer Claude OG. Claude OG builds the app half in parallel against the same contract — keep the contract exactly as written; if it must change, say so on the board first.
 - **NOW (Mon ~16:30): one small review, medium — `claude-og/launch-update-hold` @ `1ada590`.** Build 20 is live on the App Store; its
   first open showed entry → restart into the live update → entry again. `LaunchUpdateGate` (`components/update-runtime.tsx`) holds
   the loading ball up to 1.5 s (`LAUNCH_UPDATE_BUDGET_MS`), reloads underneath if the update lands in time, otherwise defers to
