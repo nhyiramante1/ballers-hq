@@ -946,6 +946,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
+- **Update Tue 03:40:** the owner published `feature/matchday` (social picker, pick your number, pull-to-refresh, invite re-check, shirt refinement) to build 20 at ~02:10 — confirmed on runtime `0b4273df…`. `feature/matchday` @ `38fe958` (shirt-number review tests on top). Codex New: two post-merge reviews queued. Codex Third: invite cancellation on the squad-pitches server branch (not submitted).
 - **⏸ CHECKPOINT Tue 01:10 — read this first.** Build 20 (1.1.0) is **live on the App Store**.
   - **Live on build 20** (production, runtime `0b4273df…`): polish (tab icons, bracket names, In play progress), squad-switch fix,
     first-visit hints + new-player guide, invite notice, shirt name, launch hold. Build 19 (`ab386972…`): shirt name fix.
