@@ -77,7 +77,11 @@ export default function SquadScreen() {
       // Both values, in that order, decided inside `resolveSelectedSquad` — see its docblock for
       // why this call site is not allowed to compose them itself any more.
       const selected = resolveSelectedSquad(squads, stored, selectedId);
-      const matchesLoading = Promise.all([api.listMatches(), api.me()]);
+      // This work starts early so the roster does not wait for it, but it must remain observed if
+      // the roster request fails first. `allSettled` cannot reject while this function is awaiting
+      // members; the individual failure is rethrown once members have loaded and reaches the same
+      // screen-level error handling below.
+      const matchesLoading = Promise.allSettled([api.listMatches(), api.me()]);
       // Members first and on their own: the match details below are one request per match, and the
       // roster should not wait for them — nor sit showing the previous squad meanwhile.
       const loadedMembers = selected ? await api.listSquadMembers(selected.id) : [];
@@ -87,7 +91,11 @@ export default function SquadScreen() {
         setMembers(loadedMembers);
         setMembersFor(selected?.id ?? null);
       }
-      const [summaries, viewer] = await matchesLoading;
+      const [summariesResult, viewerResult] = await matchesLoading;
+      if (summariesResult.status === 'rejected') throw summariesResult.reason;
+      if (viewerResult.status === 'rejected') throw viewerResult.reason;
+      const summaries = summariesResult.value;
+      const viewer = viewerResult.value;
       const loadedMatches = await Promise.all(summaries.map((match) => api.getMatch(match.id)));
       if (!refreshTracker.current.markLoaded(token)) return;
       setViewerId(viewer.id);
