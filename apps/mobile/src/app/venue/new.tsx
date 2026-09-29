@@ -189,7 +189,7 @@ export default function AddPitchScreen() {
         <View style={[styles.nearby, { borderColor: theme.warning, backgroundColor: theme.backgroundElement }]}>
           <ThemedText type="smallBold">Is this {nearby[0]?.name}?</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            {nearby.length === 1 ? 'A venue' : `${nearby.length} venues`} already exist within 150 m of this spot.
+            {nearby.length === 1 ? 'A venue already exists' : `${nearby.length} venues already exist`} within 150 m of this spot.
           </ThemedText>
           {nearby.map((venue) => (
             <ActionButton key={venue.id} label={`Use ${venue.name}`} onPress={() => pickExisting(venue)} />
