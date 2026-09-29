@@ -2,7 +2,18 @@ import type { Venue } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
-import { canAddPitch, coordinatesFromPinReturn, groupVenues, mapsUrl, pinPageUrl, venueSubtitle, venuesFromNearbyFailure, venuesNear } from './venues';
+import {
+  canAddPitch,
+  coordinatesFromPinReturn,
+  groupVenues,
+  mapsUrl,
+  mergeVenues,
+  pinPageUrl,
+  venueChipLabel,
+  venueSubtitle,
+  venuesFromNearbyFailure,
+  venuesNear,
+} from './venues';
 
 const venue = (overrides: Partial<Venue> = {}): Venue => ({
   id: '30000000-0000-4000-8000-000000000001',
@@ -78,5 +89,19 @@ describe('Drop a pin (the site page returns the spot)', () => {
     expect(coordinatesFromPinReturn('realballers://venue-pin.evil?lat=1&lng=1')).toBeNull();
     expect(coordinatesFromPinReturn('realballers://venue-pin/another-path?lat=1&lng=1')).toBeNull();
     expect(coordinatesFromPinReturn('https://evil.example/venue-pin?lat=1&lng=1')).toBeNull();
+  });
+});
+
+describe('neutral organiser scheduling (Codex New review P1)', () => {
+  it('adds the entered squads’ pitches to the organiser’s own list, each once', () => {
+    const own = [venue()];
+    const entered = venue({ id: '30000000-0000-4000-8000-000000000007', name: 'Lakeshore Park', squadId: '40000000-0000-4000-8000-000000000002', addedByName: 'Lakeshore FC' });
+    expect(mergeVenues(own, [entered, venue()]).map((v) => v.name)).toEqual(['Phi Chi Field', 'Lakeshore Park']);
+  });
+
+  it('labels a squad pitch chip with its squad', () => {
+    expect(venueChipLabel(venue({ squadId: '40000000-0000-4000-8000-000000000002', addedByName: 'Lakeshore FC', name: 'Lakeshore Park' })))
+      .toBe('Lakeshore Park · Lakeshore FC');
+    expect(venueChipLabel(venue())).toBe('Phi Chi Field');
   });
 });

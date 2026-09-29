@@ -12,6 +12,7 @@ import { isCountedSquadResult } from "@campus-ball/shared/squad-results";
 import { squadCrest } from "@campus-ball/shared/squad";
 
 import { ApiError } from "../errors";
+import { toVenue } from "../venue/service";
 import { acceptableName } from "../moderation/name-filter";
 import { loadOrganizerFixtureSquads } from "../match/organizer-fixture";
 import type { DbLike } from "../match/repository";
@@ -147,8 +148,18 @@ export function createCompetitionService(db: Db) {
       progress: publicProgress(row.format, fixtures, acceptedCount),
       entries,
     };
+    const isOrganizer = viewerId !== undefined && row.organizerUserId === viewerId;
+    // The pitches scheduling will accept beyond Recommended: those of the squads that accepted.
+    const acceptedSquadIds = entries.filter(entry => entry.status === "accepted").map(entry => entry.squadId);
+    const enteredPitches = !isOrganizer || acceptedSquadIds.length === 0 ? [] : await db.select().from(venues)
+      .where(and(eq(venues.isActive, true), inArray(venues.squadId, acceptedSquadIds)))
+      .orderBy(asc(venues.name));
+    const squadNames = new Map(entries.map(entry => [entry.squadId, entry.squadName]));
     return { competition, fixtures,
-      viewer: { isOrganizer: viewerId !== undefined && row.organizerUserId === viewerId },
+      viewer: { isOrganizer },
+      ...(isOrganizer ? {
+        venues: enteredPitches.map(venue => toVenue(venue, venue.squadId ? squadNames.get(venue.squadId) ?? null : null)),
+      } : {}),
       ...(row.format === "league"
       ? { table: leagueTable(entries, fixtures) }
       : { bracket: entries.filter(entry => entry.status === "accepted").length >= 4

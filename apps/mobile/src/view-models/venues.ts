@@ -96,3 +96,17 @@ export function coordinatesFromPinReturn(url: string): { lat: number; lng: numbe
     return null;
   }
 }
+
+/**
+ * The venues a picker offers: the viewer's own list plus any extra the server authorises here (a
+ * competition's entered-squad pitches for its organiser), each once, in that order.
+ */
+export function mergeVenues(own: readonly Venue[], extra: readonly Venue[]): Venue[] {
+  const seen = new Set(own.map((venue) => venue.id));
+  return [...own, ...extra.filter((venue) => !seen.has(venue.id))];
+}
+
+/** A short chip label: the name, and the squad for a squad pitch. */
+export function venueChipLabel(venue: Venue): string {
+  return venue.squadId ? `${venue.name} · ${venue.addedByName ?? venue.area}` : venue.name;
+}
