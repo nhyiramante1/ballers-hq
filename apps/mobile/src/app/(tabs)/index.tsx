@@ -27,6 +27,8 @@ import { tabScreenState } from '@/view-models/tab-screen-state';
 import { homeTitle } from '@/view-models/home-title';
 import { homeHighlight } from '@/view-models/home-highlight';
 import { PLAYER_STEPS, showsPlayerHowItWorks } from '@/view-models/organiser-home';
+import { PullIndicator } from '@/components/ui/pull-indicator';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -41,6 +43,7 @@ function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
+  const pull = usePullToRefresh(refresh);
   const signedOut = isSignedOutFailure(error);
   const ordered = orderMatches(matches);
   const next = ordered[0];
@@ -55,7 +58,8 @@ function HomeScreen() {
   }
 
   return (
-    <Screen>
+    <Screen scrollProps={pull.scrollProps}>
+      <PullIndicator stage={pull.stage} />
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
         <ThemedText type="section" numberOfLines={1} style={styles.playerName}>

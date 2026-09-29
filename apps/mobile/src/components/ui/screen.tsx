@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -46,6 +46,8 @@ type ScreenProps = PropsWithChildren<{
    * whose content can be swapped wholesale passes a key for what it is showing.
    */
   scrollResetKey?: string;
+  /** Scroll handlers a page owns, such as `usePullToRefresh`'s. Passed straight to the ScrollView. */
+  scrollProps?: Pick<ScrollViewProps, 'onScroll' | 'onScrollEndDrag' | 'scrollEventThrottle'>;
 }>;
 
 export function Screen({
@@ -57,6 +59,7 @@ export function Screen({
   presentedAsModal = false,
   placeholder = false,
   scrollResetKey,
+  scrollProps,
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -178,6 +181,7 @@ export function Screen({
         <ScrollView
           // A new key is a new scroll view, starting at the top (`scrollResetKey`).
           key={scrollResetKey}
+          {...scrollProps}
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator={Platform.OS !== 'web'}
           /**

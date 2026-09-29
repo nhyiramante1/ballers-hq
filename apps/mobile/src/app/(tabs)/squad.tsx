@@ -15,6 +15,8 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CenteredLoadingScreen, LoadingBall } from '@/components/ui/loading-ball';
+import { PullIndicator } from '@/components/ui/pull-indicator';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -117,6 +119,8 @@ export default function SquadScreen() {
     setSelectedId(squadId);
   }, []);
 
+  const pull = usePullToRefresh(load);
+
   useFocusEffect(useCallback(() => {
     void load();
     return () => refreshTracker.current.invalidate();
@@ -145,7 +149,8 @@ export default function SquadScreen() {
   }
 
   return (
-    <Screen scrollResetKey={`${selectedId ?? 'none'}:${view}`}>
+    <Screen scrollResetKey={`${selectedId ?? 'none'}:${view}`} scrollProps={pull.scrollProps}>
+      <PullIndicator stage={pull.stage} />
       <View style={styles.eyebrowRow}>
         <ThemedText type="caption" themeColor="primary">SQUAD</ThemedText>
         {/*
