@@ -24,7 +24,7 @@ import { SocialPlatformPicker } from '@/components/account/social-platform-picke
 const ERROR_COPY: Record<ProfileFormError, string> = {
   display_name_too_short: 'A name needs 2–40 characters.',
   nickname_too_long: 'A nickname can be up to 24 characters, or leave it empty.',
-  snap_handle_too_short: 'A Snap handle needs 2–40 characters, or leave it empty.',
+  snap_handle_too_short: 'A social handle needs 2–40 characters, or leave it empty.',
   jersey_not_a_number: 'A shirt number is a whole number, like 9.',
   jersey_out_of_range: 'Shirt numbers run from 1 to 99.',
   too_many_positions: 'Pick a primary and a secondary — two at most.',

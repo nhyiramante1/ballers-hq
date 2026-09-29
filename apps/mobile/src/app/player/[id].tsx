@@ -119,7 +119,7 @@ export default function PlayerProfileScreen() {
       </View>
 
       {/*
-        **Snapchat, because it is how this squad actually reaches each other** — the owner asked
+        **A named social handle, because it is how this squad actually reaches each other** — the owner asked
         for it on the external card by name.
 
         **Rendered only when set**, like the shirt number: a labelled empty row advertises a gap

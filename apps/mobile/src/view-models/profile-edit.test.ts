@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { socialPlatformLabel } from './social-platform';
+import { SOCIAL_PLATFORM_OPTIONS, socialPlatformLabel } from './social-platform';
 
 import {
   accountControls,
@@ -140,6 +140,12 @@ describe('social platform (C3)', () => {
   });
 
   it('labels the handle by its platform, Snapchat by default', () => {
+    expect(SOCIAL_PLATFORM_OPTIONS).toEqual([
+      { value: 'snapchat', label: 'Snapchat' },
+      { value: 'instagram', label: 'Instagram' },
+      { value: 'x', label: 'X' },
+      { value: 'other', label: 'Other' },
+    ]);
     expect(socialPlatformLabel(undefined)).toBe('Snapchat');
     expect(socialPlatformLabel('instagram')).toBe('Instagram');
     expect(socialPlatformLabel('x')).toBe('X');
