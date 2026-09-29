@@ -10,6 +10,7 @@ const runtime = vi.hoisted(() => ({
   probe: { current: 'idle' as 'idle' | 'checking' | 'done' },
   push: vi.fn(),
   readTour: vi.fn(),
+  appStateListener: null as null | ((state: string) => void),
   readAnnounced: vi.fn(async () => [] as string[]),
   writeAnnounced: vi.fn(async () => undefined),
   setNotice: vi.fn(),
@@ -26,6 +27,18 @@ vi.mock('react', async (importOriginal) => {
 });
 
 vi.mock('expo-blur', () => ({ BlurView: () => null }));
+vi.mock('react-native', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-native')>();
+  return {
+    ...actual,
+    AppState: {
+      addEventListener: (_event: string, listener: (state: string) => void) => {
+        runtime.appStateListener = listener;
+        return { remove: () => { runtime.appStateListener = null; } };
+      },
+    },
+  };
+});
 vi.mock('expo-router', () => ({ router: { push: runtime.push }, usePathname: () => runtime.pathname }));
 vi.mock('@/hooks/use-match-api', () => ({
   useMatchApi: () => ({ me: runtime.me, listMyInvitations: runtime.listMyInvitations }),
@@ -159,5 +172,41 @@ describe('pending invitation notice runtime', () => {
     expect(runtime.push).toHaveBeenCalledWith('/squads');
     // Either answer records the invitation as announced, so it is not raised again next launch.
     expect(runtime.writeAnnounced).toHaveBeenCalledWith(['invite-one']);
+  });
+});
+
+describe('pending invitation notice on returning to the app (owner, 2026-09-28)', () => {
+  beforeEach(() => {
+    runtime.listMyInvitations.mockReset();
+    runtime.me.mockReset();
+    runtime.mode = 'real';
+    runtime.notice = null;
+    runtime.pathname = '/';
+    runtime.probe.current = 'idle';
+    runtime.readTour.mockReset();
+    runtime.setNotice.mockReset();
+  });
+
+  it('looks again when the app returns to the foreground after the launch probe found nothing', async () => {
+    runtime.me.mockResolvedValue({ appMode: 'playing', appModeChosen: true, onboardingVersion: 999 });
+    runtime.readTour.mockResolvedValue(999);
+    runtime.listMyInvitations.mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      id: 'invite-late',
+      squad: { id: 'squad-one', name: 'Jama Black Stars', handle: 'jama', crest: null, memberCount: 9 },
+      invitedByName: 'Nhyira',
+      createdAt: '2026-09-29T02:36:49.083Z',
+    }]);
+
+    PendingInvitationNotice();
+    await vi.waitFor(() => expect(runtime.probe.current).toBe('done'));
+    expect(runtime.setNotice).toHaveBeenLastCalledWith(null);
+
+    runtime.appStateListener?.('active');
+    await vi.waitFor(() => expect(runtime.setNotice).toHaveBeenLastCalledWith({
+      title: 'Squad invitation',
+      message: 'Nhyira invited you to join Jama Black Stars.',
+      ids: ['invite-late'],
+    }));
+    expect(runtime.listMyInvitations).toHaveBeenCalledTimes(2);
   });
 });

@@ -169,9 +169,13 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
                  */
                 <View style={[styles.numberSlot, { height: 41 * u, marginTop: 1.5 * u }]}>
                   {face.prompt !== null && (
-                    <ThemedText style={[styles.hintBig, { fontSize: 3.4 * u }]}>
-                      {face.prompt}
-                    </ThemedText>
+                    <>
+                      {/* Owner, 2026-09-28: a missing number should look missing, not optional. */}
+                      <ThemedText style={[styles.missingNumber, { fontSize: 22 * u, lineHeight: 26 * u }]}>?</ThemedText>
+                      <ThemedText style={[styles.hintBig, { fontSize: 3.4 * u }]}>
+                        {face.prompt}
+                      </ThemedText>
+                    </>
                   )}
                 </View>
               )}
@@ -302,6 +306,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   },
+  missingNumber: { fontWeight: '900', color: INK, opacity: 0.28, textAlign: 'center' },
   hintBig: {
     fontWeight: '400',
     fontStyle: 'italic',

@@ -444,6 +444,34 @@ describe("squad lifecycle", () => {
     await expectCode(api.respondToInvitation("invitation-archived", true), "squad_archived");
     await expect(api.listMyInvitations()).resolves.toEqual([]);
   });
+
+  it("closes an invitation addressed to an account when that account is deleted", async () => {
+    const seed = createFixtureState();
+    const squad = seed.squads[0]!;
+    seed.squadInvitations.push({
+      id: "invitation-deleted-account",
+      inviteeId: seed.currentUserId,
+      status: "pending",
+      view: {
+        id: "invitation-deleted-account",
+        squad: {
+          id: squad.id,
+          name: squad.name,
+          handle: squad.handle,
+          crest: squad.crest,
+          memberCount: squad.memberIds.length,
+        },
+        invitedByName: "Owner",
+        createdAt: seed.now.toISOString(),
+      },
+    });
+    const api = createMockApi(seed);
+    await expect(api.listMyInvitations()).resolves.toHaveLength(1);
+
+    await api.deleteAccount();
+
+    await expect(api.listMyInvitations()).resolves.toEqual([]);
+  });
 });
 
 describe("joinSquad", () => {

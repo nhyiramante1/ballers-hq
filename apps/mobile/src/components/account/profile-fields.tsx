@@ -7,6 +7,7 @@ import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ProfileForm, ProfileFormError } from '@/view-models/profile-edit';
 import { socialPlatformLabel } from '@/view-models/social-platform';
+import { ShirtNumberPicker } from '@/components/account/shirt-number-picker';
 import { SocialPlatformPicker } from '@/components/account/social-platform-picker';
 
 /**
@@ -140,16 +141,7 @@ export function ProfileFields({ form, errors, disabled = false, playerFields = t
 
       {playerFields && <View style={styles.field_group}>
         <ThemedText type="caption" themeColor="textSecondary">SHIRT NUMBER</ThemedText>
-        <TextInput
-          accessibilityLabel="Your shirt number"
-          keyboardType="number-pad"
-          value={form.jerseyNo}
-          onChangeText={(jerseyNo) => onChange({ jerseyNo })}
-          placeholder="Optional"
-          placeholderTextColor={theme.textSecondary}
-          editable={!disabled}
-          style={fieldStyle}
-        />
+        <ShirtNumberPicker value={form.jerseyNo} disabled={disabled} onChange={(jerseyNo) => onChange({ jerseyNo })} />
         {errorFor('jersey_not_a_number')}
         {errorFor('jersey_out_of_range')}
       </View>}

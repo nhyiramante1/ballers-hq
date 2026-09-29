@@ -92,6 +92,18 @@ type PlayerView = {
   profile: typeof profiles.$inferSelect | null;
 };
 
+export async function assertVenueAvailableToActor(db: DbLike, venueId: string, userId: string): Promise<void> {
+  const [venue] = await db.select({ id: venues.id, squadId: venues.squadId })
+    .from(venues)
+    .where(and(eq(venues.id, venueId), eq(venues.isActive, true)));
+  if (!venue) throw new ApiError("validation_failed", "Venue is not available");
+  if (venue.squadId === null) return;
+  const [membership] = await db.select({ squadId: squadMembers.squadId })
+    .from(squadMembers)
+    .where(and(eq(squadMembers.squadId, venue.squadId), eq(squadMembers.userId, userId)));
+  if (!membership) throw new ApiError("validation_failed", "Venue is not available");
+}
+
 async function assertOrganizerHandoverSquadsAvailable(
   db: DbLike,
   match: Pick<typeof matches.$inferSelect, "squadId" | "awaySquadId">,
@@ -1473,10 +1485,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
       }
       const kickoffAt = new Date(input.kickoffAt);
       assertCreateTiming(kickoffAt, new Date(), input.durationMin);
-      const [venue] = await db.select({ id: venues.id }).from(venues).where(
-        and(eq(venues.id, input.venueId), eq(venues.isActive, true)),
-      );
-      if (!venue) throw new ApiError("validation_failed", "Venue is not available");
+      await assertVenueAvailableToActor(db, input.venueId, userId);
       /**
        * Resolved before anything is written, because it throws when the reminder
        * transport is misconfigured and it used to be called *after* the transaction
@@ -1570,10 +1579,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
       const now = new Date();
       const kickoffAt = new Date(input.kickoffAt);
       assertCreateTiming(kickoffAt, now, input.durationMin);
-      const [venue] = await db.select({ id: venues.id }).from(venues).where(
-        and(eq(venues.id, input.venueId), eq(venues.isActive, true)),
-      );
-      if (!venue) throw new ApiError("validation_failed", "Venue is not available");
+      await assertVenueAvailableToActor(db, input.venueId, userId);
       const qstash = qstashClientFromEnv();
       const id = crypto.randomUUID();
 
