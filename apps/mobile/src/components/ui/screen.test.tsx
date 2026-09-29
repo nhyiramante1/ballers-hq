@@ -95,7 +95,10 @@ describe('Screen scroll ownership', () => {
 
   it('hands a page’s scroll handlers to its scroll view (pull-to-refresh)', () => {
     const onScrollEndDrag = () => {};
-    const scrollView = findByType(Screen({ children: 'home', scrollProps: { onScrollEndDrag, scrollEventThrottle: 16 } }), ScrollView);
+    const scrollView = findByType(Screen({ children: 'home', scrollProps: { onScrollEndDrag, scrollEventThrottle: 16 } }), ScrollView) as ReactElement<{
+      onScrollEndDrag?: unknown;
+      scrollEventThrottle?: number;
+    }> | null;
     expect(scrollView?.props.onScrollEndDrag).toBe(onScrollEndDrag);
     expect(scrollView?.props.scrollEventThrottle).toBe(16);
   });
