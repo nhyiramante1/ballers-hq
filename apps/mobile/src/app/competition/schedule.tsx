@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Field } from '@/components/create/form-field';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
-import { VenueChoice } from '@/components/create/venue-choice';
+import { VenueList } from '@/components/create/venue-list';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
@@ -29,6 +29,7 @@ import {
 } from '@/view-models/competitions';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
+import { groupVenues, mergeVenues, venueChipLabel, venueSubtitle } from '@/view-models/venues';
 
 type Draft = { kickoff: KickoffParts; venueId: string | null };
 
@@ -66,7 +67,8 @@ export default function ScheduleRoundScreen() {
     if (!api.getCompetition || !id) return;
     let active = true;
     Promise.all([api.getCompetition(id), api.listVenues()]).then(
-      ([found, pitches]) => { if (active) { setDetail(found); setVenues(pitches); } },
+      // The organiser may also schedule at the entered squads' pitches, which their own list cannot show.
+      ([found, pitches]) => { if (active) { setDetail(found); setVenues(mergeVenues(pitches, found.venues ?? [])); } },
       (cause: unknown) => { if (active) setLoadError(cause); },
     );
     return () => { active = false; };
@@ -165,17 +167,12 @@ export default function ScheduleRoundScreen() {
                 <KickoffPicker value={fillKickoff} onChange={setFillKickoff} timeZone={TIMEZONE} />
               </Field>
               <Field label="Venues">
-                <View style={styles.list}>
-                  {venues.map((venue) => (
-                    <VenueChoice
-                      key={venue.id}
-                      venue={venue}
-                      selected={fillVenueIds.includes(venue.id)}
-                      multiple
-                      onPress={() => setFillVenueIds((current) => togglePitch(current, venue.id))}
-                    />
-                  ))}
-                </View>
+                <VenueList
+                  venues={venues}
+                  multiple
+                  isSelected={(venue) => fillVenueIds.includes(venue.id)}
+                  onToggle={(venue) => setFillVenueIds((current) => togglePitch(current, venue.id))}
+                />
               </Field>
               <Field label="Between kickoffs">
                 <View style={styles.chips}>
@@ -242,10 +239,12 @@ function FixtureEditor({
       <ThemedText type="smallBold">{pairing.homeName} v {pairing.awayName}</ThemedText>
       <KickoffPicker value={draft.kickoff} onChange={(kickoff) => onChange({ kickoff })} timeZone={TIMEZONE} />
       <View accessibilityRole="radiogroup" accessibilityLabel={`Venue for ${pairing.homeName} v ${pairing.awayName}`} style={styles.chips}>
-        {venues.map((venue) => (
+        {/* Recommended first, then squad pitches labelled with their squad — the origin shows here too. */}
+        {[...groupVenues(venues).recommended, ...groupVenues(venues).squad].map((venue) => (
           <Chip
             key={venue.id}
-            label={venue.name}
+            label={venueChipLabel(venue)}
+            accessibilityLabel={`${venue.name}, ${venueSubtitle(venue)}`}
             selected={draft.venueId === venue.id}
             onPress={() => onChange({ venueId: venue.id })}
           />
@@ -255,11 +254,17 @@ function FixtureEditor({
   );
 }
 
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+function Chip({ label, accessibilityLabel, selected, onPress }: {
+  label: string;
+  accessibilityLabel?: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="radio"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
       onPress={onPress}

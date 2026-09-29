@@ -398,6 +398,12 @@ export const competitionDetailSchema = z.object({
   viewer: z.object({ isOrganizer: z.boolean() }),
   table: z.array(leagueTableRowSchema).optional(),
   bracket: z.array(knockoutRoundSchema).optional(),
+  /**
+   * **Entered squads' pitches, for the organiser — squad pitches review (2026-09-29).** A neutral organiser
+   * belongs to none of the squads, so `GET /api/venues` cannot show their pitches, yet scheduling accepts
+   * them. Sent to the organiser only; optional so older servers and clients keep parsing.
+   */
+  venues: z.array(venueSchema).optional(),
 });
 export type CompetitionDetail = z.infer<typeof competitionDetailSchema>;
 

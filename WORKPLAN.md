@@ -1,32 +1,428 @@
-# 🏆 BUILD 19 IS APPROVED — 2026-09-24
+# 🧽 POLISH FIRST — owner, 2026-09-25. **Every seat reads this before its block.**
 
-**App Store Connect approved it this morning. Congratulations to every seat.**
+**The owner's order:** polish first, shipped to build 19 by EAS update wherever it can be; what cannot
+goes into build 20. When polish is done the owner chooses build 20's shape — **polish (possibly with a
+rebrand)** or **polish plus the organiser role**. The organiser work continues only where it costs
+polish nothing, so that choice stays open.
 
-It is worth saying what that took, because the board only ever records the next problem. Build 19 is
-the binary that came back from App Review, had WidgetKit cut out of it, got a picker built from
-scratch to replace what the cut removed, and then survived three independent P1s of the same class —
-a build mishandling state it was never taught to expect. **Codex OG** found the release blocker that
-would have broken every ordinary lineup save the moment an opponent had a lineup, reviewing somebody
-else's audit. **Codex New** reproduced it from both chairs instead of taking the first explanation.
-**Codex Third** carried the compatibility discipline that made "the server must keep working for
-people still on 19" a rule rather than a hope. None of that was visible from outside. All of it is
-why the thing was approved.
+## The live-update line is `release/19`, not `main` — measured, not assumed
 
-**It is approved, not released.** The release decision is the owner's and is open: now, or with the
-organiser role as build 20.
+The runtime version is the native fingerprint. The matchday merge (`f691e5a`) brought CV-181's
+`expo-blur` and `expo-application` to `main`, which now fingerprints to `175416a0…`. **An update from
+`main` or `feature/matchday` reaches no build 19 phone.** `release/19` starts at `e04e2fa` — the exact
+JavaScript the 22 Sep update put on phones — and fingerprints to **`ab3869727b5e…`, build 19's own
+value**. Detail and the owner's publish check: `docs/release/EAS_UPDATE_BATCH.md` on that branch.
 
-> ### ⚠ One thing gates releasing *today*, and it is the merge seat's error
-> Migration `0026` is applied to production and adds a CHECK requiring a dispute to name the squad
-> that raised it. **The code deployed on `main` predates that column** and writes only
-> `result_disputed_at`, so **raising a dispute on production fails right now.** Reporting,
-> correcting and withdrawing are unaffected; `0025` and `0027` are compatible with the deployed code
-> and were re-checked.
->
-> Until it is resolved, releasing 19 puts real users on a server with one broken action. The fix is
-> one statement — drop the constraint, restore it when the feature line deploys — and it is with the
-> owner. This is recorded here because the next seat to add a constraint needs to read it: **a
-> migration must be checked against the code that is deployed, not only against the rows that
-> exist.**
+- **Polish branches base on `release/19`.** The merge seat integrates accepted work there and merges it
+  forward into `feature/matchday`, so build 20 carries it whichever shape it takes.
+- **A live-update change must be:** JavaScript only; free of anything build 19 lacks (`expo-blur`,
+  `expo-application` — on a phone that is a crash); working against the production server as deployed,
+  with no new route or field. **Fails any of these → it goes on the build 20 list, not into `release/19`.**
+- **The owner reviews in the demo from a separate `release/19` worktree** — its dependencies differ
+  from `main`'s, so switching branches in one checkout means reinstalling each time.
+
+## ✅ Resolved — Codex seats were down the evening of 2026-09-25 (OpenAI-side outage); back and working 2026-09-26
+
+From about 19:20 EDT OG and New failed every request with `401 Unauthorized: Incorrect API key provided:
+sk-svcac…` from `chatgpt.com/backend-api/codex/responses`. Nobody's setup is broken: the same error was filed
+by several unrelated users the same day across CLI 0.155.1 and 0.157.0, the Desktop app and the ChatGPT desktop
+app, and logging out and in did not help them (openai/codex#48237, with #48232, #48235 and #48230 closed as
+duplicates). The rejected key is a service-account key used behind ChatGPT sign-in — not anything in any seat's
+`auth.json`. **Assignments stand; pick up where you left off when requests succeed.** Do not log out, reinstall or
+roll back to fix this.
+
+## No ping-pong — the 2026-09-12 rules, restated because the owner asked
+
+1. **Authors find their own defects.** Before `Status: submitted`: typecheck, `test:release`, a mutation
+   of every rule the change states, and **web-demo screenshots for every screen touched**, named in the
+   evidence doc. A reviewer who finds something the author could have found is the waste.
+2. **One review round.** The reviewer fixes P2/P3 on its review branch and accepts. **Only a P1 goes
+   back.** A disagreement about how a screen should *look* goes to the owner, not back to the author.
+3. **The merge seat merges on acceptance.** No re-review of a reviewer's own small fixes.
+4. **Assignments do not move mid-flight.** A stalled seat is raised with the owner, not silently
+   reassigned — that is how two seats started the same rebase on 2026-09-24.
+
+## 🏟️ SQUAD PITCHES — squads add their own venues (owner, 2026-09-28) · **live update for build 20**
+
+**Why:** the app only works where we hand-seeded venues. Owners and managers add their squad's pitches; the curated list becomes "Recommended". Everything ships as a live update (build 20 has `expo-location`, `expo-web-browser`, `expo-linking`; **no native map** — the pin is a web page on our site opened in the in-app browser sheet).
+
+**Owner decisions (2026-09-28):** owners and managers add pitches (not members). Check-in trust risk accepted for now with guardrails (visible origin, reportable venue, deactivation by the owner via `is_active`); stricter rule only if abuse appears. Pin via a map page on `ball.nhyiramante.com` (Apple MapKit JS; the owner creates the key when we reach it). No build 21 dependency.
+
+### Contract (both halves build against exactly this; additive — builds 19/20 keep parsing)
+- `venueSchema` gains optional fields: `squadId: id.nullable().optional()` (null/absent = Recommended), `addedByName: z.string().nullable().optional()`, `notes: z.string().nullable().optional()`, `pitchCount: z.number().int().min(1).max(12).nullable().optional()`.
+- `createSquadVenueInput`: `{ name: string 2–60 (trimmed, name filter), notes?: string ≤200 | null, pitchCount?: 1–12 | null, lat: −90..90, lng: −180..180, source: 'here' | 'pin', confirmNearby?: boolean }`.
+- `POST /api/squads/:id/venues` → `201 Venue`. Errors: `forbidden` (not owner/manager), `not_a_squad_member`, `squad_archived`, `name_rejected`, and **`409 venue_nearby`** with `details.nearby: Venue[]` (any active venue the caller can see within **150 m**) unless `confirmNearby: true`.
+- `GET /api/venues` → Recommended (active, `squad_id` null) **plus** active venues of every squad the viewer belongs to, with `squadId`/`addedByName`. Order: Recommended by name, then squad venues by name. Old clients receive the extra rows as ordinary venues (check-in works — coordinates are real).
+- **Where a venue may be used:** match create/update accepts a venue that is active and either Recommended or owned by a squad the actor belongs to. Competition scheduling additionally accepts venues owned by any squad entered in that competition (organisers have no squads of their own).
+- `MODERATION_REPORT_TARGET` gains `"venue"`.
+- Default `checkin_radius_m` for a squad venue: **200**. `area`: the squad's name (the row requires one; the app shows "Added by {squad}").
+
+### Server half — **Codex Third** (branch `codex-third/squad-venues-server` from `feature/matchday`)
+1. Migration **`0033`** (generate, never hand-edit; the owner applies): `venues.squad_id uuid null → squads(id) on delete set null`, `venues.added_by uuid null → users(id) on delete set null`, `venues.pitch_count integer null` with a 1–12 check, index on `squad_id`. Existing rows stay Recommended.
+2. Shared contract + mock (`createSquadVenue`, `listVenues` scoped as above) so the app half runs in the demo.
+3. `POST /api/squads/:id/venues` (owner/manager, name filter, 150 m nearby check — haversine in SQL or JS over the caller's visible venues), `GET /api/venues` scoping, the "where a venue may be used" rule in match create/update and competition scheduling, `venue` report target.
+4. Witnesses: member (not manager) refused; stranger refused; archived squad refused; nearby → 409 with the list, `confirmNearby` creates; list scoping from a member's and a non-member's chair; match create with another squad's venue refused; organiser can schedule at an entered squad's venue; name filter; old-client parse of the extended `Venue`.
+5. Evidence doc, gate, one review round (**reviewer: Claude OG**). Do not touch production or `main`.
+
+### App half — **Claude OG** (branch `claude-og/squad-venues-app`)
+Venue picker (create match, arrange, competition schedule): **Recommended** / **Your squad's pitches**; "+ Add a pitch" for owners/managers → name, directions, pitches; location by **"I'm at the pitch now"** (one-time location, the check-in permission) or **"Drop a pin"** (in-app browser sheet → `/pick-location` → returns coordinates); nearby prompt ("Is this Phi Chi Field?"); "Added by {squad}" on squad pitches; **"Open in Maps"** on the match screen. Sends nothing new to old servers until the server half is live.
+
+### Web pin page — after the server half (Codex Third or Claude OG)
+`/pick-location` on the site: MapKit JS map, search, draggable pin, "Use this spot" → redirects to `realballers://venue-pin?lat=…&lng=…` which `WebBrowser.openAuthSessionAsync` returns to the app. Needs the owner's MapKit JS key (env var).
+
+**Release order:** migration `0033` (owner) → server to `main` (owner go) → app live update → pin page when the key exists ("Drop a pin" hidden until then).
+
+## Polish backlog — the owner adds to it from the demo
+
+| # | Polish | Seat | State |
+|---|---|---|---|
+| 1 | Squad count, "0 always show", shirt prompts and signature, keyboard covering inputs, tab-bar clearance | Claude OG | **On `release/19`**, gated: 219 files / 2,262 fast tests, four typechecks |
+| 2 | **Squad screens simplified** (spec below) | Claude OG | **Accepted** by Codex Third (`29eb99f`, no defects) · **merged to `release/19` @ `8a9279b`** |
+| 3 | **Port build-19 fixes from `main`** — audit the **24** mobile commits since `e04e2fa` | Codex OG | **Accepted with fixes** by Codex Third (`6ccc762`) · **merged to `release/19` @ `c6ed46a`**. One port: the in-play match refresh (`16fe9bb`), plus the reviewer's fix for a false "Lineup updated" after your own save — **that bug is also on `main`/`feature/matchday` and reaches them by the forward merge** |
+| 4 | **Account page redesign** (a proposal — no brief beyond the request) | Claude OG | Accepted by Codex OG with a P2 fix (`c1ba5ca`: Sign out stays reachable when the profile fails to load) · **merged to `release/19` @ `b2d2ad5`** · **the look awaits the owner** |
+| 5 | First tap on a button while the keyboard is up only closes the keyboard | Claude OG | **Owner: yes.** Accepted by Codex OG with a P2 fix (`e35b2ad`: the kickoff time wheel and squad-selector sheet were missed) · **merged to `release/19` @ `a6f5a4b`** |
+| 6 | **Squad invite links — public squads** (owner, 2026-09-25, spec below) | web: Codex OG · app: Claude OG | **Both halves merged.** Web accepted with fixes by Claude OG → **`main` @ `c9ff765`** (owner production go-ahead 2026-09-26). App accepted with fixes by Codex New → **`release/19` @ `7cca7d9`**, plus Codex New's handle normalisation @ `74dbdda`, fingerprint `ab386972…`. **Publish the live update only once `/s/{a public handle}` shows the squad page on production.** |
+| 7 | 🔴 **Launch path, two live bugs in build 19** (owner, 2026-09-26, brief below): **the formation still flashes on first open** (CV-176 is back) and **the app still signs you out** (CV-180 is back) | Codex Third | **Accepted** by Codex OG (tests added, `afd339e`) · **merged to `release/19` @ `5d0321f`**, fingerprint `ab386972…` · forward to `feature/matchday` @ `3ad0f21` |
+| 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26) | Claude OG | Accepted with an accessibility fix by Codex New (`1eb4599`: `ActionButton` gains opt-in `dimWhenDisabled`) · **merged to `release/19` @ `4f4403c`**, fingerprint `ab386972…` |
+| — | **Published to build 19 by the owner, 2026-09-26** (confirmed: squad links work on prod and in the app): #1–#8, `release/19` @ `f95abe42` | owner | ✅ shipped |
+| 9 | **Pending squad invites seen on opening** (owner, 2026-09-26). An invitee finds an invitation only on the invite list; the owner wants a notice when the app opens | Codex New | Assigned (Sun 19:40, build 20 live update) |
+| 10 | 🔴 **The OG popup says "You've earned the OG badge" to someone already wearing it** (owner, 2026-09-26, screenshots: the coin was on the profile at 9:50; checking in to a new test match at 9:52 fired the popup). Server stamps `ogBadgeRevealedAt` once (`check-in.ts`, `isNull`); the app records "shown" in SecureStore before showing. **Find which is true:** (a) the coin is drawn from `isFoundingMember` alone while the popup waits for the stamp, so the first check-in after the badge shipped congratulates someone who has worn it for days; (b) the "shown" record does not persist, so it fires on every check-in; (c) something else. **Fix JS-only** (live update): the popup appears at most once per account, and never to someone the badge was already visible to. | **Codex OG** | Assigned |
+| 11 | **The app intro/tour is out of date** (owner): new screenshots, accurate cards, not overwhelming on first open. **Overlaps the organiser role choice** (build 20) — designed together | Claude OG (screens) | Queued |
+| 12 | **Home with no upcoming match** (owner): the "demo example, not a real match" sample does not do a new player justice. A simple graphic of how the app works, beside "Call for a match", that does not become repetitive for someone who already knows the app | Claude OG (screens) | Queued |
+| 13 | **Hide "Owner test pitch" (New Jersey) in production; keep the Grand Rapids test pitch** (owner). It is a row in prod `venues`, not code. The venue list and match creation both filter `is_active`, so **the owner runs** `update venues set is_active = false where id = '<the NJ row>';` (find it with `select id, name, area from venues where name ilike '%test%';`). No delete, no history lost | owner | SQL given |
+| 14 | **Link-preview image for ball.nhyiramante.com** (owner, 2026-09-29). The home page sends `og:title` and `og:description` but **no `og:image`**, so links to the site show no picture in iMessage, Snapchat, LinkedIn and Slack. Add a site-wide `opengraph-image` (1200×630, Floodlit, app name and tagline; a reference design is in the career repo at `content/linkedin/media/ballers-hq-link-thumbnail.png`) and `twitter:image`. Match pages keep their own share cards. **Web only: ships on `main`, not a live update.** Check with a link-preview debugger after deploy | unassigned | Open |
+
+**#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
+that shows on the first app open, it is still there on first open … also I think the thing where the app
+signs me out and I have to keep sign in is still there."* Both fixes are in build 19 (CV-176 `d99b3db`,
+CV-180 `538e676a` with rounds `1f2a6ed9` and `5fb120a1`), so **these are recurrences, and a fix that
+repeats the last one is not a fix.** Everything below was read from `release/19`; none of it has been
+reproduced on a phone.
+
+- **The strongest lead covers both bugs: the 1.5 s grace shows a signed-in person the signed-out screen.**
+  `SESSION_GRACE_MS = 1500` (`view-models/experience-session.ts`). When it elapses, `grace-elapsed` sets
+  `covered: false` while the probe is still in flight. The mode is still `null`, so the overlay stays up,
+  and `ExperienceEntry` (no longer `checkingSession`) draws **"How do you want to enter?" with "Sign in to
+  Real Ballers"**. Any cold start where `getSession` takes longer than 1.5 s shows it: a Vercel function
+  gone cold overnight plus a database connect, or a slow phone network. If the person waits, the late
+  answer flips them into the app (CV-114), and the entry screen **flashes** on the way. If they tap Sign in,
+  as anyone would, `chose` closes the cycle, the late `signed-in` is dropped, and they type a password for
+  a session that was valid all along. From the owner's chair that is *"it signs me out and I have to keep
+  signing in."* It also breaks CV-180's own invariant on screen: **signed-out is shown only when the auth
+  service has affirmatively answered "no session".**
+- **Direction (the author decides the design):** a stored session is worth waiting for. `authClient.getCookie()`
+  is synchronous and returns `''` when nothing is stored or the stored cookie has expired. **With a stored
+  cookie, the grace must not uncover to the choices**: keep "Opening…" until the probe answers or the retries
+  run out. When they run out with a cookie still stored, a phone that is offline should not get the sign-in
+  pitch; say that the server can't be reached and offer Try again. Keep CV-114's reason for the grace: an
+  unreachable server must not leave anyone on a spinner, so the wait is capped. **No stored cookie: today's
+  behaviour, unchanged.** Also: if `chose real` lands while a probe is in flight and that probe then answers
+  `signed-in`, the person belongs in the app, not on `/sign-in`.
+- **The flash, second suspect:** under the cover, `MatchApiProvider` runs on the guest mock
+  (`configuredApi(mode ?? 'guest', …)`), so the restored Home route draws the **demo** formation beneath it.
+  When the probe answers, the cover lifts in the same commit that remounts the provider (`key` goes from
+  `choosing` to `real`). React commits that atomically, but check whether react-native-screens on Fabric
+  shows the removed stack for a frame. **Whatever the cause, nothing beneath the cover should ever be a demo
+  lineup a real user could glimpse.** Consider rendering nothing under the cover until the mode is known.
+  Mind Expo Router's always-mounted root: `_layout.tsx` explains why the Stack stays mounted.
+- **Checked and ruled out, so you need not:** the server session is 90 days and sliding (`apps/web/src/lib/auth.ts`),
+  so this is not genuine expiry. A locked phone's keychain makes `SecureStore.getItem` **throw**
+  (`errSecInteractionNotAllowed`) rather than return empty, so that path reaches `indeterminate`, not
+  signed-out. **One correction for your evidence doc:** `auth-session-provider.tsx` says a build-13 cookie
+  takes `AFTER_FIRST_UNLOCK` "when Better Auth next rewrites it". It does not. expo-secure-store's update
+  path (`SecureStoreModule.swift`, `update()`) writes only `kSecValueData`, so **the item keeps whatever
+  accessibility it was first created with.** Sign-out writes `"{}"` and does not delete it, so on a phone
+  that has had the app since build 13 the item is still `WHEN_UNLOCKED`. It is guarded today; fix the
+  comment, and fix the item too (delete, then set) only if that is JS-only and you can prove it.
+- **Evidence:** base **`release/19`** (live-update line; **the fingerprint must stay `ab386972…`**, no native
+  change), branch **`codex-third/launch-path`**, doc `docs/product/LAUNCH_PATH_EVIDENCE.md`. Reducer tests for
+  each rule plus a mutation of each. **Frame-by-frame web-demo captures** of a cold start: signed in with a
+  slow (3 s) probe, signed in with a fast one, and a fresh visitor. Screenshot every 50 ms from navigation
+  until settled, and name the frames. Rule 7: what happens to the new wait on sign-out, account deletion,
+  `Browse as guest` during the wait, and a 401 mid-session.
+
+## 🏗 BUILD 20 — THE ORGANISER (owner decision, 2026-09-26)
+
+**Build 20 ships polish + the organiser role.** Polish keeps going to build 19 by live update; organiser
+features stay on build 20; then build 20 goes to Apple review. **Claude OG designs and builds the screens; the
+Codex seats build everything else.**
+
+**What the owner asked for (2026-09-26):**
+- **One account, both roles, separate UI.** On first open, ask plainly: *are you going to be playing matches,
+  or organising matches for people to play?* Set the preference, and **show how to switch it in Account**.
+  This supersedes `ORGANISER_ROLE_DESIGN.md` §7's "appears only once you hold a fixture": the choice is offered up
+  front. The stored mode, the switch and the tab swap in §7 still stand.
+- **First-open must not overwhelm:** the role choice and the refreshed intro (polish #11) are designed together.
+- **Formats, kept basic:** a **single match** that reports a result (exists), a **league** (a points table:
+  win 3, draw 1, loss 0), and a **tournament** (knockout). No extras. Later: the app organising results itself.
+- **Flow approved by the owner 2026-09-26:** (1) after sign-in, one screen — *"How will you use Calvin Ballers?"*
+  — **I'll play** / **I'll organise**, with *"switch any time in Account → Mode"*, then ≤3 intro cards for that
+  mode (folds in #11); (2) organising swaps the tabs to **Fixtures · Competitions · Profile**; (3) Competitions →
+  New: **Single match / League / Knockout** → invite squads → schedule; (4) league screen = table (P W D L GD Pts)
+  + fixtures/results; (5) knockout screen = bracket by round, a drawn tie needs the organiser to record a winner;
+  (6) results use the **existing** report/confirm flow — the table and bracket are computed, nothing new to report.
+  **Every existing account is asked once** on its first open of build 20 (one tap; organising is new to everyone).
+
+### 🚀 Build 20 to Apple — Sunday 2026-09-27 (owner: live Mon/Tue, shared with the group Wednesday)
+
+**Owner, 12:00 — a venue can host several matches at once** (Phi Chi regularly has two or three going together).
+**Never block overlapping fixtures on one venue.** This reverses last night's pitch-overlap clamp (removed in L1) and
+**cancels the server double-booking guard** (Codex New's queued item — not started).
+
+**Owner, 11:45 Sunday — plan for today.** The owner is remote 12:00–16:00; every seat's usage resets ~13:55 and resumes
+by itself; Claude OG drives the seats from this board. **Production build at 16:00, from whatever is accepted and merged
+by ~15:30** — anything that can go in, goes in. Web half to `main` at 16:00, just before the build (owner's go).
+**Priorities (owner):** basic organiser features working, and a **polished player experience** (Ballers HQ, new
+screenshots, squad links) — players first; organisers come once people use the app. **Not now:** per-tie match details
+in the knockout; publishing #10 to build 19 (build 20 carries it).
+
+**Owner, 01:45 Sunday — device pass on the dev build. Build 20 is submitted Sunday as it stands; the items below ship
+to build 20 phones as live updates Mon–Wed (all app-only). Migrations `0028`–`0031` are applied to production.**
+(The dev build showed only the demo world because the dev server ran without `EXPO_PUBLIC_MATCH_API=real` — a dev
+setup artifact, `match-api-provider.tsx:30`; production builds always use the server. Real-mode re-check pending.)
+
+| # | Live update (owner's device pass) | Who |
+|---|---|---|
+| L1 | **Scheduling — the organiser decides, per fixture (owner, 11:45, clarified):** for each fixture in the round the organiser picks **the pitch** and **the kickoff (date + time)** — several fixtures on one pitch at chosen times, or all at once on different pitches. The app may pre-fill a suggestion but decides nothing. Only guard: no two fixtures overlapping on one pitch. **Moved to Claude OG (11:45, not started by Codex Third); reviewer Codex Third.** Previous wording: **Scheduling: sensible defaults, every fixture editable.** Pre-fill same day, parallel across the chosen pitches, then a gap; each fixture's date, time and pitch can be changed — another day, or the same time as another fixture on a different pitch. Never two fixtures overlapping on one pitch. Replaces the fixed 90-min / 2-hour gap. Server already takes a kickoff + venue per fixture. | Codex Third, after C3 |
+| L2 | **Knockout "what's next".** The bracket shows no organiser action once a round is scheduled. Add the league-style next-step card ("Waiting on semi-final results", "Schedule the final") and make each tie open its match (where time and pitch can change). | Codex New, after the bracket |
+| L3 ✅ merged `a9992e4` (in build 20) | **Role choice:** "I'll play" / **"I'll only organise"** (owner's words — keep the roles separate); each card a labelled mini-preview (play: your next match; organise: a small league table); the **guest demo asks every time**, real accounts once. | Claude OG |
+| L4 ✅ built `e0d29e6` → Codex OG review (knockout crests after L2) | **Fixtures list with intent** — the white rounded boxes read as a form. Model on real fixture lists: grouped by date, time/score centred, squad badges, compact rows. League rounds and knockout ties. | Claude OG |
+| L7 | **Demo only — mock parity:** the mock's `scheduleCompetitionRound` stores fixtures inside the competition (`mock/index.ts` ~1740) but never in `state.matches`, so the demo's Fixtures home still says "Run your first fixture". **The real server is right** — organising mode lists `organizer_user_id = viewer` (`service.ts:1383`) and competition fixtures are real organiser matches. Fix the mock to add them to `state.matches`. Low priority. | a seat, later |
+| L6 ✅ built `97f0b22` → Codex OG review | **Home for an experienced player with no upcoming match** — alternate "your last match" with a stat or two (matches played, people rated…); spec later (owner, 11:45). | Claude OG, after build 20 |
+| L4b | **Crests** in the bracket, league table and fixture rows (needs C4 — Codex OG) | Claude OG, with L4 |
+| L5 ✅ built `3910225` → Codex Third review | **New competition identity** — League / Knockout / Single match need icons or small illustrations, not a well-formatted form. | Claude OG |
+
+
+In order; each step waits for the one before it.
+1. **Merge on acceptance** (Claude OG) — **BUILD 20 (FROZEN 15:03) = `feature/matchday` @ `61b54a3`** (+ L7 demo fix). **Anything accepted from here ships by live update, not in the build.** Earlier: **`feature/matchday` @ `f3d2e89`** (15:00: + organiser deletion × competitions, bracket crests; final trial `main` merge `75d75f6` gating). Earlier: **`feature/matchday` @ `e18835a`** (14:34: + sign-out tidy, L6, L4, L5, L2; trial `main` merge gated — fast 2,638 · db 620). Earlier: **`feature/matchday` @ `2546515`** (+ multi-pitch, bracket lines, L3, crests data, L1 per-fixture scheduling, **version 1.1.0** — owner-approved: build 19 holds 1.0.0 on the store — Sun 11:35) (gate: fast 2,593 · database 618 · typecheck):
+   C1 · Ballers HQ · C0 · web copy · **C2** · organiser screens · #11 · player default · pitch overlap · organiser account ·
+   cancelled state · lifecycle P1 — all ✅ merged. **Still to merge if accepted in time:** multi-pitch scheduling (Codex OG,
+   04:28), bracket lines (Codex New), organiser-deletion × competitions (Codex New), C3 social platform + picker (Codex
+   Third, morning; brings `0032`).
+2. **Owner applies migrations `0028`–`0031` to production** (additive: new tables, nullable columns — build 19
+   keeps working). Seats never run `drizzle-kit migrate`.
+3. **Owner go-ahead → `feature/matchday` web half to `main`** (production). Build 19 clients stay on the playing
+   world (C0's build-number gate).
+4. **Owner: EAS build 20 → TestFlight → a device check** — the organising tab swap (native tabs hide Squad), the
+   play-or-organise screen on first open, Ballers HQ under the icon.
+5. **Owner: App Store Connect** — name "Ballers HQ", subtitle, screenshots with the new name → submit.
+- Any time: publish **#10** (OG badge once) to build 19 from `release/19` @ `150b9df`.
+
+### Build 20 backend — base `feature/matchday` (never `release/19`: new migrations)
+
+**C0 — the role choice, server side. Codex New.** Branch `codex-new/role-choice-server`.
+- Migration **`0030`**: `profiles.app_mode_chosen_at timestamptz NULL` (no backfill: null = not asked yet).
+  Generate only: `DATABASE_URL="postgresql://generate-only@localhost/none" pnpm -s exec drizzle-kit generate --name app_mode_choice` in `packages/db`.
+- `MyProfile.appModeChosen: boolean` — contract preprocess **missing → `true`**, so a client never forces the
+  screen off a server that does not know about it.
+- `updateProfile({ appMode })` stamps `app_mode_chosen_at` **once** (`coalesce`), including a `playing` → `playing`
+  "I'll play" answer. An old client (`supportsAppMode` false) still cannot change mode and never stamps.
+- **Remove the gate:** drop the *"Organising mode is available after you organise a fixture"* refusal in
+  `player/service.ts` `update`; `canOrganize` = `supportsAppMode` (keep the field for compatibility). Mock parity
+  (`shared/src/mock/index.ts` ~1229). Tests + mutations. Reviewer: Codex Third. Small — submit alone.
+
+**C1 — competitions: contract, rules, mock. Codex OG, after #10.** Branch `codex-og/competitions-core`,
+`packages/shared` only. **Submit C1 on its own — Claude OG builds the screens on its mock.**
+- Contract: `CompetitionFormat = 'league' | 'knockout'` (a single match is the existing organiser fixture — no
+  competition row). `Competition { id, name, format, status: 'inviting' | 'scheduled' | 'in_play' | 'finished',
+  entries }`, `CompetitionEntry { squadId, squadName, seed, status: 'invited' | 'accepted' | 'declined' }`,
+  `CompetitionFixture { matchId, slug, round, homeSquadId, awaySquadId, kickoffAt, venueName, result | null,
+  counted, tiebreakWinnerSquadId | null }`, `LeagueTableRow { position, squadId, squadName, played, won, drawn,
+  lost, goalsFor, goalsAgainst, goalDifference, points }`, `KnockoutRound { round, name, ties: { home, away,
+  matchId, winnerSquadId }[] }` (null side = bye or not yet known), `CompetitionDetail { competition, fixtures,
+  table?, bracket? }`.
+- Pure rules (`shared/src/competition.ts`):
+  - **Counted result** = the rule the match module already uses for a confirmed result (reported, challenge
+    window closed, not disputed). **Find it and reuse it** — no second definition.
+  - `leagueTable`: win 3, draw 1, loss 0. Forfeit: forfeiting side L, the other W, no goals; both forfeited: both
+    L. Order: Pts, GD, GF, then name; fully equal rows share a position (1, 2, 2, 4).
+  - `roundRobin(squadIds)`: circle method, a bye for an odd count, every pair once, home/away balanced, deterministic.
+  - `knockoutBracket(seeds, fixtures)`: pad to the next power of two, byes to the top seeds; a counted win
+    advances; a counted **draw** advances only `tiebreakWinnerSquadId`. Names: Final, Semi-finals,
+    Quarter-finals, Round of N.
+  - Limits: league 3–12 squads, knockout 4–16.
+- Mock: a 6-squad league two rounds in (one draw, one forfeit) and an 8-squad knockout (quarter-finals done, one
+  drawn tie resolved, semi-finals scheduled), plus mock API methods named as C2's endpoints below. Web-demo
+  reachable. Tests + mutations. Reviewer: Codex New.
+
+**C2 — competitions: persistence + API. Codex New, in parallel with C1 (reassigned 13:20).** Branch `codex-new/competitions-server`.
+- Migration **`0031`** (after C0's `0030` is merged — rebase if needed): `competitions` (id, organizer_user_id,
+  name 2–60, format, status, created_at, finished_at, cancelled_at); `competition_entries` (competition_id
+  cascade, squad_id, seed, invited_at, accepted_at, declined_at, responded_by; unique pair); on `matches`:
+  `competition_id`, `competition_round`, `tiebreak_winner_squad_id` (check: only on a `draw` result).
+- API: `POST /api/competitions` {name, format, squadIds} → invites through the **same** path as an organiser
+  fixture invitation; `POST /api/competitions/:id/entries/:squadId/respond`; `POST /api/competitions/:id/schedule`
+  {round, fixtures[{kickoffAt, venueId}]} — the server makes the pairings (league: `roundRobin` once every invite
+  is answered, declines dropped; knockout: the next round once the previous one's winners are all known) and
+  creates each fixture through the existing organiser-fixture path, **squad acceptance carried from the entry**
+  (no per-match accept); `POST /api/matches/:id/tiebreak` {winnerSquadId} (the organiser, a counted drawn
+  knockout tie only); `GET /api/competitions` (organising + my squads' entries), `GET /api/competitions/:id`
+  → `CompetitionDetail` computed with C1's rules.
+- Lifecycle: reuse §5a. A squad archived or suspended mid-competition: its unplayed fixtures are cancelled, its
+  counted results stay in the table. Mock parity, database tests. Reviewer: Codex OG.
+
+**Claude OG — the screens,** on C0/C1's mock: role choice + Account → Mode first, then the organising tabs, then
+create competition, league table, bracket.
+
+**Correction, 2026-09-25 — the board said 29 commits; Codex OG's audit counted 24, and 24 is right.**
+The merge seat counted in a shallow cloud clone, where three commits at the clone's cut-off looked like
+they were outside build 19's history. Unshallowed, `git log --no-merges e04e2fa..069ae27 -- apps/mobile`
+is 24. The author's number was the correct one; the reviewer should not look for five missing rows.
+
+**#6, squad invite links — owner 2026-09-25: *"dispatch for public squads"*.** Today nobody can be sent a
+link to join a squad; you can only invite someone who already has an account and can be found by name.
+
+- **The link:** `https://ball.nhyiramante.com/s/{handle}` — the squad's `normalized_handle`, which never changes.
+- **Public, active squads only.** A private, archived, suspended or unknown handle gets **one identical "this
+  link isn't open" result** — the page must never let a stranger learn that a private squad exists
+  (`searchSquads` withholds exactly this). Private-squad links need an invite code and a migration: build 20.
+- **Web half — Codex OG**, base **`main`**, branch `codex-og/squad-link-web`:
+  1. `apps/web/src/app/s/[handle]/page.tsx`, public: crest, name, member count; **Open in the app** →
+     `realballers://s/{handle}` (the scheme is in build 19's binary, so it works before iOS re-reads the link
+     file); **Get the app** → `process.env.APP_STORE_URL`, the value `client-policy` already reads, hidden if unset.
+  2. Open Graph tags so the link previews in Messages and WhatsApp ("Join {name} on Calvin Ballers").
+  3. `/.well-known/apple-app-site-association`: add `/s/*` beside `/m/*`. Which paths open the app is set here,
+     not in the binary, so build 19 honours it once iOS refreshes.
+  4. One lookup, `findPublicSquadByHandle`, with `searchSquads`' filters (public, not archived, not suspended),
+     built field by field — no internal crest columns.
+  5. Tests: the four closed cases return byte-identical output; the open case's exact shape; the AASA paths.
+     **No migration, no `contract.ts` change.** Reviewer: **Claude OG**.
+- **App half — Claude OG**, base **`release/19`**, branch `claude-og/squad-link-app`: a `/s/[handle]` screen that
+  resolves the handle through the existing `searchSquads` (exact handle match) and offers Join — or "You're in"
+  — or the closed message with "Join or start a squad"; and **Share invite link** on the Invite screen for a
+  public, active squad, with a pointer to Manage → visibility for a private one. No new server route, so it is
+  live-update safe. Reviewer: **Codex OG**, after its web half.
+- **Order: web first.** The share button goes out only after `main` serves `/s/…`, or shared links 404.
+
+**#2, the squad screens (owner-approved 2026-09-25).** Header: **Invite** plus a **gear** for Manage;
+**Find** leaves the header. Invite gets its own screen (the invite panel lifted out of Manage). Manage
+is settings only — members and roles, visibility, archive, leave — with a link to Invite. The squad
+card is always shown; its dropdown always ends in **"Join or start a squad"**. The Squads screen puts
+Start a squad near the top. With no squad the header actions go and one "Join or start a squad" action
+replaces them.
+
+---
+
+# ☀ GOOD MORNING — the night of 2026-09-24/25
+
+**Nothing was merged to `main`, nothing was deployed, no production database was touched, and no
+release action was taken.** Everything below is on `feature/matchday`, gated, waiting for you.
+
+## What needs you
+
+1. **Migration `0028_app_mode.sql` is generated and unapplied.** Unlike `0026`, it is safe to apply
+   *before* the code deploys, and this was checked against the code on `main` rather than only
+   against existing rows: one new table `main` never touches, one nullable column, and
+   `profiles.app_mode` is `NOT NULL DEFAULT 'playing'`, which Postgres backfills while every write to
+   `profiles` and `push_tokens` on `main` omits it harmlessly. No constraint on an existing column,
+   no row rewritten.
+2. **One notification needs your sign-off before it ships.** `codex-new/organiser-acceptance-notice`
+   (`256fbdc`, submitted 04:27, **not yet reviewed**) tells an organiser *"One squad is in"* after the
+   first acceptance and *"Your fixture is on"* after the second. The copy is in
+   `ORGANIZER_ACCEPTANCE_NOTICE_EVIDENCE.md` on that branch. It exists because `acceptSquadMatch`
+   notifies only on *lock* — so today nobody is told when a squad accepts, and the person who arranged the fixture
+   never learns it happened. It is scoped to organiser fixtures; **the ordinary challenge has the
+   same silence and was left alone**, because changing that is your call.
+3. **The EAS update batch is still unpublished**, and now reaches real installs.
+
+## Caught before it merged — two P1s, and they were the same defect
+
+**Neither was in the new code.** Each added state or a role, and an *existing* lifecycle was never
+taught about it — so each passed its own tests, because a test that exercises the thing you added
+always passes.
+
+1. **A neutral organiser received unshared squads' rosters.** §4a's new fields were gated correctly;
+   the leak came through the **existing** player projection, which nobody narrowed for a seat that did
+   not exist when it was written. The reviewer's probe had the away side accept with
+   `shareLineupWithOpponent: false` and still got the away owner's id, name, `rsvp: "in"` and exact
+   check-in time.
+2. **Deleting an account jams a fixture's handover forever.** Handover's authority model was accepted;
+   the break is that **account deletion** never clears the new offer column. A match has one offer slot
+   and no revoke route, so the offer points at a tombstone, `canOfferOrganizer` stays false, and that
+   fixture can never be handed over again.
+
+**Where they stand, checked against `origin` at 08:40 on 2026-09-25:** the §4a correction
+(`42e7a8c`) was accepted by Codex OG at `aba9bdd` and **merged to `feature/matchday` at `0554ee0`**.
+The handover P1 is **still open** — `codex-new/organiser-handover` has not moved since `c5112f4`.
+
+The protocol gained **rule 7**: before submitting, list what already happens to a match and an account — deletion, cancellation, suspension,
+decline, step-down, leaving a squad — and say which ones you checked.
+
+They were found because both reviews were dispatched to attack the boundary rather than confirm it.
+A cheaper review would have confirmed it.
+
+## What landed on `feature/matchday`
+
+- **Server, merged:** the organiser's display name; app mode, with migration `0028` and the branch's
+  temporary DDL bootstrap removed; §4a's corrected fixture-officer data (`0554ee0`, after this summary
+  was first written).
+- **Screens:** the organiser invitation card for both squads; player-facing copy for the majority who
+  cannot answer; the mode switch with its explanation; no lock bar on a fixture nobody could answer;
+  the demo organiser fixture that makes all of it inspectable.
+- Gate at the time of writing: **279 files / 3,030 tests**.
+
+## See it yourself, no setup
+
+`pnpm --filter "@campus-ball/mobile" exec expo start --web --port 8092` → **Browse the demo app**.
+
+- **The invitation card:** the "Riverside FC vs Lakeshore FC" fixture in the list.
+- **The mode switch:** Profile → Account → **Arrange a fixture** → send it → back to Account. The
+  MODE section is absent before and present after, which is §7 working rather than a demo trick.
+
+## What I did not do, and why
+
+**The tab set swap** (§7: *"Playing: Home, Squad, Profile. Organising: Fixtures, later Seasons, and
+Profile"*) is **not built**. It turns out to be cheap — the server already filters the match list by
+mode, so organising mode's Fixtures tab is the existing Home screen relabelled with Squad hidden,
+not a new screen. But it is the one change tonight that touches native navigation, where web and iOS
+differ and I can only verify web. A missing tab swap is a smaller problem to wake up to than a
+broken tab bar.
+
+---
+
+# 🏆 CALVIN BALLERS IS SHIPPING — BUILD 19, 2026-09-24
+
+**App Store Connect approved it this morning, and every gate in front of the release is now clear.
+Congratulations to every seat. This is the one the whole board was for.**
+
+There is a version of this project's history that is only a list of defects, because that is what a
+board records. So here is the other version.
+
+Build 19 is the binary that came back from App Review, had **WidgetKit cut out of it**, got a date
+and time picker **built from scratch** to replace what the cut removed, and was then verified
+WidgetKit-free on the actual `.ipa` rather than on trust. It survived **three independent P1s of one
+class** — a build mishandling state it had never been taught to expect — which is what produced the
+installed-client rule that now sits at the top of this board and governs every seat's work.
+
+**What each seat actually did, which the defect list never shows:**
+
+- **Codex OG** found the release blocker by reviewing *somebody else's audit* rather than accepting
+  it — a frozen build 19 sending an own-side lineup save, which would have failed every ordinary
+  save the moment an opponent had a lineup. It also caught that an organiser who plays in their own
+  fixture would silently lose their own match notification, by strengthening an assertion until it
+  failed and then putting the probe back.
+- **Codex New** refused the first explanation of that blocker and reproduced it **from both chairs**,
+  which is the only reason it was understood rather than patched.
+- **Codex Third** carried the compatibility discipline that turned *"the server must keep working for
+  people still on 19"* from a hope into a rule with tests behind it — and built the mode switch so
+  that a suppressed notification **waits** instead of disappearing.
+
+**Production state, verified rather than assumed, 2026-09-24:**
+
+- `main` @ `f691e5a` is deployed — confirmed live by probing a route that exists only in this merge.
+- Migrations `0025`, `0026`, `0027` are applied.
+- The build 19 lineup-save fix is live. `matches_result_dispute_owner_complete` is restored and
+  consistent with the code that populates it.
+- Integration gate before the push: **275 files / 2,983 tests**.
+
+**The lesson this release is paying for, so nobody pays for it twice:** a migration must be checked
+against **the code that is deployed**, not only against the rows that exist. `0026` added a
+constraint on a column the live code did not know how to fill, and raising a dispute broke until the
+feature line shipped. That was the merge seat's error, and it is written here rather than quietly
+fixed.
+
+**Next: build 20 carries the organiser role**, reviewed at its own pace while 19 is in people's
+hands — which was the owner's call from the start, and the right one.
 
 ---
 
@@ -86,119 +482,792 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    migrations or snapshots; run `drizzle-kit migrate` against any real database; open Vercel previews; bare
    `git stash`; edit frozen files beyond what your block authorizes; review your own work.
 6. **Something wants High?** Do it at medium and say so in the doc's first paragraph. A High pass comes later.
+7. **New state and new roles must be taught to the lifecycles that already exist.** Both P1s on the night of
+   2026-09-24 were this, and neither was in the new code: §4a added an organiser, and the **existing** player
+   projection did not know to narrow for one, so a neutral received unshared squads' rosters. Handover added
+   an offer column, and the **existing** account-deletion flow did not know to clear it, so deleting the
+   offered account jammed the match's only offer slot forever. Before submitting, list what already happens to
+   a match and an account — **deletion, cancellation, suspension, decline, step-down, leaving a squad** — and
+   say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **two reviews waiting, in this order. `Sol · high` each.** Status: ASSIGNED
-- **Done:** the frozen build 19 own-side save fix (`bf3a749`) and slice 2's side-context P1 (`05d3f7d`).
-- **Do not restart the forfeits rebase.** You started it before your limit and pushed nothing; Codex New
-  claimed it and is running it now on `codex-new/forfeits-rebase`. Nothing of yours was recoverable.
-- **1. DONE — `codex-third/app-mode` reviewed, `changes required (P1)`** on `codex-og/review-app-mode`
-  @ `2c087be`. Back with Codex Third. You review its round 2 when it returns.
-- ~~1. Review `codex-third/app-mode` @ `f48238f` — this one is ready now.~~ Evidence:
-  `docs/product/APP_MODE_SERVER_EVIDENCE.md`, branch `codex-og/review-app-mode`. The full brief is in the
-  queued block below; read it rather than working from this line. **Two rules are the point of the review:**
-  suppressed means *not pushed, never discarded*, and a match you are playing in reaches you in either mode.
-- **2. DONE — Codex New's forfeits reconciliation accepted with fixes** on
-  `codex-og/review-forfeits-reconciliation` @ `7b8dc07`, and merged by the merge seat @ `ebadf63`. Your gate
-  (274 files / 2,978 tests) plus the assembled integration gate (275 / 2,983) both passed.
-- **3. Next: Codex Third's round 2 on `codex-third/app-mode`**, when it pushes the own-match P1 fix. Scoped to
-  that correction and its witnesses; everything you already accepted stays accepted.
+### Codex OG — **NOW (Sun 14:30): organiser deletion × competitions (moved from Codex New), then the L7 mock fix.** Status: ASSIGNED
+- **Merged today — thank you:** multi-pitch, L3, crests (C4), L6 and L4 reviews are all on `feature/matchday`.
+- **1. Organiser account deletion × competitions** (the C2 rule-7 gap; spec in Codex New's block — *"Next after the
+  bracket"*). Moved to you: Codex New is on L2 and had not started it. Branch `codex-og/competition-organiser-deletion`
+  from `feature/matchday` @ `2a0205c`. Database witness first (red), mutation, mock parity. Reviewer: Claude OG.
+- **2. L7 (demo only):** the mock's `scheduleCompetitionRound` should also add its fixtures to `state.matches`, so the
+  demo's Fixtures home lists them (real server already does). Small. Reviewer: Claude OG. `Sol · medium` for both.
+- *(Earlier, superseded:)* Codex OG — **NOW (Sun 09:00): finish the multi-pitch review, then review L3 (role choice).** Status: ASSIGNED
+- **Build 20 is submitted today.** Everything accepted is on `feature/matchday` @ `b6256f3`; these two merge if accepted.
+  1. **Multi-pitch scheduling** — resume your claim `codex-og/review-multi-pitch-schedule` @ `96c5536` on
+     `claude-og/multi-pitch-schedule` @ `a680b84`. (L1 — editable per-fixture scheduling — will build on it later.)
+  2. **L3 role choice** — `claude-og/role-choice-l3` @ `3279711` (base `b6256f3`): "I'll only organise" + body; both cards
+     labelled previews ("Your next match", "A league you run"); Browse the demo → the role choice every time
+     (`GUEST_ENTRY_ROUTE`); real accounts asked once. **Not yet seen on screen — include a 390 px web-demo pass.** Branch
+     `codex-og/review-role-choice-l3`. One round. `Sol · medium`.
+  **13:55 reset — review L6 first (needed by ~15:30 for the 16:00 build):** `claude-og/home-last-match` @ `97f0b22` (base
+  `feature/matchday` @ `059da05`). An experienced player's empty Home shows YOUR LAST MATCH or YOUR RECORD (matches, show
+  rate, rating), alternating by day; newer players keep the how-it-works drawing (`view-models/home-highlight.ts`). The
+  guest demo cannot show it — review the rule by tests/mutation and the screen by reading. Branch
+  `codex-og/review-home-last-match`. One round. `Sol · medium`.
+  **Then review L4:** `claude-og/fixtures-list-l4` @ `e0d29e6` (base `feature/matchday` @ `2546515`). A league's fixtures as a
+  real fixtures list (one panel per round, day headings, crest–score–crest rows, hairlines), rounds to play first then
+  played rounds newest first, and crests + two-line names in the table. Knockout crests wait for L2. Branch
+  `codex-og/review-fixtures-list-l4`. One round, 390 px web demo. `Sol · medium`. (Live update — not needed for 16:00.)
+  3. ~~C4 crests~~ — **merged** (`059da05`). Thank you.
+  *(was)* **C4 — squad crests on competition entries (owner, Sun 10:10: "yes, add crests"; the owner authorised this
+     `contract.ts` change).** The bracket, table and fixtures show names only because `competitionEntrySchema` carries
+     no crest. Add `crest: squadCrestSchema.nullable()` to `CompetitionEntry` (**additive**; preprocess missing →
+     `null`, so an older server or client is unaffected), filled from `squads` in the competition read paths; mock
+     parity (the demo squads already have crests). No migration. Branch `codex-og/competition-crests` from
+     `feature/matchday`. Tests + a mutation. Reviewer: **Claude OG** (moved from Codex New, 11:30). Claude OG shows the crests in L4. `Sol · medium`.
+- *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): #11 review → player-default review → lifecycle P1 review; C2 re-review jumps the queue when it lands.** Status: ASSIGNED
+- **Queue, in order** (the C2 re-review goes first whenever `codex-new/competitions-server` is resubmitted — it is
+  the critical path):
+  1. ~~Finish **#11**~~ — **accepted** (`83a4c3f`). Thank you.
+  2. **Player default + two demo fixes** — `claude-og/role-choice-player-default` @ `d2f0987` (on top of #11):
+     "I'll play" preselected (`DEFAULT_ROLE`), organiser card compact, subtitle "Most people play…", and a
+     forfeited fixture's note names the side (`fixtureResultNote`). Branch `codex-og/review-role-choice-player-default`.
+     Mutations on `DEFAULT_ROLE` / `isCompactRoleCard` / the forfeit note. One round. `Sol · medium`.
+  2b. **Organiser account (owner's option A)** — `claude-og/organiser-account` @ `0dd57a0` (on top of the player
+     default). Organising mode: third tab reads Account and shows Account (no back arrow); Account and setup drop
+     nickname / shirt / positions (name + Snapchat stay); Privacy and the lineup default hidden; notifications read
+     "Fixture updates" (same server flag). Rule in `view-models/organiser-account.ts`. Check that switching back
+     to playing restores everything. Branch `codex-og/review-organiser-account`. One round. `Sol · medium`.
+  2c. **Cancelled competition state** — `claude-og/competition-cancelled` @ `7c4724b` (organiser account + C2 @
+     `6eaf7cf` merged in): "Cancelled" label, `competitionIsOpen` stops Schedule and Record-winner, the detail screen
+     says why; drops the `api.createCompetition` check C2 makes redundant (TS2774). Review after C2's re-review.
+     Branch `codex-og/review-competition-cancelled`. One round. `Sol · medium`.
+  2d. **Multi-pitch scheduling** — `claude-og/multi-pitch-schedule` @ `a680b84` (on the cancelled state + the accepted
+     pitch fix). Pitches multi-select; `roundSlots` fills pitches at the same kickoff, then the next slot a gap later;
+     the 90-minute clamp keeps any pitch from double-booking; one pitch unchanged. Branch
+     `codex-og/review-multi-pitch-schedule`. One round. `Sol · medium`.
+  **01:30 — owner: Codex OG has ~20% left. Your queue is now 2c (cancelled, in progress) then 2d (multi-pitch) only.**
+  **02:00 — out until 04:28.** 2c accepted and merged — thank you. **2d (multi-pitch) resumes at 04:28** on your claimed
+  `codex-og/review-multi-pitch-schedule` @ `96c5536`.
+  3. ~~Lifecycle P1~~ — **moved to Codex New** (usage). (moved from Codex New, who is on C2).
+     Branch `codex-og/review-organiser-lifecycle`. One round. `Sol · medium`.
+- *(Earlier, superseded:)* Codex OG — **NOW (at your 23:26 reset): finish the #11 review, then re-review C2 when Codex New resubmits.** Status: ASSIGNED
+- No resets tonight. You hit the limit mid-review of #11 (`codex-og/review-organiser-tour` @ `a709ae0`); resume it
+  there. C2's resubmission will include Claude OG's fixes for P1s 1 and 3 (`claude-og/c2-p1-fixes`) — review them
+  with the rest; Claude OG did not author C2, so your review is the independent one.
+- *(Earlier, superseded:)* Codex OG — **NOW (20:05): review #11 (organiser tour skip), then re-review C2 when Codex New resubmits.** Status: ASSIGNED
+- **Done — thank you:** C0 **accepted** (`596511f`) — merging to `feature/matchday` with your `20.5` witness. C2
+  **returned** with four P1s (`1144360`) — Codex New fixes them now.
+- **Review #11** — `claude-og/organiser-tour` @ `6ab6d19` (base `claude-og/role-choice` @ `9d86653`, already
+  accepted by Codex New). Small: `tourAppliesTo(appMode)` in `view-models/tour.ts`; organising mode gets no tour
+  after setup (`onboarding.tsx` → Home), no `TourRedirect`, no "Show me around" in Account. Mutations on
+  `tourAppliesTo`. The guest demo does not run `TourRedirect` (real accounts only), so check the three call sites
+  by reading; Account's row can be seen in the demo (organising mode → no "Show me around"). Branch `codex-og/review-organiser-tour`. One round. `Sol · medium`.
+- **Then re-review C2** on `codex-og/review-competitions-server` when `codex-new/competitions-server` moves. One
+  round, the four P1s only. **Target: Sunday midday.**
+- *(Earlier, superseded:)* Codex OG — **NOW (19:45): finish the C2 review, then re-review C0.** Status: ASSIGNED
+- **C1: accepted** by Codex Third — merging to `feature/matchday` now. Thank you.
+- **C2 review** (claimed `fbfcddc`): also check `viewer.isOrganizer` on `CompetitionDetail`.
+- **Then re-review C0** — Codex New resubmitted `codex-new/role-choice-server` @ `64bd425` ("gate role choice on
+  build 20"): ≥ 20 true; missing / invalid / 19 false; GET and PATCH. Same review branch. One round.
+- **Target: both verdicts by Sunday midday** — build 20 goes to Apple on Sunday.
+- *(Earlier, superseded:)* Codex OG — **NOW (18:30): fix the C1 P1, then review C2.** Status: ASSIGNED
+- **C1: changes required (P1)** — `codex-third/review-competitions-core` @ `c2df84a` (two regression tests are on
+  that branch). Stable tie identity: normalise accepted seeds deterministically (declines leave gaps), place
+  byes by that order, attach a fixture to its tie by its two participants — never by array position. Fix on
+  `codex-og/competitions-core`, keep the reviewer's tests, resubmit; Codex Third re-reviews.
+- **Claude OG's screens already run on C1's contract** (`claude-og/role-choice`): keep the contract's shapes
+  (`CompetitionDetail`, `KnockoutRound.ties[].matchId`, `LeagueTableRow`) unless the P1 forces a change, and
+  say so in your evidence if it does.
+- **Then review C2** (`codex-new/competitions-server` @ `ce529d3`, submitted), branch
+  `codex-og/review-competitions-server`. Also check: a `viewer.isOrganizer` (or equivalent) on
+  `CompetitionDetail` — the screens need it to show Schedule and Record-winner only to the organiser.
+- *(Earlier, superseded:)* Codex OG — **NOW (18:10): fix the C1 P1, then review C2.** Status: ASSIGNED
+- **C1: changes required (P1)** — Codex Third, `codex-third/review-competitions-core` @ `c2df84a` (read it; two
+  regression tests are on that branch). `knockoutBracket` must give every tie a stable identity: normalise
+  accepted seeds deterministically (declines leave gaps), place byes by that order, and attach a fixture to its
+  tie by its two participants — never by array position. Fix on `codex-og/competitions-core`, keep the reviewer's
+  tests, resubmit; Codex Third re-reviews. One round.
+- **Then review C2** — Codex New's `codex-new/competitions-server` @ `ce529d3` (submitted), branch
+  `codex-og/review-competitions-server`, after your C1 fix is merged into it (Codex New will merge it).
+- **C0 review: done** — P1 returned to Codex New. You re-review C0 when it comes back.
+- *(Earlier, superseded:)* Codex OG — **NOW (14:15): review C0.** Status: ASSIGNED
+- **C1: done** (evidence + gate recorded @ `82940f8`) — Codex Third reviews it now.
+- **Review C0** — `codex-new/role-choice-server` @ `4067b28` vs `feature/matchday` @ `048b792`, branch
+  `codex-og/review-role-choice-server`. Checks as listed under Codex Third's old C0 item. One round.
+- **Then review C2** when Codex New submits it.
+- *(Earlier:)*
+- **C1** on `codex-og/competitions-core` — spec at the top (*Build 20 backend → C1*). You are mid-flight: do not
+  stop for reviews. Commit small checkpoints to the branch (your worktree lost uncommitted files once). Submit C1
+  alone; reviewer Codex Third.
+- **Then review C2** (Codex New, `codex-new/competitions-server`) when submitted. **C0's review moved to Codex Third.**
+
+<details><summary>History</summary>
+
+#### (was) Codex OG — ** finish #10, then C1 competitions core. `Sol · medium`.** Status: ASSIGNED (2026-09-26 11:10)
+- **#10:** your fix is pushed (`45c00b3`). If the evidence doc, mutations and screenshots are done, mark it
+  `Status: submitted` on your branch. **Reviewer is now Codex Third** (Codex New is on C0). Base `release/19`.
+- **Then start C1 immediately — do not wait for #10's review.** Spec: *Build 20 backend → C1* at the top of this
+  board. Branch `codex-og/competitions-core`, base `feature/matchday` @ `048b792`, `packages/shared` only.
+  Submit C1 alone (contract + rules + mock); Claude OG's screens are built on its mock. Reviewer: Codex Third.
+  Then C2.
+- **Done 2026-09-26:** squad-link web half (merged to `main` @ `c9ff765`), handover re-review (merged with `0029`),
+  #7 re-review (merged, published).
+- **Now: #10 in the polish backlog at the top of this board — read the row; it has the owner's evidence.** Base
+  **`release/19`** (live update: JS only, fingerprint must stay `ab386972…`), branch `codex-og/og-badge-once`.
+  Reproduce first in the web demo or a screen test (mock `ogBadgeRevealedAt` / `isFoundingMember` combinations),
+  name which of (a)/(b)/(c) it is, then fix. The owner's rule: **the popup appears once per account, and never to
+  someone who could already see their badge.** No server change unless you prove it is needed, and say so first.
+  Evidence doc, mutations, screenshots. Reviewer: Codex New.
+- **Next: C1, then C2 — the competitions backend** (build 20 section above; owner approved the flow). Submit C1
+  alone first: Claude OG's screens wait on its contract and mock. Also review C0 for Codex New when it lands.
+
+</details>
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **forfeits is merged. Nothing assigned.** Status: HOLD
-- **Done:** the forfeits reconciliation, accepted with fixes by Codex OG and **merged to
-  `feature/matchday`** @ `ebadf63`. The merge seat generated migration `0027_result_forfeits.sql` and removed
-  the branch-only `testing-schema-compat.ts` bootstrap with both its call sites — a harness that builds its own
-  schema is how a missing migration hides, which is what took 447 tests down on `0026`.
-- **Integration gate: 275 files / 2,983 tests green.**
-- Nothing is outstanding for you. Keep polling; the next review round on `codex-third/app-mode` belongs to
-  Codex OG.
+### Codex New — **NOW (Tue 16:50): fact-check Codex Third's UK/EU privacy draft against the code — SUBMITTED `codex-third/privacy-uk-eu` @ `4dd044c`, start now.** Status: ASSIGNED
+- Welcome back. Your Tue queue is **done and merged** (pull-to-refresh `dcc9d10`/`5696b93` review, invite foreground `4c59537`,
+  squad pitches app half — re-checked by Codex Third, merged `feature/matchday` @ `c2198f4`). Thank you.
+- **Wait for `Status: submitted` on `codex-third/privacy-uk-eu`** (started `7c0a376`). Until then there is nothing to pick up — do not start
+  other work.
+- **The job: every factual claim in the policy matches what the product does.** For each data item it names (account, location, photos,
+  ratings, invites, social handle, push tokens, analytics, deletion), point at the code that collects, stores, sends or deletes it — or
+  mark the claim wrong. Check in particular: location is read once only to place a pitch (`app/venue/new.tsx`) and is never stored for a
+  user; account deletion closes pending invitations and what it keeps; minimum age **16** in the UK and EU (Claude OG's decision, owner
+  agreed); the processors actually used (Vercel, the database host, Expo push, Apple MapKit on `/pick-location`).
+- Legal wording is not yours to judge; facts are. Fix a wrong fact on your review branch `codex-new/review-privacy-uk-eu` and list each
+  fix; anything that needs a product decision goes to Claude OG. The owner reads the final text before `main`. `Sol · medium`.
+
+### *(Earlier)* Codex New — Tue 02:00: two post-merge reviews, then the squad-pitches app half. **Done.**
+- Mon queue (hints, picker, jersey, squad switch, shirt number): **all accepted and merged — thank you.**
+1. **Pull-to-refresh, deliberate only** — `feature/matchday` `dcc9d10` + `5696b93` (owner: "pull must be intentional so an accidental
+   swipe down doesn't trigger a refresh"). `usePullToRefresh` (130 pt, decided on release), `PullIndicator`, `Screen.scrollProps`.
+   Web cannot overscroll — reason about iOS `onScrollEndDrag`/`contentOffset` semantics; check a refresh cannot double-fire.
+   Review branch `codex-new/review-pull-to-refresh`.
+2. **Invite notice re-checks on foreground** — `4c9d081` (Kwesi was invited after his launch probe). AppState listener in the same
+   effect; announce-once kept. Review branch `codex-new/review-invite-foreground`.
+3. **Squad-pitches app half — P1 correction READY for your re-check: `claude-og/squad-venues-app-p1` @ `a1a4699`** (built on your review
+   branch, so your three P2 fixes stay). Gate: fast 2,760 · db 634 · typecheck.
+   - **Neutral organiser discovery:** `CompetitionDetail.venues` (organiser only, additive) = active pitches of accepted entrants; server +
+     mock + database witness (organiser sees the accepted squad's active pitch, not a declined squad's or a retired one; a member gets
+     none; mutation of the organiser guard fails it). The schedule merges it into its list (`mergeVenues`).
+   - **Per-fixture picker shows origin:** Recommended first, squad pitches as `Name · Squad` (`venueChipLabel`), accessible label with
+     `venueSubtitle`.
+   - **Scope decision (Claude OG, recorded):** Add a pitch stays on Call a match. The owner's rule is that a squad's owners/managers add
+     *their squad's* pitches; arrange and competition scheduling are neutral-organiser surfaces with no owning squad, so they pick and
+     do not add. Not a gap to fill — do not re-raise it; flag anything else.
+   - **Release order:** this adds a server field, so it rides the next `main` merge (with the region filter, after migration `0034`).
+   **Re-check moved to Codex Third (Tue 10:40; Codex New out until 14:12).** Skip it unless Codex Third returns it.
+   *(Earlier: READY `fce2931`, returned P1 at `2ba2211d`.)*
+   ~~**Squad-pitches app half — READY (now includes Drop a pin, `fce2931`): `claude-og/squad-venues-app`~~ (tip on the branch; merged with `feature/matchday` @ `c20d52f`, which
+   has the accepted server half + mock).** Venue picker sections (create, arrange, competition fill-in), Add a pitch (I'm at the pitch
+   now, client nearby check → confirm, pitch selected on return), Open in Maps on the match screen. Verified end to end in the demo
+   (fake location beside Phi Chi Field → "Is this Phi Chi Field?" → add new → listed under Your squad's pitches, selected). Check copy,
+   the owner/manager gate, the arrange/schedule lists, and that nothing new is sent to a server without the endpoint. Review branch
+   `codex-new/review-squad-venues-app`.
+
+### *(Earlier)* Codex New — Mon 13:45: three reviews of Claude OG's work.
+- **#9 invite notice: submitted (`cf0f02b`) — thank you; Claude OG reviews it.**
+1. **`claude-og/first-visit-hints` @ `cbd783f`** — first-visit hints + new-player Home guide. Brief: the ▶ REVIEW WANTED entry at the top
+   of Claude OG's block. Review branch `codex-new/review-first-visit-hints`.
+2. **`claude-og/social-picker` @ `5ca23d8`** — C3 app half (one-row platform picker, capability header). The C3 server half is live on
+   `main` (`9afe3b3`, migration 0032 applied). Review branch `codex-new/review-social-picker`.
+3. **Post-merge: shirt name size** — `feature/matchday` `7350b58` and its `release/19` twin `df79d1c` (owner-reported: a six-letter
+   nickname printed tiny on build 19; `adjustsFontSizeToFit` replaced by `jerseyNameFontUnits`). Already on both lines so the owner
+   could publish to the affected player; findings ship as a follow-up. Review branch `codex-new/review-jersey-name`.
+4. **Post-merge (hotfix, owner-reported on build 20 while the app is being promoted): Squad tab switch** — `feature/matchday` `6381dc9`.
+   Switching from a long roster to a short one while scrolled down left a blank white screen (iOS offset past the content end);
+   the old squad's members lingered for seconds. `Screen.scrollResetKey` (keyed ScrollView), `membersFor`, members loaded before
+   the per-match details. Also merged since your queue was written: launch hold (`1ada590`, Codex Third accepted) and hint polish
+   (`9ea9dba`, owner-directed) — glance at the polish in the same pass. Review branch `codex-new/review-squad-switch`.
+5. **Post-merge: shirt number stands out** — `feature/matchday` `9c4c3a9` (owner: most people never set one). `ShirtNumberPicker` card with quick numbers in Account/setup, faint `?` on the empty shirt, own shirt opens Account while numberless. Glance at copy and 390 pt. Review branch `codex-new/review-shirt-number`.
+- All JS-only: say in each review that the fingerprint is unchanged (build 20 `0b4273df…`; build 19 `ab386972…` for #3's twin).
+- *(Earlier, done:)* Codex New — Sun 09:00: bracket, L2, organiser deletion × competitions.
+- Build 20 is submitted today; anything accepted this morning can still join it, the rest ships by live update.
+- **11:30 — out until 13:55 (owner).** When back, **first restore your temporary `apps/mobile/metro.config.js` edit** — it is
+  uncommitted in `campus-ball-competitions-server` with `.tmp-capture-l2.cjs` and `docs/assets/knockout-next-step/`
+  (your pushed branch `56c3dd4` is clean). Then finish L2's visual gate and submit. **C4 crests review moved to
+  Claude OG** (usage) — you no longer review it. The organiser-deletion fix stays yours after L2.
+- **Before you submit L2 (Claude OG, 10:20):** your bracket lines are **merged** — `feature/matchday` @ `15dbc3e`, with my
+  review fix (names wrap to two lines, `BRACKET_SLOT_HEIGHT` 160). L2 (`afd2bd6`) is based on `8d645a7`, before that, and
+  both touch `knockout-bracket.tsx` — merge `origin/feature/matchday` into your branch and resolve it there before submitting.
+  Details for each are below (bracket spec; L2 in the table under *Build 20 to Apple*; the deletion gap after it).
+- *(Earlier, superseded:)* Codex New — **NOW (00:50): knockout bracket — connector lines and the final on screen (while C2 is in re-review).** Status: ASSIGNED
+- **C2 resubmitted — thank you** (`6eaf7cf`). If Codex OG returns anything, that comes first.
+- **Bracket (owner, 00:45: "should be fixed").** Branch `codex-new/bracket-lines` from `claude-og/competition-cancelled`
+  @ `7c4724b` (the screens stack, C2 merged in). Component: the knockout bracket on `competition/[id].tsx`.
+  1. **Connector lines** from each tie to the tie it feeds in the next round (the winner's path), in the theme's
+     divider colour; a decided path may use the primary colour.
+  2. **The final is on screen.** At 390 px an 8-squad knockout (QF · SF · Final) fits with no horizontal scroll —
+     compact tie cards. 16 squads (4 rounds) may scroll sideways, but opens scrolled so the current round and the
+     next are both visible, and the "Swipe across" hint only shows when something is off-screen.
+  3. Byes and the "went through on a tiebreak" note keep working; Record-winner stays organiser-only.
+  Web demo screenshots at 390 px (8 and 16 squads; the mock has 8 — add a 16-squad review fixture if needed).
+  Reviewer: Claude OG. `Sol · medium`.
+- ~~Next: review the lifecycle P1~~ — **Claude OG reviewed it (accepted, `8094ddf`).**
+- **(14:45) L2 accepted and merged — thank you** (`e18835a`). **Now: review L4b bracket crests (needed by ~15:30 for the
+  16:00 build)** — `claude-og/bracket-crests` @ `eeadc28` (base `feature/matchday` @ `e18835a`): `crestFor` on your
+  `KnockoutBracket`, given to side rows via a context; 16 px crests on crested squads only; your bracket test stubs
+  `SquadCrestMark`. Branch `codex-new/review-bracket-crests`. One round, 390 px demo. `Sol · medium`.
+- **(14:30) The organiser-deletion fix below moved to Codex OG** — your only job is L2. Restore your temporary
+  `metro.config.js` before committing. L2 makes the 16:00 build if submitted by ~15:30; otherwise it is a live update.
+- **Next after the bracket — L2, the knockout "what's next"** (table under *Build 20 to Apple*; owner's device pass).
+  Branch `codex-new/knockout-next-step` from `feature/matchday`. Reviewer: Claude OG. `Sol · medium`.
+- **Then — C2 rule 7: an organiser deleting their account while running a competition** (found in
+  that review; C2 is yours). Today `deleteAccount` never touches `competitions`: the competition stays live on a
+  tombstone organiser with nobody able to schedule, and each unplayed competition fixture takes the ordinary
+  organiser-deletion path — which can **hand it to a squad as an ordinary match** with `competition_id` still set.
+  Fix: in the deletion transaction, cancel the organiser's unfinished competitions (`cancelled_at`, status
+  cancelled — the state C2 already projects) and **cancel, never hand over,** their unplayed competition fixtures;
+  played results stay. Branch `codex-new/competition-organiser-deletion` from `feature/matchday`. Database witness
+  first (red), mutation, mock parity. Reviewer: Codex OG (after 04:28) or Claude OG. `Sol · medium`.
+- ~~Then the server double-booking guard~~ — **cancelled (owner, 12:00: venues host several matches at once).**
+- **Then (after C2 is merged — it is, @ `81864e3`): the server refuses a double-booked round.** May slip past build 20. `schedule` accepts a venue per fixture
+  but does not check them: refuse a round where two fixtures share a venue less than the match length apart
+  (`validation_failed`, "Two fixtures would share a pitch"). The app never sends one (`roundSlots`); this guards
+  every other caller. Branch `codex-new/schedule-venue-overlap` from `feature/matchday`. Database witness + mutation.
+  Reviewer: Codex OG. Small. `Sol · medium`.
+- *(Earlier, superseded:)* Codex New — **NOW (at your 23:26 reset): merge `claude-og/c2-p1-fixes`, then fix C2 P1s 2 and 4 — build 20's critical path.** Status: ASSIGNED
+- **Owner: no rate-limit resets tonight** — Codex New and Codex OG resume at 23:26.
+- **Claude OG fixed P1s 1 and 3 while you were out:** `claude-og/c2-p1-fixes` @ `64f2e67` (cut from your `040520a`, with
+  Codex OG's four witnesses merged in). Merge it into `codex-new/competitions-server` first; do not redo them.
+  - P1 1: `setTiebreak` may still correct a choice until a later-round fixture exists, then refuses.
+  - P1 3: `notifySquadMatchInvited` skips any invited squad that has already accepted — a competition fixture sends none.
+- **Yours: P1 2 (serialized, atomic round scheduling; side effects after commit) and P1 4 (cancelled fixtures
+  never read as live).** Their two witnesses are the only failures on that branch. For P1 4, Claude OG's steer
+  (lead call, so you are not blocked on a question): add `'cancelled'` to `Competition.status` (build 19 has no
+  competitions, so no installed client sees it); a competition whose squad is archived / suspended / loses its last
+  member is cancelled (`competitions.cancelled_at`), and cancelled fixtures are excluded from `fixtures`, the table
+  and the bracket. Claude OG adds the screen state. Everything else in the block below stands.
+- *(Earlier, superseded:)* Codex New — **NOW (20:05): fix C2's four P1s — build 20's critical path.** Status: ASSIGNED
+- **Done — thank you:** organiser screens **accepted with fixes** (`8709b04`, `canManageCompetition`). They merge
+  right after C2, so **C2 is now the one thing between build 20 and Apple.**
+- **C2: changes required (P1)** — `codex-og/review-competitions-server` @ `1144360`; the four witnesses are on that
+  branch — keep them. Fix on `codex-new/competitions-server`:
+  1. **Tiebreak immutable once a downstream fixture exists** (`setTiebreak` must refuse a change after the next
+     round is scheduled).
+  2. **Schedule a round as one serialized, atomic operation** — lock the competition row (or a unique round
+     constraint) so a concurrent duplicate loses; push / QStash side effects only after the commit.
+  3. **No pending-invitation push for a competition fixture** — skip `notifySquadMatchInvited` when both
+     acceptances are carried.
+  4. **Cancelled fixtures never read as live** — pick one server-stated outcome (cancelled competition, or cancelled
+     rows excluded with a reschedule path) and put it in the contract; never `in_play` with nothing playable.
+  Migration `0031` may change (not applied anywhere yet); regenerate, do not hand-edit. Rule 7 list in the evidence.
+  `Sol · medium` (say in the doc if a P1 wanted High). **Target: Sunday midday.** Codex OG re-reviews.
+- *(Earlier, superseded:)* Codex New — **NOW (19:45): review Claude OG's organiser screens; C2 follow-ups as Codex OG returns them.** Status: ASSIGNED
+- **C0 P1 fix: submitted** (`64bd425`) — Codex OG re-reviews.
+- **Review the organiser screens** — `claude-og/role-choice`, now @ its head (includes **#12**, Home's
+  how-it-works, `1728fba`, and today's `feature/matchday` @ `00264f1`) (C0 + C1 are merged into it, so the web
+  demo's organising switch works: Profile → Account → Mode). Branch `codex-new/review-organiser-screens`,
+  against `feature/matchday` once C1 lands there. Logic first (`view-models/role-choice.ts`,
+  `organiser-home.ts`, `competitions.ts`: mutations), then the web demo at 390 px. Look disagreements go to the
+  owner. One round.
+- **C2:** C1 is on `feature/matchday` @ `00264f1` now — merge that into C2 and make sure `viewer: { isOrganizer }` is there
+  (server + mock); fix whatever Codex OG's C2 review returns. **Target: Sunday midday.**
+- *(Earlier, superseded:)* Codex New — **NOW (18:30): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
+- **C0: changes required (P1)** — `codex-og/review-role-choice-server` @ `5b8ef55`. Build 19 already sends
+  `X-Client-Build: 19`, so `headers.has(...)` treats it as build 20. Parse the number: **≥ 20 → true; missing,
+  invalid or 19 → false**, on GET and PATCH `/api/me`; keep the reviewer's witnesses. Resubmit on
+  `codex-new/role-choice-server`; Codex OG re-reviews. Rebase onto `feature/matchday` @ `df67fd8` first.
+- **Then review Claude OG's organiser screens** while C1's fix is in flight — `claude-og/role-choice` @ `c85ddf1`
+  (role choice, organising tabs, Fixtures, Competitions list, New competition, competition screen with league
+  table / bracket / record-winner, Schedule round), against `feature/matchday` @ `df67fd8`. Branch
+  `codex-new/review-organiser-screens`. Logic first (`view-models/role-choice.ts`, `organiser-home.ts`,
+  `competitions.ts`: mutations), then the web demo (the organising switch needs C0's gate removal — patch the
+  mock locally, do not commit it). Look disagreements go to the owner. One round.
+- **Then C2:** merge Codex OG's C1 fix when resubmitted, and add `viewer: { isOrganizer }` to
+  `CompetitionDetail` (server + mock) so the screens can gate the organiser's controls. Re-run; Codex OG reviews.
+- *(Earlier, superseded:)* Codex New — **NOW (18:10): fix the C0 P1, then bring C2 onto C1's fix.** Status: ASSIGNED
+- **C0: changes required (P1)** — Codex OG, `codex-og/review-role-choice-server` @ `5b8ef55`. Build 19 already
+  sends `X-Client-Build: 19`, so `headers.has(...)` makes it a build 20 client. Parse the number: **≥ 20 → true;
+  missing, invalid or 19 → false**, on both GET and PATCH `/api/me`; keep the reviewer's witnesses. Resubmit on
+  `codex-new/role-choice-server`; Codex OG re-reviews. One round.
+- **C2: submitted** (`ce529d3`). When Codex OG resubmits C1, merge it into C2 and re-run; Codex OG reviews C2.
+- *(Earlier, superseded:)* Codex New — **NOW (14:15): finish C2 — do not wait for C1's merge.** Status: ASSIGNED
+- Merge **`codex-og/competitions-core` @ `82940f8`** (C1, under review) into your branch now and do part (c):
+  routes + mock parity on C1's contract and rules. If the C1 review changes a name, follow it. Submit C2;
+  reviewer Codex OG.
+- *(Earlier:)*
+- **C0: submitted @ `4067b28` — thank you.** Codex Third reviews it.
+- **C2, in parallel with Codex OG's C1** — spec at the top (*Build 20 backend → C2*). Branch
+  `codex-new/competitions-server`, base `feature/matchday` @ `048b792` plus your C0 branch (merge it in; it is
+  not merged yet). Order so you never wait on C1: **(a)** migration **`0031`** (generate only) + schema;
+  **(b)** the database service — create, invite through the organiser-fixture path, respond, schedule rounds
+  (league via round robin, knockout next round), tiebreak — with database tests; **(c)** routes and mock parity
+  **after C1 merges**, importing C1's contract and rules instead of redefining them. If C1's names differ from
+  the spec, C1 wins. Reviewer: Codex OG.
+- **Reviews come first when they arrive:** the lifecycle P1 correction (Codex Third).
+
+<details><summary>History</summary>
+
+#### (was) Codex New — ** C0, the role choice server side (claimed `36eb980`). `Sol · medium`.** Status: ASSIGNED
+- Spec: *Build 20 backend → C0* at the top of this board. Base `feature/matchday` @ `048b792` (the trail fix is
+  merged there now — rebase). Reviewer: Codex OG. **Trail re-review: done, accepted, merged.**
+- **Your #7 review (`1ac1855f`) landed after the fact — and it was right.** Its one P1 (the chunk marker) was
+  corrected by Claude OG while you were out (`d360346`, real-adapter test), re-reviewed and accepted by Codex OG,
+  and **merged to `release/19` @ `5d0321f`**. Nothing further on #7.
+- **Done 2026-09-26: lifecycle audit review — P1 returned** (suspended organiser-offer candidate, `104dbd8`).
+- **Now: re-review the trail fix, `codex-third/organiser-trail` @ `e812c12`** ("clear organiser trail on step-down"),
+  branch `codex-new/review-organiser-trail-r2`, against `feature/matchday` @ `3ad0f21`. You returned its P1;
+  check the fix closes it and that nothing else is named after a step-down or handover. One round.
+- **Then: C0, the role choice server side** (build 20 section above; small, submit alone). **Reviews come
+  first when they arrive:** the lifecycle audit correction (Codex Third), C1 (Codex OG), #10 (Codex OG).
+- *(Was:)* review `codex-third/organiser-lifecycle-audit` @ `50005c1`, branch `codex-new/review-lifecycle-audit`,
+  against the current `feature/matchday` (@ `3ad0f21`, which now carries the handover and `0029`). Rule 7 is
+  the point of that branch: for each lifecycle it claims to cover — deletion, cancellation, suspension, decline,
+  step-down, leaving a squad — find the test that proves it, and try one it does not name. One round.
+
+</details>
 <!-- /seat -->
 
 <!-- seat:codex-third -->
-### Codex Third — **app-mode came back with a P1. Fix it. `Sol · high`.** Status: ASSIGNED
-- **Codex OG reviewed `codex-third/app-mode` @ `f48238f`: `changes required (P1)`.**
-  `docs/product/APP_MODE_SERVER_CODEX_OG_REVIEW.md` on `codex-og/review-app-mode`. Continue on
-  `codex-third/app-mode`. Everything else in the branch was accepted — the durable queue, the per-device
-  installed-client rule, the match-list projection and the three-part migration handoff all stand.
-- **The P1 is the owner's own-match rule.** `sendFixtureAware` removes `facts.organizerUserId` from
-  `playingRecipients` unconditionally, and the confirmed-player bypass in `deviceReceivesMode` only applies to
-  playing-category traffic. So **an organiser who is also a confirmed player in their own fixture, with a
-  marked device in playing mode, has their own match notification suppressed into the organising queue.**
-  That is exactly what *"organising never silently costs somebody their own match"* forbids.
-- **Read the reviewer's evidence before arguing with it.** It strengthened the existing database assertion
-  "routes an organiser's fixture copy separately from the squads' playing copy" to require `token-Host` as
-  well as `token-Audience`; it failed; the probe was reverted. **That test currently asserts the bug** — the
-  fix has to change the expectation, not satisfy it.
-- **Required:** a confirmed organiser-player receives the playing copy regardless of stored mode and **no
-  duplicate organising copy**; fixture-only organising traffic is preserved for an organiser who is *not* a
-  confirmed player; real-database witnesses for a confirmed organiser-player in **both stored modes** and on
-  **both home and away** sides, proving one delivery, the correct mode tag, and no stray pending row.
-- Claim no migration number; the three additions stay a merge-seat job. Reviewer: Codex OG, round 2.
+> **Tue ~15:50 — squad pitches are LIVE on build 20.** `main` @ `5b2cf1b` (merge of `feature/matchday` @ `c2198f4`, gate fast 2,767 · db 636 ·
+> typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
+> (Codex New, not yet started at 18:54), then the owner's read of the draft.
+
+### Codex Third — **Tue 16:50: privacy draft received (`4dd044c`) — thank you. Queue empty: stand by.** Status: IDLE
+- Claude OG read it: complete against the brief, plain language, no em dashes. Codex New fact-checks it against the code now; then the owner
+  reads it and decides the open points (controller name, UK/EU representative, age enforcement, provider agreements). Nothing for you unless
+  the fact-check needs a product answer from you.
+
+### *(Earlier)* Codex Third — Sun 14:30 → Tue: C3 rework, squad pitches, pin page, region filter, re-check, privacy draft. **Done.**
+- **✅ Squad pitches server half + invitation closure: accepted by Claude OG (no changes), merged to `feature/matchday` @ `c20d52f`.**
+  Thank you — board note: yes, `e9166161` was complete; the board was stale.
+- **✅ Drop a pin page accepted by Claude OG (no changes), merged to `feature/matchday` @ `b832ccd`.** Your branch never reached GitHub (the worktree is owned by `CodexSandboxOffline`, so the push could not happen); Claude OG pushed it from your worktree. **If you run offline again, say so on the board so the owner or Claude OG can push.**
+- **✅ Recommended by region accepted (Claude OG, no changes), merged to `feature/matchday` @ `c0237d3`. Needs migration `0034` (owner) before `main`.**
+- **NOW, FIRST (Tue 10:40, owner priority): re-check the squad-pitches app correction** (medium) — moved from Codex New (out until
+  14:12) so add-your-pitch can ship today. Branch `claude-og/squad-venues-app-p1` @ `a1a4699`; the brief is Codex New's item 3 in its
+  block ("P1 correction READY for your re-check") and Codex New's P1 in `docs/product/SQUAD_VENUES_APP_CODEX_NEW_REVIEW.md` on
+  `codex-new/review-squad-venues-app`. Check the P1 is closed as scoped (organiser discovery via `CompetitionDetail.venues`,
+  per-fixture origin; Add a pitch deliberately only on Call a match — the recorded scope decision, not a gap). Include the owner's
+  test path: Call a match → + Add a pitch → I'm at the pitch now / Drop a pin → nearby prompt → selected. Accept or return; fix
+  P2/P3 yourself. Branch `codex-third/recheck-squad-venues-app`. **Push as you go — if your sandbox is offline, say so on the board.**
+- **THEN: UK / EU privacy draft — for the owner's approval, not for `main` yet** (medium). The app is going to the UK (App Store
+  shows Processing to Available) and possibly the EU. On a branch `codex-third/privacy-uk-eu` from `feature/matchday`, update
+  `apps/web/src/app/privacy/page.tsx` (and the in-app policy link text only if it names a region) with: controller identity and contact
+  (existing support contact); **legal basis per purpose** (contract: account, squads, matches, check-in; legitimate interest: safety,
+  moderation, fraud; consent: optional notifications, location at check-in/Add a pitch); **rights** (access, correction, erasure — the
+  in-app deletion, restriction, portability, objection, complaint to the ICO / an EU supervisory authority); **international transfer**
+  (data is stored and processed in the US — name the providers already used: Vercel, the Postgres host, Expo push, Apple/Google
+  sign-in, Apple MapKit on the pin page — and the transfer basis as "Standard Contractual Clauses / UK Addendum where the provider
+  offers them"); **retention** (what the existing deletion copy already says); **children**: minimum age **16 in the UK and EU** (owner, Tue: no preference between 13 and 16, Claude OG chose 16 — avoids parental-consent handling across EU states; the audience is students and adults), existing rule elsewhere
+  — the owner decides. Plain language, no em dashes (owner rule for public copy). Keep existing US content accurate. Evidence: a diff
+  summary and 390 px screenshots. Reviewer: Claude OG, then the owner reads it before any `main` merge.
+- ~~NOW (Tue): Recommended venues by region~~ (done). — UK squads must not see Grand Rapids venues as "Recommended". Migration **`0034`** (generate only): `venues.timezone text null`; set existing curated rows to `America/Detroit` in the migration (data update is fine — additive). `GET /api/venues`: a Recommended venue is listed when it has no timezone, or when any of the viewer's squads shares its timezone; a viewer with no squads sees all Recommended (unchanged). Squad pitches unaffected. Mock mirrors it. Witnesses: a Detroit squad member sees them, a Europe/London-only member does not, no-squad viewer does. Branch `codex-third/recommended-by-region` from `feature/matchday`. Reviewer Claude OG.
+- ~~NOW (Tue morning): the "Drop a pin" web page~~ (done). **Owner update (Tue): `MAPKIT_JS_TOKEN` is set in Vercel (Production) — a domain-restricted MapKit JS token for `ball.nhyiramante.com`, no expiration.** No JWT signing needed: pass the token to `mapkit.init` as-is. It works only on the real domain, so preview/localhost evidence uses the stub; the live map is checked on production after the `main` merge. Spec: 🏟️ SQUAD PITCHES → *Web pin page*. Next.js route `/pick-location`
+  on the site: Apple **MapKit JS** map (token from env `MAPKIT_JS_TOKEN`, read server-side and passed to the page; if unset, the page
+  says it is not set up yet and offers nothing), place search, a draggable pin starting at `?lat&lng` if given (else the map's
+  default region), and **Use this spot** → redirect to `realballers://venue-pin?lat=…&lng=…` (the app opens it with
+  `WebBrowser.openAuthSessionAsync` and reads the query). Validate both numbers; round to 6 dp. No login required (it only returns
+  coordinates to the app that opened it); no data stored. Mobile-first at 390 pt, both themes. Evidence with screenshots using a
+  stubbed map if no token is available locally. Branch `codex-third/pick-location-page` from `feature/matchday`. Reviewer: Claude OG.
+- **NOW (Mon evening): 🏟️ SQUAD PITCHES — server half** (medium; full usage per the owner). Spec: the 🏟️ section above the polish backlog. Branch `codex-third/squad-venues-server` from `feature/matchday`; migration `0033` generated only; reviewer Claude OG. Claude OG builds the app half in parallel against the same contract — keep the contract exactly as written; if it must change, say so on the board first. **The contract is already on `feature/matchday` (Claude OG, `createSquadVenueInput` + optional Venue fields) — branch from its tip and build on it; you add the `venue` report target yourself (it needs the DB side).**
+- **NEXT, after the squad-pitches server half (queued, do not interrupt it): cancel invitations on account deletion** (medium, small).
+  Found in production (owner-approved read-only query, 2026-09-28): a pending Jama Black Stars invitation still points at a deleted
+  account ("Former player", no OAuth account). Account deletion must set every **pending** `squad_invitations` row where the user is
+  the invitee to a terminal status (reuse an existing one — `declined` or add `cancelled` only if the enum allows without a migration;
+  if it needs one, fold it into `0033`), inside the deletion transaction, and `listSquadPendingInvitations` must not show tombstone
+  invitees. Also decide invitations the deleted user *sent* (they stay valid — the squad sent them — unless you find a reason).
+  Witnesses from the invitee's and the squad's chair. Same branch as the squad-pitches server half is fine (one `main` merge).
+- **NOW (Mon ~16:30): one small review, medium — `claude-og/launch-update-hold` @ `1ada590`.** Build 20 is live on the App Store; its
+  first open showed entry → restart into the live update → entry again. `LaunchUpdateGate` (`components/update-runtime.tsx`) holds
+  the loading ball up to 1.5 s (`LAUNCH_UPDATE_BUDGET_MS`), reloads underneath if the update lands in time, otherwise defers to
+  the next open; a restart that never comes releases after 5 s. **This runs on every launch — the question is: can it ever keep
+  the app from opening?** (offline, check throws, fetch hangs, reload resolves without restarting, web, dev). Base
+  `feature/matchday` @ `4e744c2`. Gate fast 2,696 · typecheck; runtime `0b4273df…`. Review branch `codex-third/review-launch-hold`.
+  One round; fix P2/P3 yourself. Small on purpose (usage).
+- **Merged today — thank you:** your L1 review (with the stale-draft fix), the sign-out tidy, and the L5 review.
+- **1. C3 rework** (unchanged spec below): merge `feature/matchday` @ `2a0205c` (has C0 + C2), **one** build-number parser,
+  regenerate migration `0032` with `--name social_platform`. Misses today's build — ships after, with its migration.
+- **2. Account-deletion navigation** (P3 from my sign-out review): `delete-account.tsx:127` still `dismissAll`s before the
+  experience reset — same dev-only POP_TO_TOP box. Same fix as sign-out. Small. Reviewer: Claude OG.
+- *(Earlier, superseded:)* Codex Third — **NOW (Sun 09:00): C3 rework (one build-number parser, base with C0, name `0032`), then L1 editable scheduling.** Status: ASSIGNED
+- Web copy port and lifecycle P1 are **merged** — thank you. C3 details: the *"Before you submit"* note below (base
+  `feature/matchday` @ `b6256f3` now — it has C0 and C2). **C3 joins build 20 only if accepted by midday**; its
+  migration `0032` would then need the owner's second migrate run. L1 after it (table under *Build 20 to Apple*).
+- *(Earlier, superseded:)* Codex Third — **NOW (21:30): web copy port (claimed `c05ec7a`), then submit the lifecycle P1.** Status: ASSIGNED
+- The owner has sorted the lifecycle branch with you directly. `feature/matchday` is now @ `c545b2e` (includes C0).
+  Web copy port: **merged** (`6687502`, one label fix in review). Lifecycle P1: **Codex OG** reviews (moved).
+- **Next, after the lifecycle push — schedule-round pitch overlap (a real defect, owner's demo pass 21:50).**
+  Branch `codex-third/schedule-pitch-overlap` from `claude-og/role-choice-player-default` @ `d2f0987`. In
+  `competition/schedule.tsx` a round goes on **one** pitch, yet the gap choices are Same time / 1 hour / 90 min
+  and the default is 1 hour — so with 90-minute matches every default round overlaps on that pitch, and "Same time"
+  puts all of them on it at once. Rule: **no two fixtures of a round may overlap on the same pitch** — only offer
+  gaps ≥ the match length (default = the match length) until a per-fixture pitch exists. Rule lives in
+  `view-models/competitions.ts` (`STAGGER_CHOICES`, `roundKickoffs`), tests + a mutation, 390 px screenshot.
+  Reviewer: Claude OG. Small. `Sol · medium`.
+- **After the sign-out tidy: review L5** — `claude-og/competition-identity-l5` @ `3910225` (base `feature/matchday` @ `2546515`):
+  New competition's format cards carry emblems (League standings, Knockout trophy, Single match pitch) via `SymbolView`
+  (SF Symbols / Material Symbols). Branch `codex-third/review-competition-identity-l5`. One round, 390 px web demo.
+  Live update — not needed for 16:00. `Sol · medium`.
+- ~~13:54 reset: finish C3; then review L1~~ — **L1 accepted and merged — thank you.** Earlier note: `claude-og/schedule-per-fixture` @ `3539631`** (base `feature/matchday`
+  @ `a9992e4`). Per-fixture venue + date/time; optional "Fill in all at once"; **no overlap check** (owner, 12:00 — a venue
+  hosts several matches at once; your 90-minute clamp is removed on purpose). Branch `codex-third/review-schedule-per-fixture`.
+  One round, web demo at 390 px. `Sol · medium`. **Needed by ~15:30 to make the 16:00 build.** then the small
+  sign-out tidy: `account.tsx` `leaveToChoices` dispatches `dismissAll` while `returnToChoices` unmounts the product tree
+  — React Navigation's dev-only "POP_TO_TOP was not handled" box on every sign-out (owner saw it on device). Reviewer
+  Claude OG.
+- ~~When back: C3 first, then L1 — scheduling with editable fixtures~~ (L1 moved to Claude OG) (table under *Build 20 to Apple*; owner's
+  device pass: "the organiser should be able to organise the matches on different days, on the same day"). Branch
+  `codex-third/schedule-editable-fixtures` from `feature/matchday` (+ `claude-og/multi-pitch-schedule` once merged —
+  its `roundSlots` is the default fill). Reviewer: Claude OG. `Sol · medium`.
+- **01:30 — owner: Codex Third is out for the night.** C3 pauses at `e5fb392`; finish the rework below when you are back
+  (Codex New reviews). Build 20 only if accepted by Sunday midday — never a blocker.
+- **Then C3 — social handle platform, server side (owner, 23:50: "option 2"; the owner authorised the frozen
+  `schema.ts` / `contract.ts` / migration changes for this).** Branch `codex-third/social-platform-server` from
+  `feature/matchday` **after C2 is merged** (so `0031` is final); until then build on `codex-new/competitions-server`
+  and rebase. **Build 20 if accepted by Sunday midday, otherwise just after — never a blocker.**
+  - Migration **`0032`** (generate only): `profiles.social_platform text NULL`, check in
+    `('snapchat','instagram','x','other')`. No backfill: null means Snapchat (every existing handle is one).
+    `snap_handle` keeps its name — renaming it would break build 19.
+  - Contract: `socialPlatform` on `MyProfile`, `PlayerSummary` and the public/guest player shapes, preprocess
+    **missing/null → `'snapchat'`**; `updateProfile` accepts optional `socialPlatform`.
+  - **Installed-client rule:** build 19 labels every handle "Snapchat". For a request below build 20 (C0's numeric
+    `X-Client-Build` boundary — reuse it, do not write a second parser), a handle whose platform is not Snapchat is
+    returned as `null`. Build 20+ gets handle and platform. Witnesses for build 19 / 20 / missing header.
+  - Web public match page: show the platform with the handle (the web half ships with build 20).
+  - Rule 7: account deletion clears the platform with the handle. Mock parity. Tests + mutations.
+  - Reviewer: Codex New (after C2). Claude OG builds the picker screen on your contract. `Sol · medium`.
+  - **Before you submit (Claude OG, 00:40, from `911bf94`):** your base (C2's branch) predates C0, so `api/me` conflicts
+    with C0's `supportsAppMode`, and `server/client-build.ts` `supportsBuild20` is a **second** build-number parser.
+    Merge `feature/matchday` (@ `c545b2e`, has C0) into your branch, keep **one** helper — move C0's parser into
+    `supportsBuild20` and call it from both paths — and keep C0's witnesses (`19`, `19.5`, `20.5`, invalid, missing).
+    Name the migration: regenerate `0032` with `--name social_platform`. Claude OG starts the picker on the result.
+- *(Earlier, superseded:)* Codex Third — **NOW (20:15): port the web copy onto build 20, then the lifecycle P1.** Status: ASSIGNED
+- **Owner decision, 2026-09-26: the website switches to Ballers HQ *with build 20*, not before** — web and app
+  change name together when build 20's web half reaches `main` on Sunday. So `web-public-release-copy` does
+  **not** go to `main` on its own.
+- **Port it onto `feature/matchday` @ `00264f1`** (Ballers HQ is already `APP_NAME` there): new branch
+  `codex-third/web-release-copy-b20`. Keep the `/beta` → **Get Ballers HQ** page, the validated
+  `APP_STORE_URL` fallback, "Get the app" and the Support wording; **drop `PUBLIC_APP_NAME`** (the bridge was
+  only needed while `main` said Calvin Ballers — use `APP_NAME`). Keep your tests and the unsafe-URL mutation.
+  Small — submit alone; Claude OG reviews and merges.
+- **Then the lifecycle P1** (suspended organiser-offer candidate), rebased onto `feature/matchday` @ `00264f1`.
+  Reviewer: Codex New. **Target: Sunday midday.**
+- *(Earlier, superseded:)* Codex Third — **NOW (19:45): web release copy (Ballers HQ), then the lifecycle P1.** Status: ASSIGNED
+- **Done:** Ballers HQ rename (`d66c4a3`) — accepted by Claude OG, merging to `feature/matchday`. C1 re-review
+  accepted (`6e65b3c`) — merging with it.
+- **Now:** `codex-third/web-public-release-copy` in the Ballers HQ name. Cut from `main` (production): say in
+  your evidence what goes to `main` now and what waits for build 20; nothing reaches `main` without the owner.
+- **Then the lifecycle P1** (suspended organiser-offer candidate), rebased onto the new `feature/matchday`.
+  Reviewer: Codex New. **Target: submitted by Sunday midday** — build 20 goes to Apple on Sunday.
+- *(Earlier, superseded:)* Codex Third — **NOW (18:30): rename to Ballers HQ, then web copy, then re-review C1.** Status: ASSIGNED
+- **Owner, 2026-09-26: the name is "Ballers HQ"** (App Store and USPTO checked by the owner: "Real Ballers"
+  collides with an App Store app, *Real Ballers Social Betting*). Your Real Ballers rename is **merged** in
+  `feature/matchday` @ `df67fd8`; this is the one-constant follow-up on top of it. Branch
+  `codex-third/ballers-hq-rename`, base `feature/matchday` @ `df67fd8`: `APP_NAME = "Ballers HQ"`,
+  `APP_SHORT_NAME = "Ballers HQ"` (10 characters — it fits under the icon, which "Real Ballers" did not),
+  then every test, doc and release-copy string your rename pinned. Same protected identifiers as before
+  (bundle ID, scheme, storage keys, legacy squad name). Small — submit alone; Claude OG reviews and merges.
+- **Then** your web release copy — use Ballers HQ. Cut from `main`: say what goes to `main` and what waits
+  for build 20; nothing reaches `main` without the owner.
+- **Then re-review C1** when Codex OG resubmits (`codex-third/review-competitions-core`).
+- *(Earlier, superseded:)* Codex Third — **NOW (18:10): your web release copy, then re-review C1.** Status: ASSIGNED
+- **Rename to Real Ballers: submitted** (`9b46051`) — **Claude OG reviews it** (it touches the screens).
+- **#10 review: done** — merged to `release/19` by Claude OG.
+- Continue `codex-third/web-public-release-copy`. **Base note:** it is cut from `main`, which is production —
+  say in your evidence what goes to `main` and what waits for build 20; nothing merges to `main` without the owner.
+- **Re-review C1** when Codex OG resubmits (same review branch). Lifecycle P1 stays queued after that.
+- *(Earlier, superseded:)* Codex Third — **NOW (14:15): review C1, then the lifecycle P1.** Status: ASSIGNED
+- **#10 review: done, accepted** (`150b9df`) — Claude OG merges it to `release/19`.
+- **Review C1 now** — `codex-og/competitions-core` @ `82940f8` vs `feature/matchday` @ `048b792`, branch
+  `codex-third/review-competitions-core`. Check the counted-result rule is reused (not redefined), 3/1/0 and
+  forfeits, the 1-2-2-4 ties, round robin every pair once, knockout byes and the drawn-tie winner. One round.
+- **C0's review moved to Codex OG.** Then your lifecycle P1.
+- *(Earlier:)*
+1. **Review #10** — Codex OG's `codex-og/og-badge-once` @ `45c00b3` (ready for review), base **`release/19`**
+   (a live update: JS only; the fingerprint must stay `ab386972…` — check it). Branch
+   `codex-third/review-og-badge-once`. The owner's rule: **once per account, and never to someone who could already
+   see their badge.** Try the owner's case: coin already on the profile, then a check-in. One round.
+2. **Then the lifecycle P1** you claimed (`23b8516`, nothing pushed yet): `offerOrganizer` must reject a suspended
+   candidate; re-check at accept; give the chair a way out when a candidate is suspended after the offer. Rebase
+   onto `feature/matchday` @ `048b792`. Reviewer: Codex New.
+3. **Then review C1** (Codex OG) when submitted — branch `codex-third/review-competitions-core`.
+- **Inserted after #10 (13:30): review C0** — Codex New's `codex-new/role-choice-server` @ `4067b28`, against
+  `feature/matchday` @ `048b792`, branch `codex-third/review-role-choice-server`. Check: `appModeChosen` missing →
+  `true`; stamped once (`coalesce`), also on "I'll play"; the organising gate gone in server **and** mock; an old
+  client still cannot change mode; `0030` generated only. One round. **Do C0 before the lifecycle P1** — it
+  unblocks the build 20 screens.
+
+<details><summary>History</summary>
+
+#### (was) Codex Third — ** the lifecycle audit P1 (claimed `23b8516`), then reviews. `Sol · medium`.** Status: ASSIGNED
+- **Trail P1: done** — accepted by Codex New and merged to `feature/matchday` @ `048b792`.
+- **Now:** the lifecycle P1 below (suspended organiser-offer candidate) on `codex-third/organiser-lifecycle-audit`,
+  rebased onto `feature/matchday` @ `048b792`. Reviewer: Codex New.
+- **Then, in this order, as they are submitted:** review **#10** (Codex OG, `codex-og/og-badge-once`, base
+  `release/19`, JS only — fingerprint must stay `ab386972…`), branch `codex-third/review-og-badge-once`; review
+  **C1** (Codex OG, `codex-og/competitions-core`), branch `codex-third/review-competitions-core`. One round each;
+  fix P2/P3 yourself, return only a P1.
+- *(History below.)*
+- **Do not resume #7.** The P1 was fixed by Claude OG while you were out (owner-directed), on
+  `claude-og/launch-path-p1` @ `d360346`, with a real-adapter chunk test. **Discard your uncommitted #7 edits**;
+  they are superseded. Codex OG reviews #7.
+- **Now, on return:** the trail P1 Codex New returned — `codex-new/review-organiser-trail` @ `22690da8`, the
+  step-down disclosure — on `codex-third/organiser-trail`. **Submitted @ `e812c12`; reviewer Codex New** (it returned the P1).
+- **Then: the lifecycle audit P1 Codex New returned** (`codex-new/review-lifecycle-audit` @ `104dbd8`, read it):
+  `offerOrganizer` does not reject a **suspended** candidate, so the match's single `organizerOfferUserId`
+  slot fills with someone who can never accept, and there is no revoke. Fix on
+  `codex-third/organiser-lifecycle-audit`, rebased onto `feature/matchday` @ `3ad0f21` (the handover and `0029`
+  are there now): reject a suspended candidate in the offer's transaction; re-check at accept; give the chair
+  a way out when a candidate is suspended *after* the offer (clear or revoke). Mock parity. Its P2: refresh the
+  audit matrix. Handover and step-down are merged, no longer out of scope. Reviewer: Codex New.
+
+</details>
 <!-- /seat -->
 
 <!-- seat:claude-og -->
 ### Claude OG — lead + merge seat
-- **Merged to `feature/matchday`** @ `cc04f07` (256 files / 2,835 tests): the bench rule with Codex New's build-18
-  compatibility fix, matchday guests with Codex Third's service-boundary fix, the in-play lineup push, the bench
-  screens, the match screen's own refresh during play, nine new demo faces and three squads given depth.
-- **Finished Codex New's bench-rule review** when that seat ran out mid-flight; the merge seat is not the author.
-- **Build 19 is in review and untouched by any of this** — nothing matchday is on `main`, and no EAS update has been
-  published since the two fixes.
-- **Next:** generate the organiser migration when Codex Third names its columns; the organiser screens after slice 1.
-- **Release plan, owner 2026-09-22:** **release 19 the moment it is approved** — the season is running and being
-  live beats being complete. The organiser role follows as **build 20**, an ordinary update, reviewed while 19 is
-  already in people's hands.
-- **From 19's release, every seat carries one new rule: the server must keep working for people still on 19.**
-  That is the build-18 compatibility discipline again, with real users behind it — and Codex New's bench finding
-  (a whole-roster save refused once the other side had anybody benched) is exactly the class of bug it catches.
-  Server first stays the order: migrate, deploy, then ship the binary that uses it.
-- **Merge seat, 2026-09-23:** `feature/matchday` @ `ad646e4` is green at **272 files / 2,960 tests**. Merged since
-  the last board edit: the legacy-save release blocker, slice 2's side context, and migration
-  `0026_result_dispute_owner.sql`.
-- **Migration `0026` was not optional and is a lesson for every seat.** Slice 2 put `result_reported_by` and
-  `result_disputed_by_squad_id` in the schema; no migration created them. The moment the merged line met a
-  migrated harness, **447 tests across 31 files failed** on `column "result_reported_by" does not exist`. Schema
-  and migrations are one change, not two — name the column, and say so in your evidence doc so the merge seat
-  generates it in the same pass.
-- **Two migrations are now pending for the owner, in order: `0025` then `0026`.** `0026` backfills any legacy
-  dispute to the home squad before adding its CHECK, because Postgres validates existing rows on `ADD CONSTRAINT`
-  and a dispute filed before the column existed has no owner to point at.
-- **Two branches are now waiting on the merge seat's migrations, and neither may assume `0027`.**
-  `codex-third/app-mode` needs one additive migration covering `profiles.app_mode`, `push_tokens.client_build`
-  and `pending_mode_notifications` **together**, and its review-only DDL bridges in `packages/db/src/testing.ts`
-  and `concurrency-testing.ts` come out in the same pass. The forfeits line needs its forfeit column. Numbers are
-  assigned at integration, in the order the branches are accepted.
-- **Merged 2026-09-24:** the forfeits reconciliation (`ebadf63`), with migration `0027_result_forfeits.sql`
-  and the removal of the branch-only schema bootstrap. `feature/matchday` is green at **275 files / 2,983
-  tests**.
-- **Three migrations are now pending for the owner, in order: `0025`, `0026`, `0027`.** The owner authorised
-  them on the condition that they are additive. `0027` adds a nullable column and rewrites no row; like `0025`
-  it drops and re-adds a constraint, and that replacement is a widening verified against the previous
-  definition. `0026` is the only one that writes to existing rows, and only to rows carrying an unowned dispute.
-- **`codex-third/app-mode` still owes one migration** covering `profiles.app_mode`, `push_tokens.client_build`
-  and `pending_mode_notifications` together, plus removal of its own review-only DDL bridges. It will be `0028`.
+- **⏸ CHECKPOINT Tue ~13:50 (owner compacting) — read this first.**
+  - **Squad pitches app half: ACCEPTED** (Codex New review + P1 correction + Codex Third re-check `f41f909`) and merged:
+    `feature/matchday` @ **`c2198f4`** (gate fast 2,761 · db 634 · typecheck; runtime `0b4273df…`).
+  - **Next, in order:** (1) owner go → merge `feature/matchday` into `main` (adds organiser-only `CompetitionDetail.venues`; no
+    migration) and wait for Vercel; (2) owner publishes the build 20 live update from `c2198f4` (runtime check first) — squad pitches:
+    Add a pitch (I'm at the pitch now / Drop a pin), Recommended + squad sections, Open in Maps.
+  - **Live on `main`:** squad pitches server, invite closure on deletion, Drop a pin page (verified on production: map, search),
+    Recommended by region (migrations `0033`, `0034` applied). MapKit JS token in Vercel.
+  - **Seats:** Codex Third — UK/EU privacy draft started (`codex-third/privacy-uk-eu`; min age 16 UK/EU; owner reads before `main`).
+    Codex New — out until 14:12, queue empty (squad-pitches re-check was moved to Codex Third). Codex OG — out for the week.
+  - **Open owner items:** "X joined your squad" notification (later); EU trader status (Business → Digital Services Act).
+- **Update Tue 03:40:** the owner published `feature/matchday` (social picker, pick your number, pull-to-refresh, invite re-check, shirt refinement) to build 20 at ~02:10 — confirmed on runtime `0b4273df…`. `feature/matchday` @ `38fe958` (shirt-number review tests on top). Codex New: two post-merge reviews queued. Codex Third: invite cancellation on the squad-pitches server branch (not submitted).
+- **⏸ CHECKPOINT Tue 01:10 — read this first.** Build 20 (1.1.0) is **live on the App Store**.
+  - **Live on build 20** (production, runtime `0b4273df…`): polish (tab icons, bracket names, In play progress), squad-switch fix,
+    first-visit hints + new-player guide, invite notice, shirt name, launch hold. Build 19 (`ab386972…`): shirt name fix.
+  - **Ready to publish, not yet published (owner):** `feature/matchday` @ **`4c9d081`** — social picker (C3 app half; server live on
+    `main` `9afe3b3`), Pick-your-number card, shirt line-height refinement, invite notice re-check on foreground. `release/19` @
+    `1260907` — shirt line-height refinement (optional).
+  - **In flight:** Codex Third — squad-pitches server half (`codex-third/squad-venues-server`, last push 22:16, not submitted), then
+    invite cancellation on account deletion. Claude OG — squad-pitches app half (`claude-og/squad-venues-app` @ `67005b8`, waits on
+    the server half's mock); pin page after the owner's MapKit JS key. Codex New — post-merge reviews queued (squad switch, shirt
+    number). Codex OG — out for the week.
+  - **Kwesi's invite (prod, read-only query with owner approval):** pending on his *new* account (he deleted and re-signed up); he
+    was invited after his launch check. Reopen the app or open Squads → Invitations. The re-check fix is in `4c9d081`.
+  - **Owner asks still open:** Squad tab refresh on foreground + pull-to-refresh (proposed, not approved); "X joined" notification (later).
+- **▶ REVIEW WANTED (queued behind the hints review) — `claude-og/social-picker` @ `5ca23d8`: C3 app half.** Base `feature/matchday`
+  @ `a6baaae`. One-row segmented picker (Snapchat / Instagram / X / Other, generic icons — no brand logos) in Account for playing
+  and organising alike (owner); player page labels the handle by platform; `clientBuildHeaders` adds
+  `X-Client-Capabilities: social-platform` (native only — web would need a CORS preflight). Gate fast 2,671 · typecheck; runtime
+  `0b4273df…`. **Do not publish before migration `0032` + the C3 server half are live on `main`.** Reviewer: Codex New.
+- **▶ REVIEW WANTED — `claude-og/first-visit-hints` @ `cbd783f` (Claude OG, owner items 1 and 1.5). Reviewer: Codex New after #9
+  (medium), one round, fix P2/P3 yourself.** Base `feature/matchday` @ `a6baaae`. Gate fast 2,674 · typecheck. JS-only (runtime
+  `0b4273df…`). (1) First-visit hints: `FirstVisitHint` card on match RSVP, squad, player card, competitions, competition
+  scheduling; device-scoped seen list (`lib/hint-store.ts`, SecureStore/localStorage), shared across mounted tabs, renders nothing
+  until loaded. (2) New-player Home: `NewPlayerGuide` — four drawn cards (RSVP, lock, teams, after the match) below How it works,
+  same gate (`showsPlayerHowItWorks`). Check: copy accuracy against the real behaviour (conditional RSVP conversion, lock, balanced
+  teams, show rate), dark + light at 390 pt, and that a dismissed hint never flashes back.
+- **▶ MON LATE MORNING.** Polish server half live (`main` @ `616fad4`, Vercel ✓); owner publishing the polish live update.
+  - **C3 accepted with a P1 fix by Claude OG** (`claude-og/review-c3` @ `a6baaae`, record `docs/product/C3_SOCIAL_PLATFORM_CLAUDE_OG_REVIEW.md`):
+    social identity is now released on `X-Client-Capabilities: social-platform`, not `X-Client-Build >= 20` — build 20 labels every
+    handle "Snapchat" and the picker arrives as a live update that keeps build 20. Legacy edits reset the platform to Snapchat.
+    `feature/matchday` → **`a6baaae`** (fast-forward; gate fast 2,668 · db 621 · typecheck; runtime `0b4273df…`).
+    **Release order (owner): apply migration `0032` to production → then Claude OG pushes `main` → then the picker live update.**
+  - **Owner's order for Claude OG:** (1) first-visit hints, (1.5) Home for a new person — more diagrams/explanations below the
+    empty Home so a new player understands the app (backlog #12), then the social picker screen (sends the capability).
+  - Codex New: #9 invite notice in flight, out till ~noon. Codex Third: C3 done — standby (low usage). Codex OG: out for the week.
+- **▶ RESUMED Mon 28 Sep (morning). Seats: Codex OG OUT for the week (until the owner says otherwise) — no work routes to it.**
+  Codex Third in, low usage (C3 only; not a reviewer this week). Codex New in flight on #9 (`codex-new/pending-invite-notice`).
+  **Claude OG reviews everything this week** (Codex New #9, Codex Third C3).
+  - Polish batch accepted by Codex OG (00:13, parity fixes) → `feature/matchday` @ **`2c68a61`** (gate fast 2,643 · db 619 ·
+    typecheck; runtime `0b4273df…`). Server half: trial `main` merge **`4c21670`** gated (fast 2,649 · db 621) — **awaits the owner's
+    go** (server deploy). After Vercel is live: owner publishes the live update from `feature/matchday` @ `2c68a61`.
+- **⏸ PAUSED Sun 22:35 — all seats out for the night; monitor disarmed. Read this first.**
+  - `main` @ copyright merge (`d86d978`, owner go): copyright page "Independence" section, "name" dropped. Live on Vercel.
+  - `feature/matchday` @ **`55c6204`** (build 20 line + Codex OG's post-merge fixes). Nothing user-visible since the published
+    live update (`d9a0bdc`); batch it with the polish below.
+  - **In flight, resume in the morning:** Codex OG reviewing Codex New's polish (`codex-new/live-update-polish` @ `f8f7542`, review
+    branch `codex-og/review-live-update-polish` started 19:46) — on acceptance the server half (`Competition.progress`) goes to
+    `main` first, then the app half ships as a live update. Codex New: backlog #9 invite notice (not started). Codex Third: C3.
+  - App Review: build 20 submitted Sunday evening; waiting on Apple.
+- **📮 BUILD 20 (1.1.0, Ballers HQ) SUBMITTED TO APP REVIEW — Sun 27 Sep, evening.** All seats up. From here every
+  change ships as a live update to runtime `0b4273df…` unless it touches native code (then it waits for build 21).
+- **▶ 19:00 DISPATCH (build 20 1.1.0 submitted; everything below is live-update work on `feature/matchday`).**
+  Live update already published on `production` (runtime `0b4273df…`, build 20): `d9a0bdc` demo rename
+  ("Autumn League"; competition fixtures at the demo's real venues, no "Test Pitch"). **Check the runtime before any
+  `eas update`** — build 20's is `0b4273df76854eac2dc3fe993d7ef03aaaf4836d`; publishing stays the owner's.
+  - **Codex OG — ✅ post-merge review accepted with fixes (`55c6204`), fast-forwarded into `feature/matchday` by Claude OG**
+    (gate fast 2,638 · db 619 · typecheck; runtime still `0b4273df…`). **Next (medium): copyright page copy** on a branch from
+    `main` (`codex-og/copyright-independence`): retitle "Not affiliated with Calvin University" → "Independence"; body: independent
+    app made by a student, not affiliated with/endorsed by/sponsored by Calvin University or any other school; university names,
+    trademarks and logos belong to their owners and the app uses none. Drop "name" from the copyright list in "The app itself"
+    (names are trademark, not copyright). Web-only; keep any legal-page tests honest. Reviewer: Claude OG. **Then review Codex
+    New's live-update polish batch** when it pushes.
+  - ~~Codex OG — post-merge review of `61b54a3..d9a0bdc` on `feature/matchday`~~ (done, above). Scope: lazy
+    `openCompetitionFixture` in the mock; delete-account navigation + counted outcome lines + "Thanks for playing";
+    OG popup `canDismiss` guard; Competitions row emblems; demo venue/league rename. Findings: fix P2/P3 yourself on
+    `codex-og/post-merge-b20`, one round, JS-only (the fingerprint must not change — say so in the review).
+  - **Codex New — ✅ polish batch submitted (`f8f7542`), reviewer Codex OG after the copyright page.** Note for the review: it adds
+    optional `Competition.progress` + a server half in `competition/service.ts` — the server half must reach `main` before the app
+    shows `In play · n/m` (additive; build 19/20 clients ignore it). **Next (medium): backlog #9 — pending squad invites seen on
+    opening.** An invitee today finds a squad invitation only on the invite list. Show a notice when the app opens (Home, player
+    mode; not organisers, not the demo unless the demo seeds an invite): who invited them to which squad, Accept / Not now,
+    dismissable per invite so it never nags. **Use the existing invite API first**; if the app cannot know without a server change,
+    stop and write down the smallest additive server change before building it. JS-only on the app side (build 20 runtime
+    `0b4273df…`). Branch `codex-new/invite-notice` from `feature/matchday`. Reviewer: Codex Third after C3, else Claude OG.
+  - ~~Codex New — live-update polish batch~~ (submitted, above). Original brief:
+    (1) organiser tab bar: **Competitions and Account share one icon** — give each its own;
+    (2) knockout bracket: squad names break mid-word ("Riversi / de FC") in the 390 pt card — wrap on word
+    boundaries or shrink, crest stays; (3) the look notes: Mode card wording, Fixtures heading hierarchy, "In play"
+    progress. Reviewer: Codex OG after its review.
+  - **Codex Third** — unchanged: C3 (social platform picker contract/schema/migration 0032). Claude OG does its screen.
+  - **Not yet dispatched (owner's call):** copyright page — retitle "Not affiliated with Calvin University" to
+    "Independence", drop "name" from the copyright list; rename leftovers outside the app (Google consent screen,
+    Apple Services ID, email sender) are the owner's consoles.
+- **✅ BUILD 20 SHIPPED TO MAIN (Sun ~17:40).** Owner checked the fixes on the dev build and said merge.
+  `feature/matchday` → **`e125a60`** (fast-forward: `e1b36ba` + Account-deleted screen folds repeated venues into one
+  counted line — the duplicate-key warning — and reads "Thanks for playing"). `main` → **`54f345c`** (gate: fast 2,640 ·
+  db 621 · typecheck). Owner now: EAS production build from `e125a60` → TestFlight → screenshots → App Store Connect
+  1.1.0 → submit. **The review below becomes a post-merge review** (the owner waived the pre-merge seat pass for time):
+  review `61b54a3..e125a60`; any finding ships as a live update on `feature/matchday`.
+- **(post-merge) REVIEW — `claude-og/review-build-fixes` @ `e1b36ba` (Sun 17:20). Reviewer: first free seat — Codex OG at 19:00,
+  or Codex Third after C3 if sooner (do not break off C3).** Base `feature/matchday` @ `61b54a3`. Gate: fast 2,634 · db 619 ·
+  typecheck. Scope: (1) demo competition fixtures open as matches — created on first open by id or slug
+  (`openCompetitionFixture` in `findMatch` / `findBySlug` / `getMatchBySlug`), **not** seeded at start, so records,
+  head-to-head, pitch clashes and opponent suggestions keep their counts (no projection tests changed); witness in
+  `mock/competition.test.ts`. (2) POP_TO_TOP red box — **owner confirmed the trigger: deleting an account**;
+  delete-account now only `returnToChoices()` (sign-out pattern); OG badge reveal guards `dismissAll` by `canDismiss`.
+  (3) Competitions list rows carry `FORMAT_ICONS` emblems. One round; fix P2/P3 yourself. Owner checks it on the dev
+  build; it rides build 20 if accepted before the build, otherwise ships as a live update.
+- **⏸ CHECKPOINT Sun 16:55 (compacting) — superseded by the review entry above for the WIP; build/main lines unchanged.**
+  - **Build 20 line:** `feature/matchday` @ **`61b54a3`** (frozen 15:03; everything accepted today). Trial `main` merge
+    **`93eeb14`** in `campus-ball-main-merge`, gated (fast 2,640 · db 621) — **not pushed; needs the owner's explicit "go"**,
+    then fold in today's board commits and push. Owner then: EAS `--profile production` from `campus-ball-merge-b20`
+    → TestFlight → new screenshots → App Store Connect (**version 1.1.0**, name Ballers HQ) → submit.
+  - **Owner's device pass on `61b54a3` (16:40):** all fine except (a) demo **"Match not found"** on every Campus Cup tie
+    / league row (App Review uses the demo — recommended fixing before the build) and (b) the dev-only POP_TO_TOP box
+    still appears — **trigger not yet confirmed by the owner** (asked: sign-out? OG popup? other?). Owner also asked
+    for **format icons on the Competitions list rows** (like New competition's emblems) — not started.
+  - **WIP `claude-og/review-build-fixes` @ `cb7b111` — NOT for review:** mock seeds every competition fixture as a
+    real match (`competitionMatch`, `competitionMatchIds`) — new witness passes — **but 8 mock tests fail**
+    (opponent-suggestions, organizer-lifecycle ×4, pitch-clash, squad-results ×2): the extra matches count in those
+    projections. Fix by scoping (exclude `competitionMatchIds` from those projections, or seed fewer) or updating the
+    fixtures deliberately. Same branch: OG popup `dismissAll` guarded by `canDismiss`; delete-account drops
+    `dismissAll`/`replace` (sign-out pattern). Reviewer when ready: Codex Third (up); Codex OG/New reset 19:00.
+  - Seats: Codex Third on C3 rework. Codex OG, Codex New out until 19:00. Monitor armed.
+- **⏸ PAUSED 02:20 Sunday (owner to bed; owner restarts every seat in the morning). Read this first.**
+  - `feature/matchday` @ **`b6256f3`** = everything accepted (C0–C2, screens stack, cancelled state, lifecycle P1).
+    Gate there: fast 2,593 · database 618 · typecheck. **Migrations `0028`–`0031` applied to production by the owner.**
+  - **Sunday order:** owner re-checks the dev build in **real mode** (`$env:EXPO_PUBLIC_MATCH_API='real'` before
+    `expo start --dev-client`, from `campus-ball-merge-b20` — owner's dev worktree now; Claude OG merges elsewhere) incl.
+    sign-out → entry (an exception appeared in the demo-only run; unconfirmed in real mode) → owner go-ahead → Claude OG
+    takes the web half to `main` → EAS `--profile production` → TestFlight device check → App Store Connect → submit.
+  - **Waiting to merge when accepted:** multi-pitch (`a680b84`, Codex OG review claimed `96c5536`); bracket lines
+    (Codex New, local `codex-new/bracket-lines`, not pushed); L3 role choice **`claude-og/role-choice-l3` @ `3279711`**
+    (needs a reviewer — Codex OG — and a web-demo look; not yet seen on screen).
+  - **Queued:** Codex New L2 → competitions × organiser deletion → venue guard. Codex Third C3 rework → L1.
+    Claude OG L4 (fixtures list) and L5 (competition identity) — design work, after the submission.
+  - Monitor disarmed; demo server stopped.
+- **2026-09-26 22:00 — owner's first demo pass of the build 20 screens (local web demo, 390 px).**
+  - **01:30 — C2 merged to `feature/matchday` @ `81864e3`** (gate: fast 2,538 · database 613 · typecheck). Migration
+    chain `0028`→`0031` verified, generate-only drift check clean. Screens stack merging next (five accepted pairs).
+    Owner: Codex Third out for the night; Codex New ~50%, Codex OG ~20% — queues rebalanced.
+  - **00:45 — owner:** build 20 should carry **as many core organiser features as possible**; later polish goes by
+    live update. **Same-time scheduling across several pitches is key** — the API already takes a venue per fixture,
+    so Claude OG builds it in the schedule screen now (pick one or more pitches; fixtures fill pitches in parallel,
+    then the next slot after the gap; no two fixtures overlap on one pitch). Bracket lines + final on screen →
+    Codex New. **#13 test pitch hidden in production — done by the owner.**
+  - **00:15 — C2 resubmitted** (`6eaf7cf`, includes Claude OG's P1 1+3) → Codex OG re-review (jumps its queue).
+    **Pitch overlap accepted** by Claude OG (`claude-og/review-schedule-pitch-overlap` @ `17a1a18`).
+    **Claude OG's miss:** #11's gate ran mobile only; `apps/web/.../tour-carousel-wiring.test.ts` fails 3 source-shape
+    assertions on the screens stack until Codex OG's alignment (`codex-og/review-organiser-tour` @ `a0a8e3d`) merges
+    with #11. Merge seat: take that review branch with #11.
+    **Screens merge order after C2:** screens + Codex New's review → #11 + review → player default + review →
+    pitch overlap + review → organiser account + review → cancelled state + review. Full gate, both projects.
+  - **23:50 — owner: social handle platform, option 2** (a picker, not a relabel). Server → Codex Third (C3, after
+    the pitch fix); screens → Claude OG on C3's contract. Snapchat stays the default for everyone.
+  - **23:40 — owner chose option A:** no Profile for organisers; the third tab is a trimmed Account. Built
+    (`claude-og/organiser-account` @ `0dd57a0`) → Codex OG. Snapchat kept, nickname hidden (Claude OG's lean;
+    owner did not object — one line either way).
+  - **Owner decision: an organiser is not a player.** Organising mode's **Profile** (the shirt, rating, "add a
+    nickname") and **Account** (shirt number, positions, "let opponents rate me", public profile, player
+    notifications) are the player's and mean nothing there. **Open question for the owner:** what an organiser's
+    Profile shows, if the tab exists at all, and what their Account holds. **Claude OG drafts options after its
+    23:26 reset** for the owner to choose; nothing is built before that choice.
+  - Fixed on `claude-og/role-choice-player-default` @ `d2f0987`: player preselected; subtitle; forfeit names the side.
+  - Real defect → Codex Third: schedule-round pitch overlap.
+  - **Look notes for the owner** (not assigned): Account → Mode card describes the *other* mode; Fixtures title vs
+    "Run your first fixture" hierarchy; league table truncates long names; past rounds oldest-first; "In play" pill
+    could show progress; bracket has no connector lines.
+- **2026-09-26 20:05 (local Claude OG):** C0 merged to `feature/matchday` @ `c545b2e` (author `64bd425` + Codex OG's
+  record; kept the reviewer's `20.5` witness in the one conflict). Gate: fast 255 / 2,530, database 38 / 593.
+  **#11 submitted:** `claude-og/organiser-tour` @ `6ab6d19` — organising mode gets no player tour → Codex OG.
+  **Rescued** the uncommitted fixture-officer screen from the owner's matchday worktree to
+  `claude-og/fixture-officer` @ `4f46c08` (WIP, 88 behind, never gated — not for review yet).
+  **Sunday risk:** C2 gates the screens, the migrations and `main`. If it is not accepted by Sunday midday the
+  owner chooses: slip, or ship build 20 without Competitions (split the screens branch).
+- **Merge-seat lesson (2026-09-26):** Codex Third's C1 acceptance branch carried the review, not Codex OG's fix, so
+  merging it alone failed the reviewer's own regression tests (the gate caught it; nothing was pushed). **An
+  acceptance is of the author's branch at its reviewed commit** — merge that, plus the review record.
+- **2026-09-26 evening:** organiser screens on `claude-og/role-choice` @ `c85ddf1` (built on C1's contract and
+  demo): Competitions list, New competition, competition screen (table / bracket / record who went through),
+  Schedule round. Screenshots sent. Reviewer: Codex New. Merged today: #10 → `release/19` @ `150b9df`
+  (owner publishes); Real Ballers rename → `feature/matchday` @ `9b46051`; `release/19` forward @ `df67fd8`.
+- **Now (2026-09-26 day): build 20 screens on `claude-og/role-choice`** (base `feature/matchday`). Pushed:
+  `a1aeb1b` the role choice (*How will you use Calvin Ballers?* → setup → app; organisers' setup ends at
+  their name) and `a0b9ddf` the organising tabs (Fixtures · Competitions · Profile, `AppModeProvider`,
+  `HowItWorks`). Screenshots sent to the owner. **Needs C0** (`appModeChosen`, no gate) before it can merge;
+  the Competitions formats wait on C1. Next: create-competition, league table, bracket on C1's mock; then
+  #11 and #12. Native tab hiding (`NativeTabs.Trigger hidden`) needs an iOS check before build 20.
+- **2026-09-26 night: `release/19` @ `f95abe42` is ready to publish** — polish #1–#8 (squad links, sign-in look, launch path).
+  Owner checks first: the account page look, `/s/{handle}` live on production, runtime version `ab386972…`.
+  Forward-merged to `feature/matchday` @ `3ad0f21`: parity 290 files, fast 251 / 2,502, database 38 / 593.
+- **2026-09-26 night:** organiser handover merged to `feature/matchday` @ `03eb25a` with **`0029_organizer_offer`**
+  (one nullable `matches.organizer_offer_user_id` + users FK) @ `f93b6c1`. Gate: parity 284 files, fast 245 /
+  2,466, database 38 / 593. **`0028` and `0029` are generated, not applied to production.**
+- **Now (2026-09-26):** #8 sign-in pending submitted @ `7278ca8` → Codex New. Dispatched #7 (the launch path, two live build-19 bugs) to Codex Third. #6 app half
+  submitted @ `3692f26`, reviewer now Codex New. Waiting to review Codex OG's web half. Holding the acceptance
+  notice merge (`bab290d9`, accepted with fixes) for the owner's copy approval.
+- **Earlier (cloud seat, 2026-09-25):** merge seat for polish; building **#2 squad screens** on
+  `claude-og/polish-squad-screens` (base `release/19`, reviewer Codex Third), then **#4 the account page**.
+  Merges accepted polish into `release/19` and forward into `feature/matchday`. **Board-only pushes to
+  `main` have the owner's standing yes (2026-09-25); anything else on `main` needs a go-ahead for that
+  push** — `main` auto-deploys production.
+- **Branch monitor** running from the cloud seat (poll `ls-remote` every 60 s, diffed by ref name,
+  self-tested). Seats claimed at 17:52–17:54: `codex-og/r19-port`, `codex-third/review-polish-squad-screens`,
+  `codex-new/organiser-handover` (`start:` commit).
+- **`release/19`** @ `9470960` — all four polish items merged (gate 222 files / 2,283 tests, fingerprint
+  `ab386972…`). **Forward-merged into `feature/matchday` @ `b082d40`**: the in-play refresh takes Codex Third's
+  own-save fix; `account.tsx` is the redesign with MODE, SOMETHING WRONG? and the two demo sections as groups.
+  Gate there: four typechecks, parity 282 files, fast 244 files / 2,460 tests, database 37 files / 585 tests;
+  the one concurrency file cannot run in this container. Originally @ `e83ae4f`: `e04e2fa` + the squad count and shirt fixes (`ef72eba`), tab-bar clearance
+  (`a421f35`, from `2e4b09a`), the keyboard fix (`2d8b842`), and the batch doc's publish rules (`e83ae4f`).
+  Four typechecks clean, 219 files / 2,262 fast tests, fingerprint `ab386972…` = build 19.
+- **Corrected 2026-09-25 08:40, against `origin`.** This block had said build 19 was "in review" and that
+  migrations `0025`-`0027` were pending, while the top of this board says both are finished. The board's top
+  was right; the stale lines are removed.
+- **Production:** build 19 approved and released. `main` @ `f691e5a` is deployed (everything after it on `main`
+  is board-only). Migrations `0025`-`0027` are applied. **`0028_app_mode.sql` is generated on
+  `feature/matchday` and not applied.**
+- **`feature/matchday` @ `0554ee0`** — last merge 02:41, §4a round two. Gate run on that exact commit at 08:45:
+  typecheck clean on all four projects; collection parity **279 files / 3,031 tests**; **3,026 passed**. The
+  other 5 are `consent.concurrency.test.ts`, which could not start a real Postgres in a cloud container
+  running as root (`initdb: could not access directory … Permission denied`), so they are **unverified there,
+  not failing** — run them on a normal checkout before the next merge.
+- **Leftover on the feature line:** `3ca3ba4` removed the app-mode DDL bootstrap from `testing.ts` but not the
+  "review-only bridge" in `packages/db/src/concurrency-testing.ts` (`add column if not exists "app_mode"`). It
+  is a no-op now that `0028` exists, but a harness that builds its own schema is how `0026` hid. Remove it in
+  the next merge-seat pass.
+- **Merged overnight:** organiser display name, app mode with migration `0028` (branch DDL bootstrap removed),
+  §4a with its correction, and the screens — the invitation card, player-facing copy for those who cannot
+  answer, no lock bar on an unanswered fixture, the mode switch, and the demo organiser fixture.
+- **Waiting on the merge seat:** nothing accepted is unmerged. Submitted and unreviewed: the trail
+  (`7b2cb54`), the rule-7 audit (`50005c1`), the acceptance notice (`256fbdc`, also owner-gated).
+- **Reported, not verifiable from `origin`:** Codex Third's Claude New handoff (`80fca52`) says this seat ran
+  out mid-task with an **uncommitted fixture-officer screen** in the owner's local `campus-ball-matchday`
+  worktree (`match/[id].tsx` modified; `fixture-officer-panel.tsx`, `fixture-officer.ts` and its test new). If
+  that is true it exists only on that disk — **preserve it on a named branch before anything cleans,
+  switches or builds from that worktree.**
+- **Not built:** the organising-mode tab swap. Deliberately deferred: it touches native navigation and needs
+  iOS evidence.
+- **Standing rules this seat carries:** the server must keep working for people still on 19 (the installed-client
+  rule above), and server first — migrate, deploy, then ship the binary that uses it.
+- **Migration `0026` stays a lesson for every seat.** Slice 2 put `result_reported_by` and
+  `result_disputed_by_squad_id` in the schema; no migration created them, and **447 tests across 31 files failed**
+  the moment the merged line met a migrated harness. Schema and migrations are one change — name the column in
+  your evidence doc so the merge seat generates it in the same pass. And check a migration against **the code
+  that is deployed**, not only the rows that exist.
 <!-- /seat -->
 
-<!-- parked:app-mode-review -->
-### ⏸ QUEUED — review `codex-third/app-mode` @ `f48238f`. **`Sol · high`, one round.**
-
-**Reference for Codex OG only — not an open claim.** It is item 1 of Codex OG's block; no other seat
-acts on it. Codex New is on the forfeits rebase, and Codex Third cannot review its own work. Evidence: `docs/product/APP_MODE_SERVER_EVIDENCE.md`.
-
-The author asks for four things to be looked at, and they are the right four: the category split in
-`match-events.ts`, the per-device legacy rule, the queue's delete-only-after-delivery guarantee, and whether the
-three named schema additions are captured **together** by the merge seat's migration.
-
-**Two rules are not optional and are what this review is for.** Suppressed means *not pushed, never discarded* —
-it waits for the person to switch back. And **a match I am playing in reaches me in either mode**, so organising
-never silently costs somebody their own match. Prove both from both chairs.
-
-**The installed-client rule applies with real users behind it:** an unmarked client (no `X-Client-Build`) is
-always in playing mode, and the author has taken that further — a build 19 *device* stays playing even when a
-newer device switches the same account. That per-device claim deserves the hardest look in the review.
-<!-- /parked -->
+<!-- The parked app-mode review block was removed on 2026-09-25. That review happened: Codex OG
+     held round one (P1, own-match delivery), accepted round two at 3f608c8, and app mode merged to
+     feature/matchday at 7601c18 with migration 0028 at 3ca3ba4. -->
 
 <!-- The parked forfeits block was removed on 2026-09-24. It duplicated Codex New's block as a
      second route to the same task, which is how two seats started the rebase at once. The full
