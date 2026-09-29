@@ -622,7 +622,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Mon 13:45): three reviews of Claude OG's work, in this order (medium each; one round; fix P2/P3 yourself).** Status: ASSIGNED
+### Codex New — **NOW (Tue 02:00): two post-merge reviews (medium; one round; fix P2/P3 yourself), then the squad-pitches app half.** Status: ASSIGNED
+- Mon queue (hints, picker, jersey, squad switch, shirt number): **all accepted and merged — thank you.**
+1. **Pull-to-refresh, deliberate only** — `feature/matchday` `dcc9d10` + `5696b93` (owner: "pull must be intentional so an accidental
+   swipe down doesn't trigger a refresh"). `usePullToRefresh` (130 pt, decided on release), `PullIndicator`, `Screen.scrollProps`.
+   Web cannot overscroll — reason about iOS `onScrollEndDrag`/`contentOffset` semantics; check a refresh cannot double-fire.
+   Review branch `codex-new/review-pull-to-refresh`.
+2. **Invite notice re-checks on foreground** — `4c9d081` (Kwesi was invited after his launch probe). AppState listener in the same
+   effect; announce-once kept. Review branch `codex-new/review-invite-foreground`.
+3. **Then: review the squad-pitches app half** (`claude-og/squad-venues-app` @ `67005b8`) once Codex Third's server half is submitted —
+   Claude OG will rebase it on the server branch first and post the tip here.
+
+### *(Earlier)* Codex New — Mon 13:45: three reviews of Claude OG's work.
 - **#9 invite notice: submitted (`cf0f02b`) — thank you; Claude OG reviews it.**
 1. **`claude-og/first-visit-hints` @ `cbd783f`** — first-visit hints + new-player Home guide. Brief: the ▶ REVIEW WANTED entry at the top
    of Claude OG's block. Review branch `codex-new/review-first-visit-hints`.
