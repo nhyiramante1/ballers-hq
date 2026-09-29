@@ -20,7 +20,7 @@ export function pullStage(offsetY: number, refreshing: boolean): PullStage {
 
 type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
 
-export function usePullToRefresh(refresh: () => unknown) {
+export function usePullToRefresh(refresh: () => Promise<unknown>) {
   const [stage, setStage] = useState<PullStage>('idle');
   const current = useRef<PullStage>('idle');
   const busy = useRef(false);
