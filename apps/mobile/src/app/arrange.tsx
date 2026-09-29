@@ -9,7 +9,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Field } from '@/components/create/form-field';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
 import { OpponentRows } from '@/components/create/opponent-rows';
-import { VenueChoice } from '@/components/create/venue-choice';
+import { VenueList } from '@/components/create/venue-list';
 import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
@@ -260,11 +260,11 @@ export default function ArrangeFixtureScreen() {
         ) : venues.length === 0 ? (
           <ThemedText themeColor="warning">No pitches are set up yet, so there is nowhere to arrange a fixture.</ThemedText>
         ) : (
-          <View accessibilityRole="radiogroup" style={styles.venues}>
-            {venues.map((venue) => (
-              <VenueChoice key={venue.id} venue={venue} selected={venue.id === venueId} onPress={() => setVenueId(venue.id)} />
-            ))}
-          </View>
+          <VenueList
+            venues={venues}
+            isSelected={(venue) => venue.id === venueId}
+            onToggle={(venue) => setVenueId(venue.id)}
+          />
         )}
       </Field>
 

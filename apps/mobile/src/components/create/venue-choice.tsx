@@ -4,6 +4,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { venueSubtitle } from '@/view-models/venues';
 
 /**
  * Venues get full-width rows rather than the pill treatment the other options use.
@@ -35,11 +36,12 @@ export function VenueChoice({
       // with no announced selection at all — the one thing a radio has to convey.
       accessibilityState={{ checked: selected }}
       aria-checked={selected}
-      accessibilityLabel={`${venue.name}, ${venue.area}`}
+      accessibilityLabel={`${venue.name}, ${venueSubtitle(venue)}`}
       onPress={onPress}
       style={[styles.venue, { borderColor: selected ? theme.primary : theme.border, backgroundColor: theme.backgroundElement }]}>
       <ThemedText themeColor={selected ? 'primary' : 'text'}>{venue.name}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">{venue.area}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">{venueSubtitle(venue)}</ThemedText>
+      {venue.notes ? <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>{venue.notes}</ThemedText> : null}
     </Pressable>
   );
 }

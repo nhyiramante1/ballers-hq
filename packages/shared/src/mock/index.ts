@@ -1,4 +1,5 @@
 import type {
+  CreateSquadVenueInput,
   AddPlayerInput,
   FeedbackReceipt,
   SubmitFeedbackInput,
@@ -154,6 +155,11 @@ export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
+  /**
+   * Squad pitches (owner, 2026-09-28): an owner or manager adds a pitch for their squad. Optional
+   * until the server half and the mock implement it; the app hides "Add a pitch" without it.
+   */
+  createSquadVenue?(squadId: string, input: CreateSquadVenueInput): Promise<Venue>;
   /** C1/C2 competition endpoints, implemented by both the mock and HTTP adapters. */
   listCompetitions(): Promise<Competition[]>;
   getCompetition(competitionId: string): Promise<CompetitionDetail>;

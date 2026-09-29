@@ -244,6 +244,8 @@ export function createHttpMatchApi({
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
+    createSquadVenue: (squadId, input) =>
+      post(`/api/squads/${encodeURIComponent(squadId)}/venues`, input, venueSchema),
     checkPitchClashes: (input: PitchClashInput) =>
       post(routes.pitchClashes, input, pitchClashSchema.array()),
     getMatch: (matchId, sideSquadId) => request(routes.match(encodeURIComponent(matchId)) +

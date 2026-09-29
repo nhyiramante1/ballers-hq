@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Field } from '@/components/create/form-field';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
-import { VenueChoice } from '@/components/create/venue-choice';
+import { VenueList } from '@/components/create/venue-list';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
@@ -165,17 +165,12 @@ export default function ScheduleRoundScreen() {
                 <KickoffPicker value={fillKickoff} onChange={setFillKickoff} timeZone={TIMEZONE} />
               </Field>
               <Field label="Venues">
-                <View style={styles.list}>
-                  {venues.map((venue) => (
-                    <VenueChoice
-                      key={venue.id}
-                      venue={venue}
-                      selected={fillVenueIds.includes(venue.id)}
-                      multiple
-                      onPress={() => setFillVenueIds((current) => togglePitch(current, venue.id))}
-                    />
-                  ))}
-                </View>
+                <VenueList
+                  venues={venues}
+                  multiple
+                  isSelected={(venue) => fillVenueIds.includes(venue.id)}
+                  onToggle={(venue) => setFillVenueIds((current) => togglePitch(current, venue.id))}
+                />
               </Field>
               <Field label="Between kickoffs">
                 <View style={styles.chips}>
