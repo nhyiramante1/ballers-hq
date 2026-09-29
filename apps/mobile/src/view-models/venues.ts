@@ -59,3 +59,27 @@ function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number):
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
   return 6_371_000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+/** Where the app's Drop a pin page returns: `realballers://venue-pin?lat=…&lng=…`. */
+export const PIN_RETURN_URL = 'realballers://venue-pin';
+
+/** The site page that places the pin, starting at `start` when the app knows a sensible spot. */
+export function pinPageUrl(origin: string, start: { lat: number; lng: number } | null): string {
+  const base = `${origin.replace(/\/$/, '')}/pick-location`;
+  return start ? `${base}?lat=${start.lat.toFixed(6)}&lng=${start.lng.toFixed(6)}` : base;
+}
+
+/** Coordinates from the page's return URL, or null for anything that is not a valid pin. */
+export function coordinatesFromPinReturn(url: string): { lat: number; lng: number } | null {
+  if (!url.startsWith(PIN_RETURN_URL)) return null;
+  const query = url.slice(url.indexOf('?') + 1);
+  const params = new Map(query.split('&').map((pair) => {
+    const [key = '', value = ''] = pair.split('=');
+    return [decodeURIComponent(key), decodeURIComponent(value)] as const;
+  }));
+  const lat = Number(params.get('lat'));
+  const lng = Number(params.get('lng'));
+  if (!params.has('lat') || !params.has('lng')) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  return { lat, lng };
+}

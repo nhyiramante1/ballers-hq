@@ -1,5 +1,7 @@
 import { createSquadVenueInput, type Venue } from '@campus-ball/shared/contract';
+import { SITE_URL } from '@campus-ball/shared/config';
 import * as Location from 'expo-location';
+import * as WebBrowser from 'expo-web-browser';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
@@ -14,7 +16,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { rememberCreatedVenue } from '@/lib/created-venue';
 import { checkInInputFromLocation } from '@/view-models/check-in-location';
-import { venuesNear } from '@/view-models/venues';
+import { coordinatesFromPinReturn, PIN_RETURN_URL, pinPageUrl, venuesNear } from '@/view-models/venues';
 
 /** A pitch is set from where someone stands, so the reading must be tighter than a check-in's. */
 const PITCH_ACCURACY_M = 50;
@@ -68,6 +70,29 @@ export default function AddPitchScreen() {
       setError('Your location could not be read. Try again.');
     } finally {
       setLocating(false);
+    }
+  };
+
+  /**
+   * **Drop a pin — for a pitch you are not standing on** (organisers, planners). The site's map page opens
+   * in the in-app browser sheet and hands the spot back; no native map, so it ships as a live update.
+   */
+  const dropPin = async () => {
+    setError(null);
+    try {
+      const origin = process.env.EXPO_PUBLIC_API_URL ?? SITE_URL;
+      const start = spot ? { lat: spot.lat, lng: spot.lng } : null;
+      const result = await WebBrowser.openAuthSessionAsync(pinPageUrl(origin, start), PIN_RETURN_URL);
+      if (result.type !== 'success') return;
+      const picked = coordinatesFromPinReturn(result.url);
+      if (!picked) {
+        setError('That pin could not be read. Try placing it again.');
+        return;
+      }
+      setSpot({ lat: picked.lat, lng: picked.lng, source: 'pin' });
+      setNearby([]);
+    } catch {
+      setError('The map could not be opened. Try again.');
     }
   };
 
@@ -141,14 +166,16 @@ export default function AddPitchScreen() {
       <Field label="Where is it?">
         {spot ? (
           <View style={[styles.spot, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]}>
-            <ThemedText type="smallBold" themeColor="primary">✓ Set from where you’re standing</ThemedText>
+            <ThemedText type="smallBold" themeColor="primary">
+              {spot.source === 'pin' ? '✓ Pinned on the map' : '✓ Set from where you’re standing'}
+            </ThemedText>
             {spot.accuracyM !== undefined && (
               <ThemedText type="small" themeColor="textSecondary">Accurate to about {Math.round(spot.accuracyM)} m</ThemedText>
             )}
           </View>
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
-            Stand on the pitch and tap below. Your location is read once, only to place the pitch.
+            Standing on it? Use your location, read once and only to place the pitch. Not there? Drop a pin on the map.
           </ThemedText>
         )}
         <ActionButton
@@ -156,6 +183,12 @@ export default function AddPitchScreen() {
           tone={spot ? 'secondary' : 'primary'}
           disabled={locating || saving}
           onPress={() => { void readCurrentLocation(); }}
+        />
+        <ActionButton
+          label={spot?.source === 'pin' ? 'Move the pin' : 'Drop a pin on the map'}
+          tone="secondary"
+          disabled={locating || saving}
+          onPress={() => { void dropPin(); }}
         />
       </Field>
 

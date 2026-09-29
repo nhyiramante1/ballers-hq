@@ -1,7 +1,7 @@
 import type { Venue } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { canAddPitch, groupVenues, mapsUrl, venueSubtitle, venuesNear } from './venues';
+import { canAddPitch, coordinatesFromPinReturn, groupVenues, mapsUrl, pinPageUrl, venueSubtitle, venuesNear } from './venues';
 
 const venue = (overrides: Partial<Venue> = {}): Venue => ({
   id: '30000000-0000-4000-8000-000000000001',
@@ -49,5 +49,20 @@ describe('nearby check before adding a pitch', () => {
     // About 80 m north of Phi Chi Field.
     expect(venuesNear([phiChi, acrossTown], 42.93072, -85.58).map((v) => v.name)).toEqual(['Phi Chi Field']);
     expect(venuesNear([acrossTown], 42.93072, -85.58)).toEqual([]);
+  });
+});
+
+describe('Drop a pin (the site page returns the spot)', () => {
+  it('opens the page at a starting spot when there is one', () => {
+    expect(pinPageUrl('https://ball.nhyiramante.com/', { lat: 42.93, lng: -85.58 }))
+      .toBe('https://ball.nhyiramante.com/pick-location?lat=42.930000&lng=-85.580000');
+    expect(pinPageUrl('https://ball.nhyiramante.com', null)).toBe('https://ball.nhyiramante.com/pick-location');
+  });
+
+  it('reads a valid return and refuses anything else', () => {
+    expect(coordinatesFromPinReturn('realballers://venue-pin?lat=51.507400&lng=-0.127800')).toEqual({ lat: 51.5074, lng: -0.1278 });
+    expect(coordinatesFromPinReturn('realballers://venue-pin?lat=95&lng=0')).toBeNull();
+    expect(coordinatesFromPinReturn('realballers://venue-pin?lat=51.5')).toBeNull();
+    expect(coordinatesFromPinReturn('https://evil.example/venue-pin?lat=1&lng=1')).toBeNull();
   });
 });
