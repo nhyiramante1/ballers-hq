@@ -109,6 +109,26 @@ describe("Gate 2 moderation against a real database", () => {
     expect(stored).toMatchObject({ targetUserId: null, targetSquadId: null, targetMatchId: match.id });
   });
 
+  it("stores an idempotent venue report against the venue target column", async () => {
+    const reporter = await seedUser("Reporter");
+    const [venue] = await harness.db.insert(venues).values({
+      name: "Reported Pitch", area: "Grand Rapids", lat: 42.9, lng: -85.6,
+    }).returning();
+    if (!venue) throw new Error("Venue target seed failed");
+    const input = { targetType: "venue" as const, targetId: venue.id, category: "other" as const };
+
+    const first = await createModerationReport(harness.db, { reporterId: reporter.id, input });
+    const second = await createModerationReport(harness.db, { reporterId: reporter.id, input });
+
+    expect(second.id).toBe(first.id);
+    expect(first).toMatchObject({ targetType: "venue", targetId: venue.id, targetLabel: "Reported Pitch" });
+    const [stored] = await harness.db.select().from(moderationReports)
+      .where(eq(moderationReports.id, first.id));
+    expect(stored).toMatchObject({
+      targetUserId: null, targetSquadId: null, targetMatchId: null, targetVenueId: venue.id,
+    });
+  });
+
   it("is idempotent for one open category and refuses self or missing targets", async () => {
     const reporter = await seedUser("Reporter");
     const subject = await seedUser("Subject");

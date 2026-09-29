@@ -80,13 +80,20 @@ export function parseId(value: string): string {
   return parsed.data;
 }
 
-export async function apiResponse<T>(work: () => Promise<T>): Promise<Response> {
+export async function apiResponse<T>(
+  work: () => Promise<T>,
+  successInit?: ResponseInit,
+): Promise<Response> {
   try {
-    return Response.json(await work());
+    return Response.json(await work(), successInit);
   } catch (error) {
     if (error instanceof ApiError) {
       return Response.json(
-        { error: error.code, message: error.message },
+        {
+          error: error.code,
+          message: error.message,
+          ...(error.details === undefined ? {} : { details: error.details }),
+        },
         { status: httpStatusFor[error.code] },
       );
     }

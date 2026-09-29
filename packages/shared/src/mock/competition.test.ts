@@ -84,11 +84,13 @@ describe('competition mock', () => {
         total: (index + 1) * index / 2,
       });
     }
-    const venues = await api.listVenues();
+    const enteredSquadVenue = await api.createSquadVenue(selected[0]!.id, {
+      name: 'League Ground', lat: 41, lng: -84, source: 'pin',
+    });
     detail = await api.scheduleCompetitionRound!(detail.competition.id, {
       round: 1,
       fixtures: Array.from({ length: 1 }, () => ({
-        kickoffAt: '2026-10-01T18:00:00.000Z', venueId: venues[0]!.id,
+        kickoffAt: '2026-10-01T18:00:00.000Z', venueId: enteredSquadVenue.id,
       })),
     });
     expect(detail.competition.status).toBe('scheduled');

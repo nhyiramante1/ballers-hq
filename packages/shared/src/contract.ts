@@ -999,7 +999,7 @@ export type UpdateSquadVisibilityInput = z.infer<typeof updateSquadVisibilityInp
  * Public-safety moderation
  * ------------------------------------------------------------------ */
 
-export const MODERATION_REPORT_TARGET = ["user", "squad", "match"] as const;
+export const MODERATION_REPORT_TARGET = ["user", "squad", "match", "venue"] as const;
 export const MODERATION_REPORT_CATEGORY = [
   "abusive_content",
   "harassment",
@@ -1543,6 +1543,10 @@ export const API_ERROR = [
   "squad_not_found",
   "squad_archived",
   "not_a_squad_member",
+  /** A public name failed the shared objectionable-name filter. */
+  "name_rejected",
+  /** A squad pitch is within 150 m of an already-visible active venue. */
+  "venue_nearby",
   /** The saved revision or eligible roster changed; refresh before overwriting it. */
   "lineup_conflict",
   /**
@@ -1711,6 +1715,7 @@ export const routes = {
   popularSquads: "/api/squads/popular",
   /** `PATCH` renames; `DELETE` performs the one-way V1 archive. */
   squad: (squadId: string) => `/api/squads/${squadId}`,
+  squadVenues: (squadId: string) => `/api/squads/${squadId}/venues`,
   /** Owner/manager visibility update, separated from owner-only rename. */
   squadVisibility: (squadId: string) => `/api/squads/${squadId}/visibility`,
   joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,

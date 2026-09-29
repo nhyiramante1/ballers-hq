@@ -5,6 +5,7 @@ import type {
   ApiErrorCode,
   CancelMatchInput,
   CreateSquadInput,
+  CreateSquadVenueInput,
   DeleteAccountInput,
   DeleteAccountOutcome,
   LeaveSquadOutcome,
@@ -68,6 +69,7 @@ import {
   createModerationReportInput,
   createMatchInput,
   createSquadInput,
+  createSquadVenueInput,
   guestTapInInput,
   renameSquadInput,
   reportMatchResultInput,
@@ -154,6 +156,7 @@ export { createFixtureState, createReviewFixtureState, FIXTURE_ANCHOR } from "./
 export interface MatchApi {
   listMatches(): Promise<MatchSummary[]>;
   listVenues(): Promise<Venue[]>;
+  createSquadVenue(squadId: string, input: CreateSquadVenueInput): Promise<Venue>;
   /** C1/C2 competition endpoints, implemented by both the mock and HTTP adapters. */
   listCompetitions(): Promise<Competition[]>;
   getCompetition(competitionId: string): Promise<CompetitionDetail>;
@@ -357,6 +360,7 @@ export class ApiClientError extends Error {
   constructor(
     public readonly code: ApiErrorCode,
     message: string,
+    public readonly details?: unknown,
   ) {
     super(message);
     this.name = "ApiClientError";
@@ -937,6 +941,7 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
   const competitions = state.competitions ??= [];
   const organizerOffers = state.organizerOffers ??= {};
   const organizerSettings = new Map<string, {
@@ -1850,8 +1855,11 @@ export function createMockApi(
       }
       pairings.forEach((pairing, index) => {
         const schedule = parsed.data.fixtures[index]!;
-        const venue = fixtureVenues.find(candidate => candidate.id === schedule.venueId);
-        if (!venue) throw new ApiClientError("validation_failed", "Choose a valid venue");
+        const venue = venueCatalogue.find(candidate => candidate.id === schedule.venueId);
+        const enteredSquadIds = new Set(row.competition.entries.map(entry => entry.squadId));
+        if (!venue || (venue.squadId != null && !enteredSquadIds.has(venue.squadId))) {
+          throw new ApiClientError("validation_failed", "Choose a valid venue");
+        }
         const home = state.squads.find(candidate => candidate.id === pairing.homeSquadId);
         const away = state.squads.find(candidate => candidate.id === pairing.awaySquadId);
         if (!home || !away) throw new ApiClientError("squad_not_found", "Opponent squad not found");
@@ -1929,7 +1937,45 @@ export function createMockApi(
     },
 
     async listVenues() {
-      return copy<Venue[]>([...fixtureVenues]);
+      const squadIds = new Set(state.squads
+        .filter(squad => squad.memberIds.includes(state.currentUserId))
+        .map(squad => squad.id));
+      return copy(venueCatalogue
+        .filter(venue => venue.squadId == null || squadIds.has(venue.squadId))
+        .sort((left, right) => Number(left.squadId != null) - Number(right.squadId != null)
+          || left.name.localeCompare(right.name)));
+    },
+
+    async createSquadVenue(squadId, input) {
+      const parsed = createSquadVenueInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError("validation_failed", "Invalid venue input");
+      const squad = state.squads.find(candidate => candidate.id === squadId);
+      if (!squad) throw new ApiClientError("not_a_squad_member", "Join this squad before adding a pitch");
+      if (squad.archivedAt !== null) throw new ApiClientError("squad_archived", "This squad has been archived");
+      if (!squad.memberIds.includes(state.currentUserId)) {
+        throw new ApiClientError("not_a_squad_member", "Join this squad before adding a pitch");
+      }
+      const role = mockSquadRole(squad, state.currentUserId);
+      if (role !== "owner" && role !== "manager") {
+        throw new ApiClientError("forbidden", "Only a squad owner or manager can add a pitch");
+      }
+      if (containsObjectionableName(parsed.data.name)) {
+        throw new ApiClientError("name_rejected", "Venue name contains language that is not allowed");
+      }
+      const nearby = venueCatalogue.filter(venue => distanceMetres(
+        venue.lat, venue.lng, parsed.data.lat, parsed.data.lng,
+      ) <= 150);
+      if (nearby.length > 0 && parsed.data.confirmNearby !== true) {
+        throw new ApiClientError("venue_nearby", "A venue already exists nearby", { nearby: copy(nearby) });
+      }
+      const venue: Venue = {
+        id: createId(), name: parsed.data.name, area: squad.name,
+        lat: parsed.data.lat, lng: parsed.data.lng, checkinRadiusM: 200,
+        squadId: squad.id, addedByName: squad.name,
+        notes: parsed.data.notes ?? null, pitchCount: parsed.data.pitchCount ?? null,
+      };
+      venueCatalogue.push(venue);
+      return copy(venue);
     },
 
     async checkPitchClashes(input) {
@@ -1971,7 +2017,7 @@ export function createMockApi(
       // The seeded venues have different check-in radii (120/120/220), so accepting only
       // whichever venue happened to be on the first fixture match meant a host could not
       // call a ball anywhere else — and the create form could not honestly offer a choice.
-      const selectedVenue = fixtureVenues.find((venue) => venue.id === input.venueId);
+      const selectedVenue = venueCatalogue.find((venue) => venue.id === input.venueId);
       if (!host || !selectedVenue) {
         throw new ApiClientError("validation_failed", "Unknown venue");
       }
@@ -2004,6 +2050,9 @@ export function createMockApi(
       }
       if (!squad) {
         throw new ApiClientError("not_a_squad_member", "Join a squad before calling a ball");
+      }
+      if (selectedVenue.squadId != null && !joinedSquads.some(entry => entry.id === selectedVenue.squadId)) {
+        throw new ApiClientError("validation_failed", "Venue is not available");
       }
 
       const id = createId();
@@ -2061,7 +2110,7 @@ export function createMockApi(
         throw new ApiClientError("validation_failed", "Choose a home threshold that leaves capacity for the opponent");
       }
       const host = state.players.find((player) => player.id === state.currentUserId);
-      const selectedVenue = fixtureVenues.find((venue) => venue.id === input.venueId);
+      const selectedVenue = venueCatalogue.find((venue) => venue.id === input.venueId);
       const home = state.squads.find((squad) => squad.id === input.homeSquadId);
       const away = state.squads.find((squad) => squad.id === input.awaySquadId);
       if (!host || !selectedVenue) throw new ApiClientError("validation_failed", "Unknown venue");
@@ -3458,7 +3507,13 @@ export function createMockApi(
           ? state.players.find((player) => player.id === parsed.data.targetId)?.displayName ?? "Player"
           : parsed.data.targetType === "squad"
             ? state.squads.find((squad) => squad.id === parsed.data.targetId)?.name ?? "Squad"
-            : (() => {
+            : parsed.data.targetType === "venue"
+              ? (() => {
+                const target = venueCatalogue.find(venue => venue.id === parsed.data.targetId);
+                if (!target) throw new ApiClientError("not_found", "Venue not found");
+                return target.name;
+              })()
+              : (() => {
               const target = state.matches.find((match) => match.id === parsed.data.targetId);
               if (!target) throw new ApiClientError("not_found", "Match not found");
               return matchTitle(target);

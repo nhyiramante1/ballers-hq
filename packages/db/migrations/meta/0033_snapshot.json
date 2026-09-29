@@ -1,5 +1,5 @@
 {
-  "id": "00b02d84-f536-4bbf-a478-ff8118ddd359",
+  "id": "fe3160db-5157-47ea-b166-b945c18dd2bc",
   "prevId": "94ebf87a-8eae-4724-95cc-b99d0616b0f0",
   "version": "7",
   "dialect": "postgresql",
@@ -2029,6 +2029,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "target_venue_id": {
+          "name": "target_venue_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "target_label": {
           "name": "target_label",
           "type": "text",
@@ -2169,6 +2175,21 @@
           "method": "btree",
           "with": {}
         },
+        "moderation_reports_target_venue_idx": {
+          "name": "moderation_reports_target_venue_idx",
+          "columns": [
+            {
+              "expression": "target_venue_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "moderation_reports_open_user_idx": {
           "name": "moderation_reports_open_user_idx",
           "columns": [
@@ -2252,6 +2273,34 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "moderation_reports_open_venue_idx": {
+          "name": "moderation_reports_open_venue_idx",
+          "columns": [
+            {
+              "expression": "reporter_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_venue_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "category",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"moderation_reports\".\"target_venue_id\" is not null and \"moderation_reports\".\"status\" in ('open', 'reviewing')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2288,7 +2337,7 @@
       "checkConstraints": {
         "moderation_reports_one_target": {
           "name": "moderation_reports_one_target",
-          "value": "((\"moderation_reports\".\"target_user_id\" is not null)::int + (\"moderation_reports\".\"target_squad_id\" is not null)::int + (\"moderation_reports\".\"target_match_id\" is not null)::int) = 1"
+          "value": "((\"moderation_reports\".\"target_user_id\" is not null)::int + (\"moderation_reports\".\"target_squad_id\" is not null)::int + (\"moderation_reports\".\"target_match_id\" is not null)::int + (\"moderation_reports\".\"target_venue_id\" is not null)::int) = 1"
         },
         "moderation_reports_not_self": {
           "name": "moderation_reports_not_self",

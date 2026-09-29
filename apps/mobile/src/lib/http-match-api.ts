@@ -34,6 +34,7 @@ import {
   type ConvertSquadMatchInput,
   type CreateModerationReportInput,
   type CreateSquadInput,
+  type CreateSquadVenueInput,
   type DeleteAccountInput,
   type GuestTapInInput,
   type GenerateLineupInput,
@@ -198,7 +199,7 @@ export function createHttpMatchApi({
       if (response.status === 401 && presentedCredential) onUnauthorized?.();
       const parsed = apiErrorSchema.safeParse(body);
       if (parsed.success) {
-        throw new ApiClientError(parsed.data.error, parsed.data.message);
+        throw new ApiClientError(parsed.data.error, parsed.data.message, parsed.data.details);
       }
       throw bodylessFailure(response.status);
     }
@@ -244,6 +245,8 @@ export function createHttpMatchApi({
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
+    createSquadVenue: (squadId: string, input: CreateSquadVenueInput) =>
+      post(routes.squadVenues(encodeURIComponent(squadId)), input, venueSchema),
     checkPitchClashes: (input: PitchClashInput) =>
       post(routes.pitchClashes, input, pitchClashSchema.array()),
     getMatch: (matchId, sideSquadId) => request(routes.match(encodeURIComponent(matchId)) +
