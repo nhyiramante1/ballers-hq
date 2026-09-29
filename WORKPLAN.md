@@ -642,7 +642,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
      *their squad's* pitches; arrange and competition scheduling are neutral-organiser surfaces with no owning squad, so they pick and
      do not add. Not a gap to fill — do not re-raise it; flag anything else.
    - **Release order:** this adds a server field, so it rides the next `main` merge (with the region filter, after migration `0034`).
-   Re-check branch `codex-new/recheck-squad-venues-app`.
+   **Re-check moved to Codex Third (Tue 10:40; Codex New out until 14:12).** Skip it unless Codex Third returns it.
    *(Earlier: READY `fce2931`, returned P1 at `2ba2211d`.)*
    ~~**Squad-pitches app half — READY (now includes Drop a pin, `fce2931`): `claude-og/squad-venues-app`~~ (tip on the branch; merged with `feature/matchday` @ `c20d52f`, which
    has the accepted server half + mock).** Venue picker sections (create, arrange, competition fill-in), Add a pitch (I'm at the pitch
@@ -811,7 +811,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   Thank you — board note: yes, `e9166161` was complete; the board was stale.
 - **✅ Drop a pin page accepted by Claude OG (no changes), merged to `feature/matchday` @ `b832ccd`.** Your branch never reached GitHub (the worktree is owned by `CodexSandboxOffline`, so the push could not happen); Claude OG pushed it from your worktree. **If you run offline again, say so on the board so the owner or Claude OG can push.**
 - **✅ Recommended by region accepted (Claude OG, no changes), merged to `feature/matchday` @ `c0237d3`. Needs migration `0034` (owner) before `main`.**
-- **NOW (Tue midday): UK / EU privacy draft — for the owner's approval, not for `main` yet** (medium). The app is going to the UK (App Store
+- **NOW, FIRST (Tue 10:40, owner priority): re-check the squad-pitches app correction** (medium) — moved from Codex New (out until
+  14:12) so add-your-pitch can ship today. Branch `claude-og/squad-venues-app-p1` @ `a1a4699`; the brief is Codex New's item 3 in its
+  block ("P1 correction READY for your re-check") and Codex New's P1 in `docs/product/SQUAD_VENUES_APP_CODEX_NEW_REVIEW.md` on
+  `codex-new/review-squad-venues-app`. Check the P1 is closed as scoped (organiser discovery via `CompetitionDetail.venues`,
+  per-fixture origin; Add a pitch deliberately only on Call a match — the recorded scope decision, not a gap). Include the owner's
+  test path: Call a match → + Add a pitch → I'm at the pitch now / Drop a pin → nearby prompt → selected. Accept or return; fix
+  P2/P3 yourself. Branch `codex-third/recheck-squad-venues-app`. **Push as you go — if your sandbox is offline, say so on the board.**
+- **THEN: UK / EU privacy draft — for the owner's approval, not for `main` yet** (medium). The app is going to the UK (App Store
   shows Processing to Available) and possibly the EU. On a branch `codex-third/privacy-uk-eu` from `feature/matchday`, update
   `apps/web/src/app/privacy/page.tsx` (and the in-app policy link text only if it names a region) with: controller identity and contact
   (existing support contact); **legal basis per purpose** (contract: account, squads, matches, check-in; legitimate interest: safety,
