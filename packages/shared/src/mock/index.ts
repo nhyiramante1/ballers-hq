@@ -4345,6 +4345,14 @@ export function createMockApi(
         updated(match);
       }
 
+      // Pending invitations addressed to the deleted identity are terminal in production too.
+      // Invitations they sent stay pending: those requests belong to the squad, not its sender.
+      for (const invitation of state.squadInvitations) {
+        if (invitation.inviteeId === me && invitation.status === "pending") {
+          invitation.status = "declined";
+        }
+      }
+
       state.deletedUserIds.push(me);
       state.lineupPreferences = state.lineupPreferences?.filter(row => row.userId !== me);
       return { transferred, cancelled };
