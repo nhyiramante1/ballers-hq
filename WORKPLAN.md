@@ -777,7 +777,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-third -->
 ### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
-- **NOW (Mon evening): 🏟️ SQUAD PITCHES — server half** (medium; full usage per the owner). Spec: the 🏟️ section above the polish backlog. Branch `codex-third/squad-venues-server` from `feature/matchday`; migration `0033` generated only; reviewer Claude OG. Claude OG builds the app half in parallel against the same contract — keep the contract exactly as written; if it must change, say so on the board first.
+- **NOW (Mon evening): 🏟️ SQUAD PITCHES — server half** (medium; full usage per the owner). Spec: the 🏟️ section above the polish backlog. Branch `codex-third/squad-venues-server` from `feature/matchday`; migration `0033` generated only; reviewer Claude OG. Claude OG builds the app half in parallel against the same contract — keep the contract exactly as written; if it must change, say so on the board first. **The contract is already on `feature/matchday` (Claude OG, `createSquadVenueInput` + optional Venue fields) — branch from its tip and build on it; you add the `venue` report target yourself (it needs the DB side).**
 - **NOW (Mon ~16:30): one small review, medium — `claude-og/launch-update-hold` @ `1ada590`.** Build 20 is live on the App Store; its
   first open showed entry → restart into the live update → entry again. `LaunchUpdateGate` (`components/update-runtime.tsx`) holds
   the loading ball up to 1.5 s (`LAUNCH_UPDATE_BUDGET_MS`), reloads underneath if the update lands in time, otherwise defers to
