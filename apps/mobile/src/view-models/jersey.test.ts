@@ -87,6 +87,8 @@ describe('jerseyNameFontUnits', () => {
   });
 
   it('shrinks a longer name toward the floor, never below it', () => {
+    expect(jerseyNameFontUnits('ABCDEFGHI')).toBe(JERSEY_NAME_FULL);
+    expect(jerseyNameFontUnits('ABCDEFGHIJ')).toBeCloseTo(46 / (10 * 0.72));
     const eleven = jerseyNameFontUnits('MARCUS HALE');
     expect(eleven).toBeLessThan(JERSEY_NAME_FULL);
     expect(eleven).toBeGreaterThanOrEqual(JERSEY_NAME_FLOOR);
