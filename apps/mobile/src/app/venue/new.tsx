@@ -16,7 +16,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { rememberCreatedVenue } from '@/lib/created-venue';
 import { checkInInputFromLocation } from '@/view-models/check-in-location';
-import { coordinatesFromPinReturn, PIN_RETURN_URL, pinPageUrl, venuesNear } from '@/view-models/venues';
+import { coordinatesFromPinReturn, PIN_RETURN_URL, pinPageUrl, venuesFromNearbyFailure, venuesNear } from '@/view-models/venues';
 
 /** A pitch is set from where someone stands, so the reading must be tighter than a check-in's. */
 const PITCH_ACCURACY_M = 50;
@@ -132,6 +132,11 @@ export default function AddPitchScreen() {
       rememberCreatedVenue(venue);
       router.back();
     } catch (cause) {
+      const serverNearby = venuesFromNearbyFailure(cause);
+      if (serverNearby.length > 0) {
+        setNearby(serverNearby);
+        return;
+      }
       setError(cause instanceof Error && cause.message ? cause.message : 'The pitch could not be added. Try again.');
     } finally {
       setSaving(false);

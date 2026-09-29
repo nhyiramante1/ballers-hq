@@ -1,4 +1,4 @@
-import type { Squad, Venue } from '@campus-ball/shared/contract';
+import { venueSchema, type Squad, type Venue } from '@campus-ball/shared/contract';
 
 /**
  * **Squad pitches — owner, 2026-09-28.** The curated list becomes "Recommended"; a pitch a squad's
@@ -52,6 +52,19 @@ export function venuesNear(venues: readonly Venue[], lat: number, lng: number): 
     .map((row) => row.venue);
 }
 
+/**
+ * A venue can appear after the client-side nearby read but before create reaches the server. The
+ * server's 409 carries the authoritative list; recover it into the same confirmation UI instead of
+ * leaving the owner with an error they cannot act on.
+ */
+export function venuesFromNearbyFailure(cause: unknown): Venue[] {
+  if (cause === null || typeof cause !== 'object' || !('code' in cause) || cause.code !== 'venue_nearby') return [];
+  const details = 'details' in cause ? cause.details : null;
+  if (details === null || typeof details !== 'object' || !('nearby' in details)) return [];
+  const parsed = venueSchema.array().safeParse(details.nearby);
+  return parsed.success ? parsed.data : [];
+}
+
 function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const rad = Math.PI / 180;
   const dLat = (lat2 - lat1) * rad;
@@ -71,15 +84,15 @@ export function pinPageUrl(origin: string, start: { lat: number; lng: number } |
 
 /** Coordinates from the page's return URL, or null for anything that is not a valid pin. */
 export function coordinatesFromPinReturn(url: string): { lat: number; lng: number } | null {
-  if (!url.startsWith(PIN_RETURN_URL)) return null;
-  const query = url.slice(url.indexOf('?') + 1);
-  const params = new Map(query.split('&').map((pair) => {
-    const [key = '', value = ''] = pair.split('=');
-    return [decodeURIComponent(key), decodeURIComponent(value)] as const;
-  }));
-  const lat = Number(params.get('lat'));
-  const lng = Number(params.get('lng'));
-  if (!params.has('lat') || !params.has('lng')) return null;
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-  return { lat, lng };
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'realballers:' || parsed.hostname !== 'venue-pin' || (parsed.pathname !== '' && parsed.pathname !== '/')) return null;
+    const lat = Number(parsed.searchParams.get('lat'));
+    const lng = Number(parsed.searchParams.get('lng'));
+    if (!parsed.searchParams.has('lat') || !parsed.searchParams.has('lng')) return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    return { lat, lng };
+  } catch {
+    return null;
+  }
 }

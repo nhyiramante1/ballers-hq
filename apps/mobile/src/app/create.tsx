@@ -503,22 +503,22 @@ export default function CreateMatchScreen() {
           </>
         ) : venuesLoading ? (
           <ThemedText themeColor="textSecondary">Loading pitches…</ThemedText>
-        ) : venues.length === 0 ? (
-          // Distinguished from loading, which it used to be indistinguishable from: an
-          // empty successful response rendered "Loading venues…" forever, so a real
-          // configuration problem looked like a slow network.
-          <ThemedText themeColor="warning">
-            No pitches are set up yet, so there is nowhere to call a ball.
-          </ThemedText>
         ) : (
-          <VenueList
-            venues={venues}
-            isSelected={(venue) => venue.id === venueId}
-            onToggle={(venue) => setVenueId(venue.id)}
-            onAddPitch={canAddPitch(homeSquad) && homeSquad
-              ? () => router.push(`/venue/new?squadId=${encodeURIComponent(homeSquad.id)}` as never)
-              : undefined}
-          />
+          <>
+            {venues.length === 0 && (
+              <ThemedText themeColor="warning">
+                No pitches are set up yet. Add your squad’s first pitch to call a ball here.
+              </ThemedText>
+            )}
+            <VenueList
+              venues={venues}
+              isSelected={(venue) => venue.id === venueId}
+              onToggle={(venue) => setVenueId(venue.id)}
+              onAddPitch={canAddPitch(homeSquad) && homeSquad
+                ? () => router.push(`/venue/new?squadId=${encodeURIComponent(homeSquad.id)}` as never)
+                : undefined}
+            />
+          </>
         )}
       </Field>
       {/*

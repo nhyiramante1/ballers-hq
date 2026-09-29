@@ -1,7 +1,8 @@
 import type { Venue } from '@campus-ball/shared/contract';
+import { ApiClientError } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
-import { canAddPitch, coordinatesFromPinReturn, groupVenues, mapsUrl, pinPageUrl, venueSubtitle, venuesNear } from './venues';
+import { canAddPitch, coordinatesFromPinReturn, groupVenues, mapsUrl, pinPageUrl, venueSubtitle, venuesFromNearbyFailure, venuesNear } from './venues';
 
 const venue = (overrides: Partial<Venue> = {}): Venue => ({
   id: '30000000-0000-4000-8000-000000000001',
@@ -50,6 +51,17 @@ describe('nearby check before adding a pitch', () => {
     expect(venuesNear([phiChi, acrossTown], 42.93072, -85.58).map((v) => v.name)).toEqual(['Phi Chi Field']);
     expect(venuesNear([acrossTown], 42.93072, -85.58)).toEqual([]);
   });
+
+  it('recovers the authoritative nearby list when the server wins a create race', () => {
+    const phiChi = venue();
+    expect(venuesFromNearbyFailure(new ApiClientError(
+      'venue_nearby',
+      'A venue already exists nearby',
+      { nearby: [phiChi] },
+    ))).toEqual([phiChi]);
+    expect(venuesFromNearbyFailure(new Error('offline'))).toEqual([]);
+    expect(venuesFromNearbyFailure({ code: 'venue_nearby', details: { nearby: [{}] } })).toEqual([]);
+  });
 });
 
 describe('Drop a pin (the site page returns the spot)', () => {
@@ -63,6 +75,8 @@ describe('Drop a pin (the site page returns the spot)', () => {
     expect(coordinatesFromPinReturn('realballers://venue-pin?lat=51.507400&lng=-0.127800')).toEqual({ lat: 51.5074, lng: -0.1278 });
     expect(coordinatesFromPinReturn('realballers://venue-pin?lat=95&lng=0')).toBeNull();
     expect(coordinatesFromPinReturn('realballers://venue-pin?lat=51.5')).toBeNull();
+    expect(coordinatesFromPinReturn('realballers://venue-pin.evil?lat=1&lng=1')).toBeNull();
+    expect(coordinatesFromPinReturn('realballers://venue-pin/another-path?lat=1&lng=1')).toBeNull();
     expect(coordinatesFromPinReturn('https://evil.example/venue-pin?lat=1&lng=1')).toBeNull();
   });
 });

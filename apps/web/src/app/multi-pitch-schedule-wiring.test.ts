@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const MOBILE = (...parts: string[]) => join(process.cwd(), 'apps', 'mobile', 'src', ...parts);
 const schedule = readFileSync(MOBILE('app', 'competition', 'schedule.tsx'), 'utf8');
+const create = readFileSync(MOBILE('app', 'create.tsx'), 'utf8');
 const venueChoice = readFileSync(MOBILE('components', 'create', 'venue-choice.tsx'), 'utf8');
 const venueList = readFileSync(MOBILE('components', 'create', 'venue-list.tsx'), 'utf8');
 
@@ -43,5 +44,12 @@ describe('round scheduling is wired into the screen', () => {
     expect(schedule).toMatch(/<VenueList[\s\S]*?multiple[\s\S]*?onToggle=/);
     expect(venueList).toMatch(/<VenueChoice[\s\S]*?multiple=\{multiple\}/);
     expect(venueChoice).toContain("accessibilityRole={multiple ? 'checkbox' : 'radio'}");
+  });
+});
+
+describe('squad-pitch creation is reachable from match creation', () => {
+  it('keeps the add control mounted when the venue list is empty', () => {
+    expect(create).toMatch(/venues\.length === 0 &&[\s\S]*?<VenueList[\s\S]*?onAddPitch=/);
+    expect(create).not.toContain(') : venues.length === 0 ? (');
   });
 });
