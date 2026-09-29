@@ -796,7 +796,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 ### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
 - **✅ Squad pitches server half + invitation closure: accepted by Claude OG (no changes), merged to `feature/matchday` @ `c20d52f`.**
   Thank you — board note: yes, `e9166161` was complete; the board was stale.
-- **NOW (Tue morning): the "Drop a pin" web page** (medium). Spec: 🏟️ SQUAD PITCHES → *Web pin page*. Next.js route `/pick-location`
+- **NOW (Tue morning): the "Drop a pin" web page** (medium). **Owner update (Tue): `MAPKIT_JS_TOKEN` is set in Vercel (Production) — a domain-restricted MapKit JS token for `ball.nhyiramante.com`, no expiration.** No JWT signing needed: pass the token to `mapkit.init` as-is. It works only on the real domain, so preview/localhost evidence uses the stub; the live map is checked on production after the `main` merge. Spec: 🏟️ SQUAD PITCHES → *Web pin page*. Next.js route `/pick-location`
   on the site: Apple **MapKit JS** map (token from env `MAPKIT_JS_TOKEN`, read server-side and passed to the page; if unset, the page
   says it is not set up yet and offers nothing), place search, a draggable pin starting at `?lat&lng` if given (else the map's
   default region), and **Use this spot** → redirect to `realballers://venue-pin?lat=…&lng=…` (the app opens it with
