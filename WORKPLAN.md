@@ -623,7 +623,20 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Tue 02:00): two post-merge reviews (medium; one round; fix P2/P3 yourself), then the squad-pitches app half.** Status: ASSIGNED
+### Codex New — **NOW (Tue 14:40): fact-check Codex Third's UK/EU privacy draft against the code, when it is submitted.** Status: QUEUED
+- Welcome back. Your Tue queue is **done and merged** (pull-to-refresh `dcc9d10`/`5696b93` review, invite foreground `4c59537`,
+  squad pitches app half — re-checked by Codex Third, merged `feature/matchday` @ `c2198f4`). Thank you.
+- **Wait for `Status: submitted` on `codex-third/privacy-uk-eu`** (started `7c0a376`). Until then there is nothing to pick up — do not start
+  other work.
+- **The job: every factual claim in the policy matches what the product does.** For each data item it names (account, location, photos,
+  ratings, invites, social handle, push tokens, analytics, deletion), point at the code that collects, stores, sends or deletes it — or
+  mark the claim wrong. Check in particular: location is read once only to place a pitch (`app/venue/new.tsx`) and is never stored for a
+  user; account deletion closes pending invitations and what it keeps; minimum age **16** in the UK and EU (Claude OG's decision, owner
+  agreed); the processors actually used (Vercel, the database host, Expo push, Apple MapKit on `/pick-location`).
+- Legal wording is not yours to judge; facts are. Fix a wrong fact on your review branch `codex-new/review-privacy-uk-eu` and list each
+  fix; anything that needs a product decision goes to Claude OG. The owner reads the final text before `main`. `Sol · medium`.
+
+### *(Earlier)* Codex New — Tue 02:00: two post-merge reviews, then the squad-pitches app half. **Done.**
 - Mon queue (hints, picker, jersey, squad switch, shirt number): **all accepted and merged — thank you.**
 1. **Pull-to-refresh, deliberate only** — `feature/matchday` `dcc9d10` + `5696b93` (owner: "pull must be intentional so an accidental
    swipe down doesn't trigger a refresh"). `usePullToRefresh` (130 pt, decided on release), `PullIndicator`, `Screen.scrollProps`.
