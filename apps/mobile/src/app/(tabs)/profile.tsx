@@ -1,7 +1,7 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { JerseyCard } from '@/components/player/jersey-card';
 import { RatingCrest } from '@/components/player/rating-crest';
@@ -153,7 +153,16 @@ function ProfileScreen() {
         <>
           <FirstVisitHint id="profile" />
 
-          <JerseyCard player={player} isOwn />
+          {player.jerseyNo === null ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Pick your shirt number"
+              onPress={() => router.push('/account' as never)}>
+              <JerseyCard player={player} isOwn />
+            </Pressable>
+          ) : (
+            <JerseyCard player={player} isOwn />
+          )}
 
           <RatingCrest player={player} nameShown={false} />
 
