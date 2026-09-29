@@ -6,6 +6,9 @@ import { ActionButton } from '@/components/ui/action-button';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ProfileForm, ProfileFormError } from '@/view-models/profile-edit';
+import { socialPlatformLabel } from '@/view-models/social-platform';
+import { ShirtNumberPicker } from '@/components/account/shirt-number-picker';
+import { SocialPlatformPicker } from '@/components/account/social-platform-picker';
 
 /**
  * The editable half of the Account screen — CB-31.
@@ -22,7 +25,7 @@ import type { ProfileForm, ProfileFormError } from '@/view-models/profile-edit';
 const ERROR_COPY: Record<ProfileFormError, string> = {
   display_name_too_short: 'A name needs 2–40 characters.',
   nickname_too_long: 'A nickname can be up to 24 characters, or leave it empty.',
-  snap_handle_too_short: 'A Snap handle needs 2–40 characters, or leave it empty.',
+  snap_handle_too_short: 'A social handle needs 2–40 characters, or leave it empty.',
   jersey_not_a_number: 'A shirt number is a whole number, like 9.',
   jersey_out_of_range: 'Shirt numbers run from 1 to 99.',
   too_many_positions: 'Pick a primary and a secondary — two at most.',
@@ -113,9 +116,15 @@ export function ProfileFields({ form, errors, disabled = false, playerFields = t
       </View>}
 
       <View style={styles.field_group}>
-        <ThemedText type="caption" themeColor="textSecondary">SNAPCHAT</ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">SOCIAL HANDLE</ThemedText>
+        {/* C3 (owner option 2): the handle names its platform. Snapchat first — most squads use it. */}
+        <SocialPlatformPicker
+          value={form.socialPlatform}
+          disabled={disabled}
+          onChange={(socialPlatform) => onChange({ socialPlatform })}
+        />
         <TextInput
-          accessibilityLabel="Your Snapchat handle"
+          accessibilityLabel={`Your ${socialPlatformLabel(form.socialPlatform)} handle`}
           // Never auto-capitalised or auto-corrected: this is an identifier somebody else
           // types to find you, and a helpful capital is a different handle.
           autoCapitalize="none"
@@ -132,16 +141,7 @@ export function ProfileFields({ form, errors, disabled = false, playerFields = t
 
       {playerFields && <View style={styles.field_group}>
         <ThemedText type="caption" themeColor="textSecondary">SHIRT NUMBER</ThemedText>
-        <TextInput
-          accessibilityLabel="Your shirt number"
-          keyboardType="number-pad"
-          value={form.jerseyNo}
-          onChangeText={(jerseyNo) => onChange({ jerseyNo })}
-          placeholder="Optional"
-          placeholderTextColor={theme.textSecondary}
-          editable={!disabled}
-          style={fieldStyle}
-        />
+        <ShirtNumberPicker value={form.jerseyNo} disabled={disabled} onChange={(jerseyNo) => onChange({ jerseyNo })} />
         {errorFor('jersey_not_a_number')}
         {errorFor('jersey_out_of_range')}
       </View>}

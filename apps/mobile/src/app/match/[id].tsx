@@ -16,6 +16,7 @@ import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ThemedText } from '@/components/themed-text';
+import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
 import { Section } from '@/components/ui/section';
@@ -782,6 +783,7 @@ export default function MatchDetailScreen() {
           a sentence saying what happened is the honest replacement, and it is the same
           state the server would have answered with anyway. */}
       {!open && <ThemedText themeColor="textSecondary">{closedCopy(match.status)}</ThemedText>}
+      {open && <FirstVisitHint id="match-rsvp" />}
       {open && <RsvpControl
         value={match.viewer.rsvp}
         disabled={pending}

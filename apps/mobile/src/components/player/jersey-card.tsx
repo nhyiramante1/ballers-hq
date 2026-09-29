@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useThemePreference } from '@/providers/theme-preference-provider';
-import { jerseyFace } from '@/view-models/jersey';
+import { jerseyFace, jerseyNameFontUnits } from '@/view-models/jersey';
 
 /**
  * The player's shirt, hung in a case, as the first thing on their card.
@@ -50,6 +50,7 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
   const source = floating
     ? require('@/assets/images/jersey-case-dark.webp')
     : require('@/assets/images/jersey-case-light.webp');
+  const nameFontUnits = jerseyNameFontUnits(face.name);
 
   const a11yName = face.number === null
     ? `${face.name}'s shirt`
@@ -96,6 +97,9 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
               {/*
                 **Ellipsis before illegibility — owner-reported 2026-08-26.**
 
+                (2026-09-28: sized by `jerseyNameFontUnits` now, not `adjustsFontSizeToFit`, which
+                shrank a short name to a fraction of its size on iOS.)
+
                 `minimumFontScale` was `0.6`, so a long nickname shrank to 60% and used every
                 pixel of the band rather than truncating. That put the text out where the shirt's
                 shoulders curve away and there is no flat fabric left to sit on. Raising the floor
@@ -103,10 +107,8 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
                 printed shirt does with a name that will not fit.
               */}
               <ThemedText
-                style={[styles.name, { fontSize: 6.5 * u }]}
+                style={[styles.name, { fontSize: nameFontUnits * u, lineHeight: nameFontUnits * 1.15 * u }]}
                 numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.82}
                 ellipsizeMode="tail"
               >
                 {face.name.toUpperCase()}
@@ -167,9 +169,13 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
                  */
                 <View style={[styles.numberSlot, { height: 41 * u, marginTop: 1.5 * u }]}>
                   {face.prompt !== null && (
-                    <ThemedText style={[styles.hintBig, { fontSize: 3.4 * u }]}>
-                      {face.prompt}
-                    </ThemedText>
+                    <>
+                      {/* Owner, 2026-09-28: a missing number should look missing, not optional. */}
+                      <ThemedText style={[styles.missingNumber, { fontSize: 22 * u, lineHeight: 26 * u }]}>?</ThemedText>
+                      <ThemedText style={[styles.hintBig, { fontSize: 3.4 * u }]}>
+                        {face.prompt}
+                      </ThemedText>
+                    </>
                   )}
                 </View>
               )}
@@ -300,6 +306,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   },
+  missingNumber: { fontWeight: '900', color: INK, opacity: 0.28, textAlign: 'center' },
   hintBig: {
     fontWeight: '400',
     fontStyle: 'italic',

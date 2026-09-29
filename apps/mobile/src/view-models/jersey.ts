@@ -68,3 +68,23 @@ export function jerseyFace(
     prompt,
   };
 }
+
+/**
+ * **The shirt name's size, decided here rather than by iOS — owner-reported 2026-09-28.** A player's
+ * six-letter nickname came out a fraction of its intended size: iOS's `adjustsFontSizeToFit` shrank
+ * it far below `minimumFontScale` although it fitted. So the size is computed from the name: full
+ * size when it fits the band, shrinking with length to a floor, then the ellipsis takes over.
+ *
+ * Units are percent of the shirt image's width, the unit the overlay is written in. The band is 46
+ * (82% of the 56% text group); a heavy capital is about 0.72 of its font size wide.
+ */
+export const JERSEY_NAME_FULL = 6.5;
+export const JERSEY_NAME_FLOOR = 6.5 * 0.82;
+const JERSEY_NAME_BAND = 46;
+const HEAVY_CAPITAL_WIDTH = 0.72;
+
+export function jerseyNameFontUnits(name: string): number {
+  const length = Math.max(1, name.trim().length);
+  const fitted = JERSEY_NAME_BAND / (length * HEAVY_CAPITAL_WIDTH);
+  return Math.min(JERSEY_NAME_FULL, Math.max(JERSEY_NAME_FLOOR, fitted));
+}

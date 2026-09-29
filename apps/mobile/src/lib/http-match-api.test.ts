@@ -410,6 +410,27 @@ describe('createHttpMatchApi', () => {
     });
   });
 
+  it('posts squad venues to the contract route and preserves nearby venue details', async () => {
+    const squadId = '60000000-0000-4000-8000-000000000001';
+    const nearby = {
+      id: '70000000-0000-4000-8000-000000000001', name: 'Existing Ground', area: 'North',
+      lat: 42.9, lng: -85.6, checkinRadiusM: 200,
+    };
+    const fetcher = vi.fn(async () => Response.json({
+      error: 'venue_nearby', message: 'A nearby pitch already exists', details: { nearby: [nearby] },
+    }, { status: 409 }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    const input = { name: 'New Ground', lat: 42.9, lng: -85.6, source: 'pin' as const };
+
+    await expect(api.createSquadVenue(squadId, input)).rejects.toMatchObject({
+      code: 'venue_nearby', details: { nearby: [nearby] },
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/squads/${squadId}/venues`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
+    );
+  });
+
   it('treats a transport failure as retryable instead of claiming the resource is missing', async () => {
     const api = createHttpMatchApi({
       baseUrl: 'https://ball.example',

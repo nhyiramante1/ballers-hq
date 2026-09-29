@@ -7,12 +7,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PushRegistration } from '@/components/push-registration';
 import { NoNativeImageDrag } from '@/components/no-native-image-drag';
 import { NotificationRuntime } from '@/components/notification-runtime';
+import { PendingInvitationNotice } from '@/components/pending-invitation-notice';
 import { ExperienceEntry } from '@/components/experience-entry';
 import { ClientUpdateGate } from '@/components/client-update-gate';
 import { OnboardingRedirect } from '@/components/onboarding-redirect';
 import { TourRedirect } from '@/components/tour-redirect';
 import { AppModeProvider } from '@/providers/app-mode-provider';
-import { UpdateRuntime } from '@/components/update-runtime';
+import { LaunchUpdateGate } from '@/components/update-runtime';
 import { AuthSessionProvider } from '@/providers/auth-session-provider';
 import { ExperienceModeProvider, useExperienceMode } from '@/providers/experience-mode-provider';
 import { MatchApiProvider } from '@/providers/match-api-provider';
@@ -31,14 +32,15 @@ export default function RootLayout() {
     // chrome, while ThemePreferenceProvider owns the app's own Floodlit palette. The
     // navigator stays on DarkTheme until a toggle actually ships.
     <ThemePreferenceProvider>
-      <UpdateRuntime />
-      <ThemeProvider value={DarkTheme}>
-        <AuthSessionProvider>
-          <ExperienceModeProvider>
-            <ExperienceRoot />
-          </ExperienceModeProvider>
-        </AuthSessionProvider>
-      </ThemeProvider>
+      <LaunchUpdateGate>
+        <ThemeProvider value={DarkTheme}>
+          <AuthSessionProvider>
+            <ExperienceModeProvider>
+              <ExperienceRoot />
+            </ExperienceModeProvider>
+          </AuthSessionProvider>
+        </ThemeProvider>
+      </LaunchUpdateGate>
     </ThemePreferenceProvider>
   );
 }
@@ -89,6 +91,7 @@ function ExperienceRoot() {
                 fire until setup is already done, so the two never compete for the same
                 navigation. */}
             <TourRedirect />
+            <PendingInvitationNotice />
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="entry" />

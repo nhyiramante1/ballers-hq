@@ -1,6 +1,8 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
+import { SOCIAL_PLATFORM_OPTIONS, socialPlatformLabel } from './social-platform';
+
 import {
   accountControls,
   profileFormErrors,
@@ -120,6 +122,34 @@ describe('profileUpdateFrom', () => {
   it('does not send a null handle for somebody who never had one', () => {
     const p = player({ snapHandle: null });
     expect(profileUpdateFrom(p, profileFormFrom(p))).toBeNull();
+  });
+});
+
+describe('social platform (C3)', () => {
+  it('reads a missing platform as Snapchat and sends a platform only when it changes', () => {
+    const legacy = player({ socialPlatform: undefined });
+    expect(profileFormFrom(legacy).socialPlatform).toBe('snapchat');
+    expect(profileUpdateFrom(legacy, profileFormFrom(legacy))).toBeNull();
+
+    expect(profileUpdateFrom(legacy, formFor(legacy, { socialPlatform: 'instagram' })))
+      .toEqual({ socialPlatform: 'instagram' });
+
+    const insta = player({ socialPlatform: 'instagram' });
+    expect(profileUpdateFrom(insta, formFor(insta, { socialPlatform: 'snapchat' })))
+      .toEqual({ socialPlatform: 'snapchat' });
+  });
+
+  it('labels the handle by its platform, Snapchat by default', () => {
+    expect(SOCIAL_PLATFORM_OPTIONS).toEqual([
+      { value: 'snapchat', label: 'Snapchat' },
+      { value: 'instagram', label: 'Instagram' },
+      { value: 'x', label: 'X' },
+      { value: 'other', label: 'Other' },
+    ]);
+    expect(socialPlatformLabel(undefined)).toBe('Snapchat');
+    expect(socialPlatformLabel('instagram')).toBe('Instagram');
+    expect(socialPlatformLabel('x')).toBe('X');
+    expect(socialPlatformLabel('other')).toBe('Social');
   });
 });
 

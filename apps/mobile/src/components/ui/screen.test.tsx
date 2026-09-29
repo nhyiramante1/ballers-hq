@@ -93,6 +93,22 @@ describe('Screen scroll ownership', () => {
     expect(findByType(output, ScrollView)?.props.scrollEnabled).toBe(true);
   });
 
+  it('hands a page’s scroll handlers to its scroll view (pull-to-refresh)', () => {
+    const onScrollEndDrag = () => {};
+    const scrollView = findByType(Screen({ children: 'home', scrollProps: { onScrollEndDrag, scrollEventThrottle: 16 } }), ScrollView) as ReactElement<{
+      onScrollEndDrag?: unknown;
+      scrollEventThrottle?: number;
+    }> | null;
+    expect(scrollView?.props.onScrollEndDrag).toBe(onScrollEndDrag);
+    expect(scrollView?.props.scrollEventThrottle).toBe(16);
+  });
+
+  it('starts a fresh scroll view at the top when the page says its content changed', () => {
+    // Owner, 2026-09-28: a shorter squad list left iOS scrolled past the end — a blank white screen.
+    expect(findByType(Screen({ children: 'squad', scrollResetKey: 'a:members' }), ScrollView)?.key).toBe('a:members');
+    expect(findByType(Screen({ children: 'squad', scrollResetKey: 'b:members' }), ScrollView)?.key).toBe('b:members');
+  });
+
   it('lets a button take the first tap while the keyboard is up', () => {
     // Owner, 2026-09-25: the default spent the first tap closing the keyboard, so every form button
     // needed two. `handled` gives the tap to a control that wants it.

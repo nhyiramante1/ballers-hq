@@ -115,3 +115,65 @@ describe('launch update runtime', () => {
     warning.mockRestore();
   });
 });
+
+describe('launch update budget (owner, 2026-09-28)', () => {
+  it('applies an update that arrives within the budget', async () => {
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false })),
+    });
+    await expect(checkAndApplyLaunchUpdate(updates, { budgetMs: 1500, wait: () => new Promise(() => undefined) }))
+      .resolves.toBe('reloading');
+    expect(updates.reloadAsync).toHaveBeenCalledOnce();
+  });
+
+  it('defers a slow download to the next open and never reloads mid-screen', async () => {
+    let finishFetch: (value: { isNew: boolean; isRollBackToEmbedded: boolean }) => void = () => undefined;
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false })),
+      fetchUpdateAsync: vi.fn(() => new Promise<{ isNew: boolean; isRollBackToEmbedded: boolean }>((resolve) => {
+        finishFetch = resolve;
+      })),
+    });
+
+    await expect(checkAndApplyLaunchUpdate(updates, { budgetMs: 1500, wait: async () => undefined }))
+      .resolves.toBe('deferred');
+    finishFetch({ isNew: true, isRollBackToEmbedded: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it('opens on the current bundle when the update check never settles', async () => {
+    const updates = client({
+      checkForUpdateAsync: vi.fn(() => new Promise<{
+        isAvailable: boolean;
+        isRollBackToEmbedded: boolean;
+      }>(() => undefined)),
+    });
+
+    await expect(checkAndApplyLaunchUpdate(updates, { budgetMs: 1500, wait: async () => undefined }))
+      .resolves.toBe('deferred');
+    expect(updates.fetchUpdateAsync).not.toHaveBeenCalled();
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it('opens on the current bundle when reload never settles', async () => {
+    let expireBudget: () => void = () => undefined;
+    const updates = client({
+      checkForUpdateAsync: vi.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false })),
+      reloadAsync: vi.fn(() => new Promise<void>(() => undefined)),
+    });
+
+    const result = checkAndApplyLaunchUpdate(updates, {
+      budgetMs: 1500,
+      wait: () => new Promise<void>((resolve) => { expireBudget = resolve; }),
+    });
+    await vi.waitFor(() => expect(updates.reloadAsync).toHaveBeenCalledOnce());
+    expireBudget();
+    await expect(result).resolves.toBe('deferred');
+  });
+
+  it('passes straight through when there is nothing new', async () => {
+    await expect(checkAndApplyLaunchUpdate(client(), { budgetMs: 1500, wait: () => new Promise(() => undefined) }))
+      .resolves.toBe('current');
+  });
+});

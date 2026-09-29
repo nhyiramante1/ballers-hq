@@ -112,3 +112,15 @@ describe('the Squad tab member total', () => {
     expect(markup).not.toContain('0 players always show');
   });
 });
+
+describe('switching squads (owner, 2026-09-28)', () => {
+  it('never draws the previous squad’s members under the new squad’s name', async () => {
+    const { squad, members } = await mandem();
+    // State as `seed`, plus `membersFor` (declared last) still naming the squad switched away from.
+    const state = [...seed(squad, members, 'members'), 'the-previous-squad'];
+    const markup = renderStaticScreen(SquadScreen, { api, pathname: '/squad', state });
+
+    for (const member of members) expect(markup).not.toContain(member.player.displayName);
+  });
+});
+

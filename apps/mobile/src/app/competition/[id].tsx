@@ -8,6 +8,7 @@ import { KnockoutBracket } from '@/components/organiser/knockout-bracket';
 import { FixtureRoundList } from '@/components/organiser/fixture-list';
 import { LeagueTable } from '@/components/organiser/league-table';
 import { ThemedText } from '@/components/themed-text';
+import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
 import { BackButton } from '@/components/ui/back-button';
 import { LoadingBall } from '@/components/ui/loading-ball';
@@ -123,6 +124,8 @@ export default function CompetitionScreen() {
           </ThemedText>
         </View>
       )}
+
+      {canManage && next && <FirstVisitHint id="competition-schedule" />}
 
       {canManage && competition.format === 'league' && next && (
         <NextRoundCard

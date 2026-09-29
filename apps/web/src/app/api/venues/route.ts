@@ -5,7 +5,7 @@ import { listActiveVenues } from "@/server/venue/service";
 
 export async function GET(request: Request) {
   return apiResponse(async () => {
-    await requireUserId(request);
-    return venueSchema.array().parse(await listActiveVenues(getDb()));
+    const userId = await requireUserId(request);
+    return venueSchema.array().parse(await listActiveVenues(getDb(), userId));
   });
 }

@@ -9,6 +9,7 @@ import {
   profiles,
   pushTokens,
   sessions,
+  squadInvitations,
   squadMembers,
   squads,
   users,
@@ -18,6 +19,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { ApiError } from "../errors";
+import { listMyInvitations, listSquadPendingInvitations } from "../squad/invitations";
 import {
   TOMBSTONE_NAME,
   anonymisedEmail,
@@ -453,6 +455,69 @@ describe("account deletion against a real database", () => {
         .toHaveLength(0);
       expect(await harness.db.select().from(pushTokens).where(eq(pushTokens.userId, user.id)))
         .toHaveLength(0);
+    });
+  });
+
+  describe("squad invitations", () => {
+    it("closes invitations addressed to the deleted account for both chairs", async () => {
+      const chair = await seedUser("Chair");
+      const invitee = await seedUser("Invitee");
+      const squad = inserted(await harness.db.insert(squads).values({
+        name: "Invitation FC",
+        normalizedHandle: `invitation-${crypto.randomUUID().slice(0, 8)}`,
+        createdBy: chair.id,
+      }).returning(), "squad");
+      await harness.db.insert(squadMembers).values({
+        squadId: squad.id, userId: chair.id, role: "owner",
+      });
+      const invitation = inserted(await harness.db.insert(squadInvitations).values({
+        squadId: squad.id,
+        inviteeId: invitee.id,
+        invitedBy: chair.id,
+      }).returning(), "invitation");
+
+      await deleteAccount(harness.db, { userId: invitee.id, now: NOW });
+
+      const [stored] = await harness.db.select().from(squadInvitations)
+        .where(eq(squadInvitations.id, invitation.id));
+      expect(stored).toMatchObject({ status: "declined", respondedAt: NOW });
+      await expect(listMyInvitations(harness.db, invitee.id)).resolves.toEqual([]);
+      await expect(listSquadPendingInvitations(harness.db, {
+        squadId: squad.id, viewerId: chair.id,
+      })).resolves.toEqual([]);
+    });
+
+    it("keeps invitations the deleted person sent valid for the squad", async () => {
+      const sender = await seedUser("Sender");
+      const successor = await seedUser("Successor");
+      const invitee = await seedUser("Invitee");
+      const squad = inserted(await harness.db.insert(squads).values({
+        name: "Surviving FC",
+        normalizedHandle: `surviving-${crypto.randomUUID().slice(0, 8)}`,
+        createdBy: sender.id,
+      }).returning(), "squad");
+      await harness.db.insert(squadMembers).values([
+        { squadId: squad.id, userId: sender.id, role: "owner" },
+        { squadId: squad.id, userId: successor.id, role: "manager" },
+      ]);
+      const invitation = inserted(await harness.db.insert(squadInvitations).values({
+        squadId: squad.id,
+        inviteeId: invitee.id,
+        invitedBy: sender.id,
+      }).returning(), "invitation");
+
+      await deleteAccount(harness.db, { userId: sender.id, now: NOW });
+
+      const [stored] = await harness.db.select().from(squadInvitations)
+        .where(eq(squadInvitations.id, invitation.id));
+      expect(stored).toMatchObject({ status: "pending", respondedAt: null });
+      const received = await listMyInvitations(harness.db, invitee.id);
+      expect(received).toHaveLength(1);
+      expect(received[0]).toMatchObject({
+        id: invitation.id,
+        invitedByName: TOMBSTONE_NAME,
+        squad: { id: squad.id },
+      });
     });
   });
 

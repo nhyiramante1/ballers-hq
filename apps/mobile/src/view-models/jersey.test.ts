@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { jerseyFace } from './jersey';
+import { JERSEY_NAME_FLOOR, JERSEY_NAME_FULL, jerseyFace, jerseyNameFontUnits } from './jersey';
 
 const base = { displayName: 'Marcus Hale', nickname: null, jerseyNo: null } as const;
 const own = { isOwn: true } as const;
@@ -77,5 +77,21 @@ describe('jerseyFace', () => {
         name: 'Pkay', number: null, signature: 'Emmanuel Essel', prompt: null,
       });
     });
+  });
+});
+
+describe('jerseyNameFontUnits', () => {
+  it('prints a short name at full size, whatever iOS would have done', () => {
+    expect(jerseyNameFontUnits('RAQUEL')).toBe(JERSEY_NAME_FULL);
+    expect(jerseyNameFontUnits('Ama')).toBe(JERSEY_NAME_FULL);
+  });
+
+  it('shrinks a longer name toward the floor, never below it', () => {
+    expect(jerseyNameFontUnits('ABCDEFGHI')).toBe(JERSEY_NAME_FULL);
+    expect(jerseyNameFontUnits('ABCDEFGHIJ')).toBeCloseTo(46 / (10 * 0.72));
+    const eleven = jerseyNameFontUnits('MARCUS HALE');
+    expect(eleven).toBeLessThan(JERSEY_NAME_FULL);
+    expect(eleven).toBeGreaterThanOrEqual(JERSEY_NAME_FLOOR);
+    expect(jerseyNameFontUnits('A VERY LONG NICKNAME')).toBe(JERSEY_NAME_FLOOR);
   });
 });

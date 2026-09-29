@@ -10,10 +10,13 @@ import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { SquadRecordCard } from '@/components/squad/squad-record-card';
 import { ThemedText } from '@/components/themed-text';
+import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
-import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
+import { CenteredLoadingScreen, LoadingBall } from '@/components/ui/loading-ball';
+import { PullIndicator } from '@/components/ui/pull-indicator';
+import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { Screen } from '@/components/ui/screen';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -57,6 +60,11 @@ export default function SquadScreen() {
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   const [, setRefreshing] = useState(false);
+  /**
+   * Whose members `members` holds; after a switch it lags `selectedId` until the new list lands.
+   * Declared last so the positional screen-test seeds keep their order; null means not yet known.
+   */
+  const [membersFor, setMembersFor] = useState<string | null>(null);
   const refreshTracker = useRef(createRefreshTracker());
 
   const load = useCallback(async () => {
@@ -71,17 +79,28 @@ export default function SquadScreen() {
       // Both values, in that order, decided inside `resolveSelectedSquad` — see its docblock for
       // why this call site is not allowed to compose them itself any more.
       const selected = resolveSelectedSquad(squads, stored, selectedId);
-      const [loadedMembers, summaries, viewer] = await Promise.all([
-        selected ? api.listSquadMembers(selected.id) : Promise.resolve([]),
-        api.listMatches(),
-        api.me(),
-      ]);
+      // This work starts early so the roster does not wait for it, but it must remain observed if
+      // the roster request fails first. `allSettled` cannot reject while this function is awaiting
+      // members; the individual failure is rethrown once members have loaded and reaches the same
+      // screen-level error handling below.
+      const matchesLoading = Promise.allSettled([api.listMatches(), api.me()]);
+      // Members first and on their own: the match details below are one request per match, and the
+      // roster should not wait for them — nor sit showing the previous squad meanwhile.
+      const loadedMembers = selected ? await api.listSquadMembers(selected.id) : [];
+      if (refreshTracker.current.isCurrent(token)) {
+        setMine(squads);
+        setSelectedId(selected?.id ?? null);
+        setMembers(loadedMembers);
+        setMembersFor(selected?.id ?? null);
+      }
+      const [summariesResult, viewerResult] = await matchesLoading;
+      if (summariesResult.status === 'rejected') throw summariesResult.reason;
+      if (viewerResult.status === 'rejected') throw viewerResult.reason;
+      const summaries = summariesResult.value;
+      const viewer = viewerResult.value;
       const loadedMatches = await Promise.all(summaries.map((match) => api.getMatch(match.id)));
       if (!refreshTracker.current.markLoaded(token)) return;
-      setMine(squads);
-      setSelectedId(selected?.id ?? null);
       setViewerId(viewer.id);
-      setMembers(loadedMembers);
       setMatches(loadedMatches);
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
@@ -108,13 +127,17 @@ export default function SquadScreen() {
     setSelectedId(squadId);
   }, []);
 
+  const pull = usePullToRefresh(load);
+
   useFocusEffect(useCallback(() => {
     void load();
     return () => refreshTracker.current.invalidate();
   }, [load]));
 
   const selected = mine.find((squad) => squad.id === selectedId) ?? null;
-  const players = members.map((member) => member.player);
+  // The previous squad's roster is never drawn under the new squad's name.
+  const switching = selected !== null && membersFor !== null && membersFor !== selected.id;
+  const players = switching ? [] : members.map((member) => member.player);
   const roles = new Map(members.map((member) => [member.player.id, member.role]));
   const squadMatches = matches.filter((match) => match.squad.id === selectedId);
   const ordered = orderMatches(squadMatches);
@@ -134,7 +157,8 @@ export default function SquadScreen() {
   }
 
   return (
-    <Screen>
+    <Screen scrollResetKey={`${selectedId ?? 'none'}:${view}`} scrollProps={pull.scrollProps}>
+      <PullIndicator stage={pull.stage} />
       <View style={styles.eyebrowRow}>
         <ThemedText type="caption" themeColor="primary">SQUAD</ThemedText>
         {/*
@@ -179,6 +203,8 @@ export default function SquadScreen() {
           joinOrStart
         />
       )}
+
+      {state === 'ready' && selected && <FirstVisitHint id="squad" />}
 
       {state === 'ready' && selected && (
         <View style={styles.callBallAction}>
@@ -328,10 +354,12 @@ export default function SquadScreen() {
           <View style={styles.memberHeading}>
             <View style={styles.memberCopy}>
               <ThemedText type="section">Squad members</ThemedText>
-              <ThemedText themeColor="textSecondary">{squadSummary(players, memberCount)}</ThemedText>
+              {!switching && <ThemedText themeColor="textSecondary">{squadSummary(players, memberCount)}</ThemedText>}
             </View>
           </View>
-          {roster.length === 0 ? (
+          {switching ? (
+            <LoadingBall label="Loading members…" />
+          ) : roster.length === 0 ? (
             <EmptyPanel copy="Nobody has joined yet. Call a match and the squad builds itself." />
           ) : (
             <View style={styles.list}>

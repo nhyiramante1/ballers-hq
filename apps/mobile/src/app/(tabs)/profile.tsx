@@ -1,12 +1,13 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { JerseyCard } from '@/components/player/jersey-card';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
+import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
@@ -150,7 +151,18 @@ function ProfileScreen() {
 
       {player && (
         <>
-          <JerseyCard player={player} isOwn />
+          <FirstVisitHint id="profile" />
+
+          {player.jerseyNo === null ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Pick your shirt number"
+              onPress={() => router.push('/account' as never)}>
+              <JerseyCard player={player} isOwn />
+            </Pressable>
+          ) : (
+            <JerseyCard player={player} isOwn />
+          )}
 
           <RatingCrest player={player} nameShown={false} />
 

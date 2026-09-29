@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -39,6 +39,15 @@ type ScreenProps = PropsWithChildren<{
    * `presentedAsModal`, rather than inferred here from what the children happen to be.
    */
   placeholder?: boolean;
+  /**
+   * **Back to the top when what the page shows changes — owner, 2026-09-28 (build 20).** Switching
+   * from a 12-member squad to a 4-member one while scrolled down left iOS holding an offset past the
+   * end of the shorter content: an empty, white screen until a drag happened to correct it. A page
+   * whose content can be swapped wholesale passes a key for what it is showing.
+   */
+  scrollResetKey?: string;
+  /** Scroll handlers a page owns, such as `usePullToRefresh`'s. Passed straight to the ScrollView. */
+  scrollProps?: Pick<ScrollViewProps, 'onScroll' | 'onScrollEndDrag' | 'scrollEventThrottle'>;
 }>;
 
 export function Screen({
@@ -49,6 +58,8 @@ export function Screen({
   contentStyle,
   presentedAsModal = false,
   placeholder = false,
+  scrollResetKey,
+  scrollProps,
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -168,6 +179,9 @@ export function Screen({
       */}
       {scroll ? (
         <ScrollView
+          // A new key is a new scroll view, starting at the top (`scrollResetKey`).
+          key={scrollResetKey}
+          {...scrollProps}
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator={Platform.OS !== 'web'}
           /**

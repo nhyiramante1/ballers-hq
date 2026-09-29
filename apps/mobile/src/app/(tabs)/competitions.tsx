@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FORMAT_ICONS, FormatCard, KnockoutArt, LeagueArt } from '@/components/organiser/format-card';
 import { ThemedText } from '@/components/themed-text';
+import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
 import { LoadingBall } from '@/components/ui/loading-ball';
 import { Screen } from '@/components/ui/screen';
@@ -46,6 +47,7 @@ export default function CompetitionsTab() {
     <Screen>
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>
       <ThemedText type="section" accessibilityRole="header">Competitions</ThemedText>
+      <FirstVisitHint id="competitions" />
 
       {competitions === null && error === null && <LoadingBall label="Loading competitions…" />}
 

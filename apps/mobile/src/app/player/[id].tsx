@@ -13,6 +13,7 @@ import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { socialPlatformLabel } from '@/view-models/social-platform';
 import {
   badgeLabel,
   punctualityCopy,
@@ -118,7 +119,7 @@ export default function PlayerProfileScreen() {
       </View>
 
       {/*
-        **Snapchat, because it is how this squad actually reaches each other** — the owner asked
+        **A named social handle, because it is how this squad actually reaches each other** — the owner asked
         for it on the external card by name.
 
         **Rendered only when set**, like the shirt number: a labelled empty row advertises a gap
@@ -126,7 +127,7 @@ export default function PlayerProfileScreen() {
         tombstone shows nothing here rather than a handle belonging to somebody who left.
       */}
       {player.snapHandle !== null && (
-        <StatTile label="Snapchat" value={player.snapHandle} />
+        <StatTile label={socialPlatformLabel(player.socialPlatform)} value={player.snapHandle} />
       )}
 
       {/*

@@ -29,6 +29,25 @@ async function requireSquadController(tx: DbLike, squadId: string, userId: strin
   if (!membership) throw new ApiError("forbidden", "A squad owner or manager must do that");
 }
 
+export async function assertCompetitionVenuesAvailable(
+  tx: DbLike,
+  venueIds: readonly string[],
+  enteredSquadIds: readonly string[],
+): Promise<void> {
+  if (venueIds.length === 0) return;
+  const ownership = enteredSquadIds.length === 0
+    ? isNull(venues.squadId)
+    : or(isNull(venues.squadId), inArray(venues.squadId, [...enteredSquadIds]));
+  const available = await tx.select({ id: venues.id }).from(venues).where(and(
+    inArray(venues.id, [...venueIds]),
+    eq(venues.isActive, true),
+    ownership,
+  ));
+  if (available.length !== venueIds.length) {
+    throw new ApiError("validation_failed", "Venue is not available");
+  }
+}
+
 function entryStatus(row: typeof competitionEntries.$inferSelect): CompetitionEntry["status"] {
   return row.acceptedAt !== null ? "accepted" : row.declinedAt !== null ? "declined" : "invited";
 }
@@ -240,11 +259,8 @@ export function createCompetitionService(db: Db) {
       }
       input.fixtures.forEach(fixture => assertCreateTiming(new Date(fixture.kickoffAt), now, 90));
       const venueIds = [...new Set(input.fixtures.map(fixture => fixture.venueId))];
-      const availableVenues = venueIds.length === 0 ? [] : await tx.select({ id: venues.id }).from(venues)
-        .where(and(inArray(venues.id, venueIds), eq(venues.isActive, true)));
-      if (availableVenues.length !== venueIds.length) {
-        throw new ApiError("validation_failed", "Venue is not available");
-      }
+      const enteredSquadIds = entries.map(entry => entry.squadId);
+      await assertCompetitionVenuesAvailable(tx, venueIds, enteredSquadIds);
       const byId = new Map(accepted.map(entry => [entry.squadId, entry]));
       const created: CompetitionFixtureEffect[] = [];
       for (const [index, pairing] of pairings.entries()) {
