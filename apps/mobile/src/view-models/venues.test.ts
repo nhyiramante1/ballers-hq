@@ -96,7 +96,7 @@ describe('neutral organiser scheduling (Codex New review P1)', () => {
   it('adds the entered squads’ pitches to the organiser’s own list, each once', () => {
     const own = [venue()];
     const entered = venue({ id: '30000000-0000-4000-8000-000000000007', name: 'Lakeshore Park', squadId: '40000000-0000-4000-8000-000000000002', addedByName: 'Lakeshore FC' });
-    expect(mergeVenues(own, [entered, venue()]).map((v) => v.name)).toEqual(['Phi Chi Field', 'Lakeshore Park']);
+    expect(mergeVenues(own, [entered, venue(), entered]).map((v) => v.name)).toEqual(['Phi Chi Field', 'Lakeshore Park']);
   });
 
   it('labels a squad pitch chip with its squad', () => {

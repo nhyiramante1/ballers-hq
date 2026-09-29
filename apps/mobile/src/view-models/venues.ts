@@ -103,7 +103,13 @@ export function coordinatesFromPinReturn(url: string): { lat: number; lng: numbe
  */
 export function mergeVenues(own: readonly Venue[], extra: readonly Venue[]): Venue[] {
   const seen = new Set(own.map((venue) => venue.id));
-  return [...own, ...extra.filter((venue) => !seen.has(venue.id))];
+  const merged = [...own];
+  for (const venue of extra) {
+    if (seen.has(venue.id)) continue;
+    seen.add(venue.id);
+    merged.push(venue);
+  }
+  return merged;
 }
 
 /** A short chip label: the name, and the squad for a squad pitch. */

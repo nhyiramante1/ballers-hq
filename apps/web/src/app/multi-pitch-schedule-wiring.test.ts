@@ -45,6 +45,12 @@ describe('round scheduling is wired into the screen', () => {
     expect(venueList).toMatch(/<VenueChoice[\s\S]*?multiple=\{multiple\}/);
     expect(venueChoice).toContain("accessibilityRole={multiple ? 'checkbox' : 'radio'}");
   });
+
+  it('adds accepted entrants\' pitches and identifies their origin in each fixture picker', () => {
+    expect(schedule).toContain('mergeVenues(pitches, found.venues ?? [])');
+    expect(schedule).toContain('venueChipLabel(venue)');
+    expect(schedule).toContain('accessibilityLabel={`${venue.name}, ${venueSubtitle(venue)}`}');
+  });
 });
 
 describe('squad-pitch creation is reachable from match creation', () => {
