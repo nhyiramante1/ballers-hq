@@ -50,6 +50,7 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
   const source = floating
     ? require('@/assets/images/jersey-case-dark.webp')
     : require('@/assets/images/jersey-case-light.webp');
+  const nameFontUnits = jerseyNameFontUnits(face.name);
 
   const a11yName = face.number === null
     ? `${face.name}'s shirt`
@@ -106,7 +107,7 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
                 printed shirt does with a name that will not fit.
               */}
               <ThemedText
-                style={[styles.name, { fontSize: jerseyNameFontUnits(face.name) * u }]}
+                style={[styles.name, { fontSize: nameFontUnits * u, lineHeight: nameFontUnits * 1.15 * u }]}
                 numberOfLines={1}
                 ellipsizeMode="tail"
               >

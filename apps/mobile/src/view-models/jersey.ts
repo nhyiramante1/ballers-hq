@@ -88,4 +88,3 @@ export function jerseyNameFontUnits(name: string): number {
   const fitted = JERSEY_NAME_BAND / (length * HEAVY_CAPITAL_WIDTH);
   return Math.min(JERSEY_NAME_FULL, Math.max(JERSEY_NAME_FLOOR, fitted));
 }
-
