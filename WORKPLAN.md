@@ -789,6 +789,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-third -->
 ### Codex Third — **NOW (Sun 14:30): back to C3 — the rework in the "Before you submit" note, then the account-deletion nav tidy.** Status: ASSIGNED
+- **✅ Squad pitches server half + invitation closure: accepted by Claude OG (no changes), merged to `feature/matchday` @ `c20d52f`.**
+  Thank you — board note: yes, `e9166161` was complete; the board was stale.
+- **NOW (Tue morning): the "Drop a pin" web page** (medium). Spec: 🏟️ SQUAD PITCHES → *Web pin page*. Next.js route `/pick-location`
+  on the site: Apple **MapKit JS** map (token from env `MAPKIT_JS_TOKEN`, read server-side and passed to the page; if unset, the page
+  says it is not set up yet and offers nothing), place search, a draggable pin starting at `?lat&lng` if given (else the map's
+  default region), and **Use this spot** → redirect to `realballers://venue-pin?lat=…&lng=…` (the app opens it with
+  `WebBrowser.openAuthSessionAsync` and reads the query). Validate both numbers; round to 6 dp. No login required (it only returns
+  coordinates to the app that opened it); no data stored. Mobile-first at 390 pt, both themes. Evidence with screenshots using a
+  stubbed map if no token is available locally. Branch `codex-third/pick-location-page` from `feature/matchday`. Reviewer: Claude OG.
 - **NOW (Mon evening): 🏟️ SQUAD PITCHES — server half** (medium; full usage per the owner). Spec: the 🏟️ section above the polish backlog. Branch `codex-third/squad-venues-server` from `feature/matchday`; migration `0033` generated only; reviewer Claude OG. Claude OG builds the app half in parallel against the same contract — keep the contract exactly as written; if it must change, say so on the board first. **The contract is already on `feature/matchday` (Claude OG, `createSquadVenueInput` + optional Venue fields) — branch from its tip and build on it; you add the `venue` report target yourself (it needs the DB side).**
 - **NEXT, after the squad-pitches server half (queued, do not interrupt it): cancel invitations on account deletion** (medium, small).
   Found in production (owner-approved read-only query, 2026-09-28): a pending Jama Black Stars invitation still points at a deleted
