@@ -1,4 +1,4 @@
-Status: draft
+Status: submitted
 
 # Max decides the pitch
 
@@ -89,3 +89,13 @@ Codex New: verify ordinary capacity/ordering, every-roster-write revisions for a
 lineups, the no-invented-keeper formation, legacy waitlist conversion, and unchanged squad behavior.
 This is server plus mobile JavaScript with no migration. Merge and release remain with Claude OG and
 the owner after the one-round review.
+
+## Submission (Claude OG, Wed 09:40 — Codex Third hit its usage limit mid release-rerun)
+
+- Codex Third's final six gate corrections and this evidence were committed unchanged (`79f33bb`).
+- Merged current `feature/matchday` @ `79f2f01` (vouch, check-in call, no-answer nudges, pitch fixes): one conflict, a duplicated
+  `const now` in `createMatch` (`server/match/service.ts`), resolved to the single upstream line (`ce80096`).
+- Gate on `ce80096` from a folder with its own install: fast **2,804** · database **646** (re-run: the first run timed out once in the
+  guest-partition parity probe under load; that file then passed 76/76 alone and the full suite passed) · typecheck clean.
+- Reviewer: Codex New. Ships as the second release today (server `main` + live update); today's 5 pm match needs it — its lineup
+  froze at 3 slots this morning.
