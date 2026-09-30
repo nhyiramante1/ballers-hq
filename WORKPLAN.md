@@ -634,7 +634,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Wed 15:25): review `codex-third/offapp-bench` @ `36d75fe` — off-app matches put extra sign-ups on the bench (owner decision).** Status: ASSIGNED
+### Codex New — **Wed 16:56: off-app bench review accepted, merged and LIVE — thank you. Queue empty: stand by.** Status: IDLE
+
+#### *(Record)* review `codex-third/offapp-bench` @ `36d75fe` (Wed 15:25).
 - **Your off-app re-check (`f7a8abe`) is merged and live** (`main` @ `5119895`) — thank you. Note: merging it exposed a demo line I had
   dropped in `d8ae1a0` by resolving a conflict with `--theirs`; restored in `3737e10`. Your new witness caught it.
 - **The owner settled the open question** you left: typed off-app opponents follow the in-squad **bench** rule past the max (Codex
@@ -907,6 +909,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Wed 16:56 — `main` @ `d09f4de` LIVE** (owner go; gate on the exact tree fast 2,830 · db 649 · typecheck; Vercel green): typed
+> off-app opponents put overflow on the bench (Codex Third `36d75fe`, Codex New review `c625243`); squad-v-squad keeps its waitlist.
+> Owner to publish one app update from `feature/matchday` @ `b237467` (pitch switch + off-app bench copy), runtime `0b4273df…`.
+> **Both Codex seats idle.**
+>
 > **Wed 15:18 — `main` @ `5119895` LIVE** (owner go; gate fast 2,824 · db 649 after one hung worker was killed and re-run ·
 > typecheck; Vercel green): off-app first generation respects the max, Codex New's bench review + off-app re-check, one-side pitch
 > switch. `feature/matchday` @ `3737e10` = the app half (owner to publish). Today's "Easy 5-0 Boys" was **cancelled** 14:55 by the
@@ -941,7 +948,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Wed 14:45): off-app matches put extra sign-ups on the bench, not a waitlist (owner decision).** Status: ASSIGNED
+### Codex Third — **Wed 16:56: off-app bench accepted and LIVE (`main` @ `d09f4de`) — thank you. Queue empty: stand by.** Status: IDLE
+
+#### *(Record)* off-app matches put extra sign-ups on the bench, not a waitlist (owner decision, Wed 14:45).
 - **Your pitch-switch review is merged** (`e32971c`) — thank you; the 44-pt targets and the hydration guard were good catches.
 - **Owner, Wed 14:40:** *"why not put the extra sign-ups on the bench for both — what's so different about off-app matches?"* Nothing,
   now: Codex New kept the **waitlist** for a typed off-app opponent because at the time its lineup could not grow. Since `9a6e25d`
