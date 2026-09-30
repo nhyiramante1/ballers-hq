@@ -62,3 +62,12 @@ describe('one-side pitch style (owner, 2026-09-30)', () => {
     expect(toggle).toMatch(/option:\s*\{[\s\S]*?minHeight:\s*MinTouchTarget/);
   });
 });
+
+describe('off-app overflow uses the bench (owner, 2026-09-30)', () => {
+  it('reserves waitlist copy and guest-cap refusal for a real away squad', () => {
+    const detail = read('app', 'match', '[id].tsx');
+    expect(detail).toContain('usesWaitlist: match.awaySquad != null');
+    expect(detail).not.toContain('usesWaitlist: match.awaySquad != null || match.opponentName != null');
+    expect(detail).toMatch(/canApproveGuest\([\s\S]*?usesWaitlist: match\.awaySquad != null/);
+  });
+});

@@ -216,7 +216,7 @@ describe("mock match API", () => {
       .toMatchObject({ rsvp: "in", team: null, lineupSlot: null });
   });
 
-  it("keeps a typed off-app opponent's existing mock capacity refusal", async () => {
+  it("keeps a typed off-app opponent's overflow player confirmed on the bench", async () => {
     const state = createFixtureState();
     const match = state.matches[0];
     if (!match) throw new Error("Missing fixture match");
@@ -224,7 +224,26 @@ describe("mock match API", () => {
     match.maxPlayers = match.players.filter((player) => player.isVerified).length;
     state.currentUserId = state.players[13]?.id ?? "";
 
-    await expectCode(createMockApi(state).setRsvp(match.id, { rsvp: "in" }), "match_full");
+    const result = await createMockApi(state).setRsvp(match.id, { rsvp: "in" });
+    expect(result.players.find((player) => player.userId === state.currentUserId))
+      .toMatchObject({ rsvp: "in", team: null, lineupSlot: null });
+  });
+
+  it("absorbs a typed opponent's legacy waitlist on the next roster write without changing order", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    match.opponentName = "Northside FC";
+    const legacy = match.players.find((player) => player.userId !== state.currentUserId && player.isVerified);
+    if (!legacy) throw new Error("Missing legacy player");
+    const originalOrder = "2026-08-01T12:00:00.000Z";
+    legacy.rsvp = "waitlist";
+    legacy.rsvpAt = originalOrder;
+
+    const result = await createMockApi(state).setRsvp(match.id, { rsvp: "conditional" });
+
+    expect(result.players.find((player) => player.id === legacy.id))
+      .toMatchObject({ rsvp: "in", rsvpAt: originalOrder });
   });
 
   it("throws role_already_claimed for a taken role", async () => {

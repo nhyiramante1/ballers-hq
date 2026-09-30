@@ -440,8 +440,16 @@ describe('canApproveGuest', () => {
 describe('canApproveGuest — fullness', () => {
   const guest = { source: 'web_guest', isVerified: false } as const;
 
-  it('refuses when the match is already at its cap, as the server does', () => {
-    expect(canApproveGuest('filling', true, guest, { maxPlayers: 14, confirmed: 14 })).toBe(false);
+  it('allows an ordinary or typed-opponent guest onto the bench at the cap', () => {
+    expect(canApproveGuest('filling', true, guest, {
+      maxPlayers: 14, confirmed: 14, usesWaitlist: false,
+    })).toBe(true);
+  });
+
+  it('refuses a squad-v-squad guest when the shared roster is at its cap', () => {
+    expect(canApproveGuest('filling', true, guest, {
+      maxPlayers: 14, confirmed: 14, usesWaitlist: true,
+    })).toBe(false);
   });
 
   it('still allows approval below the cap', () => {

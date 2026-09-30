@@ -138,9 +138,10 @@ describe("addPlayer", () => {
     const seed = createFixtureState();
     const hosted = seed.matches.find((match) => match.hostId === seed.currentUserId);
     // Arrangement, not assertion: this stages a full match, and what is asserted below is
-    // the waitlisting behaviour. So importing the rule is not circular — the alternative is
+    // the bench behaviour. So importing the rule is not circular — the alternative is
     // a copy of it inside the row that says it exists once.
     const confirmed = confirmedCount(hosted!.players);
+    hosted!.opponentName = "Northside FC";
     hosted!.maxPlayers = confirmed;
     const api = createMockApi(seed);
 

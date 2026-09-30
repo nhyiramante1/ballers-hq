@@ -349,9 +349,8 @@ export type AddPlayerAvailability = {
  * **Fullness does not hide the control, and that is deliberate.** `decideAddPlayer`
  * waitlists a full match rather than refusing it, so hiding the button would offer *less*
  * than the server accepts — which is the CV-34 mistake pointing the other way. Compare
- * `canApproveGuest`, which *does* check fullness, because there the server genuinely
- * refuses with `match_full`. The two differ because the server rules differ, not because
- * anybody was inconsistent.
+ * `canApproveGuest`, which checks fullness for a shared squad-v-squad roster because there the
+ * server genuinely refuses with `match_full`. One-roster matches use the bench in both paths.
  */
 export function addPlayerAvailability(args: {
   status: MatchStatus;

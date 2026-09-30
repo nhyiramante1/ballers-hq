@@ -555,7 +555,7 @@ export async function approveGuest(
       guest,
       // An ordinary match's max limits the pitch, not attendance. Squad matches retain
       // their existing shared-capacity approval rule in this branch.
-      isFull: (match.awaySquadId !== null || loaded.facts.opponentName != null) && full,
+      isFull: match.awaySquadId !== null && full,
     });
     if (decision === "already_approved") return [];
 

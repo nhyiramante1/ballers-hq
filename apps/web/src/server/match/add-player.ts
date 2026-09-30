@@ -41,11 +41,10 @@ export function normalizeHostAddedName(value: string | undefined): string | null
  * approve them. Inserting them unverified would reproduce exactly the problem this function
  * exists to solve.
  *
- * **A full match waitlists rather than refusing**, mirroring `decideRsvp` rather than
- * inventing a second rule for capacity: the intent is recorded, the person is promoted when
- * a place frees, and `countsAsConfirmed` keeps a waitlisted row out of the count so the cap
- * is still honoured. Flagged on the board as the one behaviour here the owner has not
- * explicitly decided.
+ * **A full squad-v-squad match waitlists rather than refusing**, mirroring `decideRsvp` rather
+ * than inventing a second rule for capacity. A one-roster match — whether in-squad or against a
+ * typed opponent — instead keeps the addition confirmed and lets the lineup place overflow on
+ * the bench.
  */
 export function decideAddPlayer(args: {
   isHost: boolean;
@@ -128,7 +127,7 @@ export async function addPlayer(
       isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageRoster,
       status: statusBefore,
       isFull,
-      usesWaitlist: match.awaySquadId !== null || loaded.facts.opponentName != null,
+      usesWaitlist: match.awaySquadId !== null,
     });
 
     await tx.insert(matchPlayers).values({

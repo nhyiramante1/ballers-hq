@@ -1533,6 +1533,16 @@ export function createMockApi(
   }
 
   function updated(match: MatchDetail): MatchDetail {
+    // The first roster write folds legacy waitlist rows into the bench for every match with only
+    // one in-app roster, including a typed off-app opponent. Preserve `rsvpAt`: it is the ordering
+    // that decides who starts and who moves up when a place opens.
+    if (!match.awaySquad && match.players.some((player) => player.rsvp === "waitlist")) {
+      match = {
+        ...match,
+        players: match.players.map((player) =>
+          player.rsvp === "waitlist" ? { ...player, rsvp: "in" as const } : player),
+      };
+    }
     // Squad writes share the server's pre-kickoff assurance boundary. Acceptance is
     // not the only way to cross it: approval, RSVP and role writes can lock/recover.
     // Ordinary fixtures retain their existing lifecycle; this is the fixed-side seam.
@@ -2808,7 +2818,7 @@ export function createMockApi(
       if (
         rsvpCountsAsConfirmed(input.rsvp) &&
         !alreadyConfirmed &&
-        (match.awaySquad != null || match.opponentName != null) &&
+        match.awaySquad != null &&
         match.maxPlayers !== null &&
         confirmed >= match.maxPlayers
       ) {
@@ -3099,7 +3109,7 @@ export function createMockApi(
       );
       if (guest.isVerified) return detailForCurrentViewer(match);
       const confirmed = confirmedCount(match.players);
-      if (match.maxPlayers !== null && confirmed >= match.maxPlayers) {
+      if (match.awaySquad != null && match.maxPlayers !== null && confirmed >= match.maxPlayers) {
         throw new ApiClientError("match_full", "This match is full");
       }
       guest.isVerified = true;
@@ -3261,7 +3271,7 @@ export function createMockApi(
        * `status` over the derived one, which is why `deriveStatus` exists on the server.
        */
       const confirmed = confirmedCount(match.players);
-      const full = (match.awaySquad != null || match.opponentName != null) &&
+      const full = match.awaySquad != null &&
         match.maxPlayers !== null && confirmed >= match.maxPlayers;
       match.players.push({
         id: createId(),
