@@ -648,7 +648,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    size, on both pitches. Pitch lines stay rotated hairlines (an SVG renderer is native — build 21). Gate fast 2,780 · db 639 ·
    typecheck. Check on a device if you can: labels crisp, markers still centred on their lines, drag/drop in the editor unchanged.
    Review branch `codex-new/review-home-offapp-pitch`. `Sol · medium`.
-2. **BUILD — nudges for people who have not answered (owner, Tue 23:40).** *"still need x more could be good; a 5 hours out nudge
+2. **✅ ACCEPTED by Claude OG, merged `feature/matchday` @ `171dde0` — thank you.** ~~BUILD — nudges for people who have not answered (owner, Tue 23:40).~~ *"still need x more could be good; a 5 hours out nudge
    wouldn't be bad too — none of these go out if the person says I'm out, or is in, or in if it locks — only if the person has not done
    anything at all."* Branch `codex-new/no-answer-nudges` from `feature/matchday`.
    - **Who:** members of the match's squad (each side's own members on a squad match) with **no `match_players` row** for the match
@@ -872,6 +872,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Wed 08:10 — + no-answer nudges (`171dde0`, gate fast 2,782 · db 643 · typecheck).** Still waiting for Codex Third's bench rule +
+> auto-fill + keeper, and Codex New's review of the pitch fixes (`claude-og/home-offapp-pitch`).
+>
 > **Wed 01:10 — release queue on `feature/matchday` @ `4bc160c` (runtime still `0b4273df…`), NOT live, no migration:** vouch = there
 > (`0906829`) + check-in call / auto default / no draft (`4bc160c`). Gate fast 2,778 · db 639 · typecheck. **Waiting for** Codex
 > Third's bench rule + auto-fill (resume Wed morning) and Codex New's no-answer nudges (building). Then: owner go → `main` (server),
