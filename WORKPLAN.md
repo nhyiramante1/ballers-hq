@@ -862,6 +862,14 @@ Branch `codex-third/max-decides-pitch` from `feature/matchday`. Parts:
 3. **App:** the RSVP result and roster say **"You're in · on the bench"** / a **Bench** label instead of waitlist wording
    (`rsvp-badge.tsx`, `view-models/match.ts`, `add-player-control.tsx`); the existing bench view (`view-models/bench.ts`) then shows
    exactly the overflow. Web match page copy likewise if it names the waitlist.
+**➕ ADDENDUM (owner, Tue 22:45 — added after you started; same code path as part 2, same branch):** *"auto should be default and
+the lineup should start filling every time someone joins, not just when the match locks."* For `teamMode = auto`, generate the
+lineup on **every** confirmed-roster change from the first sign-up (today it is generated only inside the lock transaction,
+`generateAutomaticLineupOnLock`, `server/lineup/service.ts` ~269), using part 2's capacity rule. The **"lineup is out" push stays
+once, at lock** (`server/push/match-events.ts` ~344) — not on every join. Before lock the lineup shows as Provisional as now. `none`
+keeps no automatic lineup until someone generates one (then part 2 applies). Claude OG already made auto the default and removed
+draft on both create forms and the contract (`claude-og/check-in-invite` @ latest) — do not touch those files. Test: an auto match
+with 1, 2, 3 sign-ups has a lineup after each; the push fires once, at lock.
 4. **Squad matches (home vs away):** leave their per-side rules unchanged in this branch; write one paragraph in the evidence on what
    the same rule would mean per side. Competition fixtures unchanged.
 **Evidence:** min 6 / max 11 table test — 5 in: 5 on pitch; 10 in: 10 on pitch; 11 in: 11; 13 in: 11 on pitch + the 2 latest on the
