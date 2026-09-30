@@ -197,6 +197,7 @@ import PlayerProfileScreen from '@/app/player/[id]';
 import RateMatchScreen from '@/app/rate/[id]';
 import RatingsReceivedScreen from '@/app/ratings-received/[id]';
 import { MatchCard } from '@/components/ui/match-card';
+import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { renderStaticScreen, staticRouter, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 
 const api = createMockApi();
@@ -530,6 +531,20 @@ describe('mobile screen composition', () => {
     });
     expect(waiting).toContain('Nobody from your squad is in yet');
     expect(waiting).not.toContain('Automatic · Place our side');
+  });
+
+  it('renders Home\'s off-app next match with the same one-side pitch as match detail', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === 'review-off-app-upcoming')!;
+    const match = await reviewApi.getMatch(seeded.id);
+    const HomePitchProbe = () => (
+      <SquadNextMatch match={match} viewerId={state.currentUserId} onPress={() => {}} />
+    );
+
+    const card = renderStaticScreen(HomePitchProbe, { api: reviewApi });
+
+    expect(card).toContain('no Eastside Rovers lineup on the app');
   });
 
   it('shows the demo opponent rating group and explains its absence without exposing an individual opt-out', async () => {

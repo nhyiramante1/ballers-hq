@@ -149,29 +149,37 @@ export async function adjudicateNoShows(
       return { markedIds: [], transferredTo: null };
     }
 
-    if (loaded.facts.cancelledAt || loaded.facts.lockedAt === null) {
+    if (loaded.facts.cancelledAt) {
       await recordEvent(tx, {
         kind: "attendance.close.skipped",
         matchId: args.matchId,
-        payload: { reason: loaded.facts.cancelledAt ? "cancelled" : "never_locked" },
+        payload: { reason: "cancelled" },
       });
       return { markedIds: [], transferredTo: null };
     }
 
-    const [lockedEvent] = await tx.select({ payload: events.payload }).from(events).where(and(
-      eq(events.matchId, args.matchId),
-      eq(events.kind, "match.locked"),
-    )).orderBy(asc(events.createdAt));
-    const rawSnapshotPlayerIds = lockedSnapshotPlayerIds(lockedEvent?.payload);
-    if (!rawSnapshotPlayerIds) {
-      // Old lock events did not preserve the roster. Guessing from today's RSVP would
-      // punish people incorrectly after later RSVP changes, so legacy matches are left alone.
-      await recordEvent(tx, {
-        kind: "attendance.close.skipped",
-        matchId: args.matchId,
-        payload: { reason: "missing_lock_snapshot" },
-      });
-      return { markedIds: [], transferredTo: null };
+    const snapshotSource = loaded.facts.lockedAt === null
+      ? "confirmed_at_close" as const
+      : "locked_roster" as const;
+    let rawSnapshotPlayerIds: string[] | null;
+    if (snapshotSource === "confirmed_at_close") {
+      rawSnapshotPlayerIds = loaded.players.filter(countsAsConfirmed).map((player) => player.id);
+    } else {
+      const [lockedEvent] = await tx.select({ payload: events.payload }).from(events).where(and(
+        eq(events.matchId, args.matchId),
+        eq(events.kind, "match.locked"),
+      )).orderBy(asc(events.createdAt));
+      rawSnapshotPlayerIds = lockedSnapshotPlayerIds(lockedEvent?.payload);
+      if (!rawSnapshotPlayerIds) {
+        // Old lock events did not preserve the roster. Guessing from today's RSVP would
+        // punish people incorrectly after later RSVP changes, so legacy matches are left alone.
+        await recordEvent(tx, {
+          kind: "attendance.close.skipped",
+          matchId: args.matchId,
+          payload: { reason: "missing_lock_snapshot" },
+        });
+        return { markedIds: [], transferredTo: null };
+      }
     }
 
     const claimRows = await tx.select({ payload: events.payload }).from(events).where(and(
@@ -288,7 +296,7 @@ export async function adjudicateNoShows(
     await recordEvent(tx, {
       kind: "attendance.close.adjudicated",
       matchId: args.matchId,
-      payload: { markedPlayerIds: markedIds },
+      payload: { markedPlayerIds: markedIds, snapshotSource },
     });
     return { markedIds, transferredTo };
   });

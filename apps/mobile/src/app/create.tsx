@@ -29,6 +29,12 @@ import { resolveCreateSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 import { opponentAfterSquadChange, opponentChoices, squadChangeClearedOpponent } from '@/view-models/opponent-choice';
 
+/** The two team choices a match offers, in plain words (owner, 2026-09-29). */
+const TEAM_CHOICES: readonly { mode: TeamMode; label: string }[] = [
+  { mode: 'auto', label: 'Auto-balance' },
+  { mode: 'none', label: 'Pick sides myself' },
+];
+
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
 
 /**
@@ -74,7 +80,8 @@ export default function CreateMatchScreen() {
   const [durationMin, setDurationMin] = useState('90');
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
-  const [teamMode, setTeamMode] = useState<TeamMode>('none');
+  // Owner, 2026-09-29: auto-balance is the default; "draft" never had a captains' pick behind it and is gone.
+  const [teamMode, setTeamMode] = useState<TeamMode>('auto');
   /**
    * **CV-185. Who you are playing, asked once, before anything else on the form.**
    *
@@ -91,7 +98,9 @@ export default function CreateMatchScreen() {
   const [opponentResults, setOpponentResults] = useState<SquadSearchResult[]>([]);
   const [opponentSearching, setOpponentSearching] = useState(false);
   const [opponentCleared, setOpponentCleared] = useState(false);
-  const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(['ball']);
+  // Owner, 2026-09-29: the organiser usually brings the ball, and an unclaimed required ball kept the first real
+  // match from ever locking (so no check-in prompt, no attendance review). Nothing is required unless chosen.
+  const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>([]);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});
@@ -540,7 +549,7 @@ export default function CreateMatchScreen() {
         <ThemedText type="caption" themeColor="textSecondary">{endsAtLabel}</ThemedText>
       </Field>
       <View style={styles.twoColumns}><Field label="Players to lock" side error={issues.minPlayers}><TextInput accessibilityLabel="Players to lock" keyboardType="number-pad" value={minPlayers} onChangeText={setMinPlayers} style={fieldStyle} /></Field><Field label="Maximum (optional)" side error={issues.maxPlayers}><TextInput accessibilityLabel="Maximum players" keyboardType="number-pad" value={maxPlayers} onChangeText={setMaxPlayers} style={fieldStyle} /></Field></View>
-      {!againstSquad && <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{(['none', 'draft', 'auto'] as TeamMode[]).map((mode) => <Choice key={mode} label={mode} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>}
+      {!againstSquad && <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{TEAM_CHOICES.map(({ mode, label }) => <Choice key={mode} label={label} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>}
       <Field label="Required roles" error={issues.requiredRoles}><View style={styles.options}>{roleOptions.map((role) => <Choice key={role} label={role} selected={requiredRoles.includes(role)} onPress={() => toggleRole(role)} />)}</View></Field>
       <Field label="Notes (optional)" error={issues.notes}><TextInput accessibilityLabel="Match notes" multiline value={notes} onChangeText={setNotes} style={[fieldStyle, styles.notes]} /></Field>
       {signedOut && (

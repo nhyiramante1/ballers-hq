@@ -16,10 +16,11 @@ import {
 } from "@/view-models/create-match";
 
 const ROLE_OPTIONS: RoleKind[] = ["ball", "cones", "bibs"];
-const TEAM_OPTIONS: TeamMode[] = ["none", "draft", "auto"];
+// Owner, 2026-09-29: auto-balance first and default; "draft" had no captains' pick behind it.
+const TEAM_OPTIONS: TeamMode[] = ["auto", "none"];
 
 const TEAM_LABELS: Record<TeamMode, string> = {
-  none: "Sort it on the day",
+  none: "Pick sides myself",
   draft: "Captains pick",
   auto: "Auto-balance",
 };
@@ -50,8 +51,9 @@ export function CreateMatchForm() {
   const [durationMin, setDurationMin] = useState("90");
   const [minPlayers, setMinPlayers] = useState("10");
   const [maxPlayers, setMaxPlayers] = useState("14");
-  const [teamMode, setTeamMode] = useState<TeamMode>("none");
-  const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(["ball"]);
+  const [teamMode, setTeamMode] = useState<TeamMode>("auto");
+  // The organiser usually brings the ball; nothing is required unless chosen (owner, 2026-09-29).
+  const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>([]);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [issues, setIssues] = useState<Record<string, string>>({});

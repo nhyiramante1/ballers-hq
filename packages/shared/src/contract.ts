@@ -494,6 +494,12 @@ export const matchViewerSchema = z.object({
    */
   hasRatedTeammates: z.boolean().optional(),
   /**
+   * Whether the server's viewer-safe projection contains somebody this viewer may rate.
+   * Optional for old-server compatibility; clients treat absence as true so an older payload
+   * cannot hide a valid prompt.
+   */
+  hasRatingCandidates: z.boolean().optional(),
+  /**
    * What the record says you did — CV-78, and the owner's second amendment.
    *
    * **`hasCheckedIn` could never answer this.** Not checked in means `no_show` *or* never
@@ -1185,8 +1191,9 @@ export const createMatchInput = z.object({
   durationMin: z.number().int().positive().default(90),
   minPlayers: z.number().int().min(2).max(30),
   maxPlayers: z.number().int().min(2).max(40).nullable().default(null),
-  teamMode: z.enum(TEAM_MODE).default("none"),
-  requiredRoles: z.array(z.enum(ROLE_KIND)).default(["ball"]),
+  /** Owner, 2026-09-29: auto-balance by default, and no role is required unless chosen. */
+  teamMode: z.enum(TEAM_MODE).default("auto"),
+  requiredRoles: z.array(z.enum(ROLE_KIND)).default([]),
   notes: z.string().max(500).nullable().default(null),
 });
 export type CreateMatchInput = z.infer<typeof createMatchInput>;

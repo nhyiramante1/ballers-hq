@@ -40,7 +40,7 @@ vi.mock("@/server/qstash/client", async (importOriginal) => ({
 vi.mock("@/server/push/notify", () => ({
   sendReminderPush: (...args: unknown[]) => sendReminderPush(...args),
   recordReminderDeliveryEvent: (...args: unknown[]) => recordReminderDeliveryEvent(...args),
-  isReminderMatchState: (status: string) => ["filling", "locked", "at_risk"].includes(status),
+  isReminderMatchState: (status: string) => ["filling", "locked", "at_risk", "live"].includes(status),
   failedReminderPushResult: () => ({
     recipients: 0, sent: 0, failed: 1, retired: 0, outcome: "failed", failureReasons: [],
   }),
@@ -121,6 +121,16 @@ describe("the reminder send guard", () => {
     recordReminderDue.mockResolvedValue({ disposition: "duplicate", status: "locked" });
 
     const response = await POST(delivery());
+
+    expect(await response.json()).toMatchObject({ status: "duplicate", push: null });
+    expect(sendReminderPush).not.toHaveBeenCalled();
+    expect(recordReminderDeliveryEvent).not.toHaveBeenCalled();
+  });
+
+  it("does not double-send a retried check-in nudge", async () => {
+    recordReminderDue.mockResolvedValue({ disposition: "duplicate", status: "live" });
+
+    const response = await POST(delivery("checkin_nudge"));
 
     expect(await response.json()).toMatchObject({ status: "duplicate", push: null });
     expect(sendReminderPush).not.toHaveBeenCalled();

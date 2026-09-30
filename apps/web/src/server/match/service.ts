@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
 import {
+  attended,
   engineScoreToRatingStars,
   receivedRatingResult,
   showAsRatingCandidateToViewer,
@@ -793,6 +794,7 @@ async function loadDetail(
     status,
     ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
     checkedInAt: viewerPlayer?.checkedInAt ? new Date(viewerPlayer.checkedInAt) : null,
+    attendance: viewerPlayer?.attendance ?? "unknown",
     now,
   });
   const rosterUserIds = viewerRatingWindowOpen
@@ -843,8 +845,8 @@ async function loadDetail(
     };
   });
   const ratingResultEligible =
-    viewerPlayer?.checkedInAt !== null &&
     viewerPlayer !== undefined &&
+    attended(viewerPlayer) &&
     base.match.ratingsRevealAt !== null &&
     (status === "completed" || status === "settled");
   const receivedRows = ratingResultEligible && base.match.ratingsRevealedAt !== null
@@ -1087,6 +1089,8 @@ async function loadDetail(
        * serve it because the prompt reads summaries, not details.
        */
       hasRatedTeammates: viewerRatings.length > 0,
+      hasRatingCandidates: projectedPlayers.some((player) =>
+        player.showAsRatingCandidateToViewer === true),
       canRate: viewerRatingWindowOpen,
     },
   };
@@ -1483,8 +1487,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
       if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
+      const now = new Date();
       const kickoffAt = new Date(input.kickoffAt);
-      assertCreateTiming(kickoffAt, new Date(), input.durationMin);
+      assertCreateTiming(kickoffAt, now, input.durationMin);
       await assertVenueAvailableToActor(db, input.venueId, userId);
       /**
        * Resolved before anything is written, because it throws when the reminder
@@ -1548,6 +1553,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
             matchId: id,
             kickoffAt,
             durationMin: input.durationMin,
+            now,
           });
         } catch (error) {
           // Creating a match is one user action. Do not leave an unusable match behind
@@ -1599,6 +1605,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
               matchId: id,
               kickoffAt,
               durationMin: input.durationMin,
+              now,
             });
           } catch (error) {
             await db.delete(matches).where(eq(matches.id, id));
@@ -1699,6 +1706,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
             matchId: id,
             kickoffAt,
             durationMin: input.durationMin,
+            now,
           });
         } catch (error) {
           await db.delete(matches).where(eq(matches.id, id));

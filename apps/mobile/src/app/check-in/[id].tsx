@@ -2,7 +2,7 @@ import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
 import { ApiClientError, type MatchApi } from '@campus-ball/shared/mock';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking } from 'react-native';
 
 import { CheckInPanel } from '@/components/match/check-in-panel';
@@ -49,7 +49,7 @@ async function revealOgBadgeIfEarned(
 }
 
 export default function CheckInScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, start } = useLocalSearchParams<{ id: string; start?: string }>();
   const matchId = typeof id === 'string' ? id : '';
   const api = useMatchApi();
   const ogRevealStore = useOgRevealStore();
@@ -72,6 +72,21 @@ export default function CheckInScreen() {
     });
     return () => { active = false; };
   }, [api, matchId]);
+
+  /**
+   * **One tap from the check-in call.** Home and the match screen send `?start=1` from a button that
+   * already says "I'm here", so asking again here would be the second tap the owner wants gone. Once,
+   * and only for a match that loaded; a failure shows here with the retry button as before.
+   */
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (start !== '1' || !match || autoStarted.current) return;
+    if (match.viewer.hasCheckedIn) return;
+    autoStarted.current = true;
+    void submit();
+    // `submit` reads the loaded match; it is started once, when that match first arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [match, start]);
 
   async function submit() {
     if (!match) return;
