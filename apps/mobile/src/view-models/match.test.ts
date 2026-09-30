@@ -373,7 +373,7 @@ describe('cancelAvailability', () => {
 });
 
 /** Well under any cap: these cases are about the other refusals, not fullness. */
-const ROOMY = { maxPlayers: 14, confirmed: 2 } as const;
+const ROOMY = { maxPlayers: 14, confirmed: 2, usesWaitlist: false } as const;
 
 describe('canApproveGuest', () => {
   const pendingGuest = { source: 'web_guest', isVerified: false } as const;
@@ -408,13 +408,7 @@ describe('canApproveGuest', () => {
     },
   );
 
-  /**
-   * Fullness is the server's call, not this screen's.
-   *
-   * `decideGuestApproval` counts confirmed players inside the transaction that writes the
-   * approval. A count read here can be stale by the time the tap lands, so hiding the
-   * control on it would be guessing — offering it and surfacing `match_full` is honest.
-   */
+  /** A stale count can still race; the server repeats this boundary transactionally. */
   it.each(['locked', 'at_risk', 'live'] as const)('stays available while %s', (status) => {
     expect(canApproveGuest(status, true, pendingGuest, ROOMY)).toBe(true);
   });
@@ -429,10 +423,8 @@ describe('canApproveGuest', () => {
  *     const full = maxPlayers !== null && confirmed >= maxPlayers;   guest.ts:341
  *     if (args.isFull) throw new ApiError("match_full", …)           guest.ts:89
  *
- * The client checks host, status, source and `isVerified` — and not fullness. So a host on a
- * full match is shown an Approve button the server will refuse. That is precisely the drift
- * CV-29's own board note warned about ("the screen offers a control the server refuses"),
- * landing in the branch that had no note.
+ * The client checks the same shared-roster boundary so a squad-match controller is not shown an
+ * Approve button the server will refuse. A one-roster match still accepts overflow on its bench.
  *
  * Everything needed to close it is already on the screen: `maxPlayers` and
  * `counts.confirmed` are both on `MatchSummary`.
@@ -453,12 +445,16 @@ describe('canApproveGuest — fullness', () => {
   });
 
   it('still allows approval below the cap', () => {
-    expect(canApproveGuest('filling', true, guest, { maxPlayers: 14, confirmed: 13 })).toBe(true);
+    expect(canApproveGuest('filling', true, guest, {
+      maxPlayers: 14, confirmed: 13, usesWaitlist: true,
+    })).toBe(true);
   });
 
   it('allows approval when there is no cap at all', () => {
     // `maxPlayers` is nullable, and the server's `full` is false whenever it is null.
-    expect(canApproveGuest('filling', true, guest, { maxPlayers: null, confirmed: 99 })).toBe(true);
+    expect(canApproveGuest('filling', true, guest, {
+      maxPlayers: null, confirmed: 99, usesWaitlist: true,
+    })).toBe(true);
   });
 });
 

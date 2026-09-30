@@ -240,10 +240,44 @@ describe("mock match API", () => {
     legacy.rsvp = "waitlist";
     legacy.rsvpAt = originalOrder;
 
-    const result = await createMockApi(state).setRsvp(match.id, { rsvp: "conditional" });
+    const api = createMockApi(state);
+    const result = await api.setRsvp(match.id, { rsvp: "conditional" });
 
     expect(result.players.find((player) => player.id === legacy.id))
       .toMatchObject({ rsvp: "in", rsvpAt: originalOrder });
+    expect((await api.getMatch(match.id)).players.find((player) => player.id === legacy.id))
+      .toMatchObject({ rsvp: "in", rsvpAt: originalOrder });
+  });
+
+  it("does not absorb a legacy waitlist on an unrelated role write", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    match.opponentName = "Northside FC";
+    const legacy = match.players.find((player) => player.userId !== state.currentUserId && player.isVerified);
+    const role = match.roles[0];
+    if (!legacy || !role) throw new Error("Missing legacy player or role");
+    legacy.rsvp = "waitlist";
+    role.claimedBy = null;
+
+    const result = await createMockApi(state).claimRole(match.id, { kind: role.kind });
+
+    expect(result.players.find((player) => player.id === legacy.id)?.rsvp).toBe("waitlist");
+  });
+
+  it("does not absorb an unverified legacy waitlist on a roster write", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    match.opponentName = "Northside FC";
+    const pending = match.players.find((player) => player.userId !== state.currentUserId);
+    if (!pending) throw new Error("Missing pending player");
+    pending.rsvp = "waitlist";
+    pending.isVerified = false;
+
+    const result = await createMockApi(state).setRsvp(match.id, { rsvp: "conditional" });
+
+    expect(result.players.find((player) => player.id === pending.id)?.rsvp).toBe("waitlist");
   });
 
   it("throws role_already_claimed for a taken role", async () => {

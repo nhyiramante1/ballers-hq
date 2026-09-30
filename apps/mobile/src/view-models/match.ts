@@ -581,7 +581,7 @@ export function canApproveGuest(
   status: MatchSummary['status'],
   isHost: boolean,
   player: Pick<MatchPlayer, 'source' | 'isVerified'>,
-  capacity: { maxPlayers: number | null; confirmed: number; usesWaitlist?: boolean },
+  capacity: { maxPlayers: number | null; confirmed: number; usesWaitlist: boolean },
 ): boolean {
   if (!isHost) return false;
   if (status === 'cancelled' || status === 'completed' || status === 'settled') return false;

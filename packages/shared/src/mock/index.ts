@@ -1532,17 +1532,19 @@ export function createMockApi(
     return match;
   }
 
-  function updated(match: MatchDetail): MatchDetail {
+  function absorbLegacyWaitlist(match: MatchDetail): MatchDetail {
     // The first roster write folds legacy waitlist rows into the bench for every match with only
     // one in-app roster, including a typed off-app opponent. Preserve `rsvpAt`: it is the ordering
     // that decides who starts and who moves up when a place opens.
-    if (!match.awaySquad && match.players.some((player) => player.rsvp === "waitlist")) {
-      match = {
-        ...match,
-        players: match.players.map((player) =>
-          player.rsvp === "waitlist" ? { ...player, rsvp: "in" as const } : player),
-      };
+    if (!match.awaySquad) {
+      for (const player of match.players) {
+        if (player.rsvp === "waitlist" && player.isVerified) player.rsvp = "in";
+      }
     }
+    return match;
+  }
+
+  function updated(match: MatchDetail): MatchDetail {
     // Squad writes share the server's pre-kickoff assurance boundary. Acceptance is
     // not the only way to cross it: approval, RSVP and role writes can lock/recover.
     // Ordinary fixtures retain their existing lifecycle; this is the fixed-side seam.
@@ -2855,7 +2857,7 @@ export function createMockApi(
         }
       }
       if (input.rsvp === "out" && match.hostId === state.currentUserId) passHost(match, null);
-      return updated(match);
+      return updated(absorbLegacyWaitlist(match));
     },
 
     async transferHost(matchId, input) {
@@ -3114,7 +3116,7 @@ export function createMockApi(
       }
       guest.isVerified = true;
       guest.squadId = rosterSquadId;
-      return updated(match);
+      return updated(absorbLegacyWaitlist(match));
     },
 
     async rejectGuest(matchId, playerId) {
@@ -3291,7 +3293,7 @@ export function createMockApi(
         jerseyNo: input.jerseyNo ?? null,
         preferredPositions: input.preferredPosition ? [input.preferredPosition] : [],
       });
-      return updated(match);
+      return updated(absorbLegacyWaitlist(match));
     },
 
     /**
@@ -3338,7 +3340,7 @@ export function createMockApi(
       }
 
       match.players = match.players.filter((player) => player.id !== playerId);
-      return updated(match);
+      return updated(absorbLegacyWaitlist(match));
     },
 
     /**
@@ -4395,7 +4397,7 @@ export function createMockApi(
       for (const match of state.matches) {
         if (!acceptsMatchActions(match.status)) continue;
         match.players = match.players.filter((player) => player.userId !== me);
-        updated(match);
+        updated(absorbLegacyWaitlist(match));
       }
 
       // Pending invitations addressed to the deleted identity are terminal in production too.
