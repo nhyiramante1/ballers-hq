@@ -1554,13 +1554,13 @@ export function createMockApi(
     const result = recompute(match, state.players, state.squads, state.currentUserId, state.now,
       state.ratings, state.ratingsRevealedAt, state.resultReportedBy);
     if (generateOnLock) return storeLineup(result, automaticLineup(result, true), true);
-    if (!result.awaySquad && result.opponentName == null && result.teamMode === "auto" &&
+    if (!result.awaySquad && result.teamMode === "auto" &&
       result.lineup.generatedAt === null && eligibleLineupPlayers(result).length > 0) {
       return storeLineup(result, generatedLineup(result), true);
     }
     const snapshot = lineupRosterSnapshots.get(result.id);
     const currentRoster = eligibleLineupPlayers(result).map((player) => player.id).sort();
-    if (!result.awaySquad && result.opponentName == null && result.lineup.generatedAt !== null && snapshot &&
+    if (!result.awaySquad && result.lineup.generatedAt !== null && snapshot &&
       (snapshot.length !== currentRoster.length || snapshot.some((id, index) => id !== currentRoster[index]))) {
       return storeLineup(result, generatedLineup(result), result.lineup.generated);
     }

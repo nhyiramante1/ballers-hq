@@ -190,13 +190,15 @@ describe("saved lineups against a real database", () => {
     expect(refreshed.some((row) => row.playerId === fixture.roster[6]!.id)).toBe(true);
     expect(refreshed.every((row) => row.team === "a")).toBe(true);
 
-    // Locked (the match reached its minimum): the side still refreshes; nothing changed, so no new revision.
-    await harness.db.update(matches).set({ lockedAt: fixture.now, maxPlayers: 7 })
+    // Locked (the match reached its minimum): an eighth confirmation still grows the side.
+    await harness.db.update(matches).set({ lockedAt: fixture.now, maxPlayers: 8 })
       .where(eq(matches.id, fixture.match.id));
+    await harness.db.update(matchPlayers).set({ rsvp: "in" })
+      .where(eq(matchPlayers.id, fixture.roster[7]!.id));
     const lockedRevision = await harness.db.transaction((tx) =>
       refreshProvisionalAutomaticLineup(tx, fixture.match.id, fixture.now));
-    expect(lockedRevision).toBeNull();
-    expect(await assignments(fixture.match.id)).toHaveLength(7);
+    expect(lockedRevision).not.toBeNull();
+    expect(await assignments(fixture.match.id)).toHaveLength(8);
   });
 
   it("projects the optional nickname into a saved formation without replacing the account name", async () => {

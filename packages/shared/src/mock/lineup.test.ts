@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { saveLineupInput } from "../contract";
 import { balanceLineup } from "../lineup";
 import { countsAsConfirmed } from "../match-rules";
-import { createFixtureState } from "./fixtures";
+import { createFixtureState, createReviewFixtureState } from "./fixtures";
 import { ApiClientError, createMockApi } from "./index";
 
 function lockedAutoApi(currentRsvp?: "out", capAtCurrentRoster = false) {
@@ -137,6 +137,29 @@ describe("mock lineup seam", () => {
 
     expect(changed.lineup.revision).toBe(beforeRevision + 1);
     expect(changed.players.find((player) => player.id === current.id)?.lineupSlot).not.toBeNull();
+  });
+
+  it("refills a seeded off-app side on its first roster write", async () => {
+    const state = createReviewFixtureState();
+    const match = state.matches.find((candidate) =>
+      !candidate.awaySquad && candidate.opponentName != null && candidate.lineup.generatedAt !== null);
+    if (!match) throw new Error("Missing seeded off-app lineup");
+    match.maxPlayers = null;
+    const current = match.players.find((player) => player.userId === state.currentUserId);
+    if (!current) throw new Error("Missing current roster player");
+    current.rsvp = "out";
+    current.team = null;
+    current.lineupSlot = null;
+    const beforeRevision = match.lineup.revision;
+    const api = createMockApi(state);
+
+    const changed = await api.setRsvp(match.id, { rsvp: "in" });
+
+    expect(changed.lineup.revision).toBe(beforeRevision + 1);
+    expect(changed.players.find((player) => player.id === current.id)).toMatchObject({
+      team: "a",
+      lineupSlot: expect.any(Object),
+    });
   });
 
   it("starts the provisional auto lineup on the first roster write", async () => {
