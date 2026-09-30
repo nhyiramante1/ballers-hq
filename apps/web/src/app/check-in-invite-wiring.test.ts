@@ -39,3 +39,12 @@ describe('the check-in call is wired into the screens', () => {
     expect(web).toContain('useState<RoleKind[]>([])');
   });
 });
+
+describe('Home draws the same one-side pitch as the match screen (owner, 2026-09-30)', () => {
+  it('uses the angled own-side pitch whenever the lineup view is own-side-only, off-app opponents included', () => {
+    const card = read('components', 'squad', 'squad-next-match.tsx');
+    expect(card).toContain("{lineupView(match, viewerId) === 'own-side-only' ? (");
+    expect(card).not.toContain("match.awaySquad && lineupView(match, viewerId) === 'own-side-only'");
+    expect(card).toContain('opponentName={match.awaySquad == null ? match.opponentName ?? null : null}');
+  });
+});
