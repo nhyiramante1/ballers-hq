@@ -11,6 +11,7 @@ import {
   START_RATING,
 } from "../types";
 import type { ReceivedRatingResult } from "../contract";
+import type { Attendance } from "../types";
 
 export type MatchRatingAggregate = {
   /** Arithmetic mean of the engine-scale ratings received in one match. */
@@ -21,9 +22,15 @@ export type MatchRatingAggregate = {
 export type RatingParticipant = {
   userId: string | null;
   checkedInAt: Date | string | null;
+  attendance: Attendance;
   /** Persisted side on this match, not current squad membership. */
   squadId?: string | null;
 };
+
+/** A check-in or an accepted attendance vouch means the player took part. */
+export function attended(player: Pick<RatingParticipant, "checkedInAt" | "attendance">): boolean {
+  return player.checkedInAt !== null || player.attendance === "present";
+}
 
 export type RatingMatchContext = {
   windowOpen: boolean;
@@ -66,8 +73,8 @@ function participantsMayRate(
     rater?.userId &&
     ratee?.userId &&
     windowOpen &&
-    rater.checkedInAt !== null &&
-    ratee.checkedInAt !== null &&
+    attended(rater) &&
+    attended(ratee) &&
     rater.userId !== ratee.userId,
   );
 }

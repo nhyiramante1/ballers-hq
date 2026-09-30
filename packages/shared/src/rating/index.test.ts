@@ -13,8 +13,8 @@ import {
 } from "./index.js";
 
 describe("canRate", () => {
-  const rater = { userId: "rater", checkedInAt: new Date(), squadId: "home" };
-  const ratee = { userId: "ratee", checkedInAt: new Date(), squadId: "home" };
+  const rater = { userId: "rater", checkedInAt: new Date(), attendance: "unknown" as const, squadId: "home" };
+  const ratee = { userId: "ratee", checkedInAt: new Date(), attendance: "unknown" as const, squadId: "home" };
   const match = { windowOpen: true, blocked: false };
 
   it.each([
@@ -31,6 +31,13 @@ describe("canRate", () => {
 
   it("allows two distinct checked-in account players in an open unblocked match", () => {
     expect(canRate(rater, ratee, match)).toBe(true);
+  });
+
+  it("lets a vouched-present player rate and be rated without a check-in timestamp", () => {
+    const vouchedRater = { ...rater, checkedInAt: null, attendance: "present" as const };
+    const vouchedRatee = { ...ratee, checkedInAt: null, attendance: "present" as const };
+    expect(canRate(vouchedRater, ratee, match)).toBe(true);
+    expect(canRate(rater, vouchedRatee, match)).toBe(true);
   });
 
   it("defaults cross-squad rating to refusal and consults only the ratee opt-in", () => {
@@ -58,9 +65,9 @@ describe("canRate", () => {
 });
 
 describe("showAsRatingCandidateToViewer", () => {
-  const viewer = { userId: "viewer", checkedInAt: new Date(), squadId: "home" };
-  const teammate = { userId: "teammate", checkedInAt: new Date(), squadId: "home" };
-  const opponent = { userId: "opponent", checkedInAt: new Date(), squadId: "away" };
+  const viewer = { userId: "viewer", checkedInAt: new Date(), attendance: "unknown" as const, squadId: "home" };
+  const teammate = { userId: "teammate", checkedInAt: new Date(), attendance: "unknown" as const, squadId: "home" };
+  const opponent = { userId: "opponent", checkedInAt: new Date(), attendance: "unknown" as const, squadId: "away" };
   const match = { windowOpen: true, blocked: false, homeSquadId: "home", awaySquadId: "away" };
 
   it("keeps same-side candidates block-neutral but hides unavailable opponents", () => {

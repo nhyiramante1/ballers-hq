@@ -45,50 +45,69 @@ export function markerLabel(player: MatchPlayer, isViewer: boolean): string {
     + `prefers ${preferred ?? 'no position'}${isViewer ? ', you' : ''}`;
 }
 
+/**
+ * **Sized, never scaled — owner, 2026-09-30: "why is the pitch a little blurred".** Density and the
+ * angled pitch's perspective used to shrink a full-size marker with a `scale` transform, which on iOS
+ * draws the text and shirt at full size and then resamples the result, so the small labels went soft.
+ * Every dimension and font size is now multiplied by `factor` instead, so each marker is laid out and
+ * rasterised at the size it is shown.
+ */
+export const DENSITY_FACTOR: Record<MarkerDensity, number> = { roomy: 1.12, standard: 1, dense: 0.78 };
+
+/** The marker's own box at a factor — callers centre it with half of these. */
+export function markerBox(factor: number): { width: number; height: number } {
+  return { width: 72 * factor, height: 50 * factor };
+}
+
 export function LineupMarkerContent({
   player,
   colour,
   isViewer,
   density = 'standard',
+  scale = 1,
 }: {
   player: MatchPlayer;
   colour: TeamColours[Team];
   isViewer: boolean;
   density?: MarkerDensity;
+  /** Perspective size from the angled pitch; multiplies the density factor. */
+  scale?: number;
 }) {
+  const f = DENSITY_FACTOR[density] * scale;
+  const px = (value: number) => value * f;
   return (
-    <View style={[styles.content, densityStyle[density]]}>
-      <View style={styles.jerseyWrap}>
-        <PlayerJersey colour={colour} number={player.jerseyNo} />
+    <View style={[styles.content, markerBox(f)]}>
+      <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }]}>
+        <PlayerJersey colour={colour} number={player.jerseyNo} scale={f} />
         {isViewer && (
-          <View accessibilityLabel="You" style={styles.viewerMark}>
-            <ThemedText style={styles.viewerStar}>★</ThemedText>
+          <View
+            accessibilityLabel="You"
+            style={[styles.viewerMark, { right: px(-5), width: px(15), height: px(15), borderRadius: px(8) }]}>
+            <ThemedText style={[styles.viewerStar, { fontSize: px(9), lineHeight: px(10) }]}>★</ThemedText>
           </View>
         )}
       </View>
-      <ThemedText style={styles.positionLabel}>
+      <ThemedText style={[styles.positionLabel, { left: px(2), top: px(27), fontSize: px(7), lineHeight: px(9) }]}>
         {compactPreferredPosition(player.preferredPositions?.[0] ?? null)}
       </ThemedText>
-      <ThemedText style={styles.ratingText}>{player.rating ?? START_RATING}</ThemedText>
-      <ThemedText numberOfLines={1} style={styles.playerName}>
+      <ThemedText style={[styles.ratingText, { right: px(2), top: px(27), fontSize: px(7), lineHeight: px(9) }]}>
+        {player.rating ?? START_RATING}
+      </ThemedText>
+      <ThemedText
+        numberOfLines={1}
+        style={[styles.playerName, { left: px(1), right: px(1), top: px(36), fontSize: px(10), lineHeight: px(12), textShadowRadius: px(3) }]}>
         {compactLineupName(player.displayName)}
       </ThemedText>
     </View>
   );
 }
 
-const densityStyle = StyleSheet.create({
-  roomy: { transform: [{ scale: 1.12 }] },
-  standard: { transform: [{ scale: 1 }] },
-  dense: { transform: [{ scale: 0.78 }] },
-});
-
 const styles = StyleSheet.create({
-  content: { position: 'relative', width: 72, height: 50 },
-  positionLabel: { position: 'absolute', left: 2, top: 27, color: 'rgba(255,255,255,0.58)', fontSize: 7, lineHeight: 9, fontWeight: '800' },
-  jerseyWrap: { position: 'absolute', left: 17, top: 1, width: 38, height: 34 },
-  playerName: { position: 'absolute', left: 1, right: 1, top: 36, color: '#ffffff', fontSize: 10, lineHeight: 12, fontWeight: '800', textAlign: 'center', textShadowColor: '#07180d', textShadowRadius: 3 },
-  ratingText: { position: 'absolute', right: 2, top: 27, color: 'rgba(255,255,255,0.78)', fontSize: 7, lineHeight: 9, fontWeight: '900' },
-  viewerMark: { position: 'absolute', right: -5, top: 0, width: 15, height: 15, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400' },
-  viewerStar: { color: '#765d00', fontSize: 9, lineHeight: 10, fontWeight: '900' },
+  content: { position: 'relative' },
+  positionLabel: { position: 'absolute', color: 'rgba(255,255,255,0.58)', fontWeight: '800' },
+  jerseyWrap: { position: 'absolute' },
+  playerName: { position: 'absolute', color: '#ffffff', fontWeight: '800', textAlign: 'center', textShadowColor: '#07180d' },
+  ratingText: { position: 'absolute', color: 'rgba(255,255,255,0.78)', fontWeight: '900' },
+  viewerMark: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400' },
+  viewerStar: { color: '#765d00', fontWeight: '900' },
 });

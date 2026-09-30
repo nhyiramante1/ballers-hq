@@ -39,13 +39,20 @@ export function GhostJersey({ colour }: { colour: TeamColours[Team] }) {
 }
 
 /** A placed player's shirt, with their number on the back. */
-export function PlayerJersey({ colour, number }: { colour: TeamColours[Team]; number?: number | null }) {
+export function PlayerJersey({ colour, number, scale = 1 }: {
+  colour: TeamColours[Team];
+  number?: number | null;
+  /** Laid out at this size rather than transformed, so the number stays crisp (owner, 2026-09-30). */
+  scale?: number;
+}) {
   const colours = TEAM_COLOUR_STYLE[colour];
   return (
-    <View aria-hidden style={styles.jersey}>
+    <View aria-hidden style={[styles.jersey, { width: 38 * scale, height: 33 * scale }]}>
       <Image source={JERSEY_ART[colour] as never} style={styles.art} contentFit="contain" />
       {number !== null && number !== undefined && (
-        <ThemedText style={[styles.number, { color: colours.number }]}>{number}</ThemedText>
+        <ThemedText style={[styles.number, { color: colours.number, fontSize: 13 * scale, lineHeight: 16 * scale, marginTop: 2 * scale }]}>
+          {number}
+        </ThemedText>
       )}
     </View>
   );

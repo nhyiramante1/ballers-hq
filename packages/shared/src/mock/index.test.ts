@@ -83,6 +83,16 @@ describe("mock match API", () => {
     expect((await api.listMatches()).find(row => row.id === created.id)?.opponentName).toBe("Northside FC");
   });
 
+  it("defaults a minimal match to auto-balance with no required role", () => {
+    const parsed = createMatchInput.parse({
+      venueId: "30000000-0000-4000-8000-000000000001",
+      kickoffAt: "2026-10-01T20:00:00Z",
+      minPlayers: 4,
+    });
+
+    expect(parsed).toMatchObject({ teamMode: "auto", requiredRoles: [] });
+  });
+
   it("keeps the seeded off-app sheet and regeneration wholly on the home side", async () => {
     const state = createReviewFixtureState(new Date("2030-03-01T12:00:00.000Z"));
     const matchId = state.matches.find((row) => row.slug === "review-off-app-upcoming")?.id;

@@ -2,6 +2,7 @@ import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
   competitionEntries,
   competitions,
+  matchRoles,
   matches,
   profiles,
   squadMembers,
@@ -9,7 +10,7 @@ import {
   users,
   venues,
 } from "@campus-ball/db";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { roundRobin } from "@campus-ball/shared/competition";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -360,6 +361,9 @@ describe("competition invitations against a real database", () => {
     expect(stored).toHaveLength(2);
     expect(stored.every(match => match.homeSquadAcceptedAt !== null &&
       match.awaySquadAcceptedAt !== null && match.status === "filling")).toBe(true);
+    expect(await harness.db.select().from(matchRoles)
+      .where(inArray(matchRoles.matchId, stored.map((match) => match.id))))
+      .toEqual([]);
     expect(await service.list(organizer.id)).toHaveLength(1);
     expect(await service.list(invited[0]!.owner.id)).toHaveLength(1);
     expect(await service.list(outsider.id)).toHaveLength(0);

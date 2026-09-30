@@ -14,7 +14,9 @@ import { projectedMarkerPoint } from '@/view-models/angled-pitch';
 import { AngledPitchSurface } from '@/components/lineup/angled-pitch-surface';
 import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
 import {
+  DENSITY_FACTOR,
   LineupMarkerContent,
+  markerBox,
   compactLineupName,
   compactPreferredPosition,
   markerLabel,
@@ -208,10 +210,10 @@ function PlayerMarker({
         onPress={interaction?.onPress}
         style={[
           styles.markerBox,
-          markerBoxStyle[density],
+          sizedMarkerBox(DENSITY_FACTOR[density] * scale),
           position,
-          // Upright on a receding surface: the turf tilts, the player does not.
-          scale !== 1 && { transform: [{ scale }] },
+          // Upright on a receding surface: the turf tilts, the player does not. Sized, not
+          // transformed, so the labels are rasterised at the size they are shown (owner, 2026-09-30).
           interaction?.selected && styles.markerSelected,
           interaction?.dragging && styles.markerDragging,
           Platform.OS === 'web' && interaction && ({ touchAction: 'none' } as never),
@@ -221,23 +223,18 @@ function PlayerMarker({
           colour={teamColours[player.team]}
           isViewer={isViewer}
           density={density}
+          scale={scale}
         />
       </Pressable>
     </GestureDetector>
   );
 }
 
-const markerBoxStyle = StyleSheet.create({
-  roomy: { width: 82, height: 58, marginLeft: -41, marginTop: -29 },
-  standard: { width: 72, height: 50, marginLeft: -36, marginTop: -25 },
-  dense: { width: 58, height: 42, marginLeft: -29, marginTop: -21 },
-});
-
-const markerContentStyle = StyleSheet.create({
-  roomy: { transform: [{ scale: 1.12 }] },
-  standard: { transform: [{ scale: 1 }] },
-  dense: { transform: [{ scale: 0.78 }] },
-});
+/** A marker's box at its drawn size, centred on its point. */
+function sizedMarkerBox(factor: number) {
+  const { width, height } = markerBox(factor);
+  return { width, height, marginLeft: -width / 2, marginTop: -height / 2 };
+}
 
 /**
  * **The marker shirt — rendered artwork since 2026-08-26, five rectangles before that.**

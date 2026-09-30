@@ -283,7 +283,7 @@ export function createCompetitionService(db: Db) {
           input: {
           homeSquadId: home.squadId, awaySquadId: away.squadId,
           venueId: fixture.venueId, kickoffAt: fixture.kickoffAt,
-          durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: ["ball"], notes: null,
+          durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
           asOrganizer: true,
           },
           organizerUserId: actorId,
@@ -301,7 +301,7 @@ export function createCompetitionService(db: Db) {
     // concurrent request reaches no transport; only the committed winner schedules reminders.
     if (qstash) {
       for (const effect of effects) {
-        await scheduleMatchReminders(db, qstash, effect);
+        await scheduleMatchReminders(db, qstash, { ...effect, now });
       }
     }
     return load(competitionId, actorId);

@@ -609,7 +609,7 @@ describe("item 10 canonical database composition", () => {
     expect(accepted.squadMatchSettings).toMatchObject({ homeMinPlayers: 5, awayMinPlayers: 2, awaySharesLineup: false });
   });
 
-  it("keeps unconfirmed home history usable with unavailable away, never inventing attendance", async () => {
+  it("keeps unconfirmed history usable while reviewing confirmed players after kickoff", async () => {
     const f = await seed();
     await harness.db.update(matches).set({ kickoffAt: new Date(now.getTime() - 90 * 60_000),
       awaySquadAcceptedAt: null, awayMinPlayers: null, lockedAt: null }).where(eq(matches.id, f.match.id));
@@ -623,12 +623,17 @@ describe("item 10 canonical database composition", () => {
     expect(detail.players.filter(player => player.squadId === f.away.id).every(player => player.lineupSlot === null)).toBe(true);
     expect((await f.service.list(f.host.id)).some(match => match.id === f.match.id)).toBe(true);
     await adjudicateNoShows(harness.db, { matchId: f.match.id, now });
-    expect(await canonical(f.match.id)).toEqual(beforeRows);
+    const afterRows = await canonical(f.match.id);
+    expect(afterRows.map((row) => row.attendance)).toEqual(beforeRows.map(() => "no_show"));
+    expect(afterRows.map(({ attendance: _attendance, updatedAt: _updatedAt, ...row }) => row))
+      .toEqual(beforeRows.map(({ attendance: _attendance, updatedAt: _updatedAt, ...row }) => row));
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: f.roster[1]!.id,
       raterId: f.host.id, input: { stars: 4 }, now })).rejects.toMatchObject({ code: "rsvp_closed" });
     expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, f.match.id))).toEqual([]);
     expect(await harness.db.select().from(profiles).orderBy(profiles.userId)).toEqual(beforeProfiles);
-    expect((await harness.db.select().from(events).where(eq(events.matchId, f.match.id)))[0]?.payload).toEqual({ reason: "never_locked" });
+    expect((await harness.db.select().from(events).where(and(
+      eq(events.matchId, f.match.id), eq(events.kind, "attendance.close.adjudicated"),
+    )))[0]?.payload).toMatchObject({ snapshotSource: "confirmed_at_close" });
     await harness.db.update(matches).set({ awaySquadAcceptedAt: now, awayMinPlayers: 5 }).where(eq(matches.id, f.match.id));
     await expect(f.service.get(f.match.id, f.host.id)).rejects.toMatchObject({ code: "not_found" });
     await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now })).rejects.toMatchObject({ code: "not_found" });

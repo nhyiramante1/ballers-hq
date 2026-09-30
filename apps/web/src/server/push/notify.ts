@@ -1,5 +1,8 @@
-import { and, eq, inArray, lte } from "drizzle-orm";
-import { events, matchPlayers, matches, profiles, pushTokens, squads, venues, type Db } from "@campus-ball/db";
+import { and, eq, inArray, isNull, lte, or } from "drizzle-orm";
+import {
+  events, matchPlayers, matches, profiles, pushTokens, squadMembers, squads, userBlocks,
+  venues, type Db,
+} from "@campus-ball/db";
 import { LOCALE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { ReminderKind } from "@campus-ball/shared/reminders";
@@ -22,11 +25,18 @@ import type { ApnsSender, PushNotification } from "./apns";
  * writes and the screen CV-35 built are the surface for that today; a push here needs a
  * decision first.
  */
-type MatchFacts = { slug: string; venueName: string; kickoffAt: Date; timezone: string };
-export type ReminderMatchState = "filling" | "locked" | "at_risk";
+type MatchFacts = {
+  slug: string;
+  venueName: string;
+  kickoffAt: Date;
+  timezone: string;
+  squadName?: string;
+  needed?: number;
+};
+export type ReminderMatchState = "filling" | "locked" | "at_risk" | "live";
 
 export function isReminderMatchState(status: string): status is ReminderMatchState {
-  return status === "filling" || status === "locked" || status === "at_risk";
+  return status === "filling" || status === "locked" || status === "at_risk" || status === "live";
 }
 
 function kickoffTime(match: MatchFacts): string {
@@ -50,6 +60,20 @@ function kickoffTime(match: MatchFacts): string {
  * are two copies rather than after.
  */
 const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts, state: ReminderMatchState) => PushNotification) | null> = {
+  no_answer_5h: (match, state) => state === "locked" ? ({
+    title: `Ball is on at ${match.venueName}, ${kickoffTime(match)}`,
+    body: "You haven't answered yet. In?",
+    slug: match.slug,
+  }) : ({
+    title: `${match.squadName} needs ${match.needed} more`,
+    body: `${match.venueName} at ${kickoffTime(match)}. Are you in?`,
+    slug: match.slug,
+  }),
+  no_answer_short_2h: (match) => ({
+    title: `${match.squadName} still needs ${match.needed} more`,
+    body: `${match.venueName} at ${kickoffTime(match)}. Are you in?`,
+    slug: match.slug,
+  }),
   reconfirm_2h: (match, state) => ({
     title: state === "locked"
       ? "Ball is on in 2 hours"
@@ -72,8 +96,13 @@ const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts, state: ReminderMatchS
     body: state === "locked"
       ? `${match.venueName} at ${kickoffTime(match)}. Check in when you get there.`
       : state === "at_risk"
-        ? `${match.venueName} at ${kickoffTime(match)}. It is no longer confirmed—check the match before heading out.`
-        : `${match.venueName} at ${kickoffTime(match)}. Check the match before heading out.`,
+        ? `${match.venueName} at ${kickoffTime(match)}. It is no longer confirmed—check the match, then check in when you arrive.`
+        : `${match.venueName} at ${kickoffTime(match)}. Check the match, then check in when you arrive.`,
+    slug: match.slug,
+  }),
+  checkin_nudge: (match) => ({
+    title: "You're at the pitch?",
+    body: `Check in at ${match.venueName} so your match counts.`,
     slug: match.slug,
   }),
   attendance_close: null,
@@ -117,20 +146,135 @@ export type RecipientDevice = {
    * removing a dead device and removing a live one — see `sendReminderPush`.
    */
   lastSeenAt: Date;
+  /** Present only for unanswered nudges, whose below-lock copy is side-specific. */
+  squadName?: string;
+  needed?: number;
 };
 
-export async function reminderRecipients(db: Db, matchId: string): Promise<RecipientDevice[]> {
+function isNoAnswerKind(kind: ReminderKind): kind is "no_answer_5h" | "no_answer_short_2h" {
+  return kind === "no_answer_5h" || kind === "no_answer_short_2h";
+}
+
+/**
+ * Members who have made no decision at all. The absence check is intentionally against every
+ * `match_players` row rather than against RSVP values: out, conditional and waitlist are all
+ * answers, and none may be turned into a second ask.
+ */
+export async function noAnswerReminderRecipients(
+  db: Db,
+  matchId: string,
+  status: ReminderMatchState,
+): Promise<RecipientDevice[]> {
+  const [match] = await db.select({
+    homeSquadId: matches.squadId,
+    awaySquadId: matches.awaySquadId,
+    organizerUserId: matches.organizerUserId,
+    hostId: matches.hostId,
+    homeAcceptedAt: matches.homeSquadAcceptedAt,
+    awayAcceptedAt: matches.awaySquadAcceptedAt,
+    minPlayers: matches.minPlayers,
+    homeMinPlayers: matches.homeMinPlayers,
+    awayMinPlayers: matches.awayMinPlayers,
+  }).from(matches).where(eq(matches.id, matchId));
+  if (!match) return [];
+
+  const sideIds = [match.homeSquadId, ...(match.awaySquadId ? [match.awaySquadId] : [])];
+  const sideRows = await db.select({ id: squads.id, name: squads.name })
+    .from(squads).where(inArray(squads.id, sideIds));
+  const sideNames = new Map(sideRows.map((side) => [side.id, side.name]));
+  const roster = await db.select({
+    userId: matchPlayers.userId,
+    squadId: matchPlayers.squadId,
+    rsvp: matchPlayers.rsvp,
+    isVerified: matchPlayers.isVerified,
+  }).from(matchPlayers).where(eq(matchPlayers.matchId, matchId));
+  const answered = new Set(roster.flatMap((player) => player.userId ? [player.userId] : []));
+  const confirmed = roster.filter(countsAsConfirmed);
+
+  const activeSides = [
+    ...((match.organizerUserId === null || match.homeAcceptedAt !== null) ? [{
+      id: match.homeSquadId,
+      name: sideNames.get(match.homeSquadId) ?? "Your squad",
+      threshold: match.homeMinPlayers ?? match.minPlayers,
+    }] : []),
+    ...(match.awaySquadId !== null && match.awayAcceptedAt !== null ? [{
+      id: match.awaySquadId,
+      name: sideNames.get(match.awaySquadId) ?? "Your squad",
+      threshold: match.awayMinPlayers ?? match.minPlayers,
+    }] : []),
+  ].map((side) => ({
+    ...side,
+    needed: Math.max(0, side.threshold - confirmed.filter((player) =>
+      match.awaySquadId === null || player.squadId === side.id).length),
+  })).filter((side) => status === "locked" || side.needed > 0);
+  if (activeSides.length === 0) return [];
+
+  const members = await db.select({
+    userId: squadMembers.userId,
+    squadId: squadMembers.squadId,
+  }).from(squadMembers)
+    .innerJoin(profiles, eq(profiles.userId, squadMembers.userId))
+    .where(and(
+      inArray(squadMembers.squadId, activeSides.map((side) => side.id)),
+      eq(profiles.matchNotificationsEnabled, true),
+      eq(profiles.appMode, "playing"),
+      isNull(profiles.suspendedAt),
+    ));
+  const byUser = new Map<string, { squadName: string; needed: number }>();
+  for (const member of members) {
+    if (member.userId === match.hostId || member.userId === match.organizerUserId ||
+        answered.has(member.userId) || byUser.has(member.userId)) continue;
+    const side = activeSides.find((candidate) => candidate.id === member.squadId);
+    if (side) byUser.set(member.userId, { squadName: side.name, needed: side.needed });
+  }
+  const candidateIds = [...byUser.keys()];
+  if (candidateIds.length === 0) return [];
+
+  const blocks = await db.select({
+    blockerId: userBlocks.blockerId,
+    blockedUserId: userBlocks.blockedUserId,
+  }).from(userBlocks).where(or(
+    and(eq(userBlocks.blockerId, match.hostId), inArray(userBlocks.blockedUserId, candidateIds)),
+    and(inArray(userBlocks.blockerId, candidateIds), eq(userBlocks.blockedUserId, match.hostId)),
+  ));
+  for (const block of blocks) {
+    byUser.delete(block.blockerId === match.hostId ? block.blockedUserId : block.blockerId);
+  }
+  const eligibleIds = [...byUser.keys()];
+  if (eligibleIds.length === 0) return [];
+
+  const devices = await db.select({
+    userId: pushTokens.userId,
+    token: pushTokens.token,
+    lastSeenAt: pushTokens.lastSeenAt,
+  }).from(pushTokens).where(and(
+    inArray(pushTokens.userId, eligibleIds),
+    eq(pushTokens.platform, "ios"),
+  ));
+  return devices.flatMap((device) => {
+    const side = byUser.get(device.userId);
+    return side ? [{ ...device, ...side }] : [];
+  });
+}
+
+export async function reminderRecipients(
+  db: Db,
+  matchId: string,
+  kind?: ReminderKind,
+): Promise<RecipientDevice[]> {
   const roster = await db
     .select({
       userId: matchPlayers.userId,
       rsvp: matchPlayers.rsvp,
       isVerified: matchPlayers.isVerified,
+      checkedInAt: matchPlayers.checkedInAt,
     })
     .from(matchPlayers)
     .where(eq(matchPlayers.matchId, matchId));
 
   const userIds = roster
-    .filter(countsAsConfirmed)
+    .filter((player) => countsAsConfirmed(player) &&
+      (kind !== "checkin_nudge" || player.checkedInAt === null))
     .flatMap((player) => (player.userId ? [player.userId] : []));
   if (userIds.length === 0) return [];
 
@@ -301,10 +445,14 @@ export async function sendReminderPush(
   // part of the claim/send race without holding a database lock across an APNs network call.
   if (row.cancelledAt) return skippedResult("cancelled");
 
-  const notification = reminderNotification(args.kind, row, args.status);
-  if (!notification) return skippedResult("match_missing");
+  const notification = isNoAnswerKind(args.kind)
+    ? null
+    : reminderNotification(args.kind, row, args.status);
+  if (!isNoAnswerKind(args.kind) && !notification) return skippedResult("match_missing");
 
-  const devices = await reminderRecipients(db, args.matchId);
+  const devices = isNoAnswerKind(args.kind)
+    ? await noAnswerReminderRecipients(db, args.matchId, args.status)
+    : await reminderRecipients(db, args.matchId, args.kind);
   if (devices.length === 0) {
     return {
       recipients: 0,
@@ -315,12 +463,28 @@ export async function sendReminderPush(
       failureReasons: [],
     };
   }
-  // Every reminder recipient is confirmed on this match, so it deliberately crosses the
-  // account-mode boundary. The marker lets a newer client enter playing mode before opening.
-  const results = await args.sender(devices.map((device) => device.token), {
-    ...notification,
-    mode: "playing",
-  });
+  // State reminders deliberately cross the account-mode boundary for confirmed players;
+  // unanswered nudges have already required playing mode above. The marker lets a newer
+  // client enter playing mode before opening in either case.
+  const results = isNoAnswerKind(args.kind)
+    ? (await Promise.all([...new Map(devices.map((device) => [
+        `${device.squadName}:${device.needed}`,
+        { squadName: device.squadName ?? "Your squad", needed: device.needed ?? 0 },
+      ])).values()].map(async (group) => {
+        const groupDevices = devices.filter((device) =>
+          device.squadName === group.squadName && device.needed === group.needed);
+        const groupNotification = reminderNotification(args.kind, {
+          ...row, squadName: group.squadName, needed: group.needed,
+        }, args.status)!;
+        return args.sender(groupDevices.map((device) => device.token), {
+          ...groupNotification,
+          mode: "playing",
+        });
+      }))).flat()
+    : await args.sender(devices.map((device) => device.token), {
+        ...notification!,
+        mode: "playing",
+      });
 
   /**
    * **Compare-and-delete, not delete-by-token** — the second blocker Codex New found with a

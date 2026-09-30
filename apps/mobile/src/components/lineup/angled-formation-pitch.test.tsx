@@ -9,7 +9,8 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('expo-image', () => ({ Image: 'img' }));
 
 import { AngledFormationPitch } from './angled-formation-pitch';
-import { LineupMarkerContent } from './marker-content';
+import { DENSITY_FACTOR, LineupMarkerContent, markerBox } from './marker-content';
+import { PlayerJersey } from './jersey';
 
 type TestElement = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
@@ -104,10 +105,32 @@ describe('AngledFormationPitch', () => {
 
   it('draws the far players smaller than the near ones', () => {
     const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
-    const scales = placements(output).map(
-      (entry) => entry.transform.find((step) => 'scale' in step)?.scale ?? 0,
-    );
+    const scales = walk(output).filter((element) => element.type === LineupMarkerContent)
+      .map((marker) => marker.props.scale as number);
     expect(scales[0]).toBeGreaterThan(scales[3]!);
+  });
+
+  // Owner, 2026-09-30 ("why is the pitch a little blurred"): sized at the perspective scale, never
+  // shrunk with a transform, which resamples the text.
+  it('sizes each marker instead of scaling it', () => {
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
+    for (const entry of placements(output)) {
+      expect(entry.transform.some((step) => 'scale' in step)).toBe(false);
+    }
+  });
+
+  it('multiplies density and perspective through every marker layer', () => {
+    const scale = 0.8;
+    const factor = DENSITY_FACTOR.dense * scale;
+    const output = LineupMarkerContent({
+      player: lineup[0]!, colour: 'green', isViewer: false, density: 'dense', scale,
+    });
+    const rootStyle = output.props.style as object[];
+    const jersey = walk(output).find((element) => element.type === PlayerJersey);
+
+    expect(rootStyle).toContainEqual(markerBox(factor));
+    expect(jersey?.props.scale).toBe(factor);
+    expect(rootStyle.some((style) => 'transform' in style)).toBe(false);
   });
 
   /**

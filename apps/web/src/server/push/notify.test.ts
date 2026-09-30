@@ -18,10 +18,19 @@ describe("state-aware reminder copy", () => {
     expect(reminderNotification("final_20m", match, state)?.title).toBe(title);
   });
 
-  it("reserves check-in instructions for a locked match", () => {
-    expect(reminderNotification("final_20m", match, "locked")?.body).toContain("Check in");
-    expect(reminderNotification("final_20m", match, "filling")?.body).not.toContain("Check in");
-    expect(reminderNotification("final_20m", match, "at_risk")?.body).not.toContain("Check in");
+  it("tells every confirmed player to check in while preserving the at-risk warning", () => {
+    expect(reminderNotification("final_20m", match, "locked")?.body).toMatch(/check in/i);
+    expect(reminderNotification("final_20m", match, "filling")?.body).toMatch(/check in/i);
+    expect(reminderNotification("final_20m", match, "at_risk")?.body).toMatch(/at risk|no longer confirmed/i);
+    expect(reminderNotification("final_20m", match, "at_risk")?.body).toMatch(/check in/i);
+  });
+
+  it("uses the owner-approved check-in nudge copy", () => {
+    expect(reminderNotification("checkin_nudge", match, "live")).toMatchObject({
+      title: "You're at the pitch?",
+      body: "Check in at Phi Chi Field so your match counts.",
+      slug: "phi-chi",
+    });
   });
 
   it.each([
