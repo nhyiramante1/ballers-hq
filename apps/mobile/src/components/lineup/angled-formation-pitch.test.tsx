@@ -104,10 +104,18 @@ describe('AngledFormationPitch', () => {
 
   it('draws the far players smaller than the near ones', () => {
     const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
-    const scales = placements(output).map(
-      (entry) => entry.transform.find((step) => 'scale' in step)?.scale ?? 0,
-    );
+    const scales = walk(output).filter((element) => element.type === LineupMarkerContent)
+      .map((marker) => marker.props.scale as number);
     expect(scales[0]).toBeGreaterThan(scales[3]!);
+  });
+
+  // Owner, 2026-09-30 ("why is the pitch a little blurred"): sized at the perspective scale, never
+  // shrunk with a transform, which resamples the text.
+  it('sizes each marker instead of scaling it', () => {
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
+    for (const entry of placements(output)) {
+      expect(entry.transform.some((step) => 'scale' in step)).toBe(false);
+    }
   });
 
   /**
