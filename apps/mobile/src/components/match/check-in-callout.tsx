@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -17,7 +17,28 @@ const PIN_ICON = { ios: 'mappin.and.ellipse', android: 'location_on', web: 'loca
 export function CheckInCallout({ prompt, onCheckIn }: { prompt: CheckInPrompt; onCheckIn: () => void }) {
   const theme = useTheme();
   const pulse = useRef(new Animated.Value(0)).current;
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+
   useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (active) setReduceMotion(enabled);
+    });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    // A static pin retains the complete call to action for people who disable motion. Wait for
+    // the setting before starting, so Reduce Motion never gets even one unsolicited pulse.
+    if (reduceMotion !== false) {
+      pulse.stopAnimation();
+      pulse.setValue(0);
+      return;
+    }
     const loop = Animated.loop(Animated.sequence([
       Animated.timing(pulse, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: true }),
       Animated.timing(pulse, { toValue: 0, duration: 0, useNativeDriver: true }),
@@ -25,7 +46,7 @@ export function CheckInCallout({ prompt, onCheckIn }: { prompt: CheckInPrompt; o
     ]));
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, reduceMotion]);
 
   return (
     <Pressable
