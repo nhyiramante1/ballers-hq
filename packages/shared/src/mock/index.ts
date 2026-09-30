@@ -948,7 +948,8 @@ export function createMockApi(
   const state = cloneState(seed);
   const lineupRosterSnapshots = new Map<string, string[]>();
   for (const match of state.matches) {
-    if (match.lineup.generatedAt !== null) {
+    // Some seeded fixtures (squad ranking) carry no lineup at all.
+    if (match.lineup?.generatedAt != null) {
       lineupRosterSnapshots.set(match.id, match.players.filter(countsAsConfirmed).map((player) => player.id).sort());
     }
   }
