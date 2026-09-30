@@ -494,6 +494,12 @@ export const matchViewerSchema = z.object({
    */
   hasRatedTeammates: z.boolean().optional(),
   /**
+   * Whether the server's viewer-safe projection contains somebody this viewer may rate.
+   * Optional for old-server compatibility; clients treat absence as true so an older payload
+   * cannot hide a valid prompt.
+   */
+  hasRatingCandidates: z.boolean().optional(),
+  /**
    * What the record says you did — CV-78, and the owner's second amendment.
    *
    * **`hasCheckedIn` could never answer this.** Not checked in means `no_show` *or* never

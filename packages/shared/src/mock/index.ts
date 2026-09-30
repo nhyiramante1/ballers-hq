@@ -110,6 +110,7 @@ import {
   rsvpCountsAsConfirmed,
 } from "../match-rules";
 import {
+  attended,
   canRate,
   engineScoreToRatingStars,
   ratingStarsToEngineScore,
@@ -568,8 +569,8 @@ function recompute(
   const lineupIsStale = match.lineup.generatedAt !== null &&
     lineupRosterIsStale(eligibleIds, assignedIds);
   const ratingResultEligible =
-    currentPlayer?.checkedInAt !== null &&
     currentPlayer !== undefined &&
+    attended(currentPlayer) &&
     (match.status === "completed" || match.status === "settled");
   const receivedRatings = ratings
     .filter((rating) => rating.matchId === match.id && rating.rateeId === currentUserId)
@@ -800,8 +801,8 @@ function recompute(
       canRate:
         match.status === "completed" &&
         settingsRatingWindowIsOpen(match, now, revealedAt) &&
-        currentPlayer?.checkedInAt !== null &&
-        currentPlayer !== undefined,
+        currentPlayer !== undefined &&
+        attended(currentPlayer),
     },
   };
 }
@@ -1400,7 +1401,7 @@ export function createMockApi(
       : viewer ? { ...viewer, userId: null } : null;
     const windowOpen = match.status === "completed" &&
       settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
-      viewer?.checkedInAt !== null && viewer !== undefined;
+      viewer !== undefined && attended(viewer);
     const players = visiblePlayers.map((player) => {
       const profile = state.players.find((candidate) => candidate.id === player.userId);
       const activeCandidate = hasActiveProfileAccount(player.userId)
@@ -1439,6 +1440,8 @@ export function createMockApi(
           canonical.organizerId == null && canonical.status !== "cancelled" &&
           organizerHandoverSquadsAvailable(canonical) &&
           (canonical.result?.revision ?? 0) === 0,
+        hasRatingCandidates: players.some((player) =>
+          player.showAsRatingCandidateToViewer === true),
         viewerSquadId: context.viewerSquadId,
         sideSelectionNeeded: context.selectionNeeded, lineupView: null, lineupPreferenceRevision: null },
       lineup: { ...match.lineup, preference: match.squadMatchSettings ? {
@@ -3358,7 +3361,7 @@ export function createMockApi(
         throw new ApiClientError("rsvp_closed", "The rating window is not open");
       }
       const rater = currentRosterPlayer(match);
-      if (!rater || rater.checkedInAt === null) {
+      if (!rater || !attended(rater)) {
         throw new ApiClientError("forbidden", "Only a checked-in player may rate");
       }
       const ratee = match.players.find((player) => player.id === playerId);
@@ -3382,7 +3385,7 @@ export function createMockApi(
         },
       );
       if (!allowed) {
-        if (ratee.userId === null || ratee.checkedInAt === null) {
+        if (ratee.userId === null || !attended(ratee)) {
           throw new ApiClientError("forbidden", "Only a checked-in member may be rated");
         }
         if (ratee.userId === state.currentUserId) {

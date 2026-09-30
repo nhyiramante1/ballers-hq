@@ -58,6 +58,15 @@ describe('rateableTeammates', () => {
     expect(list.map((p) => p.id)).toEqual(['here']);
   });
 
+  it('offers a player whose attendance was vouched present', () => {
+    const list = rateableTeammates(
+      detail([player({ id: 'vouched', checkedInAt: null, attendance: 'present' })]),
+      'user-me',
+    );
+
+    expect(list.map((p) => p.id)).toEqual(['vouched']);
+  });
+
   /** Guests and host-added players have no account to carry a rating. */
   it('excludes players with no account', () => {
     const list = rateableTeammates(
@@ -194,8 +203,12 @@ describe('the one-decimal stepper — CV-100', () => {
  * who did not already know the feature existed would never rate at all.
  */
 describe('matchAwaitingRating', () => {
-  const match = (id: string, canRate: boolean, hasRatedTeammates?: boolean) =>
-    ({ id, viewer: { canRate, hasRatedTeammates } });
+  const match = (
+    id: string,
+    canRate: boolean,
+    hasRatedTeammates?: boolean,
+    hasRatingCandidates?: boolean,
+  ) => ({ id, viewer: { canRate, hasRatedTeammates, hasRatingCandidates } });
 
   it('offers the most recent match the viewer can still rate', () => {
     expect(matchAwaitingRating([match('a', true), match('b', true)])?.id).toBe('a');
@@ -215,6 +228,11 @@ describe('matchAwaitingRating', () => {
   /** An older server omits the field; a prompt that shows is better than a match nobody rates. */
   it('treats an absent answer as not yet rated', () => {
     expect(matchAwaitingRating([match('a', true, undefined)])?.id).toBe('a');
+  });
+
+  it('does not prompt when nobody is available to rate, and returns when a candidate appears', () => {
+    expect(matchAwaitingRating([match('alone', true, false, false)])).toBeNull();
+    expect(matchAwaitingRating([match('vouched', true, false, true)])?.id).toBe('vouched');
   });
 });
 
@@ -268,6 +286,9 @@ describe('ratingMark', () => {
 
   it('says unrated only while the window is still open', () => {
     expect(ratingMark({ canRate: true, hasRatedTeammates: false })).toBe('unrated');
+    expect(ratingMark({
+      canRate: true, hasRatedTeammates: false, hasRatingCandidates: false,
+    })).toBeNull();
   });
 
   /**

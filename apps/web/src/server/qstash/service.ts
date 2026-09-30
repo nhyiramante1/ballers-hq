@@ -51,7 +51,7 @@ export async function publishReminderPair(client: Pick<QStashClient, "publish" |
   const times = reminderTimes(args.kickoffAt, args.durationMin);
   const scheduled: Scheduled[] = [];
   try {
-    for (const kind of ["reconfirm_2h", "final_20m", "attendance_close"] as const) {
+    for (const kind of ["reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close"] as const) {
       const scheduledFor = times[kind].toISOString();
       const body = JSON.stringify({ matchId: args.matchId, kind, scheduledFor });
       const messageId = await client.publish({
@@ -336,7 +336,8 @@ export function parseReminderBody(body: string): ReminderDelivery {
   }
   if (!value || typeof value !== "object" || !("matchId" in value) || !("kind" in value) ||
       typeof value.matchId !== "string" ||
-      (value.kind !== "reconfirm_2h" && value.kind !== "final_20m" && value.kind !== "attendance_close")) {
+      (value.kind !== "reconfirm_2h" && value.kind !== "final_20m" &&
+        value.kind !== "checkin_nudge" && value.kind !== "attendance_close")) {
     throw new ApiError("validation_failed", "Invalid reminder payload");
   }
   const scheduledFor = "scheduledFor" in value ? value.scheduledFor : undefined;
@@ -357,6 +358,7 @@ export function reminderDisposition(kind: ReminderKind, status: string): "due" |
   if (kind === "attendance_close") {
     return status === "completed" || status === "settled" ? "due" : "skipped";
   }
+  if (kind === "checkin_nudge") return status === "live" ? "due" : "skipped";
   return status === "filling" || status === "locked" || status === "at_risk" ? "due" : "skipped";
 }
 

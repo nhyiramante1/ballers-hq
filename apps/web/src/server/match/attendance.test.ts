@@ -232,6 +232,36 @@ describe("lock attendance snapshot", () => {
 });
 
 describe("no-show adjudication transaction", () => {
+  it("reviews a played never-locked match from the confirmed roster at close", async () => {
+    const neverLocked = { ...matchRow, status: "filling", lockedAt: null };
+    const harness = scriptedAdjudicationDb([{
+      selectResults: [
+        [neverLocked],
+        activeSquadRow,
+        [absentPlayer, checkedPlayer],
+        [],
+        [],
+        [{ hostId: HOST_ID }],
+        [],
+        [absentPlayer, checkedPlayer],
+        [],
+        [{ hostId: HOST_ID }],
+        [{ rsvp: "in", isVerified: true, checkedInAt: checkedPlayer.checkedInAt }],
+      ],
+      updateResults: [[{ id: absentPlayer.id, userId: absentPlayer.userId }]],
+    }]);
+
+    await expect(adjudicateNoShows(harness.db, { matchId: MATCH_ID, now: CLOSED_AT }))
+      .resolves.toEqual([absentPlayer.id]);
+    expect(harness.inserted).toContainEqual(expect.objectContaining({
+      kind: "attendance.close.adjudicated",
+      payload: {
+        markedPlayerIds: [absentPlayer.id],
+        snapshotSource: "confirmed_at_close",
+      },
+    }));
+  });
+
   it("marks a confirmed absence while leaving a checked-in player alone", async () => {
     const harness = scriptedAdjudicationDb([{
       selectResults: [
@@ -263,7 +293,10 @@ describe("no-show adjudication transaction", () => {
       }),
       expect.objectContaining({
         kind: "attendance.close.adjudicated",
-        payload: { markedPlayerIds: [absentPlayer.id] },
+        payload: expect.objectContaining({
+          markedPlayerIds: [absentPlayer.id],
+          snapshotSource: "locked_roster",
+        }),
       }),
     ]));
     expect(harness.inserted).not.toEqual(expect.arrayContaining([

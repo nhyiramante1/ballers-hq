@@ -23,10 +23,10 @@ import type { ApnsSender, PushNotification } from "./apns";
  * decision first.
  */
 type MatchFacts = { slug: string; venueName: string; kickoffAt: Date; timezone: string };
-export type ReminderMatchState = "filling" | "locked" | "at_risk";
+export type ReminderMatchState = "filling" | "locked" | "at_risk" | "live";
 
 export function isReminderMatchState(status: string): status is ReminderMatchState {
-  return status === "filling" || status === "locked" || status === "at_risk";
+  return status === "filling" || status === "locked" || status === "at_risk" || status === "live";
 }
 
 function kickoffTime(match: MatchFacts): string {
@@ -72,8 +72,13 @@ const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts, state: ReminderMatchS
     body: state === "locked"
       ? `${match.venueName} at ${kickoffTime(match)}. Check in when you get there.`
       : state === "at_risk"
-        ? `${match.venueName} at ${kickoffTime(match)}. It is no longer confirmed—check the match before heading out.`
-        : `${match.venueName} at ${kickoffTime(match)}. Check the match before heading out.`,
+        ? `${match.venueName} at ${kickoffTime(match)}. It is no longer confirmed—check the match, then check in when you arrive.`
+        : `${match.venueName} at ${kickoffTime(match)}. Check the match, then check in when you arrive.`,
+    slug: match.slug,
+  }),
+  checkin_nudge: (match) => ({
+    title: "You're at the pitch?",
+    body: `Check in at ${match.venueName} so your match counts.`,
     slug: match.slug,
   }),
   attendance_close: null,
@@ -119,18 +124,24 @@ export type RecipientDevice = {
   lastSeenAt: Date;
 };
 
-export async function reminderRecipients(db: Db, matchId: string): Promise<RecipientDevice[]> {
+export async function reminderRecipients(
+  db: Db,
+  matchId: string,
+  kind?: ReminderKind,
+): Promise<RecipientDevice[]> {
   const roster = await db
     .select({
       userId: matchPlayers.userId,
       rsvp: matchPlayers.rsvp,
       isVerified: matchPlayers.isVerified,
+      checkedInAt: matchPlayers.checkedInAt,
     })
     .from(matchPlayers)
     .where(eq(matchPlayers.matchId, matchId));
 
   const userIds = roster
-    .filter(countsAsConfirmed)
+    .filter((player) => countsAsConfirmed(player) &&
+      (kind !== "checkin_nudge" || player.checkedInAt === null))
     .flatMap((player) => (player.userId ? [player.userId] : []));
   if (userIds.length === 0) return [];
 
@@ -304,7 +315,7 @@ export async function sendReminderPush(
   const notification = reminderNotification(args.kind, row, args.status);
   if (!notification) return skippedResult("match_missing");
 
-  const devices = await reminderRecipients(db, args.matchId);
+  const devices = await reminderRecipients(db, args.matchId, args.kind);
   if (devices.length === 0) {
     return {
       recipients: 0,

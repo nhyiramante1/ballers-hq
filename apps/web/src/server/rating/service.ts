@@ -11,6 +11,7 @@ import {
 } from "@campus-ball/db";
 import type { MatchStatus, RatePlayerInput, RatingSubmission } from "@campus-ball/shared";
 import {
+  attended,
   canRate,
   computePlayerRating,
   ratingStarsToEngineScore,
@@ -45,10 +46,11 @@ export function ratingWindowIsOpen(args: {
   status: MatchStatus;
   ratingsRevealAt: Date | null;
   checkedInAt: Date | null;
+  attendance: "unknown" | "present" | "late" | "no_show";
   now: Date;
 }): boolean {
   return args.status === "completed" &&
-    args.checkedInAt !== null &&
+    attended(args) &&
     args.ratingsRevealAt !== null &&
     args.now < args.ratingsRevealAt;
 }
@@ -98,6 +100,7 @@ export async function submitRating(
     const [rater] = await tx.select({
       userId: matchPlayers.userId,
       checkedInAt: matchPlayers.checkedInAt,
+      attendance: matchPlayers.attendance,
       squadId: matchPlayers.squadId,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
@@ -107,6 +110,7 @@ export async function submitRating(
       status,
       ratingsRevealAt: match.ratingsRevealAt,
       checkedInAt: rater?.checkedInAt ?? null,
+      attendance: rater?.attendance ?? "unknown",
       now,
     }));
     if (!rater || !initialWindowOpen) {
@@ -117,6 +121,7 @@ export async function submitRating(
       id: matchPlayers.id,
       userId: matchPlayers.userId,
       checkedInAt: matchPlayers.checkedInAt,
+      attendance: matchPlayers.attendance,
       squadId: matchPlayers.squadId,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
@@ -154,6 +159,7 @@ export async function submitRating(
       status: eligibilityStatus,
       ratingsRevealAt: match.ratingsRevealAt,
       checkedInAt: rater.checkedInAt,
+      attendance: rater.attendance,
       now: eligibilityNow,
     });
     if (!windowOpen) {
@@ -169,7 +175,7 @@ export async function submitRating(
       rateeAllowsCrossSquadRatings,
     })) {
       // Existing clients keep useful local explanations while a block stays deliberately generic.
-      if (!ratee.userId || ratee.checkedInAt === null) {
+      if (!ratee.userId || !attended(ratee)) {
         throw new ApiError("forbidden", "Only a checked-in member may be rated");
       }
       if (ratee.userId === args.raterId) {

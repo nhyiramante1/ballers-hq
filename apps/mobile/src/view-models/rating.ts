@@ -1,5 +1,6 @@
 import { STARS_MAX, STARS_MIN } from '@campus-ball/shared';
 import type { MatchDetail, MatchPlayer, SquadCrestChoice } from '@campus-ball/shared/contract';
+import { attended } from '@campus-ball/shared/rating';
 
 /**
  * Who a viewer may rate after a match, and what a star value has to be — CV-37's screen half.
@@ -87,7 +88,7 @@ export function rateableTeammates(
 ): MatchPlayer[] {
   return detail.players.filter((player) =>
     player.showAsRatingCandidateToViewer === true &&
-    player.checkedInAt !== null &&
+    attended(player) &&
     player.userId !== null &&
     player.userId !== viewerUserId);
 }
@@ -98,7 +99,7 @@ export function ratingEmptyNotice(
   viewerUserId: string | null,
 ): string {
   const anotherCheckedInAccount = detail.players.some((player) =>
-    player.checkedInAt !== null &&
+    attended(player) &&
     player.userId !== null &&
     player.userId !== viewerUserId);
   return anotherCheckedInAccount
@@ -225,9 +226,12 @@ export function ratingStoredNotice(): string {
  * already ordered and already bounded to the recent window; a list of nags is not a prompt.
  */
 export function matchAwaitingRating<T extends {
-  viewer: { canRate: boolean; hasRatedTeammates?: boolean };
+  viewer: { canRate: boolean; hasRatedTeammates?: boolean; hasRatingCandidates?: boolean };
 }>(recent: readonly T[]): T | null {
-  return recent.find((match) => match.viewer.canRate && !match.viewer.hasRatedTeammates) ?? null;
+  return recent.find((match) =>
+    match.viewer.canRate &&
+    match.viewer.hasRatingCandidates !== false &&
+    !match.viewer.hasRatedTeammates) ?? null;
 }
 
 /**
@@ -254,10 +258,10 @@ export function matchAwaitingRating<T extends {
  * keeps the function callable from a test without building a `MatchDetail`.
  */
 export function ratingMark(
-  viewer: { canRate: boolean; hasRatedTeammates?: boolean },
+  viewer: { canRate: boolean; hasRatedTeammates?: boolean; hasRatingCandidates?: boolean },
 ): 'rated' | 'unrated' | null {
   if (viewer.hasRatedTeammates) return 'rated';
-  return viewer.canRate ? 'unrated' : null;
+  return viewer.canRate && viewer.hasRatingCandidates !== false ? 'unrated' : null;
 }
 
 export type RatingSquadGroup = {
