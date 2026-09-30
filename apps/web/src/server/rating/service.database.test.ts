@@ -244,6 +244,22 @@ describe("rating write and reveal against a real database", () => {
     })).rejects.toMatchObject({ code: "rsvp_closed" } satisfies Partial<ApiError>);
   });
 
+  it("lets vouched-present players rate and be rated without check-in timestamps", async () => {
+    const world = await seedWorld();
+    await harness.db.update(matchPlayers).set({ checkedInAt: null, attendance: "present" })
+      .where(eq(matchPlayers.id, world.raterPlayer.id));
+    await harness.db.update(matchPlayers).set({ checkedInAt: null, attendance: "present" })
+      .where(eq(matchPlayers.id, world.rateePlayer.id));
+
+    await expect(submitRating(harness.db, {
+      matchId: world.match.id,
+      playerId: world.rateePlayer.id,
+      raterId: world.rater.id,
+      input: { stars: 4 },
+      now: NOW,
+    })).resolves.toMatchObject({ playerId: world.rateePlayer.id });
+  });
+
   it("uses persisted match side for squad ratings rather than current membership", async () => {
     const world = await seedWorld();
     await configureSquadMatch(world);
@@ -434,6 +450,23 @@ describe("rating write and reveal against a real database", () => {
     const missingProfile = await service.get(world.match.id, world.rater.id);
     expect(missingProfile.players.find((player) => player.id === world.thirdPlayer.id)
       ?.showAsRatingCandidateToViewer).toBe(false);
+  });
+
+  it("projects whether an attended viewer has any rating candidates", async () => {
+    const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
+    await harness.db.update(matchPlayers).set({ checkedInAt: null, attendance: "no_show" })
+      .where(eq(matchPlayers.matchId, world.match.id));
+    await harness.db.update(matchPlayers).set({ checkedInAt: KICKOFF, attendance: "present" })
+      .where(eq(matchPlayers.id, world.raterPlayer.id));
+    const service = createMatchService(harness.db);
+
+    expect((await service.get(world.match.id, world.rater.id)).viewer.hasRatingCandidates)
+      .toBe(false);
+
+    await harness.db.update(matchPlayers).set({ attendance: "present" })
+      .where(eq(matchPlayers.id, world.rateePlayer.id));
+    expect((await service.get(world.match.id, world.rater.id)).viewer.hasRatingCandidates)
+      .toBe(true);
   });
 
   it("Build 18's shipped rating filter still offers an opted-out opponent whom the server must refuse", async () => {

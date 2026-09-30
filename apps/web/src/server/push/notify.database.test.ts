@@ -91,7 +91,7 @@ describe("reminder push against a real database", () => {
     matchId: string,
     name: string,
     rsvp: "in" | "conditional" | "out" | "waitlist",
-    options: { isVerified?: boolean; token?: string } = {},
+    options: { isVerified?: boolean; token?: string; checkedInAt?: Date } = {},
   ) {
     const user = await seedUser(name);
     await harness.db.insert(matchPlayers).values({
@@ -100,6 +100,7 @@ describe("reminder push against a real database", () => {
       rsvp,
       source: "app",
       isVerified: options.isVerified ?? true,
+      checkedInAt: options.checkedInAt,
     });
     if (options.token) {
       await harness.db.insert(pushTokens).values({
@@ -187,6 +188,19 @@ describe("reminder push against a real database", () => {
 
       expect(tokensOf(await reminderRecipients(harness.db, match.id)).sort())
         .toEqual(["device-phone", "device-tablet"]);
+    });
+
+    it("sends the check-in nudge only to confirmed players who have not checked in", async () => {
+      const { match } = await seedMatch();
+      await addPlayer(match.id, "NeedsNudge", "in", { token: "device-needs-nudge" });
+      await addPlayer(match.id, "AlreadyThere", "in", {
+        token: "device-checked-in", checkedInAt: new Date(),
+      });
+      await addPlayer(match.id, "Waiting", "waitlist", { token: "device-waitlist" });
+      await addPlayer(match.id, "Out", "out", { token: "device-out" });
+
+      expect(tokensOf(await reminderRecipients(harness.db, match.id, "checkin_nudge")))
+        .toEqual(["device-needs-nudge"]);
     });
   });
 

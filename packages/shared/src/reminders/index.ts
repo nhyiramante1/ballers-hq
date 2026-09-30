@@ -19,7 +19,7 @@
  * server has grown its own copy again.
  */
 
-export type ReminderKind = "reconfirm_2h" | "final_20m" | "attendance_close";
+export type ReminderKind = "reconfirm_2h" | "final_20m" | "checkin_nudge" | "attendance_close";
 
 const RECONFIRM_LEAD_MS = 2 * 60 * 60_000;
 const FINAL_LEAD_MS = 20 * 60_000;
@@ -41,6 +41,7 @@ export function reminderTimes(kickoffAt: Date, durationMin: number): Record<Remi
   return {
     reconfirm_2h: dropOutCutoff(kickoffAt),
     final_20m: new Date(kickoffAt.getTime() - FINAL_LEAD_MS),
+    checkin_nudge: new Date(kickoffAt.getTime() + 10 * 60_000),
     attendance_close: new Date(kickoffAt.getTime() + durationMin * 60_000),
   };
 }

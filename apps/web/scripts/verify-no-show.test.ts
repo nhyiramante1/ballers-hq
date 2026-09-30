@@ -80,6 +80,7 @@ it("marks only the locked roster and lets a qualified witness forgive a no-show"
   const absentPlayerId = crypto.randomUUID();
   const witnessPlayerId = crypto.randomUUID();
   const joinedLaterPlayerId = crypto.randomUUID();
+  const neverLockedPlayerId = crypto.randomUUID();
   await db.insert(matchPlayers).values([
     { id: absentPlayerId, matchId, userId: absentId, rsvp: "in", isVerified: true },
     {
@@ -92,7 +93,7 @@ it("marks only the locked roster and lets a qualified witness forgive a no-show"
       attendance: "present",
     },
     { id: joinedLaterPlayerId, matchId, userId: outsiderId, rsvp: "in", isVerified: true },
-    { matchId: neverLockedId, userId: absentId, rsvp: "in", isVerified: true },
+    { id: neverLockedPlayerId, matchId: neverLockedId, userId: absentId, rsvp: "in", isVerified: true },
   ]);
   await db.insert(events).values({
     kind: "match.locked",
@@ -102,7 +103,8 @@ it("marks only the locked roster and lets a qualified witness forgive a no-show"
 
   await expect(adjudicateNoShows(db, { matchId })).resolves.toEqual([absentPlayerId]);
   await expect(adjudicateNoShows(db, { matchId })).resolves.toEqual([absentPlayerId]);
-  await expect(adjudicateNoShows(db, { matchId: neverLockedId })).resolves.toEqual([]);
+  await expect(adjudicateNoShows(db, { matchId: neverLockedId }))
+    .resolves.toEqual([neverLockedPlayerId]);
 
   const roster = await db.select().from(matchPlayers).where(eq(matchPlayers.matchId, matchId));
   expect(roster.find((player) => player.id === absentPlayerId)?.attendance).toBe("no_show");

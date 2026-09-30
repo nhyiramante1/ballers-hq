@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
 import {
+  attended,
   engineScoreToRatingStars,
   receivedRatingResult,
   showAsRatingCandidateToViewer,
@@ -793,6 +794,7 @@ async function loadDetail(
     status,
     ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
     checkedInAt: viewerPlayer?.checkedInAt ? new Date(viewerPlayer.checkedInAt) : null,
+    attendance: viewerPlayer?.attendance ?? "unknown",
     now,
   });
   const rosterUserIds = viewerRatingWindowOpen
@@ -843,8 +845,8 @@ async function loadDetail(
     };
   });
   const ratingResultEligible =
-    viewerPlayer?.checkedInAt !== null &&
     viewerPlayer !== undefined &&
+    attended(viewerPlayer) &&
     base.match.ratingsRevealAt !== null &&
     (status === "completed" || status === "settled");
   const receivedRows = ratingResultEligible && base.match.ratingsRevealedAt !== null
@@ -1087,6 +1089,8 @@ async function loadDetail(
        * serve it because the prompt reads summaries, not details.
        */
       hasRatedTeammates: viewerRatings.length > 0,
+      hasRatingCandidates: projectedPlayers.some((player) =>
+        player.showAsRatingCandidateToViewer === true),
       canRate: viewerRatingWindowOpen,
     },
   };

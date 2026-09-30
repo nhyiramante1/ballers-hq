@@ -283,7 +283,7 @@ export function createCompetitionService(db: Db) {
           input: {
           homeSquadId: home.squadId, awaySquadId: away.squadId,
           venueId: fixture.venueId, kickoffAt: fixture.kickoffAt,
-          durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: ["ball"], notes: null,
+          durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
           asOrganizer: true,
           },
           organizerUserId: actorId,
