@@ -892,7 +892,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Tue 22:30): the max decides the pitch; past the max is the bench (owner).** Status: PAUSED (usage limit, Tue ~23:00)
+### Codex Third — **Wed 08:55: hit its limit again (back ~12:07). Claude OG is finishing `codex-third/max-decides-pitch` — do not resume it.** Status: HANDED TO CLAUDE OG
+- Owner, Wed 08:50: today's 5 pm match needs it (its lineup froze at 3 slots this morning; the current rule keeps later sign-ups on
+  the bench). Your final pass (six gate corrections + evidence draft) is committed unchanged at `79f33bb`; Claude OG runs the gate and
+  submits, Codex New reviews. **When you are back: stand by for a new assignment — thank you for this one.**
+
+#### *(Record)* the max decides the pitch; past the max is the bench (owner, Tue 22:30).
 - **⏸ Resume here Wed morning (owner live-drives; limit resets 01:51).** Your work is **uncommitted in
   `C:/Users/nhyir/Experiments/campus-ball-max-decides-pitch`** on top of `a7beacd` (17 files: state, rsvp, add-player, guest,
   lineup service, transition, shared lineup/match-rules/mock, contract, app RSVP badge/add-player/match screen). **Continue from
