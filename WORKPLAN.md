@@ -634,7 +634,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Wed 09:50, owner priority — today's 5 pm match): review the bench rule, `codex-third/max-decides-pitch` @ `0d32903` — item 4 below.** Status: ASSIGNED (items 1–3 done, thank you)
+### Codex New — **WHEN BACK (12:10): re-check one small addition on top of your bench review — `claude-og/offapp-pitch-grows` @ `9a6e25d`.** Status: ASSIGNED
+- Your review round (off-app waitlist kept, mock first refresh, no non-keeper in goal) was **committed unchanged at `5ff5d4b`** after
+  your limit hit mid-gate — thank you; your three findings stand as fixed.
+- **The addition (Claude OG, owner priority — today's 5 pm match is against an off-app side):** a fixed one-side lineup (typed
+  off-app opponent) still froze at its first formation (3 slots this morning) and stopped refreshing at lock. `fillLineupFormation`
+  gains `oneSideGrows` (earliest confirmations up to max, like an ordinary match); `refreshProvisionalAutomaticLineup` treats every
+  one-squad match as resizable; the off-app bench identity is recorded; mock parity. Squad-v-squad unchanged; your off-app
+  **waitlist past max** is kept (owner to confirm that product call). Two mutations fail the new tests. If the gate is green Claude OG
+  merges before you are back so it can ship today — then this is a **post-merge re-check**: fix P2/P3 yourself, raise a P1 at once.
+  Review branch `codex-new/recheck-offapp-pitch-grows`. `Sol · medium`.
+
+### *(Earlier)* Codex New — Wed 09:50: review the bench rule (item 4) — **done, fixes at `5ff5d4b`.**
 - **Vouch = there: accepted (`5c33e38`), merged `feature/matchday` @ `0906829` — thank you.** One ask: your review folder's
   `node_modules` is a junction into `campus-ball-live`, so re-pointing its package links broke that folder (see the ⚠️ note at the top).
 1. **READY — `claude-og/check-in-invite` @ `67052a3`** (owner approved the look Tue 23:40). Check-in call on Home + match screen
