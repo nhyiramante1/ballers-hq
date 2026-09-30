@@ -899,6 +899,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Wed 15:18 — `main` @ `5119895` LIVE** (owner go; gate fast 2,824 · db 649 after one hung worker was killed and re-run ·
+> typecheck; Vercel green): off-app first generation respects the max, Codex New's bench review + off-app re-check, one-side pitch
+> switch. `feature/matchday` @ `3737e10` = the app half (owner to publish). Today's "Easy 5-0 Boys" was **cancelled** 14:55 by the
+> squad (4 in, all placed); its booked reminders were cancelled with it. Next: Codex Third's off-app bench (`codex-third/offapp-bench`).
+>
 > **Wed 12:25 — RELEASE 2 server LIVE:** `main` @ `0b40b2f` (gate on the exact tree: fast 2,815 · db 649 · typecheck; Vercel green) =
 > `feature/matchday` @ `7720495`: bench rule (Codex Third, finished by Claude OG) + Codex New's review fixes + off-app pitch growth
 > (`9a6e25d`, `1d8c838`). Owner publishing the live update. Codex New: post-merge re-check of the Claude OG additions when back.
