@@ -55,9 +55,14 @@ const OUTFIELD_ORDER: readonly Position[] = ["mid", "def", "fwd"];
 export function lineupRosterIsStale(
   eligiblePlayerIds: Iterable<string>,
   assignedPlayerIds: Iterable<string>,
+  benchPlayerIds?: Iterable<string>,
 ): boolean {
   const eligible = new Set(eligiblePlayerIds);
   const assigned = new Set(assignedPlayerIds);
+  if (benchPlayerIds !== undefined) {
+    const represented = new Set([...assigned, ...benchPlayerIds]);
+    return eligible.size !== represented.size || [...eligible].some((id) => !represented.has(id));
+  }
   // A confirmed player may deliberately be unassigned: that is the bench. The lineup is stale
   // only when somebody currently on the pitch is no longer eligible. A new confirmation can sit
   // on the bench without invalidating the formation already on the grass.
@@ -203,13 +208,36 @@ export function lineupMarkerCoordinates(
   };
 }
 
-/** A formation that scales from tiny-sided games without fixing the product to 4-3-3. */
-export function lineupSlots(teamSize: number): LineupSlot[] {
+/**
+ * A formation that scales from tiny-sided games without fixing the product to 4-3-3.
+ * Goal exists only when this side has a listed keeper; otherwise every player is placed on an
+ * outfield line, starting `mid`, then `def + fwd`, then `def + mid + fwd`.
+ */
+export function lineupSlots(teamSize: number, hasGoalkeeper = true): LineupSlot[] {
   if (teamSize <= 0) return [];
-  const counts: Record<Position, number> = { gk: 1, def: 0, mid: 0, fwd: 0 };
-  for (let index = 0; index < teamSize - 1; index += 1) {
-    const position = OUTFIELD_ORDER[index % OUTFIELD_ORDER.length];
-    if (position) counts[position] += 1;
+  const counts: Record<Position, number> = { gk: hasGoalkeeper ? 1 : 0, def: 0, mid: 0, fwd: 0 };
+  const outfieldCount = teamSize - counts.gk;
+  if (hasGoalkeeper) {
+    for (let index = 0; index < outfieldCount; index += 1) {
+      const position = OUTFIELD_ORDER[index % OUTFIELD_ORDER.length];
+      if (position) counts[position] += 1;
+    }
+  } else if (outfieldCount === 1) counts.mid = 1;
+  else if (outfieldCount === 2) {
+    counts.def = 1;
+    counts.fwd = 1;
+  } else {
+    const base = Math.min(outfieldCount, 3);
+    if (base >= 1) counts.def = 1;
+    if (base >= 2) counts.mid = 1;
+    if (base >= 3) counts.fwd = 1;
+  }
+  if (!hasGoalkeeper) {
+    const establishedOutfield = Math.min(outfieldCount, 3);
+    for (let index = establishedOutfield; index < outfieldCount; index += 1) {
+      const position = OUTFIELD_ORDER[(index - establishedOutfield) % OUTFIELD_ORDER.length];
+      if (position) counts[position] += 1;
+    }
   }
   return (["gk", "def", "mid", "fwd"] as const).flatMap((position) =>
     Array.from({ length: counts[position] }, (_, index) => ({
@@ -222,7 +250,10 @@ export function lineupSlots(teamSize: number): LineupSlot[] {
 function slotTeam(
   players: readonly LineupCandidate[],
   team: Team,
-  formationSlots: readonly LineupSlot[] = lineupSlots(players.length),
+  formationSlots: readonly LineupSlot[] = lineupSlots(
+    players.length,
+    players.some((player) => player.positions.includes("gk")),
+  ),
 ): SlottedTeam {
   const ordered = [...players].sort((left, right) => left.playerId.localeCompare(right.playerId));
   const slots = [...formationSlots];
@@ -245,7 +276,11 @@ function slotTeam(
    */
   const positions = ["gk", "def", "mid", "fwd"] as const;
   const remaining = positions.map((position) => slots.filter((slot) => slot.position === position).length);
-  const costs = ordered.map((player) => positions.map((position) => preferenceCost(player, position)));
+  const hasListedGoalkeeper = ordered.some((player) => player.positions.includes("gk"));
+  const costs = ordered.map((player) => positions.map((position) =>
+    position === "gk" && hasListedGoalkeeper && !player.positions.includes("gk")
+      ? Number.POSITIVE_INFINITY
+      : preferenceCost(player, position)));
   const memo = new Map<string, { cost: number; choice: number }>();
 
   function solve(playerIndex: number, counts: readonly number[]): number {
@@ -355,22 +390,105 @@ function earliestConfirmations(
     .slice(0, count);
 }
 
+function refillOrdinaryFormation(
+  selected: readonly ConfirmedLineupCandidate[],
+  formation: readonly LineupAssignment[],
+): LineupAssignment[] {
+  const previous = new Map(formation.map((assignment) => [assignment.playerId, assignment]));
+  const oddSizes = selected.length % 2 === 0
+    ? [selected.length / 2]
+    : [Math.floor(selected.length / 2), Math.ceil(selected.length / 2)];
+  const previousA = selected.filter((candidate) => previous.get(candidate.playerId)?.team === "a").length;
+  const targetA = oddSizes.reduce((best, candidate) =>
+    Math.abs(candidate - previousA) < Math.abs(best - previousA) ? candidate : best, oddSizes[0] ?? 0);
+  const capacities = { a: targetA, b: selected.length - targetA };
+  const teams = new Map<string, Team>();
+  const counts = { a: 0, b: 0 };
+  const totals = { a: 0, b: 0 };
+
+  // Existing starters keep their side while that side still has room. When a side must shrink,
+  // the earliest confirmations retain it and the latest overflow is the only group rebalanced.
+  for (const candidate of selected) {
+    const team = previous.get(candidate.playerId)?.team;
+    if (team && counts[team] < capacities[team]) {
+      teams.set(candidate.playerId, team);
+      counts[team] += 1;
+      totals[team] += playerRating(candidate);
+    }
+  }
+  for (const candidate of selected) {
+    if (teams.has(candidate.playerId)) continue;
+    const available = (["a", "b"] as const).filter((team) => counts[team] < capacities[team]);
+    const team = available.length === 1
+      ? available[0]!
+      : (totals.a <= totals.b ? "a" : "b");
+    teams.set(candidate.playerId, team);
+    counts[team] += 1;
+    totals[team] += playerRating(candidate);
+  }
+
+  return (["a", "b"] as const).flatMap((team) => {
+    const teamPlayers = selected.filter((candidate) => teams.get(candidate.playerId) === team);
+    const targetSlots = lineupSlots(
+      teamPlayers.length,
+      teamPlayers.some((player) => player.positions.includes("gk")),
+    );
+    const availableSlots = new Map(targetSlots.map((slot) => [`${slot.position}:${slot.ordinal}`, slot]));
+    const listedKeepers = teamPlayers.filter((candidate) => candidate.positions.includes("gk"));
+    const validPriorKeeper = listedKeepers.find((candidate) =>
+      previous.get(candidate.playerId)?.team === team &&
+      previous.get(candidate.playerId)?.slot.position === "gk");
+    const keeperToMove = validPriorKeeper ? null : listedKeepers[0]?.playerId ?? null;
+    const kept: LineupAssignment[] = [];
+    const remaining: ConfirmedLineupCandidate[] = [];
+    for (const candidate of teamPlayers) {
+      const prior = previous.get(candidate.playerId);
+      const key = prior ? `${prior.slot.position}:${prior.slot.ordinal}` : "";
+      const slot = availableSlots.get(key);
+      const validGoalkeeper = prior?.slot.position !== "gk" || candidate.positions.includes("gk");
+      const reservedForGoal = candidate.playerId === keeperToMove && prior?.slot.position !== "gk";
+      if (prior?.team === team && slot && validGoalkeeper && !reservedForGoal) {
+        kept.push({ playerId: candidate.playerId, team, slot });
+        availableSlots.delete(key);
+      } else {
+        remaining.push(candidate);
+      }
+    }
+    return [...kept, ...slotTeam(remaining, team, [...availableSlots.values()]).assignments];
+  }).sort((left, right) => left.playerId.localeCompare(right.playerId));
+}
+
 /**
  * Generate into the formation already on the grass.
  *
- * `formation === null` is the first generation and keeps the original behaviour: everybody gets
- * a slot. Once a formation exists, its slots are the on-pitch capacity. Earlier confirmations fill
- * those slots and everybody else remains unassigned on the bench.
+ * The first generation and every refill put the earliest confirmations on the pitch, up to the
+ * match maximum. An existing formation supplies placements to preserve where the resized shape
+ * still has the same slot; it no longer freezes pitch capacity.
  */
 export function fillLineupFormation(
   candidates: readonly ConfirmedLineupCandidate[],
   formation: readonly LineupAssignment[] | null,
   fixedTeams: ReadonlyMap<string, Team> | null,
+  maxPlayers: number | null = null,
+  /**
+   * **One side, no opponent roster — a typed off-app opponent (owner, 2026-09-30).** Its lineup is
+   * fixed to side `a`, but there is no other side whose shape must be kept, so like an ordinary match
+   * the pitch grows with the earliest confirmations up to the maximum instead of freezing at the size
+   * of the first generation. Squad-v-squad sides keep their existing per-side capacity.
+   */
+  oneSideGrows = false,
 ): LineupAssignment[] {
   if (formation === null) {
-    if (fixedTeams === null) return balanceLineup(candidates);
+    if (fixedTeams === null) {
+      return balanceLineup(earliestConfirmations(candidates, maxPlayers ?? candidates.length));
+    }
     return (["a", "b"] as const).flatMap((team) =>
       assignLineupSide(candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team), team));
+  }
+
+  if (fixedTeams === null) {
+    const selected = earliestConfirmations(candidates, maxPlayers ?? candidates.length);
+    return refillOrdinaryFormation(selected, formation);
   }
 
   const positions = ["gk", "def", "mid", "fwd"] as const;
@@ -383,31 +501,16 @@ export function fillLineupFormation(
   if (fixedTeams !== null) {
     return (["a", "b"] as const).flatMap((team) => {
       const teamSlots = slots(team);
+      const side = candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team);
       const starters = earliestConfirmations(
-        candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team),
-        teamSlots.length,
+        side,
+        oneSideGrows ? maxPlayers ?? side.length : teamSlots.length,
       );
-      return slotTeam(starters, team, teamSlots.slice(0, starters.length)).assignments;
+      return assignLineupSide(starters, team);
     }).sort((left, right) => left.playerId.localeCompare(right.playerId));
   }
 
-  const selected = earliestConfirmations(candidates, formation.length);
-  const balanced = balanceLineup(selected);
-  let teamA = selected.filter((candidate) => balanced.some((row) => row.playerId === candidate.playerId && row.team === "a"));
-  let teamB = selected.filter((candidate) => balanced.some((row) => row.playerId === candidate.playerId && row.team === "b"));
-  const aSlots = slots("a");
-  const bSlots = slots("b");
-  if (teamA.length > aSlots.length || teamB.length > bSlots.length) {
-    if (teamA.length <= bSlots.length && teamB.length <= aSlots.length) {
-      [teamA, teamB] = [teamB, teamA];
-    } else {
-      throw new Error("Existing formation has incompatible team sizes");
-    }
-  }
-  return [
-    ...slotTeam(teamA, "a", aSlots.slice(0, teamA.length)).assignments,
-    ...slotTeam(teamB, "b", bSlots.slice(0, teamB.length)).assignments,
-  ].sort((left, right) => left.playerId.localeCompare(right.playerId));
+  throw new Error("A fixed-side formation must be filled by its persisted teams");
 }
 
 /** One side's rating strength, as both the total the solver optimises and the per-head figure people read. */

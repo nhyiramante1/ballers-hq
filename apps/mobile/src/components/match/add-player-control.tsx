@@ -85,6 +85,11 @@ export function AddPlayerControl({
           somebody drops.
         </ThemedText>
       )}
+      {availability.willBench && (
+        <ThemedText type="caption" themeColor="textSecondary">
+          They&apos;re in · on the bench. The earliest confirmed players fill the pitch first.
+        </ThemedText>
+      )}
       <ThemedText type="caption" themeColor="textSecondary">
         They count toward the threshold straight away — adding them is you vouching for them.
       </ThemedText>

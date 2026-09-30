@@ -17,7 +17,7 @@ const CUTOFF = '2026-08-22T18:30:00.000Z';
 const viewer = (rsvp: MatchDetail['viewer']['rsvp']): MatchDetail['viewer'] =>
   ({ isHost: false, rsvp, canCheckIn: false, hasCheckedIn: false, canRate: false, hasRatedTeammates: false, attendance: "unknown", ratingsGiven: [] });
 const squadRef = { id: 'squad-1', name: 'Calvin Ballers', timezone: TIMEZONE, crest: null };
-const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef };
+const lockedMatch = { status: 'locked' as const, lockedAt: '2026-08-22T12:00:00.000Z', kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef, awaySquad: null };
 
 function player(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
   return {
@@ -246,13 +246,18 @@ describe('match view model', () => {
     // A deadline that vanishes once it bites is how someone drops out believing it is
     // still free. The consequence has to be stated, without discouraging the drop.
     expect(notice?.text).toContain('counts as a no-show');
-    expect(notice?.text).toContain('frees your spot');
+    expect(notice?.text).toContain('opens a pitch place for the bench');
+  });
+
+  it('keeps the waitlist wording for a squad match', () => {
+    const notice = dropOutNotice({ ...lockedMatch, awaySquad: { ...squadRef, id: 'squad-2' } }, new Date('2026-08-22T19:30:00.000Z'));
+    expect(notice?.text).toContain('frees your spot for the waitlist');
   });
 
   it('promises no consequence on a match that never locked', () => {
     // `attendance.ts` returns early when `lockedAt` is null, and only members of the lock
     // snapshot are ever marked — so naming a deadline here would invent one.
-    const notice = dropOutNotice({ status: 'filling', lockedAt: null, kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef }, new Date(CUTOFF));
+    const notice = dropOutNotice({ status: 'filling', lockedAt: null, kickoffAt: KICKOFF, viewer: viewer('in'), squad: squadRef, awaySquad: null }, new Date(CUTOFF));
     expect(notice?.tone).toBe('secondary');
     expect(notice?.text).not.toContain('no-show');
   });

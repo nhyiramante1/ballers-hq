@@ -93,14 +93,16 @@ describe("fixture clock", () => {
     /**
      * The hero squad match: seven a side, both formations placed (owner, 2026-09-15: four a side was
      * too few) — and, since 2026-09-22, **two Riverside players on the bench**, because the owner
-     * asked to see nine confirmed in a seven-a-side. So every player has a side, and exactly the
-     * two benched ones have no slot.
+     * asked to see nine confirmed in a seven-a-side. Exactly the two benched ones have neither a
+     * team nor a slot, matching the persisted production representation.
      */
     expect(fullest.players).toHaveLength(16);
     expect(fullest.awaySquad).not.toBeNull();
-    expect(fullest.players.every((player) => player.team !== null)).toBe(true);
     const benched = fullest.players.filter((player) => player.lineupSlot === null);
     expect(benched).toHaveLength(2);
+    expect(benched.every((player) => player.team === null)).toBe(true);
+    expect(fullest.players.filter((player) => player.lineupSlot !== null)
+      .every((player) => player.team !== null)).toBe(true);
     expect(benched.every((player) => player.squadId === fullest.squad.id)).toBe(true);
     expect(benched.every((player) => player.rsvp === "in")).toBe(true);
   });
@@ -134,11 +136,11 @@ describe("fixture clock", () => {
     expect(landing?.lineup.generated).toBe(true);
     const verified = landing?.players.filter((player) => player.isVerified) ?? [];
     expect(verified.length).toBeGreaterThan(0);
-    // Everyone has a side. **Not everyone has a slot**, since 2026-09-22: the hero seeds two
-    // Riverside players on the bench. What this assertion is really about is that the demo never
-    // opens on an empty pitch, so it counts the drawn players instead.
-    expect(verified.every((player) => player.team !== null)).toBe(true);
-    expect(verified.filter((player) => player.lineupSlot !== null).length).toBeGreaterThanOrEqual(14);
+    // Bench players have neither a team nor a slot. What matters here is that every drawn player
+    // has both, so the demo never opens on an empty pitch.
+    const drawn = verified.filter((player) => player.lineupSlot !== null);
+    expect(drawn.every((player) => player.team !== null)).toBe(true);
+    expect(drawn.length).toBeGreaterThanOrEqual(14);
   });
 
   /**

@@ -328,6 +328,8 @@ export type AddPlayerAvailability = {
    * somebody down and is not told they are twelfth has been misled by silence.
    */
   willWaitlist: boolean;
+  /** Ordinary matches keep the player confirmed but place overflow beyond max on the bench. */
+  willBench: boolean;
 };
 
 /**
@@ -356,11 +358,14 @@ export function addPlayerAvailability(args: {
   isHost: boolean;
   maxPlayers: number | null;
   confirmed: number;
+  usesWaitlist?: boolean;
 }): AddPlayerAvailability | null {
   if (!args.isHost) return null;
   if (!acceptsMatchActions(args.status)) return null;
+  const pastPitchMax = args.maxPlayers !== null && args.confirmed >= args.maxPlayers;
   return {
-    willWaitlist: args.maxPlayers !== null && args.confirmed >= args.maxPlayers,
+    willWaitlist: pastPitchMax && args.usesWaitlist === true,
+    willBench: pastPitchMax && args.usesWaitlist !== true,
   };
 }
 

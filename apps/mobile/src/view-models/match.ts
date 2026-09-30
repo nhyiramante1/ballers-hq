@@ -232,8 +232,9 @@ export type DropOutNotice = { tone: 'secondary' | 'warning'; text: string };
  * - **Locked, after it.** The copy *changes* rather than disappearing — a deadline that
  *   vanishes once it bites is how someone taps "I'm out" believing it is still free.
  *
- * Never phrased as a warning against dropping out. The honest signal frees a waitlist
- * spot and beats the silence that reads the same as a no-show.
+ * Never phrased as a warning against dropping out. The honest signal opens a pitch place
+ * for the bench on an ordinary ball, or frees a waitlist place on a squad match, and beats
+ * the silence that reads the same as a no-show.
  *
  * Silent for any viewer who cannot be marked in the first place. Adjudication walks the
  * lock snapshot, which is `players.filter(countsAsConfirmed)` captured at lock, so a
@@ -251,7 +252,7 @@ export type DropOutNotice = { tone: 'secondary' | 'warning'; text: string };
  * without asking first.
  */
 export function dropOutNotice(
-  match: Pick<MatchDetail, 'status' | 'lockedAt' | 'kickoffAt' | 'viewer' | 'squad'>,
+  match: Pick<MatchDetail, 'status' | 'lockedAt' | 'kickoffAt' | 'viewer' | 'squad' | 'awaySquad'>,
   now = new Date(),
 ): DropOutNotice | null {
   // Adjudication has already run or will never run; there is no consequence to describe.
@@ -263,7 +264,10 @@ export function dropOutNotice(
     return { tone: 'secondary', text: 'Nothing counts until this ball locks — drop out now and it leaves no mark.' };
   }
   if (dropOutCountsAsNoShow(new Date(match.kickoffAt), now)) {
-    return { tone: 'warning', text: 'Dropping out now counts as a no-show. Still worth doing — it frees your spot for the waitlist.' };
+    const placeCopy = match.awaySquad == null
+      ? 'it opens a pitch place for the bench.'
+      : 'it frees your spot for the waitlist.';
+    return { tone: 'warning', text: `Dropping out now counts as a no-show. Still worth doing — ${placeCopy}` };
   }
   return {
     tone: 'secondary',

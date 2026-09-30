@@ -210,10 +210,22 @@ describe("decideRsvp", () => {
     expect(result).toEqual({ allowed: false, reason: "rsvp_closed" });
   });
 
-  it("waitlists a newcomer when the match is full", () => {
+  it("keeps an ordinary newcomer in when the pitch is full", () => {
     const full = match({ maxPlayers: 10 });
     const result = decideRsvp(full, players(10), "in", BEFORE, opts);
-    expect(result).toEqual({ allowed: true, rsvp: "waitlist" });
+    expect(result).toEqual({ allowed: true, rsvp: "in" });
+  });
+
+  it("leaves the existing shared-capacity waitlist rule on squad matches", () => {
+    const full = match({ maxPlayers: 10, homeSquadId: "home", awaySquadId: "away" });
+    expect(decideRsvp(full, players(10), "in", BEFORE, opts))
+      .toEqual({ allowed: true, rsvp: "waitlist" });
+  });
+
+  it("retains the existing capacity waitlist for a typed off-app opponent", () => {
+    const full = match({ maxPlayers: 10, opponentName: "Northside FC" });
+    expect(decideRsvp(full, players(10), "in", BEFORE, opts))
+      .toEqual({ allowed: true, rsvp: "waitlist" });
   });
 
   it("does not waitlist someone already counted in that full total", () => {

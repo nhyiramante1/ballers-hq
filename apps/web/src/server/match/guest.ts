@@ -552,7 +552,9 @@ export async function approveGuest(
       isHost: match.awaySquadId === null ? match.hostId === args.hostId : true,
       status: statusBefore,
       guest,
-      isFull: full,
+      // An ordinary match's max limits the pitch, not attendance. Squad matches retain
+      // their existing shared-capacity approval rule in this branch.
+      isFull: (match.awaySquadId !== null || loaded.facts.opponentName != null) && full,
     });
     if (decision === "already_approved") return [];
 
@@ -569,6 +571,8 @@ export async function approveGuest(
       userId: args.hostId,
       payload: { playerId: args.playerId, squadId: rosterSquadId },
     });
+
+    await promoteFromWaitlist(tx, args.matchId, now);
 
     const after = await loadMatchForUpdate(tx, args.matchId);
     const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);

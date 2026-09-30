@@ -11,6 +11,7 @@ import { countsAsConfirmed, deriveStatus, effectsOfTransition } from "./state";
 import { applyStatusTransition } from "./transition";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlledRosterSquadIds, resolveRosterSideOrThrow } from "./squad-side";
+import { promoteFromWaitlist } from "./rsvp";
 
 /**
  * A host adding somebody who is not on the app.
@@ -50,6 +51,7 @@ export function decideAddPlayer(args: {
   isHost: boolean;
   status: MatchStatus;
   isFull: boolean;
+  usesWaitlist?: boolean;
 }): AddPlayerDecision {
   // `not_found` rather than `forbidden` would be the wrong trade here: the caller already
   // knows the match exists — they are looking at it — so hiding it says nothing and costs a
@@ -61,7 +63,7 @@ export function decideAddPlayer(args: {
   if (!acceptsMatchActions(args.status)) {
     throw new ApiError("rsvp_closed", "This match is no longer taking changes");
   }
-  return { rsvp: args.isFull ? "waitlist" : "in" };
+  return { rsvp: args.isFull && args.usesWaitlist !== false ? "waitlist" : "in" };
 }
 
 /**
@@ -125,6 +127,7 @@ export async function addPlayer(
       isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageRoster,
       status: statusBefore,
       isFull,
+      usesWaitlist: match.awaySquadId !== null || loaded.facts.opponentName != null,
     });
 
     await tx.insert(matchPlayers).values({
@@ -156,6 +159,10 @@ export async function addPlayer(
         squadId: rosterSquadId,
       },
     });
+
+    // The first ordinary roster write after this release absorbs legacy waitlist rows into
+    // the bench in their original RSVP order. No migration or one-off rewrite is needed.
+    await promoteFromWaitlist(tx, args.matchId, now);
 
     const after = await loadMatchForUpdate(tx, args.matchId);
     const statusAfter = deriveStatus(after.facts, after.players, after.roles, now);
