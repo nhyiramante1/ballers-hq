@@ -31,6 +31,16 @@ duplicates). The rejected key is a service-account key used behind ChatGPT sign-
 `auth.json`. **Assignments stand; pick up where you left off when requests succeed.** Do not log out, reinstall or
 roll back to fix this.
 
+## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
+
+*"I don't see the point of you waiting 5–10 minutes for tests, then a reviewer waiting 5–10 minutes, and then another 5–10
+minutes before merge."* The database suite (~7–10 min, one worker) was running three times per change. From now on:
+- **Author:** focused tests for the changed area + typecheck; add the fast suite (~30 s) if you like. Run the database suite only
+  when you changed server or database code — and then only the affected database files unless the change is broad.
+- **Reviewer:** focused tests on the reviewed area + typecheck. **Do not run the full suite or `test:release`.**
+- **Merge to `main` (Claude OG):** always the full gate — fast · database · typecheck — on the exact tree going live.
+- **App-only publish from `feature/matchday` (Claude OG):** fast + typecheck on the published commit.
+
 ## ⚠️ Do not re-point `node_modules` links (Tue 23:30)
 
 A review worktree's `node_modules` is often a **junction into another folder's `node_modules`** (e.g.
@@ -948,7 +958,20 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **Wed 16:56: off-app bench accepted and LIVE (`main` @ `d09f4de`) — thank you. Queue empty: stand by.** Status: IDLE
+### Codex Third — **NOW (Wed 17:55): review `claude-og/lineup-drag-freeze` @ `840ee2c` — focused tests only (see ⏱ Test policy).** Status: ASSIGNED
+- **Owner bug, reproducible (Wed 17:15):** dragging a sub up from the bench at the bottom edge swiped iOS into the app switcher
+  mid-drag; back in the app **every button was dead**. Cause: Gesture Handler never reported the end, so the drag preview layer —
+  a `Modal`, which catches every touch — stayed up. Fix: `AppState` leaving `active` cancels an active drag (`app/lineup/[id].tsx`);
+  `DragPreviewLayer` (native) ends a stale drag on any new touch and on Android back (`onStrayTouch`). **Owner also asked:** the bench
+  now sits directly under the pitch, before the team lists (its notice moves with it).
+- **Check:** a real drag is never cancelled by its own finger (the dragging touch stays with the view it began on — confirm nothing
+  in the Modal path steals it), a drag ended by `AppState` does not later drop the player somewhere (a late `onEnd` after the cancel),
+  the moved bench keeps its drop/section behaviour, web unaffected. **Focused tests only:** `components/lineup/drag-preview-layer.test.tsx`,
+  `screen-tests/lineup-editor-consumers.test.tsx`, `apps/web/src/app/check-in-invite-wiring.test.ts`, the lineup view-model tests, plus
+  typecheck — **not** the full suite. One round; fix P2/P3 yourself. Review branch `codex-third/review-lineup-drag-freeze`. `Sol · medium`.
+  App-only: ships as a live update after your review.
+
+#### *(Earlier)* Codex Third — Wed 16:56: off-app bench accepted and live.
 
 #### *(Record)* off-app matches put extra sign-ups on the bench, not a waitlist (owner decision, Wed 14:45).
 - **Your pitch-switch review is merged** (`e32971c`) — thank you; the 44-pt targets and the hydration guard were good catches.
