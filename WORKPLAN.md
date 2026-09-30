@@ -917,7 +917,19 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **Wed 08:55: hit its limit again (back ~12:07). Claude OG is finishing `codex-third/max-decides-pitch` — do not resume it.** Status: HANDED TO CLAUDE OG
+### Codex Third — **NEXT: review `claude-og/one-side-pitch-style` @ `620ae27` — start only when Claude OG marks it READY here (owner is checking the look).** Status: QUEUED
+- Your bench rule shipped today in release 2 (`main` @ `0b40b2f`, EAS `d7218b08`) — finished and submitted by Claude OG with Codex New's
+  review fixes and an off-app growth addition. Thank you.
+- **The change (owner, Wed 12:15):** an **Angled · Flat** switch above the one-side pitch on the match screen; the choice is stored on
+  the device (`lib/pitch-style.ts`, secure store / localStorage on web) and every one-side pitch follows it (Home's card without a
+  nested control). Flat mode = the top-down turf and markings (`components/lineup/flat-pitch-surface.tsx`, moved out of
+  `formation-pitch` so the angled pitch does not import gesture handling), the side across the whole pitch at the same line depths,
+  marker size by lineup size (`formationDensity`, moved beside the marker). Gate fast 2,814 · db 647 · typecheck; one mutation fails
+  the flat-surface test. Screenshots `docs/assets/one-side-pitch-style/`. Check: the switch's accessibility, persistence across launches
+  (native secure store), no layout jump when switching, editor untouched. One round; fix P2/P3 yourself. Review branch
+  `codex-third/review-one-side-pitch-style`. `Sol · medium`.
+
+### *(Earlier)* Codex Third — Wed 08:55: hit its limit; the bench rule was handed to Claude OG. **Shipped in release 2.**
 - Owner, Wed 08:50: today's 5 pm match needs it (its lineup froze at 3 slots this morning; the current rule keeps later sign-ups on
   the bench). Your final pass (six gate corrections + evidence draft) is committed unchanged at `79f33bb`; Claude OG runs the gate and
   submits, Codex New reviews. **When you are back: stand by for a new assignment — thank you for this one.**
