@@ -2,7 +2,7 @@ import type { MatchPlayer, TeamColour } from '@campus-ball/shared/contract';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { StyleSheet, View } from 'react-native';
 
-import { LineupMarkerContent, markerLabel } from '@/components/lineup/marker-content';
+import { LineupMarkerContent, markerBox, markerLabel } from '@/components/lineup/marker-content';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { AngledPitchSurface } from '@/components/lineup/angled-pitch-surface';
@@ -84,7 +84,9 @@ export function AngledFormationPitch({
                 {
                   left: `${point.xPercent}%`,
                   top: `${point.yPercent}%`,
-                  transform: [{ translateX: -36 }, { translateY: -25 }, { scale: point.scale }],
+                  // Sized at its perspective scale rather than transformed, so it stays crisp (owner, 2026-09-30).
+                  ...markerBox(point.scale),
+                  transform: [{ translateX: -36 * point.scale }, { translateY: -25 * point.scale }],
                 },
               ]}>
               {/*
@@ -97,6 +99,7 @@ export function AngledFormationPitch({
                 player={player}
                 colour={colour}
                 isViewer={player.userId !== null && player.userId === viewerId}
+                scale={point.scale}
               />
             </View>
           );
