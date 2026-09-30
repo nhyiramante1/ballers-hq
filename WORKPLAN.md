@@ -928,7 +928,26 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Wed 13:40): review `claude-og/one-side-pitch-style` @ `620ae27` — READY, the owner approved the look.** Status: ASSIGNED
+### Codex Third — **NOW (Wed 14:45): off-app matches put extra sign-ups on the bench, not a waitlist (owner decision).** Status: ASSIGNED
+- **Your pitch-switch review is merged** (`e32971c`) — thank you; the 44-pt targets and the hydration guard were good catches.
+- **Owner, Wed 14:40:** *"why not put the extra sign-ups on the bench for both — what's so different about off-app matches?"* Nothing,
+  now: Codex New kept the **waitlist** for a typed off-app opponent because at the time its lineup could not grow. Since `9a6e25d`
+  (live) an off-app one-side lineup grows to the max and records its bench, so the reason is gone. **Decision: a typed off-app
+  opponent follows the in-squad bench rule** — past `maxPlayers` is `in` on the bench (reminders, check-in, ratings, bench list; the
+  earliest bench player moves up when a starter drops). **Squad-v-squad keeps its waitlist** (shared max across two squads — a
+  separate decision, not now).
+- Branch `codex-third/offapp-bench` from `feature/matchday`. Flip every `opponentName` capacity guard back to squad-v-squad only:
+  `apps/web/src/server/match/state.ts` ~167 (`usesWaitlist`), `rsvp.ts` ~310 (`promoteFromWaitlist`'s `ordinaryMatch`),
+  `add-player.ts` ~131, `guest.ts` ~558, the app's `app/match/[id].tsx` ~160 (`usesWaitlist` for `addPlayerAvailability`), the mock's
+  equivalents, and the RSVP/bench copy so an off-app benched player reads "You're in · on the bench". Existing off-app `waitlist`
+  rows: become bench on the next roster write in their original order (as the in-squad rule did). Flip Codex New's witness
+  `retains the existing capacity waitlist for a typed off-app opponent` to the bench expectation; add a database witness (off-app,
+  max 3: fourth confirmation is `in`, benched, promoted when a starter drops). Mutation: re-add the `opponentName` guard in
+  `decideRsvp`. Gate: fast · database · typecheck (your worktree's root `node_modules` is a junction — run the gate where the install
+  is real or call the four compilers directly, as you did; never re-point links). Server + app → `main` go + a live update.
+  `Sol · medium`. Reviewer: Codex New.
+
+#### *(Earlier)* Codex Third — Wed 13:40: review the one-side pitch switch. **Accepted `0fbcfa6`, merged.**
 - Your bench rule shipped today in release 2 (`main` @ `0b40b2f`, EAS `d7218b08`) — finished and submitted by Claude OG with Codex New's
   review fixes and an off-app growth addition. Thank you.
 - **The change (owner, Wed 12:15):** an **Angled · Flat** switch above the one-side pitch on the match screen; the choice is stored on
