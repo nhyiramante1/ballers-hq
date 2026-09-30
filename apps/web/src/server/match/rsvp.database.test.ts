@@ -33,6 +33,7 @@ describe("RSVP squad authorization against a real database", () => {
     const host = await seedUser("Host");
     const member = await seedUser("Member");
     const secondMember = await seedUser("SecondMember");
+    const thirdMember = await seedUser("ThirdMember");
     const outsider = await seedUser("Outsider");
     const [squad] = await harness.db.insert(squads).values({
       name: "Mandem",
@@ -44,6 +45,7 @@ describe("RSVP squad authorization against a real database", () => {
       { squadId: squad.id, userId: host.id },
       { squadId: squad.id, userId: member.id },
       { squadId: squad.id, userId: secondMember.id },
+      { squadId: squad.id, userId: thirdMember.id },
     ]);
     const [venue] = await harness.db.insert(venues).values({
       name: "Field", area: "Campus", lat: 42.93, lng: -85.58,
@@ -64,7 +66,7 @@ describe("RSVP squad authorization against a real database", () => {
     await harness.db.insert(matchPlayers).values({
       matchId: match.id, userId: host.id, rsvp: "in", source: "app", isVerified: true,
     });
-    return { host, member, secondMember, outsider, squad, match };
+    return { host, member, secondMember, thirdMember, outsider, squad, match };
   }
 
   it("lets a current squad member make a new RSVP", async () => {
@@ -90,21 +92,37 @@ describe("RSVP squad authorization against a real database", () => {
     expect(row?.rsvp).toBe("in");
   });
 
-  it("keeps the legacy waitlist boundary for a typed off-app opponent", async () => {
-    const { member, match } = await seedMatch();
-    await harness.db.update(matches).set({ maxPlayers: 1, opponentName: "Northside FC" })
+  it("benches the fourth off-app confirmation at max three, then moves them up after a starter drops", async () => {
+    const { member, secondMember, thirdMember, match } = await seedMatch();
+    await harness.db.update(matches).set({
+      maxPlayers: 3,
+      opponentName: "Northside FC",
+      teamMode: "auto",
+    })
       .where(eq(matches.id, match.id));
 
     await setRsvp(harness.db, { matchId: match.id, userId: member.id, requested: "in" });
+    await setRsvp(harness.db, { matchId: match.id, userId: secondMember.id, requested: "in" });
+    await setRsvp(harness.db, { matchId: match.id, userId: thirdMember.id, requested: "in" });
 
-    const [row] = await harness.db.select().from(matchPlayers).where(and(
-      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
+    const [benched] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, thirdMember.id),
     ));
-    expect(row?.rsvp).toBe("waitlist");
+    expect(benched).toMatchObject({ rsvp: "in", team: null, lineupPosition: null });
+
+    await setRsvp(harness.db, { matchId: match.id, userId: member.id, requested: "out" });
+
+    const [movedUp] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, thirdMember.id),
+    ));
+    expect(movedUp).toMatchObject({ rsvp: "in", team: "a" });
+    expect(movedUp?.lineupPosition).not.toBeNull();
   });
 
   it("absorbs legacy waitlist rows into the bench on the next ordinary roster write", async () => {
     const { host, member, match } = await seedMatch();
+    await harness.db.update(matches).set({ opponentName: "Northside FC" })
+      .where(eq(matches.id, match.id));
     const originalOrder = new Date("2026-08-01T12:00:00.000Z");
     await harness.db.insert(matchPlayers).values({
       matchId: match.id, userId: member.id, rsvp: "waitlist", rsvpAt: originalOrder,

@@ -164,7 +164,7 @@ export function decideRsvp(
   // An ordinary match's max is pitch capacity, not RSVP capacity. Later confirmations are
   // still `in` and the lineup places them on the bench. Squad-v-squad retains its existing
   // shared capacity rule until a per-side product decision is made.
-  const usesWaitlist = match.awaySquadId != null || match.opponentName != null;
+  const usesWaitlist = match.awaySquadId != null;
   const full = usesWaitlist &&
     match.maxPlayers !== null && confirmedCount(players) >= match.maxPlayers;
 
