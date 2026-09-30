@@ -865,6 +865,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Wed 01:10 — release queue on `feature/matchday` @ `4bc160c` (runtime still `0b4273df…`), NOT live, no migration:** vouch = there
+> (`0906829`) + check-in call / auto default / no draft (`4bc160c`). Gate fast 2,778 · db 639 · typecheck. **Waiting for** Codex
+> Third's bench rule + auto-fill (resume Wed morning) and Codex New's no-answer nudges (building). Then: owner go → `main` (server),
+> then the owner's live update from the same commit. Mandem Fc's leftover deleted-account membership removed (owner-approved).
+>
 > **Tue 19:50 — first real match follow-ups (owner).** Codex Third: "vouch = there" + check-in nudges (its block). **Claude OG: an inviting
 > check-in** — a prominent card at the top of the match screen and on Home while check-in is open and the viewer is in and not checked in —
 > and **Call a match stops pre-selecting ball** (`create.tsx:94`). Screenshots to the owner first; live update. Production: 39 users
