@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-export function DragPreviewLayer({ children, visible }: { children: ReactNode; visible: boolean }) {
+// The web layer never catches touches (`pointer-events: none`), so it has no stray-touch recovery to do.
+export function DragPreviewLayer({ children, visible }: { children: ReactNode; visible: boolean; onStrayTouch?: () => void }) {
   if (!visible || typeof document === 'undefined') return null;
   return createPortal(
     <div

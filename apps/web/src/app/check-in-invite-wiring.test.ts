@@ -71,3 +71,19 @@ describe('off-app overflow uses the bench (owner, 2026-09-30)', () => {
     expect(detail).toMatch(/canApproveGuest\([\s\S]*?usesWaitlist: match\.awaySquad != null/);
   });
 });
+
+describe('the lineup editor cannot be frozen by an interrupted drag (owner, 2026-09-30)', () => {
+  const editor = () => read('app', 'lineup', '[id].tsx');
+
+  it('cancels a drag when the app leaves the foreground, and a stray touch ends a stale one', () => {
+    expect(editor()).toMatch(/AppState\.addEventListener\('change', \(next\) => \{\s*if \(next !== 'active' && draggingPlayerIdRef\.current !== null\) endDragRef\.current\(\);/);
+    expect(editor()).toContain('<DragPreviewLayer visible={dragGhost !== null} onStrayTouch={endDrag}>');
+  });
+
+  it('shows the bench directly under the pitch, before the lists of players on it', () => {
+    const source = editor();
+    const bench = source.indexOf('<ThemedText type="section">Bench</ThemedText>');
+    expect(bench).toBeGreaterThan(source.indexOf('<FormationPitch'));
+    expect(bench).toBeLessThan(source.indexOf('<View style={styles.teams}>'));
+  });
+});
