@@ -68,7 +68,7 @@ describe("addPlayerAvailability agrees with decideAddPlayer", () => {
 
   it.each(MATCH_STATUS)("keeps squad-match waitlisting on a full %s match", (status) => {
     const control = addPlayerAvailability({
-      status, isHost: true, maxPlayers: 10, confirmed: 10, squadMatch: true,
+      status, isHost: true, maxPlayers: 10, confirmed: 10, usesWaitlist: true,
     });
     const server = allows(status, true, true, true);
     if (server === null) return expect(control).toBeNull();

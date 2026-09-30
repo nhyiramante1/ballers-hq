@@ -182,7 +182,7 @@ describe("fillLineupFormation", () => {
 
     expect(generated.map((row) => row.playerId).sort()).toEqual(["first", "second"]);
     expect(generated.find((row) => row.playerId === "first")?.slot.position).toBe("gk");
-    expect(generated.find((row) => row.playerId === "second")?.slot.position).toBe("def");
+    expect(generated.find((row) => row.playerId === "second")?.slot.position).toBe("mid");
   });
 
   it("keeps first-generation behaviour and places everybody", () => {
@@ -221,6 +221,26 @@ describe("fillLineupFormation", () => {
     expect(generated.find((row) => row.playerId === "keeper")?.slot.position).toBe("gk");
   });
 
+  it("moves a listed keeper into goal when refilling a hand-arranged lineup", () => {
+    const candidates = [
+      candidate("keeper", "2026-09-22T12:01:00.000Z", ["gk", "mid"]),
+      candidate("outfield", "2026-09-22T12:02:00.000Z", ["def"]),
+      candidate("other-a", "2026-09-22T12:03:00.000Z", ["def"]),
+      candidate("other-b", "2026-09-22T12:04:00.000Z", ["fwd"]),
+    ];
+    const manual = [
+      { playerId: "keeper", team: "a" as const, slot: { position: "mid" as const, ordinal: 1 } },
+      { playerId: "outfield", team: "a" as const, slot: { position: "gk" as const, ordinal: 1 } },
+      { playerId: "other-a", team: "b" as const, slot: { position: "def" as const, ordinal: 1 } },
+      { playerId: "other-b", team: "b" as const, slot: { position: "fwd" as const, ordinal: 1 } },
+    ];
+
+    const refilled = fillLineupFormation(candidates, manual, null);
+
+    expect(refilled.find((row) => row.playerId === "keeper")?.slot.position).toBe("gk");
+    expect(refilled.find((row) => row.playerId === "outfield")?.slot.position).not.toBe("gk");
+  });
+
   it("leaves formation slots empty when fewer players remain confirmed", () => {
     const formation = [
       { playerId: "old-one", team: "a" as const, slot: { position: "gk" as const, ordinal: 1 } },
@@ -240,7 +260,7 @@ describe("fillLineupFormation", () => {
     const candidates = [candidate("remaining", "2026-09-22T12:01:00.000Z", ["def"])];
 
     expect(fillLineupFormation(candidates, formation, new Map([["remaining", "a" as const]]))).toEqual([
-      { playerId: "remaining", team: "a", slot: { position: "def", ordinal: 1 } },
+      { playerId: "remaining", team: "a", slot: { position: "mid", ordinal: 1 } },
     ]);
   });
 

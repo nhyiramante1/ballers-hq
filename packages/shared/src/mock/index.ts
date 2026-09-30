@@ -947,6 +947,11 @@ export function createMockApi(
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
   const lineupRosterSnapshots = new Map<string, string[]>();
+  for (const match of state.matches) {
+    if (match.lineup.generatedAt !== null) {
+      lineupRosterSnapshots.set(match.id, match.players.filter(countsAsConfirmed).map((player) => player.id).sort());
+    }
+  }
   const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
   const recommendedVenueTimezones = new Map(
     fixtureVenues.map((venue) => [venue.id, TIMEZONE] as const),
@@ -2799,7 +2804,7 @@ export function createMockApi(
       if (
         rsvpCountsAsConfirmed(input.rsvp) &&
         !alreadyConfirmed &&
-        match.awaySquad != null &&
+        (match.awaySquad != null || match.opponentName != null) &&
         match.maxPlayers !== null &&
         confirmed >= match.maxPlayers
       ) {
@@ -3252,7 +3257,8 @@ export function createMockApi(
        * `status` over the derived one, which is why `deriveStatus` exists on the server.
        */
       const confirmed = confirmedCount(match.players);
-      const full = match.awaySquad != null && match.maxPlayers !== null && confirmed >= match.maxPlayers;
+      const full = (match.awaySquad != null || match.opponentName != null) &&
+        match.maxPlayers !== null && confirmed >= match.maxPlayers;
       match.players.push({
         id: createId(),
         userId: null,

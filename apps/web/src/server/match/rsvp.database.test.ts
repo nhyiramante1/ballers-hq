@@ -90,6 +90,19 @@ describe("RSVP squad authorization against a real database", () => {
     expect(row?.rsvp).toBe("in");
   });
 
+  it("keeps the legacy waitlist boundary for a typed off-app opponent", async () => {
+    const { member, match } = await seedMatch();
+    await harness.db.update(matches).set({ maxPlayers: 1, opponentName: "Northside FC" })
+      .where(eq(matches.id, match.id));
+
+    await setRsvp(harness.db, { matchId: match.id, userId: member.id, requested: "in" });
+
+    const [row] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
+    ));
+    expect(row?.rsvp).toBe("waitlist");
+  });
+
   it("absorbs legacy waitlist rows into the bench on the next ordinary roster write", async () => {
     const { host, member, match } = await seedMatch();
     const originalOrder = new Date("2026-08-01T12:00:00.000Z");

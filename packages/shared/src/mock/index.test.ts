@@ -216,6 +216,17 @@ describe("mock match API", () => {
       .toMatchObject({ rsvp: "in", team: null, lineupSlot: null });
   });
 
+  it("keeps a typed off-app opponent's existing mock capacity refusal", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    match.opponentName = "Northside FC";
+    match.maxPlayers = match.players.filter((player) => player.isVerified).length;
+    state.currentUserId = state.players[13]?.id ?? "";
+
+    await expectCode(createMockApi(state).setRsvp(match.id, { rsvp: "in" }), "match_full");
+  });
+
   it("throws role_already_claimed for a taken role", async () => {
     const api = createMockApi();
     const match = (await api.listMatches())[0];

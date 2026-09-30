@@ -36,6 +36,8 @@ export type MatchFacts = {
   /** Optional so ordinary and pre-SvS callers keep their existing structural contract. */
   homeSquadId?: string;
   awaySquadId?: string | null;
+  /** A typed opponent keeps the legacy one-sided capacity rule; null is an in-squad ball. */
+  opponentName?: string | null;
   awaySquadAcceptedAt?: Date | null;
   homeMinPlayers?: number | null;
   awayMinPlayers?: number | null;
@@ -162,7 +164,8 @@ export function decideRsvp(
   // An ordinary match's max is pitch capacity, not RSVP capacity. Later confirmations are
   // still `in` and the lineup places them on the bench. Squad-v-squad retains its existing
   // shared capacity rule until a per-side product decision is made.
-  const full = match.awaySquadId != null &&
+  const usesWaitlist = match.awaySquadId != null || match.opponentName != null;
+  const full = usesWaitlist &&
     match.maxPlayers !== null && confirmedCount(players) >= match.maxPlayers;
 
   // Someone already counted in the total cannot be pushed onto the waitlist by their

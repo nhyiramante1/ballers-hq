@@ -276,7 +276,11 @@ function slotTeam(
    */
   const positions = ["gk", "def", "mid", "fwd"] as const;
   const remaining = positions.map((position) => slots.filter((slot) => slot.position === position).length);
-  const costs = ordered.map((player) => positions.map((position) => preferenceCost(player, position)));
+  const hasListedGoalkeeper = ordered.some((player) => player.positions.includes("gk"));
+  const costs = ordered.map((player) => positions.map((position) =>
+    position === "gk" && hasListedGoalkeeper && !player.positions.includes("gk")
+      ? Number.POSITIVE_INFINITY
+      : preferenceCost(player, position)));
   const memo = new Map<string, { cost: number; choice: number }>();
 
   function solve(playerIndex: number, counts: readonly number[]): number {
@@ -430,13 +434,20 @@ function refillOrdinaryFormation(
       teamPlayers.some((player) => player.positions.includes("gk")),
     );
     const availableSlots = new Map(targetSlots.map((slot) => [`${slot.position}:${slot.ordinal}`, slot]));
+    const listedKeepers = teamPlayers.filter((candidate) => candidate.positions.includes("gk"));
+    const validPriorKeeper = listedKeepers.find((candidate) =>
+      previous.get(candidate.playerId)?.team === team &&
+      previous.get(candidate.playerId)?.slot.position === "gk");
+    const keeperToMove = validPriorKeeper ? null : listedKeepers[0]?.playerId ?? null;
     const kept: LineupAssignment[] = [];
     const remaining: ConfirmedLineupCandidate[] = [];
     for (const candidate of teamPlayers) {
       const prior = previous.get(candidate.playerId);
       const key = prior ? `${prior.slot.position}:${prior.slot.ordinal}` : "";
       const slot = availableSlots.get(key);
-      if (prior?.team === team && slot) {
+      const validGoalkeeper = prior?.slot.position !== "gk" || candidate.positions.includes("gk");
+      const reservedForGoal = candidate.playerId === keeperToMove && prior?.slot.position !== "gk";
+      if (prior?.team === team && slot && validGoalkeeper && !reservedForGoal) {
         kept.push({ playerId: candidate.playerId, team, slot });
         availableSlots.delete(key);
       } else {
@@ -487,7 +498,7 @@ export function fillLineupFormation(
         candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team),
         teamSlots.length,
       );
-      return slotTeam(starters, team, teamSlots.slice(0, starters.length)).assignments;
+      return assignLineupSide(starters, team);
     }).sort((left, right) => left.playerId.localeCompare(right.playerId));
   }
 

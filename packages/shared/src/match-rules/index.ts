@@ -358,14 +358,14 @@ export function addPlayerAvailability(args: {
   isHost: boolean;
   maxPlayers: number | null;
   confirmed: number;
-  squadMatch?: boolean;
+  usesWaitlist?: boolean;
 }): AddPlayerAvailability | null {
   if (!args.isHost) return null;
   if (!acceptsMatchActions(args.status)) return null;
   const pastPitchMax = args.maxPlayers !== null && args.confirmed >= args.maxPlayers;
   return {
-    willWaitlist: pastPitchMax && args.squadMatch === true,
-    willBench: pastPitchMax && args.squadMatch !== true,
+    willWaitlist: pastPitchMax && args.usesWaitlist === true,
+    willBench: pastPitchMax && args.usesWaitlist !== true,
   };
 }
 

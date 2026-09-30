@@ -127,7 +127,7 @@ export async function addPlayer(
       isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageRoster,
       status: statusBefore,
       isFull,
-      usesWaitlist: match.awaySquadId !== null,
+      usesWaitlist: match.awaySquadId !== null || match.opponentName !== null,
     });
 
     await tx.insert(matchPlayers).values({

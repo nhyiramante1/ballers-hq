@@ -307,7 +307,7 @@ export async function promoteFromWaitlist(
 ): Promise<string[]> {
   const loaded = await loadMatchForUpdate(tx, matchId);
   const max = loaded.facts.maxPlayers;
-  const ordinaryMatch = loaded.facts.awaySquadId == null;
+  const ordinaryMatch = loaded.facts.awaySquadId == null && loaded.facts.opponentName == null;
   if (max === null && !ordinaryMatch) return [];
 
   const confirmed = loaded.players.filter(countsAsConfirmed).length;

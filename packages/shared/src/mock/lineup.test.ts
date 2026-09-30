@@ -120,6 +120,25 @@ describe("mock lineup seam", () => {
       player.team !== null && player.lineupSlot !== null)).toBe(true);
   });
 
+  it("refills an existing seeded ordinary lineup on its first roster write", async () => {
+    const state = createFixtureState();
+    const match = state.matches.find((candidate) =>
+      !candidate.awaySquad && candidate.opponentName == null && candidate.lineup.generatedAt !== null);
+    if (!match) throw new Error("Missing seeded ordinary lineup");
+    const current = match.players.find((player) => player.userId === state.currentUserId);
+    if (!current) throw new Error("Missing current roster player");
+    current.rsvp = "out";
+    current.team = null;
+    current.lineupSlot = null;
+    const beforeRevision = match.lineup.revision;
+    const api = createMockApi(state);
+
+    const changed = await api.setRsvp(match.id, { rsvp: "in" });
+
+    expect(changed.lineup.revision).toBe(beforeRevision + 1);
+    expect(changed.players.find((player) => player.id === current.id)?.lineupSlot).not.toBeNull();
+  });
+
   it("starts the provisional auto lineup on the first roster write", async () => {
     const state = createFixtureState();
     const filling = state.matches.find((match) => match.status === "filling");

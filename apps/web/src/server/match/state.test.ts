@@ -222,6 +222,12 @@ describe("decideRsvp", () => {
       .toEqual({ allowed: true, rsvp: "waitlist" });
   });
 
+  it("retains the existing capacity waitlist for a typed off-app opponent", () => {
+    const full = match({ maxPlayers: 10, opponentName: "Northside FC" });
+    expect(decideRsvp(full, players(10), "in", BEFORE, opts))
+      .toEqual({ allowed: true, rsvp: "waitlist" });
+  });
+
   it("does not waitlist someone already counted in that full total", () => {
     const full = match({ maxPlayers: 10 });
     const result = decideRsvp(full, players(10), "conditional", BEFORE, {

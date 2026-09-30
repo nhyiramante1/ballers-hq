@@ -64,6 +64,7 @@ export async function loadMatchForUpdate(
       ratingsRevealedAt: row.ratingsRevealedAt,
       homeSquadId: row.squadId,
       awaySquadId: row.awaySquadId,
+      opponentName: row.opponentName,
       awaySquadAcceptedAt: row.awaySquadAcceptedAt,
       homeMinPlayers: row.homeMinPlayers,
       awayMinPlayers: row.awayMinPlayers,
