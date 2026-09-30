@@ -516,6 +516,7 @@ export async function approveGuest(
         organizerUserId: matches.organizerUserId,
         squadId: matches.squadId,
         awaySquadId: matches.awaySquadId,
+        opponentName: matches.opponentName,
         homeSquadAcceptedAt: matches.homeSquadAcceptedAt,
         homeSquadDeclinedAt: matches.homeSquadDeclinedAt,
         awaySquadAcceptedAt: matches.awaySquadAcceptedAt,

@@ -948,9 +948,11 @@ export function createMockApi(
   const state = cloneState(seed);
   const lineupRosterSnapshots = new Map<string, string[]>();
   for (const match of state.matches) {
-    // Some seeded fixtures (squad ranking) carry no lineup at all.
+    // A few discovery-only fixtures intentionally carry only match identity and squad ownership.
+    // They never enter a lineup path, so snapshot initialization must leave them alone.
     if (match.lineup?.generatedAt != null) {
-      lineupRosterSnapshots.set(match.id, match.players.filter(countsAsConfirmed).map((player) => player.id).sort());
+      lineupRosterSnapshots.set(match.id, (match.players ?? []).filter(countsAsConfirmed)
+        .map((player) => player.id).sort());
     }
   }
   const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
@@ -1553,13 +1555,13 @@ export function createMockApi(
     const result = recompute(match, state.players, state.squads, state.currentUserId, state.now,
       state.ratings, state.ratingsRevealedAt, state.resultReportedBy);
     if (generateOnLock) return storeLineup(result, automaticLineup(result, true), true);
-    if (!result.awaySquad && result.opponentName == null && result.teamMode === "auto" &&
+    if (!result.awaySquad && result.teamMode === "auto" &&
       result.lineup.generatedAt === null && eligibleLineupPlayers(result).length > 0) {
       return storeLineup(result, generatedLineup(result), true);
     }
     const snapshot = lineupRosterSnapshots.get(result.id);
     const currentRoster = eligibleLineupPlayers(result).map((player) => player.id).sort();
-    if (!result.awaySquad && result.opponentName == null && result.lineup.generatedAt !== null && snapshot &&
+    if (!result.awaySquad && result.lineup.generatedAt !== null && snapshot &&
       (snapshot.length !== currentRoster.length || snapshot.some((id, index) => id !== currentRoster[index]))) {
       return storeLineup(result, generatedLineup(result), result.lineup.generated);
     }

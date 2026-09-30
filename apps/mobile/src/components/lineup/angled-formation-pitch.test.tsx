@@ -11,6 +11,8 @@ vi.mock('expo-image', () => ({ Image: 'img' }));
 import { AngledFormationPitch } from './angled-formation-pitch';
 import { DENSITY_FACTOR, LineupMarkerContent, markerBox } from './marker-content';
 import { PlayerJersey } from './jersey';
+import { FlatPitchSurface } from './flat-pitch-surface';
+import { AngledPitchSurface } from './angled-pitch-surface';
 
 type TestElement = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
@@ -163,5 +165,27 @@ describe('the empty own side', () => {
   it('mentions the opponent only once there is a lineup to compare against', () => {
     const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
     expect(texts(output)).toContain('Riverside FC · the other squad has not shared theirs');
+  });
+});
+
+describe('the flat one-side view (owner, 2026-09-30)', () => {
+  it('draws the top-down turf instead of the angled surface', () => {
+    const flat = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green', flat: true });
+    const flatTypes = walk(flat).map((element) => element.type);
+    expect(flatTypes).toContain(FlatPitchSurface);
+    expect(flatTypes).not.toContain(AngledPitchSurface);
+    const angled = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green' });
+    expect(walk(angled).map((element) => element.type)).toContain(AngledPitchSurface);
+  });
+
+  it('spreads the side across the whole pitch at one marker size, keeper nearest', () => {
+    const output = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green', flat: true });
+    const tops = placements(output).map((entry) => Number.parseFloat(entry.top));
+    expect(tops[0]).toBeGreaterThan(80);
+    expect(tops[3]).toBeLessThan(20);
+    const scales = walk(output).filter((element) => element.type === LineupMarkerContent)
+      .map((marker) => marker.props.scale as number);
+    expect(new Set(scales).size).toBe(1);
+    expect(scales[0]).toBe(DENSITY_FACTOR.roomy);
   });
 });
