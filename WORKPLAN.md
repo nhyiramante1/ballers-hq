@@ -888,6 +888,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Wed 12:25 — RELEASE 2 server LIVE:** `main` @ `0b40b2f` (gate on the exact tree: fast 2,815 · db 649 · typecheck; Vercel green) =
+> `feature/matchday` @ `7720495`: bench rule (Codex Third, finished by Claude OG) + Codex New's review fixes + off-app pitch growth
+> (`9a6e25d`, `1d8c838`). Owner publishing the live update. Codex New: post-merge re-check of the Claude OG additions when back.
+>
 > **Wed 09:55 — RELEASE 1 LIVE:** `main` @ `21f9677` (Vercel green) + the owner's EAS update `07a9758f` from `feature/matchday` @
 > `79f2f01` (runtime `0b4273df…`): vouch = there, check-in call + nudges, no-answer nudges, auto default / no draft, pitch fixes. Release
 > 2 = the bench rule (Codex New reviewing). Today's match's missed reminders **booked 11:10** (owner-approved, same body/dedupe/events as a new match): no_answer_5h 12:00,
