@@ -915,6 +915,14 @@ once, at lock** (`server/push/match-events.ts` ~344) — not on every join. Befo
 keeps no automatic lineup until someone generates one (then part 2 applies). Claude OG already made auto the default and removed
 draft on both create forms and the contract (`claude-og/check-in-invite` @ latest) — do not touch those files. Test: an auto match
 with 1, 2, 3 sign-ups has a lineup after each; the push fires once, at lock.
+**➕ ADDENDUM 2 (owner, Wed 07:15 — the keeper; same file you are in, `packages/shared/src/lineup/index.ts`):** *"only a goalkeeper
+should be assigned in goal — if there is no goalkeeper we pick someone on the pitch and rotate, so the formation should show
+everyone playing on the pitch."* Measured on today's match (3 in: Ose [def], Ian [fwd, mid], Nhyira [fwd]): `lineupSlots(3)` =
+gk + mid + def, so a forward was put in goal and nobody up front. **Rule:** a side gets a **gk slot only when a player on that side
+lists `gk`** (first or second choice); otherwise every slot is outfield. **Outfield lines:** 1 → mid; 2 → def + fwd; 3 → def + mid +
+fwd; then add in the order mid, def, fwd (so the whole pitch is used). Applies to a first generation, a regenerate (rebuild the slots —
+do not keep an old gk slot nobody wants), and every re-fill from part 2. Test: today's three → def Ose, mid Ian, fwd Nhyira; a side
+with a listed keeper still gets exactly one gk. Mutation: always add the gk slot.
 4. **Squad matches (home vs away):** leave their per-side rules unchanged in this branch; write one paragraph in the evidence on what
    the same rule would mean per side. Competition fixtures unchanged.
 **Evidence:** min 6 / max 11 table test — 5 in: 5 on pitch; 10 in: 10 on pitch; 11 in: 11; 13 in: 11 on pitch + the 2 latest on the
