@@ -948,9 +948,11 @@ export function createMockApi(
   const state = cloneState(seed);
   const lineupRosterSnapshots = new Map<string, string[]>();
   for (const match of state.matches) {
-    // Some seeded fixtures (squad ranking) carry no lineup at all.
+    // A few discovery-only fixtures intentionally carry only match identity and squad ownership.
+    // They never enter a lineup path, so snapshot initialization must leave them alone.
     if (match.lineup?.generatedAt != null) {
-      lineupRosterSnapshots.set(match.id, match.players.filter(countsAsConfirmed).map((player) => player.id).sort());
+      lineupRosterSnapshots.set(match.id, (match.players ?? []).filter(countsAsConfirmed)
+        .map((player) => player.id).sort());
     }
   }
   const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
@@ -1517,8 +1519,7 @@ export function createMockApi(
       : null;
     const formation = match.lineup.generatedAt === null ? null : match.players.flatMap((player) =>
       player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
-    return fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers,
-      !match.awaySquad && match.opponentName != null);
+    return fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers);
   }
 
   function findVisibleMatch(matchId: string): MatchDetail {
