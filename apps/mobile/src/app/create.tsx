@@ -91,7 +91,9 @@ export default function CreateMatchScreen() {
   const [opponentResults, setOpponentResults] = useState<SquadSearchResult[]>([]);
   const [opponentSearching, setOpponentSearching] = useState(false);
   const [opponentCleared, setOpponentCleared] = useState(false);
-  const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>(['ball']);
+  // Owner, 2026-09-29: the organiser usually brings the ball, and an unclaimed required ball kept the first real
+  // match from ever locking (so no check-in prompt, no attendance review). Nothing is required unless chosen.
+  const [requiredRoles, setRequiredRoles] = useState<RoleKind[]>([]);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [issues, setIssues] = useState<Record<string, string>>({});

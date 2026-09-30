@@ -11,6 +11,7 @@ import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { MatchResultPanel } from '@/components/match/match-result-panel';
 import { AttendanceRow } from '@/components/match/attendance-row';
+import { CheckInCallout } from '@/components/match/check-in-callout';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
@@ -29,6 +30,7 @@ import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { benchPlayers } from '@/view-models/bench';
 import { liveUpdateNotice } from '@/view-models/live-match';
+import { checkInPrompt } from '@/view-models/check-in-prompt';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
@@ -276,8 +278,14 @@ export default function MatchDetailScreen() {
         ? null
         : invitationBanner(match, invitation.status, viewerId);
 
+  // Owner, 2026-09-29: check-in is what makes a match count, so it is asked first while it is open.
+  const checkInCall = checkInPrompt(match, now);
+
   return (
     <Screen pinnedHeader={pinnedHeader}>
+      {checkInCall && (
+        <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
+      )}
       {/*
         **CV-185. A challenge is named by who is playing, not by where — the owner's note.**
 

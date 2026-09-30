@@ -29,6 +29,7 @@ import { homeHighlight } from '@/view-models/home-highlight';
 import { PLAYER_STEPS, showsPlayerHowItWorks } from '@/view-models/organiser-home';
 import { PullIndicator } from '@/components/ui/pull-indicator';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
+import { HomeCheckInCall } from '@/components/match/home-check-in-call';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -167,6 +168,7 @@ function HomeScreen() {
       )}
       {next && (
         <View style={styles.hero}>
+          <HomeCheckInCall match={next} />
           <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}
