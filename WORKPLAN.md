@@ -641,7 +641,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    (clock-driven, T-30 → end, locked or not), `?start=1` one-tap check-in, old section stands aside while the call shows, no default
    ball, **auto-balance default + draft removed** on both create forms and the `createMatchInput` defaults. Screenshots
    `docs/assets/check-in-invite/`. Review branch `codex-new/review-check-in-invite`. One round; fix P2/P3 yourself. `Sol · medium`.
-3. **REVIEW after the nudges — `claude-og/home-offapp-pitch` @ `32551f2`** (owner reports, Wed 07:15): (a) Home's next-match card
+3. **✅ ACCEPTED (`543f9f9`), merged `feature/matchday` @ `79f2f01` — thank you. Next for you: review Codex Third's `codex-third/max-decides-pitch` when it says submitted.** ~~REVIEW after the nudges — `claude-og/home-offapp-pitch` @ `32551f2`~~ (owner reports, Wed 07:15): (a) Home's next-match card
    drew the flat two-halves pitch against an off-app opponent while the match screen drew ours alone — it now follows `lineupView`
    like the match screen; (b) "the pitch is a little blurred" — lineup markers were shrunk with a `scale` transform (density and the
    angled perspective), which iOS resamples; `LineupMarkerContent`/`PlayerJersey` now take a size factor and lay out at the shown
@@ -872,6 +872,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Wed 08:45 — + Home off-app pitch + crisp markers (`79f2f01`, gate fast 2,786 · db 643 · typecheck).** Only Codex Third's bench rule
+> (+ auto-fill + keeper) remains before the release.
+>
 > **Wed 08:10 — + no-answer nudges (`171dde0`, gate fast 2,782 · db 643 · typecheck).** Still waiting for Codex Third's bench rule +
 > auto-fill + keeper, and Codex New's review of the pitch fixes (`claude-og/home-offapp-pitch`).
 >
