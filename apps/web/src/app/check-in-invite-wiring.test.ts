@@ -80,6 +80,10 @@ describe('the lineup editor cannot be frozen by an interrupted drag (owner, 2026
     expect(editor()).toContain('<DragPreviewLayer visible={dragGhost !== null} onStrayTouch={endDrag}>');
   });
 
+  it('ignores Gesture Handler onEnd when the drag was already cancelled', () => {
+    expect(editor()).toMatch(/function dropPlayer\(playerId:[\s\S]*?if \(draggingPlayerIdRef\.current !== playerId\) return;/);
+  });
+
   it('shows the bench directly under the pitch, before the lists of players on it', () => {
     const source = editor();
     const bench = source.indexOf('<ThemedText type="section">Bench</ThemedText>');

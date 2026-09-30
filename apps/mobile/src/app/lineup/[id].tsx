@@ -379,6 +379,10 @@ export default function LineupEditorScreen() {
   }
 
   function dropPlayer(playerId: string, pageX: number, pageY: number) {
+    // AppState/stray-touch cancellation clears this ref synchronously. Gesture Handler may still
+    // deliver the interrupted gesture's late `onEnd`; it must not turn a cancelled drag into a
+    // placement after the app returns from the switcher.
+    if (draggingPlayerIdRef.current !== playerId) return;
     const point = Platform.OS === 'web' && webDragPoint.current
       ? webDragPoint.current
       : { x: pageX, y: pageY };
