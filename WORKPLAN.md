@@ -623,12 +623,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Tue 20:10): queued reviews — nothing to start until one is ready.** Status: QUEUED
+### Codex New — **NOW (Tue 22:15): review `codex-third/vouch-means-there` @ `e8d8724` — SUBMITTED, start now (item 2 below).** Status: ASSIGNED
 - **Privacy fact-check: accepted with six fixes (`be31051`) — thank you.** The owner reads the final text before `main`.
 1. **`claude-og/check-in-invite` @ `3724fcc`** — the check-in call (Home + match screen, `?start=1` one-tap check-in, no default ball).
    **Start only once the owner has OK'd the look** (screenshots sent Tue 20:05; Claude OG will mark it READY here). Review branch
    `codex-new/review-check-in-invite`. One round; fix P2/P3 yourself. `Sol · medium`.
-2. **`codex-third/vouch-means-there`** (Codex Third's block) **when it says `Status: submitted`.** Trust rule — check the mutations and
+2. **READY — `codex-third/vouch-means-there` @ `e8d8724`** (evidence `docs/product/VOUCH_MEANS_THERE_EVIDENCE.md`). Also check the nudge
+   is not sent twice when the kickoff has already passed at creation (the 2h reminder fired immediately on the first real match), and
+   that `hasRatingCandidates` is computed from the same projection the rating screen offers. Trust rule — check the mutations and
    that `attended` is the only definition used (shared, server, match detail, app rating list). Review branch
    `codex-new/review-vouch-means-there`. `Sol · medium`. Claude OG merges both and releases them together.
 
@@ -837,7 +839,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Tue 19:50, owner priority): "vouch = there", check-in nudges, no required ball on fixtures.** Status: ASSIGNED
+### Codex Third — **Tue 22:15: vouch = there SUBMITTED (`e8d8724`) — thank you; Codex New reviews. Queue empty: stand by.** Status: IDLE
+
+#### *(Brief, for the record)* "vouch = there", check-in nudges, no required ball on fixtures.
 **Why (owner, Tue evening — first real match, `6153b5c8289f`, Phi Chi):** three played, only the owner checked in, and the owner could
 neither vouch nor rate the other two. Root cause measured on production (read-only): Call a match pre-selects **ball** as a required role;
 nobody claimed it (the organiser brings the ball at intramurals), so the match **never locked** → `final_20m` said "has not locked yet"
