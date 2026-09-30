@@ -634,7 +634,31 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Tue 22:15): review `codex-third/vouch-means-there` @ `e8d8724` — SUBMITTED, start now (item 2 below).** Status: ASSIGNED
+### Codex New — **NEXT (when you are back): (1) review the check-in call — READY; (2) build the no-answer nudges.** Status: ASSIGNED
+- **Vouch = there: accepted (`5c33e38`), merged `feature/matchday` @ `0906829` — thank you.** One ask: your review folder's
+  `node_modules` is a junction into `campus-ball-live`, so re-pointing its package links broke that folder (see the ⚠️ note at the top).
+1. **READY — `claude-og/check-in-invite` @ `67052a3`** (owner approved the look Tue 23:40). Check-in call on Home + match screen
+   (clock-driven, T-30 → end, locked or not), `?start=1` one-tap check-in, old section stands aside while the call shows, no default
+   ball, **auto-balance default + draft removed** on both create forms and the `createMatchInput` defaults. Screenshots
+   `docs/assets/check-in-invite/`. Review branch `codex-new/review-check-in-invite`. One round; fix P2/P3 yourself. `Sol · medium`.
+2. **BUILD — nudges for people who have not answered (owner, Tue 23:40).** *"still need x more could be good; a 5 hours out nudge
+   wouldn't be bad too — none of these go out if the person says I'm out, or is in, or in if it locks — only if the person has not done
+   anything at all."* Branch `codex-new/no-answer-nudges` from `feature/matchday`.
+   - **Who:** members of the match's squad (each side's own members on a squad match) with **no `match_players` row** for the match
+     (any answer — in, out, in-if-it-locks, waitlist/bench — excludes them), notifications on, a push token, not blocked by the host,
+     and **not in "I'll only organise" mode**. Never the host/organiser.
+   - **When:** a new QStash reminder kind **`no_answer_5h`** at kickoff − 5 h: below the lock → *"{Squad} needs {n} more"* / *"{Venue}
+     at {time}. Are you in?"*; at or above it → *"Ball is on at {venue}, {time}"* / *"You haven't answered yet. In?"*. And the
+     **"still need X more"** kind **`no_answer_short_2h`** at kickoff − 2 h, sent **only while the match is still below its lock**,
+     same audience. At most two nudges per person per match, each once (dedupe like the other reminders); a match created inside
+     the window must not fire a stale nudge (skip a kind whose moment has passed at creation — cf. Codex New's own T-2h finding).
+   - Opens the match. Schedule with the other reminders at creation; cancel on cancellation. Existing matches are not backfilled.
+   - **Evidence:** audience test (no-row member gets it; in / out / conditional / bench / host / organise-mode / notifications-off do
+     not); short vs full copy; the 2-hour one skipped once the lock is met; dedupe on retry; late-created match skips passed kinds.
+     Mutation: drop the no-row filter. Gate: fast · database · typecheck. No migration expected. Server-only (`main` go from the
+     owner). `Sol · medium`. Reviewer: Claude OG.
+
+### *(Earlier)* Codex New — Tue 22:15: review vouch = there. **Accepted `5c33e38`, merged.**
 - **Privacy fact-check: accepted with six fixes (`be31051`) — thank you.** The owner reads the final text before `main`.
 1. **`claude-og/check-in-invite` @ `3724fcc`** — the check-in call (Home + match screen, `?start=1` one-tap check-in, no default ball).
    **Start only once the owner has OK'd the look** (screenshots sent Tue 20:05; Claude OG will mark it READY here). Review branch
