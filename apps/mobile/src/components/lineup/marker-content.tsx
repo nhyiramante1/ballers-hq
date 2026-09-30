@@ -26,6 +26,13 @@ import { ThemedText } from '@/components/themed-text';
  */
 export type MarkerDensity = 'roomy' | 'standard' | 'dense';
 
+/** Roomier markers for a small lineup, tighter ones for a crowded pitch — shared by every pitch. */
+export function formationDensity(playerCount: number): MarkerDensity {
+  if (playerCount <= 8) return 'roomy';
+  if (playerCount >= 18) return 'dense';
+  return 'standard';
+}
+
 export function compactLineupName(displayName: string): string {
   const parts = displayName.trim().split(/\s+/).filter(Boolean);
   if (parts.length < 2) return parts[0] ?? 'Player';

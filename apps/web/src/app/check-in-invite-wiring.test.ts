@@ -48,3 +48,11 @@ describe('Home draws the same one-side pitch as the match screen (owner, 2026-09
     expect(card).toContain('opponentName={match.awaySquad == null ? match.opponentName ?? null : null}');
   });
 });
+
+describe('one-side pitch style (owner, 2026-09-30)', () => {
+  it('offers the angled/flat switch on the match screen and follows the choice on Home', () => {
+    expect(read('app', 'match', '[id].tsx')).toMatch(/lineupView\(match, viewerId\) === 'own-side-only' \? \([\s\S]*?<OneSidePitch/);
+    expect(read('components', 'squad', 'squad-next-match.tsx')).toMatch(/<OneSidePitch\s+showToggle=\{false\}/);
+    expect(read('components', 'lineup', 'one-side-pitch.tsx')).toContain("flat={style === 'flat'}");
+  });
+});
