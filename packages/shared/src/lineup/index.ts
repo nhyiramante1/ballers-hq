@@ -470,6 +470,13 @@ export function fillLineupFormation(
   formation: readonly LineupAssignment[] | null,
   fixedTeams: ReadonlyMap<string, Team> | null,
   maxPlayers: number | null = null,
+  /**
+   * **One side, no opponent roster — a typed off-app opponent (owner, 2026-09-30).** Its lineup is
+   * fixed to side `a`, but there is no other side whose shape must be kept, so like an ordinary match
+   * the pitch grows with the earliest confirmations up to the maximum instead of freezing at the size
+   * of the first generation. Squad-v-squad sides keep their existing per-side capacity.
+   */
+  oneSideGrows = false,
 ): LineupAssignment[] {
   if (formation === null) {
     if (fixedTeams === null) {
@@ -494,9 +501,10 @@ export function fillLineupFormation(
   if (fixedTeams !== null) {
     return (["a", "b"] as const).flatMap((team) => {
       const teamSlots = slots(team);
+      const side = candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team);
       const starters = earliestConfirmations(
-        candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team),
-        teamSlots.length,
+        side,
+        oneSideGrows ? maxPlayers ?? side.length : teamSlots.length,
       );
       return assignLineupSide(starters, team);
     }).sort((left, right) => left.playerId.localeCompare(right.playerId));

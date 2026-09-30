@@ -173,7 +173,9 @@ describe("saved lineups against a real database", () => {
     expect(stored?.lineupRevision).toBe(manualRevision);
   });
 
-  it("keeps an added confirmation on the bench of an existing provisional off-app side", async () => {
+  // Owner, 2026-09-30 ("Easy 5-0 Boys" vs an off-app side froze at 3 slots): the one side grows like an
+  // ordinary match, before and after lock, up to the max.
+  it("grows an existing off-app side with a new confirmation, before and after lock", async () => {
     const fixture = await seed({ opponentName: "Eastside Rovers", locked: false, teamMode: "auto" });
     await harness.db.transaction((tx) => generateAutomaticLineupOnLock(tx, fixture.match.id, fixture.now));
     expect((await assignments(fixture.match.id)).every((row) => row.team === "a")).toBe(true);
@@ -183,10 +185,18 @@ describe("saved lineups against a real database", () => {
     const revision = await harness.db.transaction((tx) =>
       refreshProvisionalAutomaticLineup(tx, fixture.match.id, fixture.now));
     const refreshed = await assignments(fixture.match.id);
-    expect(revision).toBeNull();
-    expect(refreshed).toHaveLength(6);
-    expect(refreshed.some((row) => row.playerId === fixture.roster[6]!.id)).toBe(false);
+    expect(revision).not.toBeNull();
+    expect(refreshed).toHaveLength(7);
+    expect(refreshed.some((row) => row.playerId === fixture.roster[6]!.id)).toBe(true);
     expect(refreshed.every((row) => row.team === "a")).toBe(true);
+
+    // Locked (the match reached its minimum): the side still refreshes; nothing changed, so no new revision.
+    await harness.db.update(matches).set({ lockedAt: fixture.now, maxPlayers: 7 })
+      .where(eq(matches.id, fixture.match.id));
+    const lockedRevision = await harness.db.transaction((tx) =>
+      refreshProvisionalAutomaticLineup(tx, fixture.match.id, fixture.now));
+    expect(lockedRevision).toBeNull();
+    expect(await assignments(fixture.match.id)).toHaveLength(7);
   });
 
   it("projects the optional nickname into a saved formation without replacing the account name", async () => {

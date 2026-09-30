@@ -185,6 +185,23 @@ describe("fillLineupFormation", () => {
     expect(generated.find((row) => row.playerId === "second")?.slot.position).toBe("mid");
   });
 
+  it("grows a one-side off-app lineup past its first formation, up to max (owner, 2026-09-30)", () => {
+    const formation = [
+      { playerId: "ose", team: "a" as const, slot: { position: "def" as const, ordinal: 1 } },
+      { playerId: "ian", team: "a" as const, slot: { position: "mid" as const, ordinal: 1 } },
+      { playerId: "nhyira", team: "a" as const, slot: { position: "fwd" as const, ordinal: 1 } },
+    ];
+    const candidates = ["ose", "ian", "nhyira", "four", "five", "six", "seven"]
+      .map((id, index) => candidate(id, `2026-09-30T1${index}:00:00.000Z`));
+    const fixed = new Map(candidates.map((row) => [row.playerId, "a" as const]));
+
+    expect(fillLineupFormation(candidates, formation, fixed, 14, true)).toHaveLength(7);
+    expect(fillLineupFormation(candidates, formation, fixed, 5, true).map((row) => row.playerId).sort())
+      .toEqual(["five", "four", "ian", "nhyira", "ose"]);
+    // A squad side keeps its existing capacity.
+    expect(fillLineupFormation(candidates, formation, fixed, 14)).toHaveLength(3);
+  });
+
   it("keeps first-generation behaviour and places everybody", () => {
     const candidates = [
       candidate("one", "2026-09-22T12:01:00.000Z"),

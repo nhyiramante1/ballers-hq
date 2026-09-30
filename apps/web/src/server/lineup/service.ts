@@ -141,7 +141,9 @@ function generatedAssignments(match: MatchRow, eligible: RosterRows, formationRo
       team: player.team,
       slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
     }] : []);
-  const assignments = fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers);
+  // A typed off-app opponent is one side on this app: it grows with the roster like an ordinary match.
+  const assignments = fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers,
+    match.awaySquadId === null && match.opponentName !== null);
   return { assignments, fixedTeams };
 }
 
@@ -262,7 +264,7 @@ async function storeAssignments(
     matchId: match.id,
     payload: {
       revision,
-      ...(match.awaySquadId === null && match.opponentName === null && benchPlayerIds.length > 0
+      ...(match.awaySquadId === null && benchPlayerIds.length > 0
         ? { benchPlayerIds }
         : {}),
       ...(sideSquadId ? { sideSquadId } : {}),
@@ -320,7 +322,8 @@ export async function refreshProvisionalAutomaticLineup(
   now: Date,
 ): Promise<number | null> {
   const match = await lockedMatch(tx, matchId);
-  const resizableOrdinary = match.awaySquadId === null && match.opponentName === null;
+  // One-squad matches — in-squad and against a typed off-app opponent — follow the roster through lock.
+  const resizableOrdinary = match.awaySquadId === null;
   if (
     match.cancelledAt !== null ||
     (match.lockedAt !== null && !resizableOrdinary) ||
