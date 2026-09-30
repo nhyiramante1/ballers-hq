@@ -634,7 +634,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NEXT (when you are back): (1) review the check-in call — READY; (2) build the no-answer nudges.** Status: ASSIGNED
+### Codex New — **NOW (Wed 09:50, owner priority — today's 5 pm match): review the bench rule, `codex-third/max-decides-pitch` @ `0d32903` — item 4 below.** Status: ASSIGNED (items 1–3 done, thank you)
 - **Vouch = there: accepted (`5c33e38`), merged `feature/matchday` @ `0906829` — thank you.** One ask: your review folder's
   `node_modules` is a junction into `campus-ball-live`, so re-pointing its package links broke that folder (see the ⚠️ note at the top).
 1. **READY — `claude-og/check-in-invite` @ `67052a3`** (owner approved the look Tue 23:40). Check-in call on Home + match screen
