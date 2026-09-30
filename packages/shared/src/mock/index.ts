@@ -948,8 +948,11 @@ export function createMockApi(
   const state = cloneState(seed);
   const lineupRosterSnapshots = new Map<string, string[]>();
   for (const match of state.matches) {
-    if (match.lineup.generatedAt !== null) {
-      lineupRosterSnapshots.set(match.id, match.players.filter(countsAsConfirmed).map((player) => player.id).sort());
+    // A few discovery-only fixtures intentionally carry only match identity and squad ownership.
+    // They never enter a lineup path, so snapshot initialization must leave them alone.
+    if (match.lineup?.generatedAt != null) {
+      lineupRosterSnapshots.set(match.id, (match.players ?? []).filter(countsAsConfirmed)
+        .map((player) => player.id).sort());
     }
   }
   const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
