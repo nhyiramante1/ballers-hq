@@ -157,6 +157,18 @@ describe("reminderDisposition", () => {
       .map((status) => reminderDisposition("checkin_nudge", status)))
       .toEqual(Array(7).fill("skipped"));
   });
+
+  /**
+   * QStash releases a past `notBefore` immediately. A match created after kickoff can therefore
+   * deliver the 2h, 20m and +10m messages together. Their stable ids are intentionally distinct,
+   * so the delivery disposition — not deduplication — must leave exactly one check-in push due.
+   */
+  it("releases only one check-in push when past schedules arrive after kickoff", () => {
+    const immediatelyReleased = ["reconfirm_2h", "final_20m", "checkin_nudge"] as const;
+
+    expect(immediatelyReleased.filter((kind) => reminderDisposition(kind, "live") === "due"))
+      .toEqual(["checkin_nudge"]);
+  });
 });
 
 describe("cancellation lifecycle guard", () => {
