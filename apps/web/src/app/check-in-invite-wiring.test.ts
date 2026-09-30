@@ -1,0 +1,41 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const MOBILE = (...parts: string[]) => join(process.cwd(), 'apps', 'mobile', 'src', ...parts);
+const read = (...parts: string[]) => readFileSync(MOBILE(...parts), 'utf8');
+
+/**
+ * Owner, 2026-09-29, after the first real match: check-in is asked first while it is open, on Home and
+ * the match screen, one tap from the call; and Call a match requires no role unless the organiser picks one.
+ * The rule is proved in `check-in-prompt.test.ts`; these guard that the screens reach it.
+ */
+describe('the check-in call is wired into the screens', () => {
+  it('leads the match screen and Home, and one tap starts the check-in', () => {
+    const match = read('app', 'match', '[id].tsx');
+    expect(match).toMatch(/<Screen pinnedHeader=\{pinnedHeader\}>\s*\{checkInCall && \(\s*<CheckInCallout/);
+    expect(match).toContain('/check-in/${match.id}?start=1');
+    // One way in while the call shows: the old section stands aside (owner, 2026-09-29).
+    expect(match).toContain('{live && !checkInCall && (');
+    expect(read('app', '(tabs)', 'index.tsx')).toMatch(/<HomeCheckInCall match=\{next\} \/>\s*<SquadNextMatch/);
+    expect(read('components', 'match', 'home-check-in-call.tsx')).toContain('?start=1');
+    const checkIn = read('app', 'check-in', '[id].tsx');
+    expect(checkIn).toContain("start !== '1'");
+    expect(checkIn).toContain('autoStarted.current = true');
+  });
+
+  it('does not pre-select the ball on Call a match', () => {
+    expect(read('app', 'create.tsx')).toContain('useState<RoleKind[]>([])');
+  });
+
+  it('offers auto-balance (the default) and picking sides, and no draft', () => {
+    const create = read('app', 'create.tsx');
+    expect(create).toContain("useState<TeamMode>('auto')");
+    expect(create).toMatch(/TEAM_CHOICES[^=]*= \[\s*\{ mode: 'auto', label: 'Auto-balance' \},\s*\{ mode: 'none', label: 'Pick sides myself' \},\s*\]/);
+    expect(create).not.toContain("'draft'");
+    const web = readFileSync(join(process.cwd(), 'apps', 'web', 'src', 'components', 'create', 'create-match-form.tsx'), 'utf8');
+    expect(web).toContain('const TEAM_OPTIONS: TeamMode[] = ["auto", "none"];');
+    expect(web).toContain('useState<TeamMode>("auto")');
+    expect(web).toContain('useState<RoleKind[]>([])');
+  });
+});
