@@ -91,11 +91,16 @@ export function SquadNextMatch({
         )}
       </View>
       <FormationTurnout counts={match.counts} />
-      {/* The same one-side drawing the match screen gives a squad match whose opponent is private. */}
-      {match.awaySquad && lineupView(match, viewerId) === 'own-side-only' ? (
+      {/*
+        The same one-side drawing the match screen gives, for the same matches: a squad match whose opponent
+        is private, **and one against a squad that is not on the app** (owner, 2026-09-30: Home drew the flat
+        two-halves pitch for "vs Black Stars, not on the app" while the match screen drew ours alone).
+      */}
+      {lineupView(match, viewerId) === 'own-side-only' ? (
         <AngledFormationPitch
           players={ownSidePlayers(match, viewerId)}
-          squadName={viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad.name}
+          opponentName={match.awaySquad == null ? match.opponentName ?? null : null}
+          squadName={viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad?.name ?? match.squad.name}
           colour={viewedSquadId(match, viewerId) === match.squad.id ? match.lineup.teamColours.a : match.lineup.teamColours.b}
           viewerId={viewerId}
         />
