@@ -129,8 +129,12 @@ describe("saved lineups against a real database", () => {
     expect(new Set(saved.map((row) => row.playerId)).size).toBe(6);
     expect(saved.filter((row) => row.team === "a")).toHaveLength(3);
     expect(saved.filter((row) => row.team === "b")).toHaveLength(3);
+    const listedKeepers = new Set(fixture.roster.slice(1, 3).map((player) => player.id));
     for (const team of ["a", "b"] as const) {
-      expect(saved.filter((row) => row.team === team && row.slot.position === "gk")).toHaveLength(1);
+      const side = saved.filter((row) => row.team === team);
+      const hasListedKeeper = side.some((row) => listedKeepers.has(row.playerId));
+      expect(side.filter((row) => row.slot.position === "gk"))
+        .toHaveLength(hasListedKeeper ? 1 : 0);
     }
     const [match] = await harness.db.select().from(matches).where(eq(matches.id, fixture.match.id));
     expect(match).toMatchObject({ lineupRevision: 1 });

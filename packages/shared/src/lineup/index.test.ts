@@ -377,16 +377,7 @@ describe("balanceLineup", () => {
     expect(where("def-b")).toBe("def");
   });
 
-  /**
-   * **The property behind the fix, stated on its own so it cannot regress quietly.**
-   *
-   * A striker in goal is three steps along `gk · def · mid · fwd`; the alternative is three players
-   * each moving one step. **Linear distance prices those identically (`3 = 1+1+1`)**, which would
-   * reproduce the owner's tie in a new form. Only a convex cost makes the single far move dearer
-   * than any number of near ones, and this is the assertion that fails if someone "simplifies"
-   * the squaring away.
-   */
-  it("prefers three small displacements over one player sent the length of the pitch", () => {
+  it("keeps every three-a-side specialist on their outfield line", () => {
     const assignments = balanceLineup([
       player("striker-a", 80, ["fwd"]),
       player("mid-a", 80, ["mid"]),
@@ -408,24 +399,7 @@ describe("balanceLineup", () => {
     expect(worst).toBe(0);
   });
 
-  /**
-   * **Declaring a secondary must never make you worse off — the `1 +` in `preferenceCost`.**
-   *
-   * My first version of this test asserted the obvious shape and **passed with the `1 +` removed**,
-   * so it was protecting nothing; the mutation run is what caught it. This case is the one that
-   * actually separates them, and the difference is sharper than the constant looks:
-   *
-   * ```
-   * with `1 +`     [fwd,def] -> def      no-preference -> gk
-   * without        [fwd,def] -> gk       no-preference -> def
-   * ```
-   *
-   * Without it, a declared secondary is priced identically to any adjacent position nobody asked
-   * for — so the player who **said** they can play at the back is sent to goal, and the player who
-   * stated nothing gets the defensive slot. **Declaring a position would actively cost you**, which
-   * is the opposite of what asking for preferences is for.
-   */
-  it("does not punish a player for declaring a secondary position", () => {
+  it("keeps a primary forward ahead of its declared defensive fallback", () => {
     const assignments = balanceLineup([
       player("declared-def", 80, ["fwd", "def"]),
       player("pure-mid", 80, ["mid"]),

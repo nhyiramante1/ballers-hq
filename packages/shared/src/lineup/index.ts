@@ -208,7 +208,11 @@ export function lineupMarkerCoordinates(
   };
 }
 
-/** A formation that scales from tiny-sided games without fixing the product to 4-3-3. */
+/**
+ * A formation that scales from tiny-sided games without fixing the product to 4-3-3.
+ * Goal exists only when this side has a listed keeper; otherwise every player is placed on an
+ * outfield line, starting `mid`, then `def + fwd`, then `def + mid + fwd`.
+ */
 export function lineupSlots(teamSize: number, hasGoalkeeper = true): LineupSlot[] {
   if (teamSize <= 0) return [];
   const counts: Record<Position, number> = { gk: hasGoalkeeper ? 1 : 0, def: 0, mid: 0, fwd: 0 };

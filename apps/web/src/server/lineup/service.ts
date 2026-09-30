@@ -320,15 +320,15 @@ export async function refreshProvisionalAutomaticLineup(
   now: Date,
 ): Promise<number | null> {
   const match = await lockedMatch(tx, matchId);
+  const resizableOrdinary = match.awaySquadId === null && match.opponentName === null;
   if (
     match.cancelledAt !== null ||
-    match.awaySquadId !== null ||
-    match.opponentName !== null ||
+    (match.lockedAt !== null && !resizableOrdinary) ||
     isPastScheduledEnd(now, match.kickoffAt, match.durationMin)
   ) return null;
 
   const firstAutomaticGeneration = match.lineupGeneratedAt === null;
-  if (firstAutomaticGeneration && match.teamMode !== "auto") return null;
+  if (firstAutomaticGeneration && (!resizableOrdinary || match.teamMode !== "auto")) return null;
 
   const lineupEvents = await tx.select({ kind: events.kind, payload: events.payload })
     .from(events)
@@ -351,11 +351,13 @@ export async function refreshProvisionalAutomaticLineup(
   const knownBenchIds = Array.isArray(eventBenchIds)
     ? eventBenchIds.filter((id): id is string => typeof id === "string")
     : [];
-  if (!firstAutomaticGeneration && !lineupRosterIsStale(
-    eligible.filter(automaticallyOwned).map((row) => row.player.id),
-    assignedIds,
-    knownBenchIds,
-  )) return null;
+  if (!firstAutomaticGeneration) {
+    const eligibleIds = eligible.filter(automaticallyOwned).map((row) => row.player.id);
+    const stale = resizableOrdinary
+      ? lineupRosterIsStale(eligibleIds, assignedIds, knownBenchIds)
+      : lineupRosterIsStale(eligibleIds, assignedIds);
+    if (!stale) return null;
+  }
 
   const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
