@@ -301,7 +301,7 @@ export function createCompetitionService(db: Db) {
     // concurrent request reaches no transport; only the committed winner schedules reminders.
     if (qstash) {
       for (const effect of effects) {
-        await scheduleMatchReminders(db, qstash, effect);
+        await scheduleMatchReminders(db, qstash, { ...effect, now });
       }
     }
     return load(competitionId, actorId);

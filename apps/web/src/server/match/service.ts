@@ -1487,8 +1487,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
       if (input.maxPlayers !== null && input.maxPlayers < input.minPlayers) {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
+      const now = new Date();
       const kickoffAt = new Date(input.kickoffAt);
-      assertCreateTiming(kickoffAt, new Date(), input.durationMin);
+      assertCreateTiming(kickoffAt, now, input.durationMin);
       await assertVenueAvailableToActor(db, input.venueId, userId);
       /**
        * Resolved before anything is written, because it throws when the reminder
@@ -1552,6 +1553,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
             matchId: id,
             kickoffAt,
             durationMin: input.durationMin,
+            now,
           });
         } catch (error) {
           // Creating a match is one user action. Do not leave an unusable match behind
@@ -1603,6 +1605,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
               matchId: id,
               kickoffAt,
               durationMin: input.durationMin,
+              now,
             });
           } catch (error) {
             await db.delete(matches).where(eq(matches.id, id));
@@ -1703,6 +1706,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
             matchId: id,
             kickoffAt,
             durationMin: input.durationMin,
+            now,
           });
         } catch (error) {
           await db.delete(matches).where(eq(matches.id, id));

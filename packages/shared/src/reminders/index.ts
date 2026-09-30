@@ -19,8 +19,15 @@
  * server has grown its own copy again.
  */
 
-export type ReminderKind = "reconfirm_2h" | "final_20m" | "checkin_nudge" | "attendance_close";
+export type ReminderKind =
+  | "no_answer_5h"
+  | "no_answer_short_2h"
+  | "reconfirm_2h"
+  | "final_20m"
+  | "checkin_nudge"
+  | "attendance_close";
 
+const NO_ANSWER_LEAD_MS = 5 * 60 * 60_000;
 const RECONFIRM_LEAD_MS = 2 * 60 * 60_000;
 const FINAL_LEAD_MS = 20 * 60_000;
 
@@ -39,6 +46,8 @@ export function dropOutCutoff(kickoffAt: Date): Date {
 
 export function reminderTimes(kickoffAt: Date, durationMin: number): Record<ReminderKind, Date> {
   return {
+    no_answer_5h: new Date(kickoffAt.getTime() - NO_ANSWER_LEAD_MS),
+    no_answer_short_2h: dropOutCutoff(kickoffAt),
     reconfirm_2h: dropOutCutoff(kickoffAt),
     final_20m: new Date(kickoffAt.getTime() - FINAL_LEAD_MS),
     checkin_nudge: new Date(kickoffAt.getTime() + 10 * 60_000),

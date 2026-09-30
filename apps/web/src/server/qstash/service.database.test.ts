@@ -83,6 +83,17 @@ describe("recordReminderDue against a real database", () => {
     expect(thirdAttempt.disposition).toBe("duplicate");
   });
 
+  it("deduplicates each unanswered nudge independently", async () => {
+    const matchId = await seedFillingMatch();
+
+    await expect(recordReminderDue(harness.db, { matchId, kind: "no_answer_5h" }))
+      .resolves.toMatchObject({ disposition: "due" });
+    await expect(recordReminderDue(harness.db, { matchId, kind: "no_answer_5h" }))
+      .resolves.toMatchObject({ disposition: "duplicate" });
+    await expect(recordReminderDue(harness.db, { matchId, kind: "no_answer_short_2h" }))
+      .resolves.toMatchObject({ disposition: "due" });
+  });
+
   it("keeps each reminder kind independent, so one firing does not silence another", async () => {
     const matchId = await seedFillingMatch();
 

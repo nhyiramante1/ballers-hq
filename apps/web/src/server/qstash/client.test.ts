@@ -4,6 +4,8 @@ import { createQStashClient, qstashCallbackUrl, qstashClientFromEnv, qstashDemoR
 describe("QStash client", () => {
   it("calculates all reminders and attendance close from kickoff", () => {
     expect(reminderTimes(new Date("2026-08-14T20:00:00Z"), 75)).toEqual({
+      no_answer_5h: new Date("2026-08-14T15:00:00Z"),
+      no_answer_short_2h: new Date("2026-08-14T18:00:00Z"),
       reconfirm_2h: new Date("2026-08-14T18:00:00Z"),
       final_20m: new Date("2026-08-14T19:40:00Z"),
       checkin_nudge: new Date("2026-08-14T20:10:00Z"),
