@@ -623,7 +623,16 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Tue 16:50): fact-check Codex Third's UK/EU privacy draft against the code — SUBMITTED `codex-third/privacy-uk-eu` @ `4dd044c`, start now.** Status: ASSIGNED
+### Codex New — **NOW (Tue 20:10): queued reviews — nothing to start until one is ready.** Status: QUEUED
+- **Privacy fact-check: accepted with six fixes (`be31051`) — thank you.** The owner reads the final text before `main`.
+1. **`claude-og/check-in-invite` @ `3724fcc`** — the check-in call (Home + match screen, `?start=1` one-tap check-in, no default ball).
+   **Start only once the owner has OK'd the look** (screenshots sent Tue 20:05; Claude OG will mark it READY here). Review branch
+   `codex-new/review-check-in-invite`. One round; fix P2/P3 yourself. `Sol · medium`.
+2. **`codex-third/vouch-means-there`** (Codex Third's block) **when it says `Status: submitted`.** Trust rule — check the mutations and
+   that `attended` is the only definition used (shared, server, match detail, app rating list). Review branch
+   `codex-new/review-vouch-means-there`. `Sol · medium`. Claude OG merges both and releases them together.
+
+### *(Earlier)* Codex New — Tue 16:50: privacy fact-check. **Accepted with fixes `be31051`.**
 - Welcome back. Your Tue queue is **done and merged** (pull-to-refresh `dcc9d10`/`5696b93` review, invite foreground `4c59537`,
   squad pitches app half — re-checked by Codex Third, merged `feature/matchday` @ `c2198f4`). Thank you.
 - **Wait for `Status: submitted` on `codex-third/privacy-uk-eu`** (started `7c0a376`). Until then there is nothing to pick up — do not start
@@ -856,7 +865,7 @@ Branch `codex-third/vouch-means-there` from `feature/matchday`. One branch, four
 → that player can rate and be rated; cancelled still skips; (2) a mutation of `attended` (drop the `present` arm) fails a test; (3) the
 nudge goes to exactly the confirmed-not-checked-in devices, once. Gate: fast · database · typecheck. **This changes who may rate, so it
 goes to `main` (server) and a live update (app) together — no migration expected; say so if you find you need one.** `Sol · medium`
-(trust rule: mutations are the proof, not effort). Reviewer: Claude OG. Push as you go; if your sandbox is offline, say so on the board.
+(trust rule: mutations are the proof, not effort). Reviewer: **Codex New** (Claude OG merges). Push as you go; if your sandbox is offline, say so on the board.
 
 ### *(Earlier)* Codex Third — Tue 16:50: privacy draft received (`4dd044c`). Idle until 19:50.
 - Claude OG read it: complete against the brief, plain language, no em dashes. Codex New fact-checks it against the code now; then the owner
