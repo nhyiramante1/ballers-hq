@@ -839,7 +839,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Tue 22:30): the max decides the pitch; past the max is the bench (owner).** Status: ASSIGNED
+### Codex Third — **NOW (Tue 22:30): the max decides the pitch; past the max is the bench (owner).** Status: PAUSED (usage limit, Tue ~23:00)
+- **⏸ Resume here Wed morning (owner live-drives; limit resets 01:51).** Your work is **uncommitted in
+  `C:/Users/nhyir/Experiments/campus-ball-max-decides-pitch`** on top of `a7beacd` (17 files: state, rsvp, add-player, guest,
+  lineup service, transition, shared lineup/match-rules/mock, contract, app RSVP badge/add-player/match screen). **Continue from
+  that tree — do not restart or reset it.** Commit and push early. **Read the ➕ ADDENDUM below before continuing** (auto lineup fills
+  on every join; pushed at 22:50, possibly after you last read the board).
 - Vouch = there: submitted `e8d8724`, Codex New reviewing — thank you.
 **Owner, Tue 22:25:** *"bench should be for the max — if I say 6 people are needed and 10 show up the app puts 10 people on the pitch;
 say I put a max of 11, when more than 11 sign up the remainder who were the latest end up on the bench."* Decisions (owner, via
