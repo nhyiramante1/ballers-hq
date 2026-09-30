@@ -5,7 +5,11 @@ import { matchRowBadge, type RsvpTone } from '@campus-ball/shared/match-rules';
 /** What the badge needs to decide: the status, and the viewer's own state. */
 type MatchBadgeSubject = {
   status: Parameters<typeof matchRowBadge>[0]['status'];
-  viewer: { rsvp: Rsvp | null; attendance: Parameters<typeof matchRowBadge>[0]['viewer']['attendance'] };
+  viewer: {
+    rsvp: Rsvp | null;
+    attendance: Parameters<typeof matchRowBadge>[0]['viewer']['attendance'];
+    isOnBench?: boolean;
+  };
 };
 
 import { ThemedText } from '@/components/themed-text';
@@ -58,7 +62,7 @@ export function RsvpBadge({ match }: { match: MatchBadgeSubject }) {
       ]}
     >
       <ThemedText type="caption" style={{ color: tone.text }}>
-        {badge.label}
+        {match.viewer.rsvp === 'in' && match.viewer.isOnBench ? "You're in · on the bench" : badge.label}
       </ThemedText>
     </View>
   );

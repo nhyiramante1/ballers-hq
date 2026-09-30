@@ -142,14 +142,18 @@ export async function applyStatusTransition(
     // `auto` is part of the lock transition, not follow-up work. If generation fails,
     // the surrounding transaction rolls back the lock and its attendance conversion too.
     await generateAutomaticLineupOnLock(tx, args.matchId, args.now);
+    // A hand-arranged ordinary lineup is not owned by the automatic lock generator, but its
+    // pitch still grows with the confirmed roster. The refresh is a no-op when auto generation
+    // already stored the current roster snapshot.
+    await refreshProvisionalAutomaticLineup(tx, args.matchId, args.now);
   } else {
     await tx
       .update(matches)
       .set({ status: plan.status, updatedAt: args.now })
       .where(eq(matches.id, args.matchId));
 
-    // Only an already-started automatic proposal follows the unlocked roster. The helper
-    // is a no-op when the existing read-model drift predicate says it is already current.
+    // Auto mode starts a provisional proposal with the first confirmation and follows every
+    // unlocked roster change. A manually started ordinary lineup follows the same path.
     await refreshProvisionalAutomaticLineup(tx, args.matchId, args.now);
   }
 

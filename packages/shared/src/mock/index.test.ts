@@ -204,10 +204,23 @@ describe("mock match API", () => {
     expect(result).toBe(acceptsMatchActions(status) ? "allowed" : "refused");
   });
 
-  it("throws match_full when joining a full match", async () => {
+  it("keeps an ordinary overflow player confirmed for the bench", async () => {
     const state = createFixtureState();
     const match = state.matches[0];
     if (!match) throw new Error("Missing fixture match");
+    match.maxPlayers = match.players.filter((player) => player.isVerified).length;
+    state.currentUserId = state.players[13]?.id ?? "";
+
+    const result = await createMockApi(state).setRsvp(match.id, { rsvp: "in" });
+    expect(result.players.find((player) => player.userId === state.currentUserId))
+      .toMatchObject({ rsvp: "in", team: null, lineupSlot: null });
+  });
+
+  it("keeps a typed off-app opponent's existing mock capacity refusal", async () => {
+    const state = createFixtureState();
+    const match = state.matches[0];
+    if (!match) throw new Error("Missing fixture match");
+    match.opponentName = "Northside FC";
     match.maxPlayers = match.players.filter((player) => player.isVerified).length;
     state.currentUserId = state.players[13]?.id ?? "";
 

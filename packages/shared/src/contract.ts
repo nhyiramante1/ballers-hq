@@ -470,6 +470,8 @@ export const matchViewerSchema = z.object({
   /** Match hosts, squad owners, and squad managers may create or revise the lineup. */
   canEditLineup: z.boolean().optional(),
   rsvp: z.enum(RSVP).nullable(),
+  /** Confirmed and represented by a released lineup, but not currently assigned to the pitch. */
+  isOnBench: z.boolean().optional(),
   canCheckIn: z.boolean(),
   hasCheckedIn: z.boolean(),
   canRate: z.boolean(),

@@ -134,7 +134,7 @@ describe("addPlayer", () => {
     expect(match.players.some((player) => player.displayName === "Kwame Boateng")).toBe(true);
   });
 
-  it("waitlists rather than refusing when the match is full", async () => {
+  it("keeps an overflow addition confirmed for the bench when the pitch is full", async () => {
     const seed = createFixtureState();
     const hosted = seed.matches.find((match) => match.hostId === seed.currentUserId);
     // Arrangement, not assertion: this stages a full match, and what is asserted below is
@@ -147,10 +147,8 @@ describe("addPlayer", () => {
     const match = await api.addPlayer(hosted!.id, { name: "Kwame Boateng" });
 
     const added = match.players.find((player) => player.displayName === "Kwame Boateng");
-    expect(added?.rsvp).toBe("waitlist");
-    // Waitlisted means recorded but not counted — `countsAsConfirmed` requires in or
-    // conditional — so the cap is still honoured rather than quietly exceeded.
-    expect(match.counts.confirmed).toBe(confirmed);
+    expect(added?.rsvp).toBe("in");
+    expect(match.counts.confirmed).toBe(confirmed + 1);
   });
 
   it("keeps two additions separate rather than overwriting one row", async () => {

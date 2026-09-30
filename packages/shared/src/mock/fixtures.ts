@@ -1019,9 +1019,8 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
         .slice(-homeBench.length)
         .map((row) => row.id));
       upcoming.players = upcoming.players.map((row) =>
-        benched.has(row.id) ? { ...row, lineupSlot: null } : row);
+        benched.has(row.id) ? { ...row, team: null, lineupSlot: null } : row);
     }
-
     // 2. A challenge waiting for your answer: Lakeshore FC has called you out.
     const incoming = makeMatch(clock, pick(lakeshoreSide), 7, "filling", lakeshoreSide.length);
     incoming.slug = "review-squad-incoming";

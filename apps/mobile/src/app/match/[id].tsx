@@ -157,6 +157,7 @@ export default function MatchDetailScreen() {
     isHost: match.viewer.isHost,
     maxPlayers: match.maxPlayers,
     confirmed: match.counts.confirmed,
+    usesWaitlist: match.awaySquad != null || match.opponentName != null,
   });
   // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
   // section off a match that has not been played yet.

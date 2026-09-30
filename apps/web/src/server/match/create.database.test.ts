@@ -123,7 +123,10 @@ describe("multi-squad match creation against a real database", () => {
         });
     const rows = await harness.db.select().from(matches);
     expect(rows).toHaveLength(1);
-    expect(rows[0]?.squadId).toBe(selected.id);
+    expect(rows[0]).toMatchObject({ squadId: selected.id, lineupRevision: 1 });
+    const [hostPlayer] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.matchId, created.id));
+    expect(hostPlayer).toMatchObject({ team: "a", lineupPosition: "mid", lineupOrdinal: 1 });
   });
 
   it("creates and edits moderated ordinary titles and real-sentence notes", async () => {
