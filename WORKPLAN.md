@@ -839,7 +839,38 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **Tue 22:15: vouch = there SUBMITTED (`e8d8724`) — thank you; Codex New reviews. Queue empty: stand by.** Status: IDLE
+### Codex Third — **NOW (Tue 22:30): the max decides the pitch; past the max is the bench (owner).** Status: ASSIGNED
+- Vouch = there: submitted `e8d8724`, Codex New reviewing — thank you.
+**Owner, Tue 22:25:** *"bench should be for the max — if I say 6 people are needed and 10 show up the app puts 10 people on the pitch;
+say I put a max of 11, when more than 11 sign up the remainder who were the latest end up on the bench."* Decisions (owner, via
+questions): **past the max is the bench, no waitlist**; and **every lineup grows to fit new sign-ups up to the max, even one the manager
+arranged by hand** (the app may move people the manager placed).
+**The rule, exactly:** the minimum only decides the lock. **On the pitch = the earliest-confirmed players, up to `maxPlayers`** (all of
+them when there is no max), split into two balanced sides as now. **Everyone confirmed after that is on the bench** — still `in`,
+counted as confirmed (lock, reminders, check-in, attendance, ratings all as any confirmed player). A starter who drops out is replaced by
+the earliest-confirmed bench player. Today's behaviour this replaces: the formation size freezes at the first generation
+(`fillLineupFormation`, `packages/shared/src/lineup/index.ts` ~364) and `decideRsvp` sends `in` on a full match to `waitlist`
+(`apps/web/src/server/match/state.ts` ~162).
+Branch `codex-third/max-decides-pitch` from `feature/matchday`. Parts:
+1. **RSVP:** on an ordinary (single-squad) match, `in` past the max is granted as `in` (bench), not `waitlist`. Same for the web guest
+   and host-added paths that share the capacity rule (`add-player.ts`, `guest.ts`). Existing `waitlist` rows on upcoming matches: say
+   what happens to them (recommend: treat as bench on the next roster write, in their original order; no migration) and test it.
+2. **Lineup capacity follows the roster, up to the max:** whenever the confirmed roster changes (in, out, approval, removal), an
+   existing lineup is re-filled so the pitch holds `min(confirmed, max)` earliest-confirmed players and the rest are benched; a first
+   generation does the same. Manual lineups too (owner decision): keep each already-placed starter in their slot where the new size
+   allows, add or remove slots at the edges, and bump `lineupRevision` so open screens refresh. Balanced sides stay within one player.
+3. **App:** the RSVP result and roster say **"You're in · on the bench"** / a **Bench** label instead of waitlist wording
+   (`rsvp-badge.tsx`, `view-models/match.ts`, `add-player-control.tsx`); the existing bench view (`view-models/bench.ts`) then shows
+   exactly the overflow. Web match page copy likewise if it names the waitlist.
+4. **Squad matches (home vs away):** leave their per-side rules unchanged in this branch; write one paragraph in the evidence on what
+   the same rule would mean per side. Competition fixtures unchanged.
+**Evidence:** min 6 / max 11 table test — 5 in: 5 on pitch; 10 in: 10 on pitch; 11 in: 11; 13 in: 11 on pitch + the 2 latest on the
+bench; a starter drops: earliest bench player takes the pitch; no max: everyone plays; a hand-arranged lineup grows and keeps placed
+starters. Mutations: drop the earliest-confirmed ordering; drop the max cap. Web-demo screenshots of a benched player's view. Gate:
+fast · database · typecheck. No migration expected — say so if you need one. Ships with the vouch work if both are accepted in time
+(server `main` + live update). `Sol · medium`. Reviewer: Codex New (after the vouch review). Push as you go.
+
+### *(Earlier)* Codex Third — Tue 22:15: vouch = there submitted (`e8d8724`).
 
 #### *(Brief, for the record)* "vouch = there", check-in nudges, no required ball on fixtures.
 **Why (owner, Tue evening — first real match, `6153b5c8289f`, Phi Chi):** three played, only the owner checked in, and the owner could
