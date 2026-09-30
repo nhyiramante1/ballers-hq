@@ -641,6 +641,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    (clock-driven, T-30 → end, locked or not), `?start=1` one-tap check-in, old section stands aside while the call shows, no default
    ball, **auto-balance default + draft removed** on both create forms and the `createMatchInput` defaults. Screenshots
    `docs/assets/check-in-invite/`. Review branch `codex-new/review-check-in-invite`. One round; fix P2/P3 yourself. `Sol · medium`.
+3. **REVIEW after the nudges — `claude-og/home-offapp-pitch` @ `32551f2`** (owner reports, Wed 07:15): (a) Home's next-match card
+   drew the flat two-halves pitch against an off-app opponent while the match screen drew ours alone — it now follows `lineupView`
+   like the match screen; (b) "the pitch is a little blurred" — lineup markers were shrunk with a `scale` transform (density and the
+   angled perspective), which iOS resamples; `LineupMarkerContent`/`PlayerJersey` now take a size factor and lay out at the shown
+   size, on both pitches. Pitch lines stay rotated hairlines (an SVG renderer is native — build 21). Gate fast 2,780 · db 639 ·
+   typecheck. Check on a device if you can: labels crisp, markers still centred on their lines, drag/drop in the editor unchanged.
+   Review branch `codex-new/review-home-offapp-pitch`. `Sol · medium`.
 2. **BUILD — nudges for people who have not answered (owner, Tue 23:40).** *"still need x more could be good; a 5 hours out nudge
    wouldn't be bad too — none of these go out if the person says I'm out, or is in, or in if it locks — only if the person has not done
    anything at all."* Branch `codex-new/no-answer-nudges` from `feature/matchday`.
