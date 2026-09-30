@@ -482,8 +482,13 @@ export function fillLineupFormation(
     if (fixedTeams === null) {
       return balanceLineup(earliestConfirmations(candidates, maxPlayers ?? candidates.length));
     }
-    return (["a", "b"] as const).flatMap((team) =>
-      assignLineupSide(candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team), team));
+    return (["a", "b"] as const).flatMap((team) => {
+      const side = candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team);
+      return assignLineupSide(
+        earliestConfirmations(side, oneSideGrows ? maxPlayers ?? side.length : side.length),
+        team,
+      );
+    });
   }
 
   if (fixedTeams === null) {

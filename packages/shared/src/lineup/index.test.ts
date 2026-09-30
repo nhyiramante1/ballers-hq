@@ -198,6 +198,8 @@ describe("fillLineupFormation", () => {
     expect(fillLineupFormation(candidates, formation, fixed, 14, true)).toHaveLength(7);
     expect(fillLineupFormation(candidates, formation, fixed, 5, true).map((row) => row.playerId).sort())
       .toEqual(["five", "four", "ian", "nhyira", "ose"]);
+    expect(fillLineupFormation(candidates, null, fixed, 5, true).map((row) => row.playerId).sort())
+      .toEqual(["five", "four", "ian", "nhyira", "ose"]);
     // A squad side keeps its existing capacity.
     expect(fillLineupFormation(candidates, formation, fixed, 14)).toHaveLength(3);
   });
