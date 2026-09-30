@@ -917,7 +917,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NEXT: review `claude-og/one-side-pitch-style` @ `620ae27` — start only when Claude OG marks it READY here (owner is checking the look).** Status: QUEUED
+### Codex Third — **NOW (Wed 13:40): review `claude-og/one-side-pitch-style` @ `620ae27` — READY, the owner approved the look.** Status: ASSIGNED
 - Your bench rule shipped today in release 2 (`main` @ `0b40b2f`, EAS `d7218b08`) — finished and submitted by Claude OG with Codex New's
   review fixes and an off-app growth addition. Thank you.
 - **The change (owner, Wed 12:15):** an **Angled · Flat** switch above the one-side pitch on the match screen; the choice is stored on
