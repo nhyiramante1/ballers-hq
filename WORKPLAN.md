@@ -845,7 +845,7 @@ instead of "check in", and `attendance.close.skipped {reason: never_locked}` mar
 ratee **checked in** — a vouch only clears a no-show. (Today's match was repaired by an owner-approved one-off write; do not touch it.)
 **Owner decisions (Tue 19:45):** (1) **a vouch means the player was there for everything** — a vouched player can rate and be rated;
 (2) **attendance review runs on any match that was played** (kicked off, not cancelled), locked or not; (3) a "not checked in" nudge.
-Branch `codex-third/vouch-means-there` from `feature/matchday`. One branch, four parts:
+Branch `codex-third/vouch-means-there` from `feature/matchday`. One branch, five parts:
 1. **Never-locked but played → review anyway.** `adjudicateNoShows` (`apps/web/src/server/match/attendance.ts` ~152): when `lockedAt` is
    null and not cancelled, use the players confirmed at close (`countsAsConfirmed`) as the snapshot instead of skipping; record the
    snapshot source in the event payload. Keep every existing exclusion (`host_added`, waitlist, late drop-out rule). Cancelled still skips.
@@ -859,6 +859,15 @@ Branch `codex-third/vouch-means-there` from `feature/matchday`. One branch, four
    confirmed players with no check-in (not waitlist, not out): title "You're at the pitch?", body "Check in at {venue} so your match
    counts." — opens the match. Schedule it wherever the other QStash reminders are scheduled **and rescheduled on a kickoff edit**; a
    duplicate delivery must not double-send (follow the existing `due`/`duplicate` handling). Existing matches need not be backfilled.
+5. **The rate prompt that cannot be cleared (owner bug, Tue 20:15).** `viewer.canRate` is only the window (completed, before reveal,
+   viewer attended), so a player who was the only one there gets Home's "Rate your teammates" (`matchAwaitingRating`,
+   `apps/mobile/src/view-models/rating.ts` ~227) and the Recent row's "unrated" mark (`ratingMark`, used by `match-row-compact.tsx`)
+   with nobody to rate, until the reveal. Add an additive viewer field **`hasRatingCandidates`** (optional; absent = true for old
+   servers) computed server-side from the same candidate projection the rating screen uses (so it follows `attended` from part 2,
+   blocks and cross-squad consent) on both match detail and summaries; `matchAwaitingRating` and `ratingMark`'s `unrated` require
+   `canRate && hasRatingCandidates !== false`. The match screen keeps its honest empty notice (`ratingEmptyNotice`). Tests: a
+   match where only the viewer attended prompts nothing and marks nothing; a vouch that adds a candidate brings the prompt back.
+   (Added before you started; if you already had, fold it into the same branch.)
 4. **Competition fixtures stop requiring the ball** (`server/competition/service.ts:286` `requiredRoles: ["ball"]` → `[]`). Claude OG
    changes the Call a match default in the app.
 **Evidence:** database tests for (1) never-locked played match marks the confirmed non-checked-in player no-show, then a vouch → present
