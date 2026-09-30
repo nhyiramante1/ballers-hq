@@ -958,7 +958,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Wed 17:55): review `claude-og/lineup-drag-freeze` @ `840ee2c` — focused tests only (see ⏱ Test policy).** Status: ASSIGNED
+### Codex Third — **Wed 19:30: drag-freeze review accepted (`6596e6e`, late-drop guard) and merged `feature/matchday` @ `e7a2596` — thank you. Queue empty: stand by.** Status: IDLE
+
+#### *(Record)* review `claude-og/lineup-drag-freeze` @ `840ee2c` (Wed 17:55).
 - **Owner bug, reproducible (Wed 17:15):** dragging a sub up from the bench at the bottom edge swiped iOS into the app switcher
   mid-drag; back in the app **every button was dead**. Cause: Gesture Handler never reported the end, so the drag preview layer —
   a `Modal`, which catches every touch — stayed up. Fix: `AppState` leaving `active` cancels an active drag (`app/lineup/[id].tsx`);
