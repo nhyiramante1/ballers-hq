@@ -818,8 +818,9 @@ export default function MatchDetailScreen() {
         } : null}
       />}
       </Section>
-      {/* Check-in is the next decision after RSVP, not a roster-management action. */}
-      {live && (
+      {/* Check-in is the next decision after RSVP, not a roster-management action. While the check-in call
+          leads the screen it is the one way in — a second "Open check-in" further down was a duplicate (owner). */}
+      {live && !checkInCall && (
         <Section title="Check-in">
           {match.viewer.hasCheckedIn ? (
             <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>

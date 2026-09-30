@@ -15,6 +15,8 @@ describe('the check-in call is wired into the screens', () => {
     const match = read('app', 'match', '[id].tsx');
     expect(match).toMatch(/<Screen pinnedHeader=\{pinnedHeader\}>\s*\{checkInCall && \(\s*<CheckInCallout/);
     expect(match).toContain('/check-in/${match.id}?start=1');
+    // One way in while the call shows: the old section stands aside (owner, 2026-09-29).
+    expect(match).toContain('{live && !checkInCall && (');
     expect(read('app', '(tabs)', 'index.tsx')).toMatch(/<HomeCheckInCall match=\{next\} \/>\s*<SquadNextMatch/);
     expect(read('components', 'match', 'home-check-in-call.tsx')).toContain('?start=1');
     const checkIn = read('app', 'check-in', '[id].tsx');
