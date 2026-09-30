@@ -634,7 +634,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **WHEN BACK (12:10): re-check one small addition on top of your bench review — `claude-og/offapp-pitch-grows` @ `9a6e25d`.** Status: ASSIGNED
+### Codex New — **NOW (Wed 14:05): post-merge re-check of the off-app pitch growth — `claude-og/offapp-pitch-grows` @ `9a6e25d` + `1d8c838`.** Status: ASSIGNED
+- **Your bench review (`dd5efdc`, accepted with fixes) is merged into `feature/matchday`** — thank you. Its code overlapped Claude OG's
+  gate fixes (loaded-facts reads, mock guard); your mock guard was kept.
+- **One disagreement to settle, and it is the owner's call, already made:** your review holds that a typed off-app side is *not*
+  resizable ("keeps its prior pitch count"). The owner reported today's off-app match ("Easy 5-0 Boys" vs Black Stars) stuck at 3
+  on the pitch with a half-empty pitch and asked for it fixed before 5 pm, so `9a6e25d` makes an off-app one-side lineup **grow with
+  sign-ups up to the max, before and after lock** (`oneSideGrows`; `resizableOrdinary = awaySquadId === null`). It is **live** in
+  release 2 (`main` @ `0b40b2f`). Your off-app **waitlist past the max** (RSVP capacity) is kept. **Re-check the growth for defects —
+  do not revert it.** Squad-v-squad must be unchanged; look at bench identity recording for off-app, refresh after lock, and the
+  mock parity line. Fix P2/P3 yourself; raise a P1 at once. Review branch `codex-new/recheck-offapp-pitch-grows`. `Sol · medium`.
+
+#### *(Earlier)* Codex New — Wed 12:10: re-check one small addition on top of your bench review.
 - Your review round (off-app waitlist kept, mock first refresh, no non-keeper in goal) was **committed unchanged at `5ff5d4b`** after
   your limit hit mid-gate — thank you; your three findings stand as fixed.
 - **The addition (Claude OG, owner priority — today's 5 pm match is against an off-app side):** a fixed one-side lineup (typed
