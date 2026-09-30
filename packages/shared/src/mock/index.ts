@@ -1519,7 +1519,8 @@ export function createMockApi(
       : null;
     const formation = match.lineup.generatedAt === null ? null : match.players.flatMap((player) =>
       player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
-    return fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers);
+    return fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers,
+      !match.awaySquad && match.opponentName != null);
   }
 
   function findVisibleMatch(matchId: string): MatchDetail {
