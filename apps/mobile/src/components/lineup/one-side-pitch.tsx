@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { usePitchStyle } from '@/hooks/use-pitch-style';
 import { useTheme } from '@/hooks/use-theme';
 import type { PitchStyle } from '@/lib/pitch-style';
@@ -77,6 +77,13 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     padding: 2,
   },
-  option: { borderRadius: Radius.pill, paddingHorizontal: Spacing.three, paddingVertical: 4 },
+  option: {
+    minHeight: MinTouchTarget,
+    minWidth: MinTouchTarget,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.three,
+  },
   pressed: { opacity: 0.8 },
 });

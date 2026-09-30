@@ -55,4 +55,10 @@ describe('one-side pitch style (owner, 2026-09-30)', () => {
     expect(read('components', 'squad', 'squad-next-match.tsx')).toMatch(/<OneSidePitch\s+showToggle=\{false\}/);
     expect(read('components', 'lineup', 'one-side-pitch.tsx')).toContain("flat={style === 'flat'}");
   });
+
+  it('keeps both pitch choices at the shared minimum touch-target height', () => {
+    const toggle = read('components', 'lineup', 'one-side-pitch.tsx');
+    expect(toggle).toContain("import { MinTouchTarget, Radius, Spacing } from '@/constants/theme'");
+    expect(toggle).toMatch(/option:\s*\{[\s\S]*?minHeight:\s*MinTouchTarget/);
+  });
 });

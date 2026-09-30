@@ -16,6 +16,7 @@ export function parsePitchStyle(value: string | null | undefined): PitchStyle | 
 
 let current: PitchStyle = 'angled';
 let loaded = false;
+let choiceVersion = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -45,7 +46,11 @@ async function writeStored(value: PitchStyle): Promise<void> {
 function loadOnce() {
   if (loaded) return;
   loaded = true;
+  const versionAtRead = choiceVersion;
   readStored().then((stored) => {
+    // A tap made while storage was resolving is newer than the stored value. Never let hydration
+    // visibly reverse that choice; its write is already on the way to storage.
+    if (choiceVersion !== versionAtRead) return;
     const parsed = parsePitchStyle(stored);
     if (parsed && parsed !== current) {
       current = parsed;
@@ -69,8 +74,12 @@ export function subscribePitchStyle(listener: () => void): () => void {
 }
 
 export function setPitchStyle(next: PitchStyle): void {
-  if (next === current) return;
-  current = next;
-  emit();
+  choiceVersion += 1;
+  if (next !== current) {
+    current = next;
+    emit();
+  }
+  // Write even when `next` matches the in-memory default: the user may have tapped before a stale
+  // stored value finished loading, and their explicit choice must win across the next launch too.
   void writeStored(next).catch(() => {});
 }
