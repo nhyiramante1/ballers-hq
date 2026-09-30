@@ -4,7 +4,7 @@ import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@ca
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DragPreviewLayer } from '@/components/lineup/drag-preview-layer';
@@ -224,6 +224,23 @@ export default function LineupEditorScreen() {
 
   useEffect(() => () => webDragCleanup.current?.(), []);
 
+  /**
+   * **A drag cut short by the app switcher froze the screen — owner, 2026-09-30.** Dragging from the
+   * bench near the bottom edge could swipe iOS into the app switcher mid-drag; Gesture Handler then
+   * never reported the end, so the preview layer (a `Modal`, which catches every touch) stayed up over
+   * the editor and every button looked dead. Leaving the foreground now cancels the drag outright —
+   * iOS reports `inactive` as the switcher swipe begins — and the layer itself ends a stray drag on the
+   * next touch (`DragPreviewLayer`'s `onStrayTouch`).
+   */
+  const endDragRef = useRef(endDrag);
+  endDragRef.current = endDrag;
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' && draggingPlayerIdRef.current !== null) endDragRef.current();
+    });
+    return () => subscription.remove();
+  }, []);
+
   useEffect(() => {
     if (match && assignments === null) {
       const sides = editableTeams(match, viewerId);
@@ -362,6 +379,10 @@ export default function LineupEditorScreen() {
   }
 
   function dropPlayer(playerId: string, pageX: number, pageY: number) {
+    // AppState/stray-touch cancellation clears this ref synchronously. Gesture Handler may still
+    // deliver the interrupted gesture's late `onEnd`; it must not turn a cancelled drag into a
+    // placement after the app returns from the switcher.
+    if (draggingPlayerIdRef.current !== playerId) return;
     const point = Platform.OS === 'web' && webDragPoint.current
       ? webDragPoint.current
       : { x: pageX, y: pageY };
@@ -735,6 +756,70 @@ export default function LineupEditorScreen() {
       />
 
       {/*
+        **Directly under the pitch — owner, 2026-09-30:** *"the bench should show before the list of players on
+        the pitch."* It sat below both team lists, so dragging a sub up meant starting at the very bottom edge of
+        the phone — where a swipe opens the app switcher. Beside the pitch it is a short drag, and the notice
+        its buttons write to comes with it.
+      */}
+      {/*
+        **The bench — owner, 2026-09-22: "say the match needs 7 a side and one team has 9".**
+
+        Everybody confirmed and not on the pitch is here, which is the same thing an empty slot has
+        always meant; the section only gives it a name and somewhere to stand. It shows even when
+        it is empty, because a manager arriving to make a substitution should not have to discover
+        that the place they are looking for appears only once somebody is in it.
+
+        **Two ways on, both one tap.** Tap a benched player and then a pitch zone or a section to
+        place them; or tap a benched player and then someone already on, which **swaps** the pair in
+        a single change — see `swapWithBenched` for why a substitution must not be two edits.
+      */}
+      <View style={styles.sectionHeading}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Move the selected player to the bench"
+          accessibilityHint="Select a player who is on the pitch, then press this to bench them."
+          onPress={() => {
+            if (selectedPlayerId === null) {
+              setBuilderNotice('Select a player on the pitch first, then press Bench.');
+              return;
+            }
+            if (!assignedIds.has(selectedPlayerId)) {
+              setBuilderNotice('That player is already on the bench.');
+              return;
+            }
+            benchPlayer(selectedPlayerId);
+          }}
+          style={styles.benchHeadingPress}>
+          <ThemedText type="section">Bench</ThemedText>
+        </Pressable>
+        <ThemedText type="small" themeColor="textSecondary">
+          {unassigned.length === 0
+            ? 'Everyone confirmed is on the pitch'
+            : selectedPlayerId !== null && !assignedIds.has(selectedPlayerId)
+              ? 'Tap a player on the pitch to swap them on'
+              : `${unassigned.length} waiting · tap one, then a pitch zone`}
+        </ThemedText>
+      </View>
+      <View style={styles.playerPool}>
+        {unassigned.map((player) => (
+          <DraggablePlayerCard
+            key={player.id}
+            player={player}
+            subtitle={`${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`}
+            selected={selectedPlayerId === player.id}
+            dragging={draggingPlayerId === player.id}
+            onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
+            onDrop={(x, y) => dropPlayer(player.id, x, y)}
+            onDragStart={(x, y) => { void beginDrag(player, `${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`, x, y); }}
+            onDragMove={moveDrag}
+            onDragEnd={endDrag}
+          />
+        ))}
+      </View>
+
+      {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
+
+      {/*
         **CV-173. The explanation moves to where the numbers are.**
 
         **Owner, third time asking:** *"I am not sure this distribution still seems fair."* CV-168
@@ -858,63 +943,6 @@ export default function LineupEditorScreen() {
           ))}
       </View>
 
-      {/*
-        **The bench — owner, 2026-09-22: "say the match needs 7 a side and one team has 9".**
-
-        Everybody confirmed and not on the pitch is here, which is the same thing an empty slot has
-        always meant; the section only gives it a name and somewhere to stand. It shows even when
-        it is empty, because a manager arriving to make a substitution should not have to discover
-        that the place they are looking for appears only once somebody is in it.
-
-        **Two ways on, both one tap.** Tap a benched player and then a pitch zone or a section to
-        place them; or tap a benched player and then someone already on, which **swaps** the pair in
-        a single change — see `swapWithBenched` for why a substitution must not be two edits.
-      */}
-      <View style={styles.sectionHeading}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Move the selected player to the bench"
-          accessibilityHint="Select a player who is on the pitch, then press this to bench them."
-          onPress={() => {
-            if (selectedPlayerId === null) {
-              setBuilderNotice('Select a player on the pitch first, then press Bench.');
-              return;
-            }
-            if (!assignedIds.has(selectedPlayerId)) {
-              setBuilderNotice('That player is already on the bench.');
-              return;
-            }
-            benchPlayer(selectedPlayerId);
-          }}
-          style={styles.benchHeadingPress}>
-          <ThemedText type="section">Bench</ThemedText>
-        </Pressable>
-        <ThemedText type="small" themeColor="textSecondary">
-          {unassigned.length === 0
-            ? 'Everyone confirmed is on the pitch'
-            : selectedPlayerId !== null && !assignedIds.has(selectedPlayerId)
-              ? 'Tap a player on the pitch to swap them on'
-              : `${unassigned.length} waiting · tap one, then a pitch zone`}
-        </ThemedText>
-      </View>
-      <View style={styles.playerPool}>
-        {unassigned.map((player) => (
-          <DraggablePlayerCard
-            key={player.id}
-            player={player}
-            subtitle={`${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`}
-            selected={selectedPlayerId === player.id}
-            dragging={draggingPlayerId === player.id}
-            onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
-            onDrop={(x, y) => dropPlayer(player.id, x, y)}
-            onDragStart={(x, y) => { void beginDrag(player, `${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`, x, y); }}
-            onDragMove={moveDrag}
-            onDragEnd={endDrag}
-          />
-        ))}
-      </View>
-
-      {builderNotice && <ThemedText type="small" themeColor="warning">{builderNotice}</ThemedText>}
       {/* Balance is an ordinary-match rule; one squad's side has nothing to balance against (owner, 2026-09-15). */}
       {complete && !balanced && !angled && <ThemedText type="small" themeColor="warning">Move players until the teams differ by no more than one.</ThemedText>}
       {/*
@@ -926,7 +954,7 @@ export default function LineupEditorScreen() {
         gap exists is the useful part; the figure is not.
       */}
       {error !== null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not save the lineup.')}</ThemedText>}
-      <DragPreviewLayer visible={dragGhost !== null}>{dragPreview}</DragPreviewLayer>
+      <DragPreviewLayer visible={dragGhost !== null} onStrayTouch={endDrag}>{dragPreview}</DragPreviewLayer>
         <ActionButton label={pending ? 'Saving…' : 'Save lineup'} disabled={pending || !saveReady} onPress={() => { void save(); }} />
       </Screen>
     </GestureHandlerRootView>
