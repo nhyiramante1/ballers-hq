@@ -634,7 +634,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Wed 14:05): post-merge re-check of the off-app pitch growth — `claude-og/offapp-pitch-grows` @ `9a6e25d` + `1d8c838`.** Status: ASSIGNED
+### Codex New — **NOW (Wed 15:25): review `codex-third/offapp-bench` @ `36d75fe` — off-app matches put extra sign-ups on the bench (owner decision).** Status: ASSIGNED
+- **Your off-app re-check (`f7a8abe`) is merged and live** (`main` @ `5119895`) — thank you. Note: merging it exposed a demo line I had
+  dropped in `d8ae1a0` by resolving a conflict with `--theirs`; restored in `3737e10`. Your new witness caught it.
+- **The owner settled the open question** you left: typed off-app opponents follow the in-squad **bench** rule past the max (Codex
+  Third's block has the brief); squad-v-squad keeps its waitlist. Evidence `docs/product/OFF_APP_BENCH_EVIDENCE.md`. Check every
+  capacity path (RSVP, host-added, guest approval, legacy waitlist absorption preserving `rsvpAt`, mock, app prediction) and that
+  squad-v-squad is untouched. One round; fix P2/P3 yourself. Review branch `codex-new/review-offapp-bench`. `Sol · medium`.
+
+#### *(Earlier)* Codex New — Wed 14:05: off-app growth re-check. **Accepted with fixes `f7a8abe`, merged and live.**
 - **Your bench review (`dd5efdc`, accepted with fixes) is merged into `feature/matchday`** — thank you. Its code overlapped Claude OG's
   gate fixes (loaded-facts reads, mock guard); your mock guard was kept.
 - **One disagreement to settle, and it is the owner's call, already made:** your review holds that a typed off-app side is *not*
