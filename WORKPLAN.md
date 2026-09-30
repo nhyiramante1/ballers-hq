@@ -877,6 +877,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-third -->
+> **Wed 09:55 — RELEASE 1 LIVE:** `main` @ `21f9677` (Vercel green) + the owner's EAS update `07a9758f` from `feature/matchday` @
+> `79f2f01` (runtime `0b4273df…`): vouch = there, check-in call + nudges, no-answer nudges, auto default / no draft, pitch fixes. Release
+> 2 = the bench rule (Codex New reviewing). Today's match's missed reminders: waiting for the owner's QStash key file.
+>
 > **Wed 08:45 — + Home off-app pitch + crisp markers (`79f2f01`, gate fast 2,786 · db 643 · typecheck).** Only Codex Third's bench rule
 > (+ auto-fill + keeper) remains before the release.
 >
