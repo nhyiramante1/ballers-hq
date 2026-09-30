@@ -30,7 +30,10 @@ describe("reminderDeduplicationId", () => {
    * separator someone reaches for rather than on the next production deploy, and the cost
    * of being too strict here is nil — this id is ours to choose.
    */
-  it.each(["reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close"] as const)(
+  it.each([
+    "no_answer_5h", "no_answer_short_2h", "reconfirm_2h", "final_20m",
+    "checkin_nudge", "attendance_close",
+  ] as const)(
     "uses only characters safe in a QStash header for %s",
     (kind) => {
       expect(reminderDeduplicationId(matchId, kind)).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -43,17 +46,19 @@ describe("reminderDeduplicationId", () => {
       .toBe(reminderDeduplicationId(matchId, "final_20m"));
   });
 
-  it("distinguishes the four reminders of one match, and two matches' same reminder", () => {
+  it("distinguishes the six reminders of one match, and two matches' same reminder", () => {
     const other = "1b4e6d0f-2a3c-4d5e-9f60-6b7c8d9e0f1a";
     const ids = new Set([
       reminderDeduplicationId(matchId, "reconfirm_2h"),
+      reminderDeduplicationId(matchId, "no_answer_5h"),
+      reminderDeduplicationId(matchId, "no_answer_short_2h"),
       reminderDeduplicationId(matchId, "final_20m"),
       reminderDeduplicationId(matchId, "checkin_nudge"),
       reminderDeduplicationId(matchId, "attendance_close"),
       reminderDeduplicationId(other, "reconfirm_2h"),
     ]);
     // Collapsing any of these would silently drop a reminder that is due.
-    expect(ids.size).toBe(5);
+    expect(ids.size).toBe(7);
   });
 });
 
@@ -68,19 +73,23 @@ describe("publishReminderPair", () => {
       kickoffAt: new Date("2026-08-14T20:00:00Z"),
       durationMin: 90,
       destination: "https://example.test/reminder",
+      now: new Date("2026-08-14T14:00:00Z"),
     })).rejects.toThrow("QStash unavailable");
     expect(cancel).toHaveBeenCalledWith("first");
   });
 
-  it("publishes all four kinds with independent stable ids", async () => {
+  it("publishes all six kinds with independent stable ids", async () => {
     const publish = vi.fn<QStashClient["publish"]>()
       .mockResolvedValueOnce("first").mockResolvedValueOnce("second")
-      .mockResolvedValueOnce("third").mockResolvedValueOnce("fourth");
+      .mockResolvedValueOnce("third").mockResolvedValueOnce("fourth")
+      .mockResolvedValueOnce("fifth").mockResolvedValueOnce("sixth");
     const result = await publishReminderPair({ publish, cancel: vi.fn() }, {
       matchId: "match-1", kickoffAt: new Date("2026-08-14T20:00:00Z"), durationMin: 90,
       destination: "https://x.test",
+      now: new Date("2026-08-14T14:00:00Z"),
     });
     expect(result.map((message) => message.kind)).toEqual([
+      "no_answer_5h", "no_answer_short_2h",
       "reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close",
     ]);
     // Tied to the rule rather than restating the format. This assertion previously spelled
@@ -89,22 +98,45 @@ describe("publishReminderPair", () => {
     // that the caller uses the shared id, not what the shared id looks like; its shape is
     // tested once, in `reminderDeduplicationId`.
     expect(publish.mock.calls.map(([call]) => call.deduplicationId)).toEqual([
+      reminderDeduplicationId("match-1", "no_answer_5h"),
+      reminderDeduplicationId("match-1", "no_answer_short_2h"),
       reminderDeduplicationId("match-1", "reconfirm_2h"),
       reminderDeduplicationId("match-1", "final_20m"),
       reminderDeduplicationId("match-1", "checkin_nudge"),
       reminderDeduplicationId("match-1", "attendance_close"),
     ]);
     expect(publish.mock.calls.map(([call]) => JSON.parse(call.body))).toEqual([
+      { matchId: "match-1", kind: "no_answer_5h", scheduledFor: "2026-08-14T15:00:00.000Z" },
+      { matchId: "match-1", kind: "no_answer_short_2h", scheduledFor: "2026-08-14T18:00:00.000Z" },
       { matchId: "match-1", kind: "reconfirm_2h", scheduledFor: "2026-08-14T18:00:00.000Z" },
       { matchId: "match-1", kind: "final_20m", scheduledFor: "2026-08-14T19:40:00.000Z" },
       { matchId: "match-1", kind: "checkin_nudge", scheduledFor: "2026-08-14T20:10:00.000Z" },
       { matchId: "match-1", kind: "attendance_close", scheduledFor: "2026-08-14T21:30:00.000Z" },
     ]);
   });
+
+  it("does not publish stale unanswered nudges for a match created inside their windows", async () => {
+    const publish = vi.fn<QStashClient["publish"]>().mockResolvedValue("message");
+    const result = await publishReminderPair({ publish, cancel: vi.fn() }, {
+      matchId: "match-late",
+      kickoffAt: new Date("2026-08-14T20:00:00Z"),
+      durationMin: 90,
+      destination: "https://x.test",
+      now: new Date("2026-08-14T18:30:00Z"),
+    });
+
+    expect(result.map((message) => message.kind)).toEqual([
+      "reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close",
+    ]);
+  });
 });
 
 describe("parseReminderBody", () => {
-  it("accepts only the four scheduled reminder kinds", () => {
+  it("accepts only the six scheduled reminder kinds", () => {
+    expect(parseReminderBody('{"matchId":"m","kind":"no_answer_5h"}'))
+      .toEqual({ matchId: "m", kind: "no_answer_5h" });
+    expect(parseReminderBody('{"matchId":"m","kind":"no_answer_short_2h"}'))
+      .toEqual({ matchId: "m", kind: "no_answer_short_2h" });
     expect(parseReminderBody('{"matchId":"m","kind":"final_20m"}')).toEqual({ matchId: "m", kind: "final_20m" });
     expect(parseReminderBody('{"matchId":"m","kind":"attendance_close"}'))
       .toEqual({ matchId: "m", kind: "attendance_close" });
@@ -156,6 +188,13 @@ describe("reminderDisposition", () => {
     expect(["draft", "filling", "locked", "at_risk", "completed", "settled", "cancelled"]
       .map((status) => reminderDisposition("checkin_nudge", status)))
       .toEqual(Array(7).fill("skipped"));
+  });
+
+  it("sends the short unanswered nudge only while the match is below its lock", () => {
+    expect(["filling", "at_risk"].map((status) =>
+      reminderDisposition("no_answer_short_2h", status))).toEqual(["due", "due"]);
+    expect(["draft", "locked", "live", "completed", "settled", "cancelled"].map((status) =>
+      reminderDisposition("no_answer_short_2h", status))).toEqual(Array(6).fill("skipped"));
   });
 
   /**

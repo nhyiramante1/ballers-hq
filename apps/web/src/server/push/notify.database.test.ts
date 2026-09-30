@@ -1,11 +1,15 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matchPlayers, matches, profiles, pushTokens, squadMembers, squads, users, venues } from "@campus-ball/db";
+import {
+  events, matchPlayers, matches, profiles, pushTokens, squadMembers, squads, userBlocks,
+  users, venues,
+} from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { ApnsSender, DeviceResult, PushNotification } from "./apns";
 import {
   recordReminderDeliveryEvent,
+  noAnswerReminderRecipients,
   reminderNotification,
   reminderRecipients,
   sendReminderPush,
@@ -84,7 +88,30 @@ describe("reminder push against a real database", () => {
       minPlayers: 4,
       status: "filling",
     }).returning();
-    return { host, match: match! };
+    return { host, squad: squad!, match: match! };
+  }
+
+  async function addSquadMember(
+    squadId: string,
+    name: string,
+    options: {
+      token?: string;
+      notifications?: boolean;
+      appMode?: "playing" | "organizing";
+    } = {},
+  ) {
+    const user = await seedUser(name);
+    await harness.db.insert(squadMembers).values({ squadId, userId: user.id });
+    await harness.db.update(profiles).set({
+      matchNotificationsEnabled: options.notifications ?? true,
+      appMode: options.appMode ?? "playing",
+    }).where(eq(profiles.userId, user.id));
+    if (options.token) {
+      await harness.db.insert(pushTokens).values({
+        userId: user.id, token: options.token, platform: "ios", lastSeenAt: new Date(),
+      });
+    }
+    return user;
   }
 
   async function addPlayer(
@@ -111,6 +138,73 @@ describe("reminder push against a real database", () => {
   }
 
   describe("who gets reached", () => {
+    it("nudges only a device-owning squad member who has never answered", async () => {
+      const { host, squad, match } = await seedMatch();
+      const eligible = await addSquadMember(squad.id, "NoAnswer", { token: "device-no-answer" });
+      const answered = await Promise.all([
+        addSquadMember(squad.id, "InAnswer", { token: "device-in-answer" }),
+        addSquadMember(squad.id, "OutAnswer", { token: "device-out-answer" }),
+        addSquadMember(squad.id, "ConditionalAnswer", { token: "device-conditional-answer" }),
+        addSquadMember(squad.id, "BenchAnswer", { token: "device-bench-answer" }),
+      ]);
+      await harness.db.insert(matchPlayers).values([
+        { matchId: match.id, userId: answered[0]!.id, rsvp: "in", source: "app" },
+        { matchId: match.id, userId: answered[1]!.id, rsvp: "out", source: "app" },
+        { matchId: match.id, userId: answered[2]!.id, rsvp: "conditional", source: "app" },
+        { matchId: match.id, userId: answered[3]!.id, rsvp: "waitlist", source: "app" },
+      ]);
+      await addSquadMember(squad.id, "Organising", {
+        token: "device-organising", appMode: "organizing",
+      });
+      await addSquadMember(squad.id, "Quiet", {
+        token: "device-quiet-no-answer", notifications: false,
+      });
+      const suspended = await addSquadMember(squad.id, "Suspended", {
+        token: "device-suspended",
+      });
+      await harness.db.update(profiles).set({ suspendedAt: new Date() })
+        .where(eq(profiles.userId, suspended.id));
+      const blocked = await addSquadMember(squad.id, "Blocked", { token: "device-blocked" });
+      await harness.db.insert(userBlocks).values({ blockerId: blocked.id, blockedUserId: host.id });
+      // Even if the host has a device, the match controller is never part of this audience.
+      await harness.db.insert(pushTokens).values({
+        userId: host.id, token: "device-host", platform: "ios", lastSeenAt: new Date(),
+      });
+
+      const devices = await noAnswerReminderRecipients(harness.db, match.id, "filling");
+
+      expect(tokensOf(devices)).toEqual(["device-no-answer"]);
+      expect(devices[0]).toMatchObject({ squadName: "Squad", needed: 2 });
+      expect(eligible.id).not.toBe(host.id);
+    });
+
+    it("keeps accepted home and away squad audiences on their own side", async () => {
+      const { host, squad, match } = await seedMatch();
+      const [away] = await harness.db.insert(squads).values({
+        name: "Away Crew",
+        normalizedHandle: `away-${crypto.randomUUID().slice(0, 8)}`,
+        createdBy: host.id,
+      }).returning();
+      await addSquadMember(squad.id, "HomeSilent", { token: "device-home-silent" });
+      await addSquadMember(away!.id, "AwaySilent", { token: "device-away-silent" });
+      await harness.db.update(matches).set({
+        awaySquadId: away!.id,
+        awaySquadAcceptedAt: new Date(),
+        homeMinPlayers: 2,
+        awayMinPlayers: 3,
+        homeSharesLineup: true,
+        awaySharesLineup: true,
+        minPlayers: 5,
+      }).where(eq(matches.id, match.id));
+
+      const devices = await noAnswerReminderRecipients(harness.db, match.id, "filling");
+
+      expect(devices).toEqual(expect.arrayContaining([
+        expect.objectContaining({ token: "device-home-silent", squadName: "Squad", needed: 2 }),
+        expect.objectContaining({ token: "device-away-silent", squadName: "Away Crew", needed: 3 }),
+      ]));
+    });
+
     it("reaches a confirmed player who registered a device", async () => {
       const { match } = await seedMatch();
       await addPlayer(match.id, "In", "in", { token: "device-in" });
@@ -205,6 +299,35 @@ describe("reminder push against a real database", () => {
   });
 
   describe("sending", () => {
+    it("uses below-lock, short, and locked unanswered copy and opens the match", async () => {
+      const { squad, match } = await seedMatch();
+      await addSquadMember(squad.id, "Silent", { token: "device-silent" });
+      const sender = fakeSender(delivered);
+
+      await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "no_answer_5h", status: "filling", sender,
+      });
+      await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "no_answer_short_2h", status: "filling", sender,
+      });
+      await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "no_answer_5h", status: "locked", sender,
+      });
+
+      expect(sender.calls.map((call) => call.notification)).toEqual([
+        expect.objectContaining({
+          title: "Squad needs 4 more",
+          body: expect.stringContaining("Phi Chi Field"),
+          slug: match.slug,
+        }),
+        expect.objectContaining({ title: "Squad still needs 4 more", slug: match.slug }),
+        expect.objectContaining({
+          title: expect.stringContaining("Ball is on at Phi Chi Field"),
+          body: "You haven't answered yet. In?",
+          slug: match.slug,
+        }),
+      ]);
+    });
     it("sends the two-hour reminder naming the venue and the time", async () => {
       const { match } = await seedMatch();
       await addPlayer(match.id, "In", "in", { token: "device-in" });

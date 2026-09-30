@@ -47,11 +47,20 @@ export async function publishReminderPair(client: Pick<QStashClient, "publish" |
   kickoffAt: Date;
   durationMin: number;
   destination: string;
+  now?: Date;
 }): Promise<Scheduled[]> {
   const times = reminderTimes(args.kickoffAt, args.durationMin);
+  const now = args.now ?? new Date();
   const scheduled: Scheduled[] = [];
   try {
-    for (const kind of ["reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close"] as const) {
+    for (const kind of [
+      "no_answer_5h", "no_answer_short_2h", "reconfirm_2h", "final_20m",
+      "checkin_nudge", "attendance_close",
+    ] as const) {
+      // QStash releases a past notBefore immediately. An unanswered nudge created after its
+      // promised moment is stale rather than urgent, so it is never registered.
+      if ((kind === "no_answer_5h" || kind === "no_answer_short_2h") &&
+          times[kind].getTime() < now.getTime()) continue;
       const scheduledFor = times[kind].toISOString();
       const body = JSON.stringify({ matchId: args.matchId, kind, scheduledFor });
       const messageId = await client.publish({
@@ -73,6 +82,7 @@ export async function scheduleMatchReminders(db: Db, client: QStashClient, args:
   matchId: string;
   kickoffAt: Date;
   durationMin: number;
+  now?: Date;
 }): Promise<void> {
   const scheduled = await publishReminderPair(client, { ...args, destination: qstashCallbackUrl() });
   try {
@@ -337,7 +347,8 @@ export function parseReminderBody(body: string): ReminderDelivery {
   if (!value || typeof value !== "object" || !("matchId" in value) || !("kind" in value) ||
       typeof value.matchId !== "string" ||
       (value.kind !== "reconfirm_2h" && value.kind !== "final_20m" &&
-        value.kind !== "checkin_nudge" && value.kind !== "attendance_close")) {
+        value.kind !== "checkin_nudge" && value.kind !== "attendance_close" &&
+        value.kind !== "no_answer_5h" && value.kind !== "no_answer_short_2h")) {
     throw new ApiError("validation_failed", "Invalid reminder payload");
   }
   const scheduledFor = "scheduledFor" in value ? value.scheduledFor : undefined;
@@ -359,6 +370,9 @@ export function reminderDisposition(kind: ReminderKind, status: string): "due" |
     return status === "completed" || status === "settled" ? "due" : "skipped";
   }
   if (kind === "checkin_nudge") return status === "live" ? "due" : "skipped";
+  if (kind === "no_answer_short_2h") {
+    return status === "filling" || status === "at_risk" ? "due" : "skipped";
+  }
   return status === "filling" || status === "locked" || status === "at_risk" ? "due" : "skipped";
 }
 
