@@ -159,7 +159,10 @@ export function decideRsvp(
   // better than the silence that reads as a no-show.
   if (requested === "out") return { allowed: true, rsvp: "out" };
 
-  const full =
+  // An ordinary match's max is pitch capacity, not RSVP capacity. Later confirmations are
+  // still `in` and the lineup places them on the bench. Squad-v-squad retains its existing
+  // shared capacity rule until a per-side product decision is made.
+  const full = match.awaySquadId != null &&
     match.maxPlayers !== null && confirmedCount(players) >= match.maxPlayers;
 
   // Someone already counted in the total cannot be pushed onto the waitlist by their

@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
+import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
   engineScoreToRatingStars,
   receivedRatingResult,
@@ -1057,6 +1058,9 @@ async function loadDetail(
         activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageRoster,
       rsvp: viewerPlayer?.rsvp ?? null,
+      isOnBench: base.match.lineupGeneratedAt !== null &&
+        viewerPlayer !== undefined && countsAsConfirmed(viewerPlayer) &&
+        viewerPlayer.team === null && viewerPlayer.lineupSlot === null,
       canCheckIn:
         canCheckInStatus &&
         Boolean(viewerPlayer && countsAsConfirmed(viewerPlayer)) &&
@@ -1484,7 +1488,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
         throw new ApiError("validation_failed", "Maximum players cannot be below the lock threshold");
       }
       const kickoffAt = new Date(input.kickoffAt);
-      assertCreateTiming(kickoffAt, new Date(), input.durationMin);
+      const now = new Date();
+      assertCreateTiming(kickoffAt, now, input.durationMin);
       await assertVenueAvailableToActor(db, input.venueId, userId);
       /**
        * Resolved before anything is written, because it throws when the reminder
@@ -1541,6 +1546,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           payload: { requested: "in", granted: "in", reason: "host_created_match" },
         });
         await recordEvent(tx, { kind: "match.published", matchId: id, userId });
+        await refreshProvisionalAutomaticLineup(tx, id, now);
       });
       if (qstash) {
         try {

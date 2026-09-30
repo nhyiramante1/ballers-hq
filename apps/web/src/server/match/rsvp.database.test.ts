@@ -32,6 +32,7 @@ describe("RSVP squad authorization against a real database", () => {
   async function seedMatch() {
     const host = await seedUser("Host");
     const member = await seedUser("Member");
+    const secondMember = await seedUser("SecondMember");
     const outsider = await seedUser("Outsider");
     const [squad] = await harness.db.insert(squads).values({
       name: "Mandem",
@@ -42,6 +43,7 @@ describe("RSVP squad authorization against a real database", () => {
     await harness.db.insert(squadMembers).values([
       { squadId: squad.id, userId: host.id },
       { squadId: squad.id, userId: member.id },
+      { squadId: squad.id, userId: secondMember.id },
     ]);
     const [venue] = await harness.db.insert(venues).values({
       name: "Field", area: "Campus", lat: 42.93, lng: -85.58,
@@ -62,7 +64,7 @@ describe("RSVP squad authorization against a real database", () => {
     await harness.db.insert(matchPlayers).values({
       matchId: match.id, userId: host.id, rsvp: "in", source: "app", isVerified: true,
     });
-    return { host, member, outsider, squad, match };
+    return { host, member, secondMember, outsider, squad, match };
   }
 
   it("lets a current squad member make a new RSVP", async () => {
@@ -76,7 +78,35 @@ describe("RSVP squad authorization against a real database", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("keeps an unlocked RSVP join on the bench of an already-started proposal", async () => {
+  it("keeps an ordinary overflow RSVP confirmed instead of waitlisting it", async () => {
+    const { member, match } = await seedMatch();
+    await harness.db.update(matches).set({ maxPlayers: 1 }).where(eq(matches.id, match.id));
+
+    await setRsvp(harness.db, { matchId: match.id, userId: member.id, requested: "in" });
+
+    const [row] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
+    ));
+    expect(row?.rsvp).toBe("in");
+  });
+
+  it("absorbs legacy waitlist rows into the bench on the next ordinary roster write", async () => {
+    const { host, member, match } = await seedMatch();
+    const originalOrder = new Date("2026-08-01T12:00:00.000Z");
+    await harness.db.insert(matchPlayers).values({
+      matchId: match.id, userId: member.id, rsvp: "waitlist", rsvpAt: originalOrder,
+      source: "app", isVerified: true,
+    });
+
+    await setRsvp(harness.db, { matchId: match.id, userId: host.id, requested: "conditional" });
+
+    const [row] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
+    ));
+    expect(row).toMatchObject({ rsvp: "in", rsvpAt: originalOrder });
+  });
+
+  it("grows an unlocked ordinary lineup when another player joins", async () => {
     const { host, member, match } = await seedMatch();
     await generateLineup(harness.db, {
       matchId: match.id,
@@ -88,15 +118,27 @@ describe("RSVP squad authorization against a real database", () => {
 
     const [saved] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
     const assigned = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
-    expect(saved).toMatchObject({ lockedAt: null, lineupRevision: 1 });
+    expect(saved).toMatchObject({ lockedAt: null, lineupRevision: 2 });
     expect(assigned.filter((player) => player.team !== null && player.lineupPosition !== null))
-      .toHaveLength(1);
-    expect(assigned.find((player) => player.userId === member.id)).toMatchObject({
-      team: null, lineupPosition: null, lineupOrdinal: null,
-    });
+      .toHaveLength(2);
+    expect(assigned.find((player) => player.userId === member.id)?.team).not.toBeNull();
   });
 
-  it("does not overwrite a provisional lineup after the host edits it manually", async () => {
+  it("starts an auto lineup with the first confirmation and refills it after the second and third", async () => {
+    const { host, member, secondMember, match } = await seedMatch();
+    await harness.db.update(matches).set({ teamMode: "auto" }).where(eq(matches.id, match.id));
+
+    for (const [index, userId] of [host.id, member.id, secondMember.id].entries()) {
+      await setRsvp(harness.db, { matchId: match.id, userId, requested: "in" });
+      const [saved] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+      const roster = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+      expect(saved).toMatchObject({ lockedAt: null, lineupRevision: index + 1 });
+      expect(roster.filter((player) => player.team !== null && player.lineupPosition !== null))
+        .toHaveLength(index + 1);
+    }
+  });
+
+  it("grows a hand-arranged lineup and keeps the placed starter", async () => {
     const { host, member, match } = await seedMatch();
     await generateLineup(harness.db, {
       matchId: match.id,
@@ -124,8 +166,16 @@ describe("RSVP squad authorization against a real database", () => {
     const [joined] = await harness.db.select().from(matchPlayers).where(and(
       eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
     ));
-    expect(saved?.lineupRevision).toBe(2);
-    expect(joined).toMatchObject({ team: null, lineupPosition: null, lineupOrdinal: null });
+    expect(saved?.lineupRevision).toBe(3);
+    expect(joined?.team).not.toBeNull();
+    const [keptHost] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, host.id),
+    ));
+    expect(keptHost).toMatchObject({
+      team: assignments[0]?.team,
+      lineupPosition: assignments[0]?.slot.position,
+      lineupOrdinal: assignments[0]?.slot.ordinal,
+    });
   });
 
   it("does not let a non-member turn a leaked match id into roster access", async () => {

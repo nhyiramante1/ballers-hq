@@ -141,7 +141,7 @@ function generatedAssignments(match: MatchRow, eligible: RosterRows, formationRo
       team: player.team,
       slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
     }] : []);
-  const assignments = fillLineupFormation(candidates, formation, fixedTeams);
+  const assignments = fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers);
   return { assignments, fixedTeams };
 }
 
@@ -251,10 +251,22 @@ async function storeAssignments(
     } : {}),
     updatedAt: now,
   }).where(eq(matches.id, match.id));
+  const storedPlayers = await tx.select().from(matchPlayers).where(eq(matchPlayers.matchId, match.id));
+  const benchPlayerIds = storedPlayers
+    .filter((player) => (sideSquadId === undefined || player.squadId === sideSquadId) &&
+      countsAsConfirmed(player) && player.team === null &&
+      player.lineupPosition === null && player.lineupOrdinal === null)
+    .map((player) => player.id);
   await recordEvent(tx, {
     kind: generated ? "lineup.generated" : "lineup.updated",
     matchId: match.id,
-    payload: { revision, ...(sideSquadId ? { sideSquadId } : {}) },
+    payload: {
+      revision,
+      ...(match.awaySquadId === null && match.opponentName === null && benchPlayerIds.length > 0
+        ? { benchPlayerIds }
+        : {}),
+      ...(sideSquadId ? { sideSquadId } : {}),
+    },
   });
   return revision;
 }
@@ -297,9 +309,10 @@ function automaticAssignments(match: MatchRow, rows: RosterRows, generated: Line
 }
 
 /**
- * Keep an already-started automatic lineup useful while confirmations are still moving.
- * The host starts the first proposal. Lock is the finalisation boundary, after which the
- * existing stale prompt leaves roster changes to a human instead of silently moving teams.
+ * Keep an ordinary lineup useful while confirmations are moving. Auto mode starts its first
+ * provisional proposal with the first confirmed player; a manually started lineup follows the
+ * same roster after that. Lock remains the notification/finalisation boundary, not the first
+ * moment the pitch exists.
  */
 export async function refreshProvisionalAutomaticLineup(
   tx: DbLike,
@@ -308,11 +321,14 @@ export async function refreshProvisionalAutomaticLineup(
 ): Promise<number | null> {
   const match = await lockedMatch(tx, matchId);
   if (
-    match.lineupGeneratedAt === null ||
-    match.lockedAt !== null ||
     match.cancelledAt !== null ||
+    match.awaySquadId !== null ||
+    match.opponentName !== null ||
     isPastScheduledEnd(now, match.kickoffAt, match.durationMin)
   ) return null;
+
+  const firstAutomaticGeneration = match.lineupGeneratedAt === null;
+  if (firstAutomaticGeneration && match.teamMode !== "auto") return null;
 
   const lineupEvents = await tx.select({ kind: events.kind, payload: events.payload })
     .from(events)
@@ -322,9 +338,6 @@ export async function refreshProvisionalAutomaticLineup(
     ));
   const currentEvent = lineupEvents.find((event) =>
     (event.payload as { revision?: unknown } | null)?.revision === match.lineupRevision);
-  // A manual edit deliberately ends automatic movement for this provisional revision.
-  if (match.homeMinPlayers === null && currentEvent?.kind !== "lineup.generated") return null;
-
   const rows = await roster(tx, match.id);
   const eligible = rows.filter((row) => countsAsConfirmed(row.player));
   const automaticallyOwned = (row: RosterRows[number]) => match.homeMinPlayers === null ||
@@ -334,11 +347,20 @@ export async function refreshProvisionalAutomaticLineup(
     row.player.team && row.player.lineupPosition && row.player.lineupOrdinal !== null
       ? [row.player.id]
       : []);
-  if (!lineupRosterIsStale(eligible.filter(automaticallyOwned).map((row) => row.player.id), assignedIds)) return null;
+  const eventBenchIds = (currentEvent?.payload as { benchPlayerIds?: unknown } | null)?.benchPlayerIds;
+  const knownBenchIds = Array.isArray(eventBenchIds)
+    ? eventBenchIds.filter((id): id is string => typeof id === "string")
+    : [];
+  if (!firstAutomaticGeneration && !lineupRosterIsStale(
+    eligible.filter(automaticallyOwned).map((row) => row.player.id),
+    assignedIds,
+    knownBenchIds,
+  )) return null;
 
   const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
   assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now, true,
+  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now,
+    firstAutomaticGeneration || currentEvent?.kind === "lineup.generated",
     undefined, undefined, true);
 }
 

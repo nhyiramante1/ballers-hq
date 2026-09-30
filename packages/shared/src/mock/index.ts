@@ -772,6 +772,9 @@ function recompute(
       canEditLineup: canManageRoster,
       isHost: match.hostId === currentUserId,
       rsvp: currentPlayer?.rsvp ?? null,
+      isOnBench: match.lineup.generatedAt !== null &&
+        currentPlayer !== undefined && countsAsConfirmed(currentPlayer) &&
+        currentPlayer.team === null && currentPlayer.lineupSlot === null,
       canCheckIn:
         canCheckInStatus &&
         hasConfirmedRsvp &&
@@ -942,6 +945,7 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const lineupRosterSnapshots = new Map<string, string[]>();
   const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
   const recommendedVenueTimezones = new Map(
     fixtureVenues.map((venue) => [venue.id, TIMEZONE] as const),
@@ -1504,7 +1508,7 @@ export function createMockApi(
       : null;
     const formation = match.lineup.generatedAt === null ? null : match.players.flatMap((player) =>
       player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
-    return fillLineupFormation(candidates, formation, fixedTeams);
+    return fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers);
   }
 
   function findVisibleMatch(matchId: string): MatchDetail {
@@ -1539,6 +1543,16 @@ export function createMockApi(
     const result = recompute(match, state.players, state.squads, state.currentUserId, state.now,
       state.ratings, state.ratingsRevealedAt, state.resultReportedBy);
     if (generateOnLock) return storeLineup(result, automaticLineup(result, true), true);
+    if (!result.awaySquad && result.opponentName == null && result.teamMode === "auto" &&
+      result.lineup.generatedAt === null && eligibleLineupPlayers(result).length > 0) {
+      return storeLineup(result, generatedLineup(result), true);
+    }
+    const snapshot = lineupRosterSnapshots.get(result.id);
+    const currentRoster = eligibleLineupPlayers(result).map((player) => player.id).sort();
+    if (!result.awaySquad && result.opponentName == null && result.lineup.generatedAt !== null && snapshot &&
+      (snapshot.length !== currentRoster.length || snapshot.some((id, index) => id !== currentRoster[index]))) {
+      return storeLineup(result, generatedLineup(result), result.lineup.generated);
+    }
     if (
       result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
@@ -1700,6 +1714,7 @@ export function createMockApi(
             ? "manual" as const : generated ? "generated" as const : "manual" as const,
       } } : {}),
     };
+    lineupRosterSnapshots.set(match.id, eligibleLineupPlayers(match).map((player) => player.id).sort());
     return updated(match);
   }
 
@@ -2781,6 +2796,7 @@ export function createMockApi(
       if (
         rsvpCountsAsConfirmed(input.rsvp) &&
         !alreadyConfirmed &&
+        match.awaySquad != null &&
         match.maxPlayers !== null &&
         confirmed >= match.maxPlayers
       ) {
@@ -3233,7 +3249,7 @@ export function createMockApi(
        * `status` over the derived one, which is why `deriveStatus` exists on the server.
        */
       const confirmed = confirmedCount(match.players);
-      const full = match.maxPlayers !== null && confirmed >= match.maxPlayers;
+      const full = match.awaySquad != null && match.maxPlayers !== null && confirmed >= match.maxPlayers;
       match.players.push({
         id: createId(),
         userId: null,

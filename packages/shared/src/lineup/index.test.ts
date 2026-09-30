@@ -76,9 +76,9 @@ describe("assignLineupSide", () => {
 
     expect(forward).toEqual(reversed);
     expect(forward).toEqual([
-      { playerId: "alpha", team: "a", slot: { position: "gk", ordinal: 1 } },
-      { playerId: "bravo", team: "a", slot: { position: "def", ordinal: 1 } },
-      { playerId: "charlie", team: "a", slot: { position: "mid", ordinal: 1 } },
+      { playerId: "alpha", team: "a", slot: { position: "def", ordinal: 1 } },
+      { playerId: "bravo", team: "a", slot: { position: "mid", ordinal: 1 } },
+      { playerId: "charlie", team: "a", slot: { position: "fwd", ordinal: 1 } },
     ]);
   });
 });
@@ -138,6 +138,19 @@ describe("lineupSlots", () => {
     ]);
     expect(new Set(slots.map((slot) => `${slot.position}:${slot.ordinal}`)).size).toBe(5);
   });
+
+  it("uses the whole pitch without inventing a goalkeeper", () => {
+    expect(lineupSlots(1, false)).toEqual([{ position: "mid", ordinal: 1 }]);
+    expect(lineupSlots(2, false)).toEqual([
+      { position: "def", ordinal: 1 },
+      { position: "fwd", ordinal: 1 },
+    ]);
+    expect(lineupSlots(3, false)).toEqual([
+      { position: "def", ordinal: 1 },
+      { position: "mid", ordinal: 1 },
+      { position: "fwd", ordinal: 1 },
+    ]);
+  });
 });
 
 describe("lineupRosterIsStale", () => {
@@ -181,6 +194,33 @@ describe("fillLineupFormation", () => {
     expect(fillLineupFormation(candidates, null, null)).toHaveLength(3);
   });
 
+  it("places today's three across outfield lines when nobody lists goalkeeper", () => {
+    const candidates = [
+      candidate("ose", "2026-09-22T12:01:00.000Z", ["def"]),
+      candidate("ian", "2026-09-22T12:02:00.000Z", ["fwd", "mid"]),
+      candidate("nhyira", "2026-09-22T12:03:00.000Z", ["fwd"]),
+    ];
+
+    const generated = fillLineupFormation(candidates, null, null);
+
+    expect(Object.fromEntries(generated.map((row) => [row.playerId, row.slot.position]))).toEqual({
+      ian: "mid",
+      nhyira: "fwd",
+      ose: "def",
+    });
+    expect(generated.some((row) => row.slot.position === "gk")).toBe(false);
+  });
+
+  it("keeps exactly one goalkeeper slot on a side with a listed keeper", () => {
+    const generated = assignLineupSide([
+      player("keeper", 80, ["gk"]),
+      player("outfield-one", 80, ["def"]),
+      player("outfield-two", 80, ["fwd"]),
+    ], "a");
+    expect(generated.filter((row) => row.slot.position === "gk")).toHaveLength(1);
+    expect(generated.find((row) => row.playerId === "keeper")?.slot.position).toBe("gk");
+  });
+
   it("leaves formation slots empty when fewer players remain confirmed", () => {
     const formation = [
       { playerId: "old-one", team: "a" as const, slot: { position: "gk" as const, ordinal: 1 } },
@@ -202,6 +242,64 @@ describe("fillLineupFormation", () => {
     expect(fillLineupFormation(candidates, formation, new Map([["remaining", "a" as const]]))).toEqual([
       { playerId: "remaining", team: "a", slot: { position: "def", ordinal: 1 } },
     ]);
+  });
+
+  it("grows the pitch with the roster up to max and benches only the latest confirmations", () => {
+    const roster = Array.from({ length: 13 }, (_, index) => candidate(
+      `p${String(index + 1).padStart(2, "0")}`,
+      `2026-09-22T12:${String(index + 1).padStart(2, "0")}:00.000Z`,
+    ));
+
+    const five = fillLineupFormation(roster.slice(0, 5), null, null, 11);
+    const ten = fillLineupFormation(roster.slice(0, 10), five, null, 11);
+    const eleven = fillLineupFormation(roster.slice(0, 11), ten, null, 11);
+    const thirteen = fillLineupFormation(roster, eleven, null, 11);
+
+    expect([five.length, ten.length, eleven.length, thirteen.length]).toEqual([5, 10, 11, 11]);
+    expect(thirteen.map((row) => row.playerId).sort()).toEqual(
+      roster.slice(0, 11).map((row) => row.playerId).sort(),
+    );
+    expect(Math.abs(
+      thirteen.filter((row) => row.team === "a").length -
+      thirteen.filter((row) => row.team === "b").length,
+    )).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps valid hand-arranged slots while an ordinary pitch grows", () => {
+    const firstFive = Array.from({ length: 5 }, (_, index) => candidate(
+      `p${index + 1}`,
+      `2026-09-22T12:0${index + 1}:00.000Z`,
+      index === 0 || index === 3 ? ["gk"] : [],
+    ));
+    const manual = [
+      { playerId: "p1", team: "a" as const, slot: { position: "gk" as const, ordinal: 1 } },
+      { playerId: "p2", team: "a" as const, slot: { position: "def" as const, ordinal: 1 } },
+      { playerId: "p3", team: "a" as const, slot: { position: "mid" as const, ordinal: 1 } },
+      { playerId: "p4", team: "b" as const, slot: { position: "gk" as const, ordinal: 1 } },
+      { playerId: "p5", team: "b" as const, slot: { position: "mid" as const, ordinal: 1 } },
+    ];
+    const grownRoster = [...firstFive, ...Array.from({ length: 5 }, (_, index) => candidate(
+      `p${index + 6}`,
+      `2026-09-22T12:${String(index + 6).padStart(2, "0")}:00.000Z`,
+    ))];
+
+    const grown = fillLineupFormation(grownRoster, manual, null, 11);
+
+    expect(grown).toHaveLength(10);
+    for (const placed of manual) expect(grown).toContainEqual(placed);
+  });
+
+  it("promotes the earliest bench player when a starter drops and has no cap when max is absent", () => {
+    const roster = Array.from({ length: 13 }, (_, index) => candidate(
+      `p${String(index + 1).padStart(2, "0")}`,
+      `2026-09-22T12:${String(index + 1).padStart(2, "0")}:00.000Z`,
+    ));
+    const capped = fillLineupFormation(roster, null, null, 11);
+    const afterDrop = fillLineupFormation(roster.filter((row) => row.playerId !== "p03"), capped, null, 11);
+
+    expect(afterDrop.some((row) => row.playerId === "p12")).toBe(true);
+    expect(afterDrop.some((row) => row.playerId === "p13")).toBe(false);
+    expect(fillLineupFormation(roster, null, null)).toHaveLength(13);
   });
 });
 
@@ -260,18 +358,7 @@ describe("balanceLineup", () => {
     expect(assignments.map((assignment) => assignment.playerId).sort()).toEqual(["guest", "member"]);
   });
 
-  /**
-   * **CV-167, the owner's report, reproduced exactly.** *"one of the mock lineups has a team with
-   * fwd, mid and def — only three players — but generate balanced lineup always puts the fwd in
-   * goal."*
-   *
-   * A three-player side is `gk · def · mid`, so **the striker has no forward slot to stand in** and
-   * somebody must be displaced. The question is only who. Before the fix every unlisted position
-   * cost a flat 3, so *striker in goal* and *defender in goal* tied — and the tie was broken
-   * against the football answer, because moving the defender displaces two other players and the
-   * arithmetic could not see that goal is different.
-   */
-  it("puts the defender in goal on a three-a-side, not the striker", () => {
+  it("uses def, mid and fwd when a three-player side has no listed keeper", () => {
     const assignments = balanceLineup([
       player("striker-a", 80, ["fwd"]),
       player("mid-a", 80, ["mid"]),
@@ -282,10 +369,12 @@ describe("balanceLineup", () => {
     ]);
     const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
 
-    expect(where("striker-a")).not.toBe("gk");
-    expect(where("striker-b")).not.toBe("gk");
-    expect(where("def-a")).toBe("gk");
-    expect(where("def-b")).toBe("gk");
+    expect(where("striker-a")).toBe("fwd");
+    expect(where("striker-b")).toBe("fwd");
+    expect(where("mid-a")).toBe("mid");
+    expect(where("mid-b")).toBe("mid");
+    expect(where("def-a")).toBe("def");
+    expect(where("def-b")).toBe("def");
   });
 
   /**
@@ -315,8 +404,8 @@ describe("balanceLineup", () => {
     const worst = Math.max(...assignments.map((a) =>
       Math.abs(axis.indexOf(a.slot.position) - axis.indexOf(listed[a.playerId] ?? "mid"))));
 
-    // Nobody is moved more than one step, which is only achievable by rotating the whole side.
-    expect(worst).toBe(1);
+    // Without an invented keeper slot every specialist can stay in their listed line.
+    expect(worst).toBe(0);
   });
 
   /**
@@ -347,10 +436,10 @@ describe("balanceLineup", () => {
     ]);
     const where = (id: string) => assignments.find((a) => a.playerId === id)?.slot.position;
 
-    expect(where("declared-def")).toBe("def");
-    expect(where("declared-def-2")).toBe("def");
-    expect(where("no-preference")).toBe("gk");
-    expect(where("no-preference-2")).toBe("gk");
+    expect(where("declared-def")).toBe("fwd");
+    expect(where("declared-def-2")).toBe("fwd");
+    expect(where("no-preference")).toBe("def");
+    expect(where("no-preference-2")).toBe("def");
   });
 });
 

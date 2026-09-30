@@ -21,9 +21,9 @@ import { decideRemovePlayer } from "./remove-player";
  * `addPlayerAvailability` lives in `packages/shared` precisely so this test can exist:
  * mobile cannot import `apps/web/src/server`, but `apps/web` can import both sides.
  */
-const allows = (status: (typeof MATCH_STATUS)[number], isHost: boolean, isFull: boolean) => {
+const allows = (status: (typeof MATCH_STATUS)[number], isHost: boolean, isFull: boolean, squadMatch = false) => {
   try {
-    return decideAddPlayer({ isHost, status, isFull });
+    return decideAddPlayer({ isHost, status, isFull, usesWaitlist: squadMatch });
   } catch {
     return null;
   }
@@ -55,7 +55,7 @@ describe("addPlayerAvailability agrees with decideAddPlayer", () => {
    */
   it.each(MATCH_STATUS)("predicts the resulting rsvp on a full %s match", (status) => {
     const control = addPlayerAvailability({ status, isHost: true, maxPlayers: 10, confirmed: 10 });
-    const server = allows(status, true, true);
+    const server = allows(status, true, true, false);
 
     if (server === null) {
       expect(control).toBeNull();
@@ -63,6 +63,16 @@ describe("addPlayerAvailability agrees with decideAddPlayer", () => {
     }
     expect(control).not.toBeNull();
     expect(control?.willWaitlist).toBe(server.rsvp === "waitlist");
+    expect(control?.willBench).toBe(server.rsvp === "in");
+  });
+
+  it.each(MATCH_STATUS)("keeps squad-match waitlisting on a full %s match", (status) => {
+    const control = addPlayerAvailability({
+      status, isHost: true, maxPlayers: 10, confirmed: 10, squadMatch: true,
+    });
+    const server = allows(status, true, true, true);
+    if (server === null) return expect(control).toBeNull();
+    expect(control).toEqual({ willWaitlist: server.rsvp === "waitlist", willBench: false });
   });
 
   it.each(MATCH_STATUS)("predicts the resulting rsvp on a %s match with room", (status) => {
@@ -79,7 +89,7 @@ describe("addPlayerAvailability agrees with decideAddPlayer", () => {
   it("treats an absent cap as never full, which is what the server does", () => {
     expect(
       addPlayerAvailability({ status: "filling", isHost: true, maxPlayers: null, confirmed: 99 }),
-    ).toEqual({ willWaitlist: false });
+    ).toEqual({ willWaitlist: false, willBench: false });
   });
 });
 

@@ -338,8 +338,9 @@ describe("saved lineups against a real database", () => {
     }), "lineup_conflict");
   });
 
-  it("keeps a newly confirmed player on the bench and substitutes them in with one revision", async () => {
+  it("keeps a newly confirmed player past max on the bench and permits a substitution", async () => {
     const fixture = await seed();
+    await harness.db.update(matches).set({ maxPlayers: 6 }).where(eq(matches.id, fixture.match.id));
     await generateLineup(harness.db, {
       matchId: fixture.match.id,
       hostId: fixture.host.id,
@@ -360,6 +361,16 @@ describe("saved lineups against a real database", () => {
     const regenerated = await assignments(fixture.match.id);
     expect(regenerated).toHaveLength(oldAssignments.length);
     expect(regenerated.some((row) => row.playerId === pending.id)).toBe(false);
+    if (!pending.userId) throw new Error("Missing pending account");
+    const benchDetail = await createMatchService(harness.db).get(fixture.match.id, pending.userId);
+    expect(benchDetail.viewer).toMatchObject({ rsvp: "in", isOnBench: true });
+    const generatedEvents = await harness.db.select().from(events).where(and(
+      eq(events.matchId, fixture.match.id),
+      eq(events.kind, "lineup.generated"),
+    ));
+    expect(generatedEvents).toContainEqual(expect.objectContaining({
+      payload: { revision: 2, benchPlayerIds: [pending.id] },
+    }));
 
     const starter = regenerated[0];
     if (!starter) throw new Error("Missing starter");
