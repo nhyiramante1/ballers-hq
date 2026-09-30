@@ -31,6 +31,17 @@ duplicates). The rejected key is a service-account key used behind ChatGPT sign-
 `auth.json`. **Assignments stand; pick up where you left off when requests succeed.** Do not log out, reinstall or
 roll back to fix this.
 
+## ⚠️ Do not re-point `node_modules` links (Tue 23:30)
+
+A review worktree's `node_modules` is often a **junction into another folder's `node_modules`** (e.g.
+`campus-ball-review-vouch-means-there
+ode_modules` → `campus-ball-live
+ode_modules`). Re-pointing `@campus-ball/*` links "in your
+own worktree" then re-points **that other folder's** links: tonight every `@campus-ball/shared`/`db` link in `campus-ball-live` ended up
+pointing at the review folder, which broke the owner's demo server and silently ran Claude OG's gate against the wrong `shared`.
+**If your worktree resolves another tree's packages, give it its own install (`pnpm install` in a worktree with a real `node_modules`),
+or say so on the board — never edit the junctions.** (Fixed by Claude OG: links restored to `campus-ball-live\packages\*`.)
+
 ## No ping-pong — the 2026-09-12 rules, restated because the owner asked
 
 1. **Authors find their own defects.** Before `Status: submitted`: typecheck, `test:release`, a mutation
