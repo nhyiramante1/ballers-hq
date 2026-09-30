@@ -2,7 +2,14 @@ import type { MatchPlayer, TeamColour } from '@campus-ball/shared/contract';
 import { lineupMarkerCoordinates, type LineupMarker } from '@campus-ball/shared/lineup';
 import { StyleSheet, View } from 'react-native';
 
-import { LineupMarkerContent, markerBox, markerLabel } from '@/components/lineup/marker-content';
+import { FLAT_PITCH_COLOUR, FlatPitchSurface } from '@/components/lineup/flat-pitch-surface';
+import {
+  DENSITY_FACTOR,
+  formationDensity,
+  LineupMarkerContent,
+  markerBox,
+  markerLabel,
+} from '@/components/lineup/marker-content';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { AngledPitchSurface } from '@/components/lineup/angled-pitch-surface';
@@ -28,6 +35,7 @@ export function AngledFormationPitch({
   colour,
   viewerId = null,
   opponentName = null,
+  flat = false,
 }: {
   players: MatchPlayer[];
   squadName: string;
@@ -37,6 +45,13 @@ export function AngledFormationPitch({
   viewerId?: string | null;
   /** A typed off-app opponent has no hidden squad sheet to wait for. */
   opponentName?: string | null;
+  /**
+   * **Drawn top-down instead of angled — owner, 2026-09-30:** *"an option to have the regular non
+   * slanted pitch view for the only-one-team-on-the-pitch situations."* The same one side across the
+   * whole pitch, at the same line depths, on the flat pitch's own turf and markings, with no
+   * perspective shrink; marker size follows the lineup's size as on the flat two-sided pitch.
+   */
+  flat?: boolean;
 }) {
   const assigned = players.filter(
     (
@@ -61,20 +76,20 @@ export function AngledFormationPitch({
     <View accessibilityLabel={opponentName == null
       ? `${squadName} lineup, opponent hidden`
       : `${squadName} lineup against ${opponentName}, one side`}>
-      <View style={styles.frame}>
+      <View style={flat ? styles.frameFlat : styles.frame}>
         {/*
           **Drawn from the markers' own projection, shared with the editor — owner 2026-09-14.** A
           CSS-tilted turf disagreed with `angledPoint`, so players stood off the painted pitch.
         */}
-        <View style={styles.stage}>
-        <AngledPitchSurface />
+        <View style={flat ? styles.stageFlat : styles.stage}>
+        {flat ? <FlatPitchSurface /> : <AngledPitchSurface />}
         {assigned.map((player, index) => {
-          const flat = lineupMarkerCoordinates(markers[index] as LineupMarker, markers);
+          const coordinates = lineupMarkerCoordinates(markers[index] as LineupMarker, markers);
           // The shared geometry keeps a team inside its own half; here there is no other half.
-          const point = angledPoint({
-            ...flat,
-            yPercent: ownHalfAcrossPitch(flat.yPercent),
-          });
+          const acrossPitch = { ...coordinates, yPercent: ownHalfAcrossPitch(coordinates.yPercent) };
+          const point = flat
+            ? { ...acrossPitch, scale: DENSITY_FACTOR[formationDensity(assigned.length)] }
+            : angledPoint(acrossPitch);
           return (
             <View
               key={player.id}
@@ -137,6 +152,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   stage: { position: 'absolute', top: '6%', bottom: '3%', left: '1%', right: '1%' },
+  // Flat: the top-down pitch's own proportions and green, markers placed across all of it.
+  frameFlat: {
+    width: '100%',
+    aspectRatio: 68 / 105,
+    position: 'relative',
+    overflow: 'hidden',
+    borderRadius: Radius.md,
+    backgroundColor: FLAT_PITCH_COLOUR,
+  },
+  stageFlat: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 },
   marker: { position: 'absolute', width: 72, height: 50 },
   caption: { paddingTop: Spacing.two },
 });

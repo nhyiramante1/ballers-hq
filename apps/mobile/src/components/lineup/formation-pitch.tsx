@@ -1,9 +1,6 @@
 import { START_RATING, type Position, type Team } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
 import type { ReactNode } from 'react';
-import { Image } from 'expo-image';
-import turfDark from '@/assets/images/pitch-turf-dark.webp';
-import turfLight from '@/assets/images/pitch-turf-light.webp';
 import { Platform, Pressable, StyleSheet, View, type DimensionValue } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
@@ -15,6 +12,7 @@ import { AngledPitchSurface } from '@/components/lineup/angled-pitch-surface';
 import { GhostJersey, PlayerJersey } from '@/components/lineup/jersey';
 import {
   DENSITY_FACTOR,
+  formationDensity,
   LineupMarkerContent,
   markerBox,
   compactLineupName,
@@ -23,10 +21,8 @@ import {
 } from '@/components/lineup/marker-content';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { useLineupDragGesture } from '@/components/lineup/use-lineup-drag-gesture';
-import { useThemePreference } from '@/providers/theme-preference-provider';
+import { FLAT_PITCH_COLOUR, FlatPitchSurface } from '@/components/lineup/flat-pitch-surface';
 
-const PITCH = '#174a2b';
-const LINE = 'rgba(245, 247, 239, 0.64)';
 const DEFAULT_TEAM_COLOURS: TeamColours = { a: 'green', b: 'white' };
 
 type AssignedPlayer = MatchPlayer & {
@@ -46,11 +42,7 @@ export type PlayerMarkerInteraction = {
   onDragEnd: () => void;
 };
 
-export function formationDensity(playerCount: number): FormationDensity {
-  if (playerCount <= 8) return 'roomy';
-  if (playerCount >= 18) return 'dense';
-  return 'standard';
-}
+export { formationDensity };
 
 export function FormationPitch({
   players,
@@ -76,7 +68,6 @@ export function FormationPitch({
    */
   angled?: boolean;
 }) {
-  const { mode } = useThemePreference();
   const assigned = players.filter(isAssigned);
   const ready = generated && assigned.length > 0;
   const density = formationDensity(assigned.length);
@@ -95,19 +86,8 @@ export function FormationPitch({
         {angled ? (
           <AngledPitchSurface />
         ) : (
-          /*
-            **Real turf behind the markings — 2026-08-26.** A photograph of mown grass at 68:105; the
-            lines stay vector on top because marker percentages assume a true top-down pitch.
-          */
-          <View style={styles.surface} pointerEvents="none">
-            <Image
-              source={(mode === 'dark' ? turfDark : turfLight) as never}
-              style={styles.turf}
-              contentFit="cover"
-              transition={0}
-            />
-            <PitchMarkings />
-          </View>
+          // Turf and markings, shared with the one-side pitch's flat view (2026-09-30).
+          <FlatPitchSurface />
         )}
         {overlay}
         {(ready || editing) && assigned.map((player) => (
@@ -256,22 +236,6 @@ function sizedMarkerBox(factor: number) {
 export { GhostJersey, PlayerJersey };
 export { compactLineupName, compactPreferredPosition };
 
-function PitchMarkings() {
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={styles.outerLine} />
-      <View style={styles.halfway} />
-      <View style={styles.centreCircle} />
-      <View style={styles.centreSpot} />
-      <View style={[styles.penaltyBox, styles.topBox]} />
-      <View style={[styles.goalBox, styles.topGoalBox]} />
-      <View style={[styles.penaltySpot, styles.topPenaltySpot]} />
-      <View style={[styles.penaltyBox, styles.bottomBox]} />
-      <View style={[styles.goalBox, styles.bottomGoalBox]} />
-      <View style={[styles.penaltySpot, styles.bottomPenaltySpot]} />
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   pitch: {
@@ -280,44 +244,13 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
     borderRadius: Radius.md,
-    backgroundColor: PITCH,
+    backgroundColor: FLAT_PITCH_COLOUR,
   },
   pitchPending: { aspectRatio: 1.25 },
-  // Behind the markings and the markers, filling the pitch box exactly.
-  turf: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
-  /*
-    The surface tilts and the players do not — markers are positioned by projection and drawn
-    upright, which is why the names stay readable instead of lying down with the grass.
-  */
-  surface: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
   /* Near-square: the receding pitch is wider than it is deep on screen, so a 68:105 box left dead green above it. */
   pitchAngled: { aspectRatio: 1.15, backgroundColor: 'transparent' },
   /* Room above the far goal line for a striker's name and below the near one for the keeper's. */
   angledStage: { position: 'absolute', top: '6%', bottom: '3%', left: '1%', right: '1%' },
-  outerLine: { position: 'absolute', inset: 8, borderWidth: 1.5, borderColor: LINE },
-  halfway: { position: 'absolute', left: 8, right: 8, top: '50%', borderTopWidth: 1.5, borderColor: LINE },
-  centreCircle: {
-    position: 'absolute',
-    width: 76,
-    height: 76,
-    left: '50%',
-    top: '50%',
-    marginLeft: -38,
-    marginTop: -38,
-    borderWidth: 1.5,
-    borderRadius: 38,
-    borderColor: LINE,
-  },
-  centreSpot: { position: 'absolute', width: 5, height: 5, left: '50%', top: '50%', marginLeft: -2.5, marginTop: -2.5, borderRadius: 3, backgroundColor: LINE },
-  penaltyBox: { position: 'absolute', width: '62%', height: '17%', left: '19%', borderWidth: 1.5, borderColor: LINE },
-  goalBox: { position: 'absolute', width: '32%', height: '7%', left: '34%', borderWidth: 1.5, borderColor: LINE },
-  topBox: { top: 8, borderTopWidth: 0 },
-  topGoalBox: { top: 8, borderTopWidth: 0 },
-  bottomBox: { bottom: 8, borderBottomWidth: 0 },
-  bottomGoalBox: { bottom: 8, borderBottomWidth: 0 },
-  penaltySpot: { position: 'absolute', width: 5, height: 5, left: '50%', marginLeft: -2.5, borderRadius: 3, backgroundColor: LINE },
-  topPenaltySpot: { top: '12%' },
-  bottomPenaltySpot: { bottom: '12%' },
   pendingCopy: {
     position: 'absolute',
     left: Spacing.four,

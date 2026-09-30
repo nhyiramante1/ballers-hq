@@ -1,7 +1,7 @@
 import type { MatchCounts, MatchDetail } from '@campus-ball/shared/contract';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
+import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { ThemedText } from '@/components/themed-text';
@@ -97,7 +97,9 @@ export function SquadNextMatch({
         two-halves pitch for "vs Black Stars, not on the app" while the match screen drew ours alone).
       */}
       {lineupView(match, viewerId) === 'own-side-only' ? (
-        <AngledFormationPitch
+        // Follows the angled/flat choice made on the match screen; no control nested in this card.
+        <OneSidePitch
+          showToggle={false}
           players={ownSidePlayers(match, viewerId)}
           opponentName={match.awaySquad == null ? match.opponentName ?? null : null}
           squadName={viewedSquadId(match, viewerId) === match.squad.id ? match.squad.name : match.awaySquad?.name ?? match.squad.name}

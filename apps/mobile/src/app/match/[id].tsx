@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
-import { AngledFormationPitch } from '@/components/lineup/angled-formation-pitch';
+import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { MatchResultPanel } from '@/components/match/match-result-panel';
@@ -562,7 +562,8 @@ export default function MatchDetailScreen() {
           );
         })()}
         {lineupView(match, viewerId) === 'own-side-only' ? (
-          <AngledFormationPitch
+          // Angled or flat, the viewer's saved choice (owner, 2026-09-30); the switch sits above it.
+          <OneSidePitch
             players={ownSidePlayers(match, viewerId)}
             opponentName={offAppOpponent ? match.opponentName : null}
             squadName={viewedSquadId(match, viewerId) === match.squad.id
