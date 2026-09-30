@@ -178,17 +178,46 @@ describe("approveGuest", () => {
     });
   });
 
-  it("refuses when the match is already full", async () => {
+  it("approves an off-app guest onto the bench when the pitch is full", async () => {
     const seed = matchWithStatus("filling");
     const guestId = withPendingGuest(seed);
     const match = seed.matches[0];
     if (match) {
-      // Arrangement: stage a full match. The assertion is `match_full`, not the predicate.
+      // Arrangement: stage a full one-roster match. The assertion is the confirmed bench result.
+      match.opponentName = "Northside FC";
       match.maxPlayers = confirmedCount(match.players);
     }
     const api = createMockApi(seed);
 
-    await expect(api.approveGuest(firstMatchId(seed), guestId)).rejects.toMatchObject({
+    const result = await api.approveGuest(firstMatchId(seed), guestId);
+    expect(result.players.find((player) => player.id === guestId))
+      .toMatchObject({ isVerified: true, team: null, lineupSlot: null });
+  });
+
+  it("keeps the full shared-roster refusal for a squad-v-squad match", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = withPendingGuest(seed);
+    const match = seed.matches[0];
+    const home = seed.squads[0];
+    if (!match || !home) throw new Error("fixtures have no match or squad");
+    const away = {
+      ...home,
+      id: "away-squad",
+      name: "Away FC",
+      normalizedHandle: "away-fc",
+      memberIds: [],
+    };
+    seed.squads.push(away);
+    match.awaySquad = {
+      id: away.id,
+      name: away.name,
+      timezone: away.timezone,
+      crest: away.crest,
+    };
+    match.opponentResponse = { status: "accepted", respondedAt: seed.now.toISOString() };
+    match.maxPlayers = confirmedCount(match.players);
+
+    await expect(createMockApi(seed).approveGuest(match.id, guestId)).rejects.toMatchObject({
       code: "match_full",
     });
   });

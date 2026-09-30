@@ -307,7 +307,9 @@ export async function promoteFromWaitlist(
 ): Promise<string[]> {
   const loaded = await loadMatchForUpdate(tx, matchId);
   const max = loaded.facts.maxPlayers;
-  const ordinaryMatch = loaded.facts.awaySquadId == null && loaded.facts.opponentName == null;
+  // A typed opponent has no second in-app roster, so its max is pitch capacity just like an
+  // in-squad ball. Only squad-v-squad keeps the shared-capacity waitlist.
+  const ordinaryMatch = loaded.facts.awaySquadId == null;
   if (max === null && !ordinaryMatch) return [];
 
   const confirmed = loaded.players.filter(countsAsConfirmed).length;

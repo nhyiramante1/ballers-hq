@@ -157,7 +157,7 @@ export default function MatchDetailScreen() {
     isHost: match.viewer.isHost,
     maxPlayers: match.maxPlayers,
     confirmed: match.counts.confirmed,
-    usesWaitlist: match.awaySquad != null || match.opponentName != null,
+    usesWaitlist: match.awaySquad != null,
   });
   // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
   // section off a match that has not been played yet.
@@ -855,7 +855,11 @@ export default function MatchDetailScreen() {
         </Section>
       ))}
       {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
-        onApprove={canApproveGuest(match.status, match.viewer.isHost, player, { maxPlayers: match.maxPlayers, confirmed: match.counts.confirmed }) ? () => { void approveGuest(player.id); } : undefined}
+        onApprove={canApproveGuest(match.status, match.viewer.isHost, player, {
+          maxPlayers: match.maxPlayers,
+          confirmed: match.counts.confirmed,
+          usesWaitlist: match.awaySquad != null,
+        }) ? () => { void approveGuest(player.id); } : undefined}
         onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
       <AddPlayerControl
         availability={addOffer}
