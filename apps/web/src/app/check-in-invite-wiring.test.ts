@@ -25,4 +25,15 @@ describe('the check-in call is wired into the screens', () => {
   it('does not pre-select the ball on Call a match', () => {
     expect(read('app', 'create.tsx')).toContain('useState<RoleKind[]>([])');
   });
+
+  it('offers auto-balance (the default) and picking sides, and no draft', () => {
+    const create = read('app', 'create.tsx');
+    expect(create).toContain("useState<TeamMode>('auto')");
+    expect(create).toMatch(/TEAM_CHOICES[^=]*= \[\s*\{ mode: 'auto', label: 'Auto-balance' \},\s*\{ mode: 'none', label: 'Pick sides myself' \},\s*\]/);
+    expect(create).not.toContain("'draft'");
+    const web = readFileSync(join(process.cwd(), 'apps', 'web', 'src', 'components', 'create', 'create-match-form.tsx'), 'utf8');
+    expect(web).toContain('const TEAM_OPTIONS: TeamMode[] = ["auto", "none"];');
+    expect(web).toContain('useState<TeamMode>("auto")');
+    expect(web).toContain('useState<RoleKind[]>([])');
+  });
 });

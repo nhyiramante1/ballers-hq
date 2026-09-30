@@ -1185,8 +1185,9 @@ export const createMatchInput = z.object({
   durationMin: z.number().int().positive().default(90),
   minPlayers: z.number().int().min(2).max(30),
   maxPlayers: z.number().int().min(2).max(40).nullable().default(null),
-  teamMode: z.enum(TEAM_MODE).default("none"),
-  requiredRoles: z.array(z.enum(ROLE_KIND)).default(["ball"]),
+  /** Owner, 2026-09-29: auto-balance by default, and no role is required unless chosen. */
+  teamMode: z.enum(TEAM_MODE).default("auto"),
+  requiredRoles: z.array(z.enum(ROLE_KIND)).default([]),
   notes: z.string().max(500).nullable().default(null),
 });
 export type CreateMatchInput = z.infer<typeof createMatchInput>;
