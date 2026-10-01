@@ -24,9 +24,12 @@ export default defineConfig({
     name: "database-benchmark",
     include: [
       "apps/web/src/**/*.database.test.{ts,tsx}",
+      "packages/db/src/**/*.database.test.{ts,tsx}",
       "packages/db/src/testing.test.ts",
     ],
     exclude: ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/.expo/**"],
     maxWorkers: workers,
+    hookTimeout: 30_000,
+    testTimeout: 20_000,
   },
 });

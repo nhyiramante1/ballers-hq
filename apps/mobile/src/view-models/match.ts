@@ -131,6 +131,18 @@ export function showsPreMatchSections(status: MatchSummary['status']): boolean {
 }
 
 /**
+ * Whether a lineup is still a pre-lock suggestion rather than part of the match record.
+ *
+ * `lockedAt === null` alone is not enough: completed and settled fixtures imported before the
+ * locking flow existed can legitimately have no lock timestamp. Once the match is over, its
+ * lineup is the recorded lineup and must not be relabelled as provisional on either the detail
+ * screen or the editor.
+ */
+export function lineupIsProvisional(match: Pick<MatchSummary, 'status'> & { lockedAt: string | null }): boolean {
+  return match.lockedAt === null && !isFinished(match.status);
+}
+
+/**
  * **A number nobody has chosen is worse than no number.**
  *
  * An organiser fixture is `draft` until both squads accept (§2 of the organiser design), and a

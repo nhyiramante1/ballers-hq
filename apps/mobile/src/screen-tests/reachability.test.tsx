@@ -197,6 +197,7 @@ import PlayerProfileScreen from '@/app/player/[id]';
 import RateMatchScreen from '@/app/rate/[id]';
 import RatingsReceivedScreen from '@/app/ratings-received/[id]';
 import { MatchCard } from '@/components/ui/match-card';
+import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { renderStaticScreen, staticRouter, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 
@@ -545,6 +546,19 @@ describe('mobile screen composition', () => {
     const card = renderStaticScreen(HomePitchProbe, { api: reviewApi });
 
     expect(card).toContain('no Eastside Rovers lineup on the app');
+  });
+
+  it('keeps Home\'s completed-match card free of provisional lineup copy', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === 'review-squad-completed')!;
+    const match = await reviewApi.getMatch(seeded.id);
+    const HomeRecentProbe = () => <MatchRowCompact match={match} onPress={() => {}} />;
+
+    const card = renderStaticScreen(HomeRecentProbe, { api: reviewApi });
+
+    expect(card).toContain('Completed');
+    expect(card).not.toContain('Provisional');
   });
 
   it('shows the demo opponent rating group and explains its absence without exposing an individual opt-out', async () => {
