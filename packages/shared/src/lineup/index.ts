@@ -477,7 +477,17 @@ export function fillLineupFormation(
    * of the first generation. Squad-v-squad sides keep their existing per-side capacity.
    */
   oneSideGrows = false,
+  /**
+   * A real squad opponent owns the other side. Each generated side follows its own confirmations
+   * up to half the match maximum; overflow stays confirmed and therefore remains on that squad's
+   * bench. Manual sides are merged by the caller and never pass through this generator.
+   */
+  squadSidesGrow = false,
 ): LineupAssignment[] {
+  const sideLimit = (side: readonly ConfirmedLineupCandidate[]): number =>
+    squadSidesGrow && maxPlayers !== null ? Math.floor(maxPlayers / 2)
+      : oneSideGrows ? maxPlayers ?? side.length
+        : side.length;
   if (formation === null) {
     if (fixedTeams === null) {
       return balanceLineup(earliestConfirmations(candidates, maxPlayers ?? candidates.length));
@@ -485,7 +495,7 @@ export function fillLineupFormation(
     return (["a", "b"] as const).flatMap((team) => {
       const side = candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team);
       return assignLineupSide(
-        earliestConfirmations(side, oneSideGrows ? maxPlayers ?? side.length : side.length),
+        earliestConfirmations(side, sideLimit(side)),
         team,
       );
     });
@@ -509,7 +519,8 @@ export function fillLineupFormation(
       const side = candidates.filter((candidate) => fixedTeams.get(candidate.playerId) === team);
       const starters = earliestConfirmations(
         side,
-        oneSideGrows ? maxPlayers ?? side.length : teamSlots.length,
+        squadSidesGrow ? sideLimit(side)
+          : oneSideGrows ? sideLimit(side) : teamSlots.length,
       );
       return assignLineupSide(starters, team);
     }).sort((left, right) => left.playerId.localeCompare(right.playerId));

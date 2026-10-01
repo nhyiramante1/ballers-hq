@@ -136,7 +136,6 @@ export function decideGuestApproval(args: {
   }
   if (!args.guest) throw new ApiError("not_found", "Pending guest not found");
   if (args.guest.isVerified) return "already_approved";
-  if (args.isFull) throw new ApiError("match_full", "This match is full");
   return "approve";
 }
 
@@ -547,15 +546,13 @@ export async function approveGuest(
       requestedSquadId: persistedSquadId ?? undefined,
       availableSquadIds: persistedSquadId ? [persistedSquadId] : [],
     });
-    const full = loaded.facts.maxPlayers !== null &&
-      loaded.players.filter(countsAsConfirmed).length >= loaded.facts.maxPlayers;
     const decision = decideGuestApproval({
       isHost: match.awaySquadId === null ? match.hostId === args.hostId : true,
       status: statusBefore,
       guest,
-      // An ordinary match's max limits the pitch, not attendance. Squad matches retain
-      // their existing shared-capacity approval rule in this branch.
-      isFull: match.awaySquadId !== null && full,
+      // Capacity limits the relevant pitch side; approval keeps this player confirmed and lets
+      // the generated lineup place overflow on the persisted squad bench.
+      isFull: false,
     });
     if (decision === "already_approved") return [];
 

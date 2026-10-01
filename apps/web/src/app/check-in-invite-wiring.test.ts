@@ -63,12 +63,17 @@ describe('one-side pitch style (owner, 2026-09-30)', () => {
   });
 });
 
-describe('off-app overflow uses the bench (owner, 2026-09-30)', () => {
-  it('reserves waitlist copy and guest-cap refusal for a real away squad', () => {
+/**
+ * Off-app overflow went to the bench on 2026-09-30; on 2026-10-01 the owner gave every squad in a
+ * squad-v-squad match its own bench too. No match offers a waitlist or refuses a guest at the cap.
+ */
+describe('overflow goes to the bench in every match (owner, 2026-09-30 and 2026-10-01)', () => {
+  it('predicts the bench for the viewed squad, half the match cap, and never a waitlist', () => {
     const detail = read('app', 'match', '[id].tsx');
-    expect(detail).toContain('usesWaitlist: match.awaySquad != null');
-    expect(detail).not.toContain('usesWaitlist: match.awaySquad != null || match.opponentName != null');
-    expect(detail).toMatch(/canApproveGuest\([\s\S]*?usesWaitlist: match\.awaySquad != null/);
+    expect(detail).not.toContain('usesWaitlist: match.awaySquad != null');
+    expect(detail).toContain('Math.floor(match.maxPlayers / 2)');
+    expect(detail).toMatch(/addPlayerAvailability\(\{[\s\S]*?maxPlayers: pitchCapacity,[\s\S]*?confirmed: squadSideConfirmed,/);
+    expect(detail).toMatch(/canApproveGuest\([\s\S]*?usesWaitlist: false/);
   });
 });
 

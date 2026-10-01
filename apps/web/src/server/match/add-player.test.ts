@@ -31,13 +31,11 @@ describe("decideAddPlayer", () => {
   });
 
   /**
-   * Not a refusal. The host still records the intent, `countsAsConfirmed` keeps a waitlisted
-   * row out of the count so the cap holds, and the person is promoted when a place frees.
-   * Mirrors `decideRsvp` rather than inventing a second rule for capacity — and it is the
-   * one behaviour here the owner has not explicitly decided, flagged on the board.
+   * Not a refusal and not a waitlist. The host records the person as confirmed; lineup capacity
+   * decides whether they start or stand on their persisted squad's bench.
    */
-  it("waitlists rather than refusing when the match is full", () => {
-    expect(decide({ isFull: true })).toEqual({ rsvp: "waitlist" });
+  it("confirms a player for the bench when the pitch is full", () => {
+    expect(decide({ isFull: true })).toEqual({ rsvp: "in" });
   });
 
   it("refuses anyone who is not the host", () => {
@@ -87,7 +85,7 @@ describe("decideAddPlayer", () => {
     expect(decide({ status: "live" })).toEqual({ rsvp: "in" });
   });
 
-  it("still waitlists a full live match rather than refusing it", () => {
-    expect(decide({ status: "live", isFull: true })).toEqual({ rsvp: "waitlist" });
+  it("still confirms a full live match addition for the bench", () => {
+    expect(decide({ status: "live", isFull: true })).toEqual({ rsvp: "in" });
   });
 });

@@ -340,6 +340,31 @@ describe("fillLineupFormation", () => {
     expect(afterDrop.some((row) => row.playerId === "p13")).toBe(false);
     expect(fillLineupFormation(roster, null, null)).toHaveLength(13);
   });
+
+  it("grows each squad independently to half the match cap and promotes only its own earliest bench", () => {
+    const home = Array.from({ length: 5 }, (_, index) => candidate(
+      `home-${index + 1}`, `2026-09-22T12:0${index + 1}:00.000Z`,
+    ));
+    const away = Array.from({ length: 4 }, (_, index) => candidate(
+      `away-${index + 1}`, `2026-09-22T12:1${index + 1}:00.000Z`,
+    ));
+    const teams = new Map([...home.map(row => [row.playerId, "a" as const] as const),
+      ...away.map(row => [row.playerId, "b" as const] as const)]);
+
+    const first = fillLineupFormation([...home, ...away], null, teams, 7, false, true);
+    expect(first.filter(row => row.team === "a").map(row => row.playerId)).toHaveLength(3);
+    expect(first.filter(row => row.team === "b").map(row => row.playerId)).toHaveLength(3);
+    expect(first.some(row => row.playerId === "home-4")).toBe(false);
+    expect(first.some(row => row.playerId === "away-4")).toBe(false);
+
+    const afterHomeDrop = fillLineupFormation(
+      [...home.filter(row => row.playerId !== "home-2"), ...away], first, teams, 7, false, true,
+    );
+    expect(afterHomeDrop.some(row => row.playerId === "home-4")).toBe(true);
+    expect(afterHomeDrop.some(row => row.playerId === "away-4")).toBe(false);
+    expect(afterHomeDrop.filter(row => row.team === "b").map(row => row.playerId).sort())
+      .toEqual(first.filter(row => row.team === "b").map(row => row.playerId).sort());
+  });
 });
 
 describe("balanceLineup", () => {

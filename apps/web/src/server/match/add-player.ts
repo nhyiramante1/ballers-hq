@@ -41,10 +41,8 @@ export function normalizeHostAddedName(value: string | undefined): string | null
  * approve them. Inserting them unverified would reproduce exactly the problem this function
  * exists to solve.
  *
- * **A full squad-v-squad match waitlists rather than refusing**, mirroring `decideRsvp` rather
- * than inventing a second rule for capacity. A one-roster match — whether in-squad or against a
- * typed opponent — instead keeps the addition confirmed and lets the lineup place overflow on
- * the bench.
+ * Match capacity limits the pitch, not attendance. Every host-added player is confirmed; the
+ * automatic lineup places overflow on that player's own squad bench.
  */
 export function decideAddPlayer(args: {
   isHost: boolean;
@@ -62,7 +60,7 @@ export function decideAddPlayer(args: {
   if (!acceptsMatchActions(args.status)) {
     throw new ApiError("rsvp_closed", "This match is no longer taking changes");
   }
-  return { rsvp: args.isFull && args.usesWaitlist !== false ? "waitlist" : "in" };
+  return { rsvp: "in" };
 }
 
 /**
@@ -121,13 +119,11 @@ export async function addPlayer(
         ? []
         : controlledRosterSquadIds(match, authority),
     });
-    const isFull = loaded.facts.maxPlayers !== null &&
-      loaded.players.filter(countsAsConfirmed).length >= loaded.facts.maxPlayers;
     const decision = decideAddPlayer({
       isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageRoster,
       status: statusBefore,
-      isFull,
-      usesWaitlist: match.awaySquadId !== null,
+      isFull: false,
+      usesWaitlist: false,
     });
 
     await tx.insert(matchPlayers).values({
@@ -160,8 +156,8 @@ export async function addPlayer(
       },
     });
 
-    // The first ordinary roster write after this release absorbs legacy waitlist rows into
-    // the bench in their original RSVP order. No migration or one-off rewrite is needed.
+    // The first roster write after this release absorbs legacy waitlist rows into their squad's
+    // bench in original RSVP order. No migration or one-off rewrite is needed.
     await promoteFromWaitlist(tx, args.matchId, now);
 
     const after = await loadMatchForUpdate(tx, args.matchId);

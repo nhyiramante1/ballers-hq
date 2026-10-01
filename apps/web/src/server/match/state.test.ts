@@ -216,10 +216,10 @@ describe("decideRsvp", () => {
     expect(result).toEqual({ allowed: true, rsvp: "in" });
   });
 
-  it("leaves the existing shared-capacity waitlist rule on squad matches", () => {
+  it("keeps a squad-match newcomer confirmed for that squad's bench", () => {
     const full = match({ maxPlayers: 10, homeSquadId: "home", awaySquadId: "away" });
     expect(decideRsvp(full, players(10), "in", BEFORE, opts))
-      .toEqual({ allowed: true, rsvp: "waitlist" });
+      .toEqual({ allowed: true, rsvp: "in" });
   });
 
   it("keeps typed off-app overflow confirmed for the bench", () => {

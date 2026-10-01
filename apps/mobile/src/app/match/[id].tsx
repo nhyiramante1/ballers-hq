@@ -150,14 +150,23 @@ export default function MatchDetailScreen() {
   // `counts.confirmed` includes the host, and the rule uses that to avoid writing
   // "all 1 confirmed players" when nobody else has answered yet.
   const cancelOffer = cancelAvailability(match.status, match.viewer.isHost, match.counts.confirmed);
+  const viewedSide = viewedSquadId(match, viewerId);
+  const squadSideConfirmed = match.squadMatchSettings
+    ? viewedSide === match.squad.id
+      ? match.squadMatchSettings.homeConfirmed
+      : match.squadMatchSettings.awayConfirmed
+    : match.counts.confirmed;
+  const pitchCapacity = match.awaySquad != null && match.maxPlayers !== null
+    ? Math.floor(match.maxPlayers / 2)
+    : match.maxPlayers;
   // Bound to `decideAddPlayer` by a test in `apps/web`, not transcribed from it — mobile
   // cannot import the server, which is exactly the gap CV-33 and CV-34 both fell through.
   const addOffer = addPlayerAvailability({
     status: match.status,
     isHost: match.viewer.isHost,
-    maxPlayers: match.maxPlayers,
-    confirmed: match.counts.confirmed,
-    usesWaitlist: match.awaySquad != null,
+    maxPlayers: pitchCapacity,
+    confirmed: squadSideConfirmed,
+    usesWaitlist: false,
   });
   // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
   // section off a match that has not been played yet.
@@ -858,7 +867,7 @@ export default function MatchDetailScreen() {
         onApprove={canApproveGuest(match.status, match.viewer.isHost, player, {
           maxPlayers: match.maxPlayers,
           confirmed: match.counts.confirmed,
-          usesWaitlist: match.awaySquad != null,
+          usesWaitlist: false,
         }) ? () => { void approveGuest(player.id); } : undefined}
         onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
       <AddPlayerControl
