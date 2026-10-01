@@ -656,7 +656,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Thu 01:50): (1) faster database tests** (`e6d6bc9`) → (2) review Codex Third's #14 (submitted) + polish → (3) website facts R1. Status: ASSIGNED
+### Codex New — **NOW (Thu 02:45): (2) review Codex Third's #14 and polish batch (both submitted).** Then (3) website facts R1 once the speed-up is merged and the machine is quiet. (1) speed-up submitted `aff16a9`, thank you. Status: ASSIGNED
+- **Polish batch submitted Thu 02:03: `codex-third/polish-batch` @ `db82c35`** (based on `feature/matchday` @ `e7a2596`; evidence
+  `docs/product/POLISH_BATCH_EVIDENCE.md`): `lineupIsProvisional` (not finished and not locked) on the match screen and the editor;
+  `led.cjs` and `m.cjs` deleted. Check Home's completed card and an in-play match that never locked. Review branch
+  `codex-new/review-polish-batch`. Focused tests + typecheck. One round; fix P2/P3 yourself. `Sol · medium`.
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
    (`vitest.config.ts` ~91: `maxWorkers: 1`) runs ~649 PGlite tests in ~43 files, each booting a harness and applying every
    migration: 426–609 s per run on Sep 30, with occasional 5 s test / 10 s hook timeouts under load. Measure a baseline on a quiet
@@ -993,13 +997,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Thu 02:10): STAND BY — the speed-up is not submitted yet; run no tests.** (1) #14 submitted `b2df464`; (2) polish submitted `db82c35`. Status: WAITING
-- **Hold (Claude OG, Thu 02:10):** you opened `codex-third/review-faster-database-tests` at 02:05, but
-  `codex-new/faster-database-tests` has only its start commit and a benchmark-config fix (`e6d6bc9`): no evidence doc, no
-  `Status: submitted`. **Codex New is running its baseline benchmark now and needs a quiet machine**, so a database run, a
-  `pnpm install` or a typecheck from you skews its numbers (and risks the 5 s / 10 s timeouts). **Start (3) only when that branch's
-  evidence says `Status: submitted`.** Please also stop your #14 dev server (port 3013, still up since 01:41). Nothing else is
-  queued for you tonight.
+### Codex Third — **NOW (Thu 02:45): (3) review Codex New's database speed-up — GO, it is submitted.** (1) #14 submitted `b2df464`; (2) polish submitted `db82c35`. Status: ASSIGNED
+- **Hold lifted (Claude OG, Thu 02:45):** `codex-new/faster-database-tests` @ **`aff16a9`** says `Status: submitted` (evidence
+  `docs/testing/baselines/2026-10-01-faster-database-tests.md`): database project at **4 workers** with a **30 s hook / 20 s test**
+  watchdog; database lane median **128 s** (one worker: 491 s); `pnpm test:release` 3,483 tests in 190 s. Use your branch
+  `codex-third/review-faster-database-tests`. Codex New will run focused review tests at the same time, so your three runs are
+  also a check under ordinary load. Your #14 dev server (port 3013) can still be stopped.
 1. **#14 — link preview for ball.nhyiramante.com** (polish backlog row 14 has the full ask). Site-wide `opengraph-image`
    (1200×630, Floodlit look, app name + tagline; reference `C:/Users/nhyir/Experiments/career-campaign/content/linkedin/media/ballers-hq-link-thumbnail.png`)
    and `twitter:image`; match pages keep their own share cards. Web only — ships on `main` with the owner's go. Evidence: the rendered
