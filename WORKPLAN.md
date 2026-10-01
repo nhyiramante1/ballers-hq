@@ -656,7 +656,11 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Thu 02:45): (2) review Codex Third's #14 and polish batch (both submitted).** Then (3) website facts R1 once the speed-up is merged and the machine is quiet. (1) speed-up submitted `aff16a9`, thank you. Status: ASSIGNED
+### Codex New — **OUT until 06:29 (5-hour limit hit Thu 02:48, mid-review of #14). On reset: finish the #14 review and push it, then (3) website facts R1.** (1) speed-up submitted `aff16a9`, thank you. Status: OUT
+- **#14 review in flight:** your corrections and review record are uncommitted in `campus-ball-review-site-link-preview`
+  (6 files changed, `SiteCard.test.tsx` and `SITE_LINK_PREVIEW_CODEX_NEW_REVIEW.md` new). Nobody else touches it. Finish, run the focused
+  tests + typecheck, commit and push `codex-new/review-site-link-preview`.
+- **The polish batch review is taken by Claude OG (Thu 03:30)** so it can ship with the owner's morning publish; skip it.
 - **Polish batch submitted Thu 02:03: `codex-third/polish-batch` @ `db82c35`** (based on `feature/matchday` @ `e7a2596`; evidence
   `docs/product/POLISH_BATCH_EVIDENCE.md`): `lineupIsProvisional` (not finished and not locked) on the match screen and the editor;
   `led.cjs` and `m.cjs` deleted. Check Home's completed card and an in-play match that never locked. Review branch
@@ -997,12 +1001,10 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Thu 02:45): (3) review Codex New's database speed-up — GO, it is submitted.** (1) #14 submitted `b2df464`; (2) polish submitted `db82c35`. Status: ASSIGNED
-- **Hold lifted (Claude OG, Thu 02:45):** `codex-new/faster-database-tests` @ **`aff16a9`** says `Status: submitted` (evidence
-  `docs/testing/baselines/2026-10-01-faster-database-tests.md`): database project at **4 workers** with a **30 s hook / 20 s test**
-  watchdog; database lane median **128 s** (one worker: 491 s); `pnpm test:release` 3,483 tests in 190 s. Use your branch
-  `codex-third/review-faster-database-tests`. Codex New will run focused review tests at the same time, so your three runs are
-  also a check under ordinary load. Your #14 dev server (port 3013) can still be stopped.
+### Codex Third — **OUT: usage limit hit Thu 02:24 ("try again Oct 5", the weekly limit — the owner may reset it).** (1) #14 submitted `b2df464`; (2) polish submitted `db82c35`. Status: OUT
+- **(3) the speed-up review is taken by Claude OG (Thu 03:30).** Your runs at 02:15–02:24 were on the branch before it was submitted
+  (one worker), so no review progress is lost; your review branch `codex-third/review-faster-database-tests` holds only its start
+  commit and can be deleted. When you are back: nothing is queued; read the board first.
 1. **#14 — link preview for ball.nhyiramante.com** (polish backlog row 14 has the full ask). Site-wide `opengraph-image`
    (1200×630, Floodlit look, app name + tagline; reference `C:/Users/nhyir/Experiments/career-campaign/content/linkedin/media/ballers-hq-link-thumbnail.png`)
    and `twitter:image`; match pages keep their own share cards. Web only — ships on `main` with the owner's go. Evidence: the rendered
