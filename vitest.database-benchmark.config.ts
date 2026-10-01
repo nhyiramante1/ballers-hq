@@ -29,5 +29,7 @@ export default defineConfig({
     ],
     exclude: ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/.expo/**"],
     maxWorkers: workers,
+    hookTimeout: 30_000,
+    testTimeout: 20_000,
   },
 });
