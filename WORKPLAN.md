@@ -64,9 +64,14 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   of their terms; Vercel's covers Pro/Enterprise only; Expo's is enterprise-only (and no user data is sent to Expo).
 - **EU trader status: declared NOT a trader** (done at submission; no in-app purchases). Never raise it again.
 - **Squad-v-squad: each squad gets its own bench** (Codex New's block has the brief).
-- **"X joined your squad" push to every member** (Claude OG). "Ball called off" already exists (`notifyMatchCancelled`).
-- **Update prompt:** "A newer version of Ballers HQ is available" with **Not now / Update**, shipped as a live update before
-  build 21 (Claude OG).
+- **"X joined your squad" push to every member** (Claude OG): **submitted `claude-og/squad-joined-push` @ `0570439`**
+  (server only; "{Name} joined the squad.", opens `/squads`; blocks either way and deleted accounts skipped; respects the
+  Match notifications switch; database 56 + route/push 9 tests, two mutations). Reviewer: Codex New after the squad bench,
+  or Codex Third if the owner resets it. "Ball called off" already exists (`notifyMatchCancelled`).
+- **Update prompt: already built (CV-181) and in build 20.** "A newer Ballers HQ is ready" with **Not now / Update app**,
+  back on every open until updated; a blocking version exists for a minimum build. Off today (`/api/client-policy`:
+  recommended 0, minimum 0, App Store URL set). **When build 21 is live: the owner sets `CLIENT_RECOMMENDED_BUILD=21` in
+  Vercel and redeploys.**
 - **Crisp pitch lines: not a priority**, after the live updates. Explore a route without a new native module first
   (`expo-image` is already in build 20 and draws SVG files; or a high-resolution overlay image).
 - **#15 How I built this:** no reminders. The owner says when the case study is live (or a career-board notice).
@@ -685,7 +690,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NEXT (Thu 08:15, when the owner relays): squad-v-squad, each squad gets its own bench.** Then career board CR-024 part 1. Status: ASSIGNED
+### Codex New — **NOW (started Thu ~11:10, `24ac36a`): squad-v-squad, each squad gets its own bench.** Then review Claude OG's joined push (`0570439`), then career board CR-024 part 1. Status: IN PROGRESS
 - **Owner decision (Thu 08:10):** in a match between two app squads, **each squad gets its own bench**, the same rule as in-squad
   and off-app matches: the earliest confirmations **of that squad** play up to that side's cap; that squad's later sign-ups are
   `in` on **its** bench (reminders, check-in, ratings, bench list); when a starter drops, the earliest bench player **of the same
@@ -703,6 +708,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   viewer). Installed builds keep parsing (additive contract only). Mock parity + the parity probe.
 - **Tests (author):** focused + typecheck + the database suite (server code changes). Evidence doc with both chairs. Branch
   `codex-new/squad-bench` from `feature/matchday`. Reviewer: Claude OG (Codex Third is out). `Sol · medium`.
+- **Queued after the bench: review `claude-og/squad-joined-push` @ `0570439`** (owner: "X joined your squad" to every member).
+  Server only. Check: the notice is settled inside the joining transaction and only for a new membership (a double tap, an
+  existing member, a decline and the legacy-squad bootstrap stay silent); a block either way and deleted accounts are left out;
+  the Match notifications switch is respected; `/squads` is a route installed builds accept; both routes send after commit.
+  Focused tests + typecheck only (`membership.database.test.ts`, `invitations.database.test.ts`, `squad-events.test.ts`, the join
+  and invitation route tests). One round; fix P2/P3 yourself. Review branch `codex-new/review-squad-joined-push`. `Sol · medium`.
 - *(Done overnight, history only:)* (1) speed-up `aff16a9` merged; (2) #14 review `7f69af2` merged; (3) R1 facts on the career
   repo's `main` (`edb7d4e`). The original overnight briefs follow.
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
