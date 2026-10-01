@@ -58,7 +58,7 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 
 ## 🗳 Owner decisions — Thu 2026-10-01 08:10 (recorded by Claude OG)
 
-- **Privacy UK/EU:** the owner is named publicly as the data controller; the contact is the **official email
+- **Privacy UK/EU — LIVE Thu 12:55 (`main` @ `67fd93b`, owner go; gated on `d048890`: fast 2,843 · database 649 · typecheck):** the owner is named publicly as the data controller; the contact is the **official email
   `nhyiramante1@gmail.com`** (`SUPPORT_EMAIL` changes everywhere); **rely on the UK/EU representative exemption**
   (no representative). Age wording stays (13 floor, 16 in the UK/EU). Provider agreements: Neon and Upstash DPAs are part
   of their terms; Vercel's covers Pro/Enterprise only; Expo's is enterprise-only (and no user data is sent to Expo).

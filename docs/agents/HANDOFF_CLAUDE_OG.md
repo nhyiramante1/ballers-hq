@@ -79,7 +79,7 @@ fwd; off-app one-side lineups grow to the max before and after lock; the Angled/
 Home follows); interrupted lineup drags cancel (AppState, stray touch, late-drop guard) and the bench sits under the pitch.
 
 ### Owner's open items
-1. **Privacy UK/EU** text (`codex-new/review-privacy-uk-eu` @ `be31051`; the owner's copy was sent as `privacy-draft-uk-eu.md`):
+1. ~~**Privacy UK/EU**~~ **live Thu 12:55** (`main` @ `67fd93b`; official email `nhyiramante1@gmail.com`; decisions on the board). Was:
    four decisions (controller named personally, UK/EU representative, 16 stated but not enforced, provider DPAs). Not on `main`
    until approved.
 2. ~~The drag-freeze publish~~: done Thu 01:36 (`e75b4fc0`). ~~The polish batch~~: done Thu 07:44 (`240b0315` from `082e2a5`).
