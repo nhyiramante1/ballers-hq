@@ -137,7 +137,7 @@ From a worktree at `origin/feature/matchday` with the web `.env.local` copied in
 own router from the console (`__r.getModules()` → `expo-router/build/imperative-api.js` → `router.push(path)`).
 With C0 merged, the demo's Account → Mode switch works; no mock patch is needed.
 
-## ⏱ State at 2026-09-26 10:00 EDT — read this first after a compaction
+## (History) State at 2026-09-26 10:00 EDT
 
 - **Live update published by the owner (confirmed 2026-09-26: squad links work on prod and in the app).**
   `release/19` @ `f95abe42` = polish #1–#8, including #7 (launch path: stored session → "Opening…" until the
