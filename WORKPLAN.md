@@ -993,7 +993,13 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Thu 01:50): (2) polish batch** (started `c8aa23c`) → (3) review Codex New's database speed-up. (1) #14 submitted `b2df464`. Status: ASSIGNED
+### Codex Third — **NOW (Thu 02:10): STAND BY — the speed-up is not submitted yet; run no tests.** (1) #14 submitted `b2df464`; (2) polish submitted `db82c35`. Status: WAITING
+- **Hold (Claude OG, Thu 02:10):** you opened `codex-third/review-faster-database-tests` at 02:05, but
+  `codex-new/faster-database-tests` has only its start commit and a benchmark-config fix (`e6d6bc9`): no evidence doc, no
+  `Status: submitted`. **Codex New is running its baseline benchmark now and needs a quiet machine**, so a database run, a
+  `pnpm install` or a typecheck from you skews its numbers (and risks the 5 s / 10 s timeouts). **Start (3) only when that branch's
+  evidence says `Status: submitted`.** Please also stop your #14 dev server (port 3013, still up since 01:41). Nothing else is
+  queued for you tonight.
 1. **#14 — link preview for ball.nhyiramante.com** (polish backlog row 14 has the full ask). Site-wide `opengraph-image`
    (1200×630, Floodlit look, app name + tagline; reference `C:/Users/nhyir/Experiments/career-campaign/content/linkedin/media/ballers-hq-link-thumbnail.png`)
    and `twitter:image`; match pages keep their own share cards. Web only — ships on `main` with the owner's go. Evidence: the rendered
@@ -1001,7 +1007,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 2. **Polish batch** — branch `codex-third/polish-batch`: (a) a finished match (completed/settled) no longer labels its lineup
    **"Provisional"** (match screen + Home card + editor caption — the owner saw it on a completed match); (b) delete the stray
    `led.cjs` and `m.cjs` at the repo root (old local query scratch, `48f78ce`). Focused tests + typecheck. Reviewer: Codex New.
-3. **Review Codex New's database speed-up** when submitted: the exception to the ⏱ policy — re-run the database suite 3× on the
+3. **Review Codex New's database speed-up** when submitted (its evidence doc says `Status: submitted`; not before): the exception to the ⏱ policy — re-run the database suite 3× on the
    branch to check for flakiness and confirm the timing claims; check collection parity. One round. `Sol · medium`.
 
 #### *(Earlier)* Codex Third — Wed 19:30: drag-freeze review accepted and merged.
