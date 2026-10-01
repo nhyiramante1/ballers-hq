@@ -10,6 +10,7 @@ import { acceptsGuestTapIn, isInAppBrowser } from "@/view-models/public-match";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 import { getActiveSessionUserId } from "@/lib/session";
+import { matchMetadata } from "./match-metadata";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -32,9 +33,11 @@ const getMatch = cache(async (slug: string, viewerId: string | null) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const match = await getMatch(slug, null);
-  const title = `${match.venueName} match`;
-  const description = `${match.counts.confirmed} confirmed for football at ${match.venueName}.`;
-  return { title, description, openGraph: { title, description, images: [`/api/og/match/${slug}`] } };
+  return matchMetadata({
+    slug,
+    venueName: match.venueName,
+    confirmedCount: match.counts.confirmed,
+  });
 }
 
 export default async function PublicMatchPage({ params }: Props) {

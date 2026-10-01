@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { APP_NAME, APP_TAGLINE, SITE_URL } from "@campus-ball/shared";
+import { siteMetadata } from "./site-metadata";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,17 +13,9 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  // `template` applies to child pages: a match page sets just its own title and
-  // gets "Sat 4pm at Commons · Ballers HQ" for free.
-  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: APP_TAGLINE,
-  metadataBase: new URL(SITE_URL),
-  openGraph: {
-    siteName: APP_NAME,
-    type: "website",
-  },
-};
+// `template` applies to child pages: a match page sets just its own title and
+// gets "Sat 4pm at Commons · Ballers HQ" for free.
+export const metadata: Metadata = siteMetadata;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
