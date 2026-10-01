@@ -31,6 +31,15 @@ duplicates). The rejected key is a service-account key used behind ChatGPT sign-
 `auth.json`. **Assignments stand; pick up where you left off when requests succeed.** Do not log out, reinstall or
 roll back to fix this.
 
+## 🌙 Overnight Wed→Thu (owner-approved 01:00): four jobs, none touches production or `main`
+
+Order matters: the case study quotes our gate times, so the database speed-up lands **before** the facts are measured, and
+the facts are measured on a **quiet machine** (no other seat running tests). Claude OG merges accepted work into
+`feature/matchday` overnight with the ⏱ Test policy gates; **anything for `main` waits for the owner's go in the morning.**
+
+- **Codex New:** (1) database speed-up → (2) review Codex Third's #14 + polish (focused) → (3) Website facts R1 (career board).
+- **Codex Third:** (1) #14 link preview → (2) polish batch → (3) review Codex New's speed-up.
+
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
 *"I don't see the point of you waiting 5–10 minutes for tests, then a reviewer waiting 5–10 minutes, and then another 5–10
@@ -107,11 +116,11 @@ Venue picker (create match, arrange, competition schedule): **Recommended** / **
 | 8 | **Sign-in: pressing Apple made Google look pressed** (owner, 2026-09-26) | Claude OG | Accepted with an accessibility fix by Codex New (`1eb4599`: `ActionButton` gains opt-in `dimWhenDisabled`) · **merged to `release/19` @ `4f4403c`**, fingerprint `ab386972…` |
 | — | **Published to build 19 by the owner, 2026-09-26** (confirmed: squad links work on prod and in the app): #1–#8, `release/19` @ `f95abe42` | owner | ✅ shipped |
 | 9 | **Pending squad invites seen on opening** (owner, 2026-09-26). An invitee finds an invitation only on the invite list; the owner wants a notice when the app opens | Codex New | Assigned (Sun 19:40, build 20 live update) |
-| 10 | 🔴 **The OG popup says "You've earned the OG badge" to someone already wearing it** (owner, 2026-09-26, screenshots: the coin was on the profile at 9:50; checking in to a new test match at 9:52 fired the popup). Server stamps `ogBadgeRevealedAt` once (`check-in.ts`, `isNull`); the app records "shown" in SecureStore before showing. **Find which is true:** (a) the coin is drawn from `isFoundingMember` alone while the popup waits for the stamp, so the first check-in after the badge shipped congratulates someone who has worn it for days; (b) the "shown" record does not persist, so it fires on every check-in; (c) something else. **Fix JS-only** (live update): the popup appears at most once per account, and never to someone the badge was already visible to. | **Codex OG** | Assigned |
+| 10 | 🔴 **The OG popup says "You've earned the OG badge" to someone already wearing it** (owner, 2026-09-26, screenshots: the coin was on the profile at 9:50; checking in to a new test match at 9:52 fired the popup). Server stamps `ogBadgeRevealedAt` once (`check-in.ts`, `isNull`); the app records "shown" in SecureStore before showing. **Find which is true:** (a) the coin is drawn from `isFoundingMember` alone while the popup waits for the stamp, so the first check-in after the badge shipped congratulates someone who has worn it for days; (b) the "shown" record does not persist, so it fires on every check-in; (c) something else. **Fix JS-only** (live update): the popup appears at most once per account, and never to someone the badge was already visible to. | **Codex OG** | **Done** — `shouldShowOgRevealPopup` + the OG-once review (Codex Third), merged. |
 | 11 | **The app intro/tour is out of date** (owner): new screenshots, accurate cards, not overwhelming on first open. **Overlaps the organiser role choice** (build 20) — designed together | Claude OG (screens) | Queued |
-| 12 | **Home with no upcoming match** (owner): the "demo example, not a real match" sample does not do a new player justice. A simple graphic of how the app works, beside "Call for a match", that does not become repetitive for someone who already knows the app | Claude OG (screens) | Queued |
+| 12 | **Home with no upcoming match** (owner): the "demo example, not a real match" sample does not do a new player justice. A simple graphic of how the app works, beside "Call for a match", that does not become repetitive for someone who already knows the app | Claude OG (screens) | **Done** — How it works drawing + the new-player guide (`cbd783f`), merged. |
 | 13 | **Hide "Owner test pitch" (New Jersey) in production; keep the Grand Rapids test pitch** (owner). It is a row in prod `venues`, not code. The venue list and match creation both filter `is_active`, so **the owner runs** `update venues set is_active = false where id = '<the NJ row>';` (find it with `select id, name, area from venues where name ilike '%test%';`). No delete, no history lost | owner | SQL given |
-| 14 | **Link-preview image for ball.nhyiramante.com** (owner, 2026-09-29). The home page sends `og:title` and `og:description` but **no `og:image`**, so links to the site show no picture in iMessage, Snapchat, LinkedIn and Slack. Add a site-wide `opengraph-image` (1200×630, Floodlit, app name and tagline; a reference design is in the career repo at `content/linkedin/media/ballers-hq-link-thumbnail.png`) and `twitter:image`. Match pages keep their own share cards. **Web only: ships on `main`, not a live update.** Check with a link-preview debugger after deploy | unassigned | Open |
+| 14 | **Link-preview image for ball.nhyiramante.com** (owner, 2026-09-29). The home page sends `og:title` and `og:description` but **no `og:image`**, so links to the site show no picture in iMessage, Snapchat, LinkedIn and Slack. Add a site-wide `opengraph-image` (1200×630, Floodlit, app name and tagline; a reference design is in the career repo at `content/linkedin/media/ballers-hq-link-thumbnail.png`) and `twitter:image`. Match pages keep their own share cards. **Web only: ships on `main`, not a live update.** Check with a link-preview debugger after deploy | Codex Third (overnight 10/1) | Assigned |
 | 15 | **"How I built this" window on ball.nhyiramante.com** (owner, 2026-09-30). A large card styled as a browser window onto the case study at `nhyiramante.com/projects/ballers-hq`, so first-time web visitors can read what the app is and how it was built. **Do not start until the case study is live** (it is on an unmerged `nhyira-os` branch; career-campaign CR-026 tracks it). Placement and copy: see `career-campaign/content/site/BALLERS_HQ_REBUILD_SPEC.md` section 6. | unassigned | queued |
 
 **#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
@@ -645,7 +654,24 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **Wed 16:56: off-app bench review accepted, merged and LIVE — thank you. Queue empty: stand by.** Status: IDLE
+### Codex New — **OVERNIGHT (Thu 01:00): (1) faster database tests → (2) review Codex Third's #14 + polish → (3) website facts R1.** Status: ASSIGNED
+1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
+   (`vitest.config.ts` ~91: `maxWorkers: 1`) runs ~649 PGlite tests in ~43 files, each booting a harness and applying every
+   migration: 426–609 s per run on Sep 30, with occasional 5 s test / 10 s hook timeouts under load. Measure a baseline on a quiet
+   machine (`node scripts/test-timing-report.mjs`, `scripts/test-inventory.mjs`): per-file time, harness+migration share. Find why
+   it was pinned to one worker (`git log -S "maxWorkers: 1" -- vitest.config.ts`). Try 2 then 4 workers (3 runs each, flake check)
+   and/or one migrated PGlite template cloned per file. Keep `node scripts/test-collection-parity.mjs` passing. Evidence: before/after
+   timings and the flake runs. **This is the one job where you run the database suite repeatedly — it is the subject.** `Sol · medium`.
+   Reviewer: Codex Third.
+2. **Review Codex Third's #14 (link preview) and the polish batch** when each says submitted — focused tests + typecheck only.
+3. **Website facts R1 (career board CR-026)** — only after the speed-up is merged into `feature/matchday` **and no other seat is
+   running tests.** Read-only in this repo; spec `C:/Users/nhyir/Experiments/career-campaign/content/site/BALLERS_HQ_REBUILD_SPEC.md`
+   §8 R1: re-measure the fast lane, database lane and full gate (three samples each, cache state recorded) on `feature/matchday`,
+   confirm test counts, verify the ch. 06 Apple requirements against the repo, list the most frustrating bugs from this board with
+   what made each hard. Output `content/site/BALLERS_HQ_FACTS_R1.md` in the **career-campaign** repo (commit there; push its `main`
+   only that file). Never write to this repo's `main` or production for R1. `Sol · medium`.
+
+#### *(Earlier)* Codex New — Wed 16:56: off-app bench review accepted, merged and live.
 
 #### *(Record)* review `codex-third/offapp-bench` @ `36d75fe` (Wed 15:25).
 - **Your off-app re-check (`f7a8abe`) is merged and live** (`main` @ `5119895`) — thank you. Note: merging it exposed a demo line I had
@@ -959,7 +985,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **Wed 19:30: drag-freeze review accepted (`6596e6e`, late-drop guard) and merged `feature/matchday` @ `e7a2596` — thank you. Queue empty: stand by.** Status: IDLE
+### Codex Third — **OVERNIGHT (Thu 01:00): (1) #14 link preview → (2) polish batch → (3) review Codex New's database speed-up.** Status: ASSIGNED
+1. **#14 — link preview for ball.nhyiramante.com** (polish backlog row 14 has the full ask). Site-wide `opengraph-image`
+   (1200×630, Floodlit look, app name + tagline; reference `C:/Users/nhyir/Experiments/career-campaign/content/linkedin/media/ballers-hq-link-thumbnail.png`)
+   and `twitter:image`; match pages keep their own share cards. Web only — ships on `main` with the owner's go. Evidence: the rendered
+   image, the page head tags, focused tests + typecheck. Branch `codex-third/site-link-preview`. `Sol · medium`. Reviewer: Codex New.
+2. **Polish batch** — branch `codex-third/polish-batch`: (a) a finished match (completed/settled) no longer labels its lineup
+   **"Provisional"** (match screen + Home card + editor caption — the owner saw it on a completed match); (b) delete the stray
+   `led.cjs` and `m.cjs` at the repo root (old local query scratch, `48f78ce`). Focused tests + typecheck. Reviewer: Codex New.
+3. **Review Codex New's database speed-up** when submitted: the exception to the ⏱ policy — re-run the database suite 3× on the
+   branch to check for flakiness and confirm the timing claims; check collection parity. One round. `Sol · medium`.
+
+#### *(Earlier)* Codex Third — Wed 19:30: drag-freeze review accepted and merged.
 
 #### *(Record)* review `claude-og/lineup-drag-freeze` @ `840ee2c` (Wed 17:55).
 - **Owner bug, reproducible (Wed 17:15):** dragging a sub up from the bench at the bottom edge swiped iOS into the app switcher
