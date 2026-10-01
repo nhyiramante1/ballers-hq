@@ -690,7 +690,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NEXT (Thu 08:15, when the owner relays): squad-v-squad, each squad gets its own bench.** Then career board CR-024 part 1. Status: ASSIGNED
+### Codex New — **NOW (started Thu ~11:10, `24ac36a`): squad-v-squad, each squad gets its own bench.** Then review Claude OG's joined push (`0570439`), then career board CR-024 part 1. Status: IN PROGRESS
 - **Owner decision (Thu 08:10):** in a match between two app squads, **each squad gets its own bench**, the same rule as in-squad
   and off-app matches: the earliest confirmations **of that squad** play up to that side's cap; that squad's later sign-ups are
   `in` on **its** bench (reminders, check-in, ratings, bench list); when a starter drops, the earliest bench player **of the same
