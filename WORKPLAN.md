@@ -64,9 +64,14 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   of their terms; Vercel's covers Pro/Enterprise only; Expo's is enterprise-only (and no user data is sent to Expo).
 - **EU trader status: declared NOT a trader** (done at submission; no in-app purchases). Never raise it again.
 - **Squad-v-squad: each squad gets its own bench** (Codex New's block has the brief).
-- **"X joined your squad" push to every member** (Claude OG). "Ball called off" already exists (`notifyMatchCancelled`).
-- **Update prompt:** "A newer version of Ballers HQ is available" with **Not now / Update**, shipped as a live update before
-  build 21 (Claude OG).
+- **"X joined your squad" push to every member** (Claude OG): **submitted `claude-og/squad-joined-push` @ `0570439`**
+  (server only; "{Name} joined the squad.", opens `/squads`; blocks either way and deleted accounts skipped; respects the
+  Match notifications switch; database 56 + route/push 9 tests, two mutations). Reviewer: Codex New after the squad bench,
+  or Codex Third if the owner resets it. "Ball called off" already exists (`notifyMatchCancelled`).
+- **Update prompt: already built (CV-181) and in build 20.** "A newer Ballers HQ is ready" with **Not now / Update app**,
+  back on every open until updated; a blocking version exists for a minimum build. Off today (`/api/client-policy`:
+  recommended 0, minimum 0, App Store URL set). **When build 21 is live: the owner sets `CLIENT_RECOMMENDED_BUILD=21` in
+  Vercel and redeploys.**
 - **Crisp pitch lines: not a priority**, after the live updates. Explore a route without a new native module first
   (`expo-image` is already in build 20 and draws SVG files; or a high-resolution overlay image).
 - **#15 How I built this:** no reminders. The owner says when the case study is live (or a career-board notice).
