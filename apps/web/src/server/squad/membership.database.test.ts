@@ -1,9 +1,9 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { accounts, matches, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { accounts, matches, profiles, squadMembers, squads, userBlocks, users, venues } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
-import { MAX_POPULAR_SQUADS, createSquad, joinSquad, listMySquads, popularSquads, searchSquads } from "./membership";
+import { MAX_POPULAR_SQUADS, createSquad, joinSquad, joinSquadWithNotice, listMySquads, popularSquads, searchSquads } from "./membership";
 import { ApiError } from "../errors";
 
 /**
@@ -500,6 +500,83 @@ describe("squad membership against a real database", () => {
       await expect(
         joinSquad(harness.db, { squadId: "60000000-0000-4000-8000-000000000999", userId: joiner.id }),
       ).rejects.toThrow(ApiError);
+    });
+  });
+
+  /**
+   * **"X joined your squad" — owner, 2026-10-01.** The notice is settled inside the joining
+   * transaction and only exists when this request created the membership.
+   */
+  describe("joinSquadWithNotice", () => {
+    async function squadWithMembers(...names: string[]) {
+      const owner = await seedUser("Owner");
+      const squad = await createSquad(harness.db, { userId: owner.id, input: { name: "Calvin Ballers" } });
+      const members = [];
+      for (const name of names) {
+        const member = await seedUser(name);
+        await joinSquad(harness.db, { squadId: squad.id, userId: member.id });
+        members.push(member);
+      }
+      return { owner, squad, members };
+    }
+
+    it("names the new member to every other live member", async () => {
+      const { owner, squad, members } = await squadWithMembers("Ama", "Kofi");
+      const joiner = await seedUser("Yaw");
+
+      const { squad: joined, notification } = await joinSquadWithNotice(harness.db, {
+        squadId: squad.id, userId: joiner.id,
+      });
+
+      expect(joined.memberCount).toBe(4);
+      expect(notification).toEqual({
+        squadId: squad.id,
+        squadName: "Calvin Ballers",
+        joinerName: "Yaw",
+        memberIds: [owner.id, ...members.map((member) => member.id)].sort(),
+      });
+    });
+
+    it("tells nobody when the person was already a member", async () => {
+      const { squad, members } = await squadWithMembers("Ama");
+
+      const again = await joinSquadWithNotice(harness.db, { squadId: squad.id, userId: members[0]!.id });
+
+      expect(again.notification).toBeNull();
+    });
+
+    it("leaves out members on either side of a block with the new member", async () => {
+      const { owner, squad, members } = await squadWithMembers("Ama", "Kofi", "Esi");
+      const [blockedTheJoiner, blockedByJoiner, unrelated] = members;
+      const joiner = await seedUser("Yaw");
+      await harness.db.insert(userBlocks).values([
+        { blockerId: blockedTheJoiner!.id, blockedUserId: joiner.id },
+        { blockerId: joiner.id, blockedUserId: blockedByJoiner!.id },
+      ]);
+
+      const { notification } = await joinSquadWithNotice(harness.db, { squadId: squad.id, userId: joiner.id });
+
+      expect(notification?.memberIds).toEqual([owner.id, unrelated!.id].sort());
+    });
+
+    it("skips a deleted member's tombstone", async () => {
+      const { owner, squad, members } = await squadWithMembers("Ama");
+      await harness.db.delete(accounts).where(eq(accounts.userId, members[0]!.id));
+      const joiner = await seedUser("Yaw");
+
+      const { notification } = await joinSquadWithNotice(harness.db, { squadId: squad.id, userId: joiner.id });
+
+      expect(notification?.memberIds).toEqual([owner.id]);
+    });
+
+    it("uses the profile display name before the account name", async () => {
+      const { squad } = await squadWithMembers();
+      const joiner = await seedUser("Account Name");
+      await harness.db.insert(profiles).values({ userId: joiner.id, displayName: "Shown Name" });
+
+      const { notification } = await joinSquadWithNotice(harness.db, { squadId: squad.id, userId: joiner.id });
+
+      expect(notification?.joinerName).toBe("Shown Name");
     });
   });
 });
