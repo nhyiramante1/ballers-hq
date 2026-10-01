@@ -1,6 +1,97 @@
 # Handoff — Claude OG
 
-## 🔁 Handoff to the local Claude OG — 2026-09-26 ~19:05 EDT (cloud chat retired) — read this first
+## 🔁 After compaction — 2026-10-01 ~01:20 EDT — read this first
+
+**Role.** Claude OG = lead, board and merge seat for calvin-ballers (Ballers HQ). Drive Codex New and Codex Third through
+`WORKPLAN.md` (Codex OG is out for the week); review, merge, gate. **The owner alone:** gives the go for any `main` push,
+runs migrations, and **publishes every EAS update**. Never write as if Claude OG publishes. Before saying a publish is still
+the owner's to do, read EAS (command below): the owner often publishes without saying so.
+
+**Where Claude OG works.** Board edits from the worktree `campus-ball-og-board` (`main`, pull `--ff-only` first). Merges and
+gates from `campus-ball-live` (its install is real; its `@campus-ball/*` links must point at its own `packages/*`). Codex
+worktrees borrow `campus-ball-live/node_modules` through a junction: never re-point links there, and `pnpm` refuses to run in
+them (by design). Push monitor: `scratchpad/watch-origin.sh` via the Monitor tool, re-armed every 30 min after killing stale
+`watch-origin.sh` PIDs.
+
+### Lines and what is live
+- **Server (`main`)** = `d09f4de` plus board commits (latest board `f100c03`). Vercel green; smoke: `/` 200, `/pick-location`
+  200, `/api/venues` 401.
+- **App line `feature/matchday` @ `e7a2596`**, runtime `0b4273df76854eac2dc3fe993d7ef03aaaf4836d` (build 20, version 1.1.0).
+- **EAS production updates on Sep 30:** `07a9758f` (release 1), `d7218b08` (release 2: bench rule), `3a34d0c3` (pitch switch
+  and off-app bench copy). **The drag-freeze update from `e7a2596` is NOT on EAS** although the owner said the publish was done.
+  Ask for the end of the publish output (it may have stopped at a prompt). Every EAS branch was checked.
+
+### Overnight (owner-approved 01:00) — board section "🌙 Overnight"
+- **Codex New (started `d937c78`):** (1) faster database tests on `codex-new/faster-database-tests` (the one job that runs the database suite
+  repeatedly), then (2) review Codex Third's #14 and polish batch (focused tests), then (3) **website facts R1** for the career
+  board (read-only here; output `career-campaign/content/site/BALLERS_HQ_FACTS_R1.md`), only after the speed-up is merged into
+  `feature/matchday` and no other seat is running tests. R1 is claimed on the career board (`6b16b77`).
+- **Codex Third (started `34c9b54`):** (1) #14 site link preview on `codex-third/site-link-preview` (web only, ships on `main`), then (2) polish batch
+  on `codex-third/polish-batch` (no "Provisional" on finished matches; delete stray `led.cjs` and `m.cjs`), then (3) review the
+  database speed-up (re-run the database suite three times: the policy exception).
+- **Claude OG:** merge accepted work into `feature/matchday` with the policy gates. `main` (link preview; speed-up config) waits
+  for the owner's morning go. The polish batch needs an owner publish.
+
+### Test policy (owner, 2026-09-30) — top of the board
+Author: focused tests and typecheck (plus the fast suite, about 30 s); the database suite only for server changes. Reviewer:
+focused tests and typecheck, never the full suite. **Merge to `main`: the full gate on the exact tree.** App-only publish: fast
+suite and typecheck on that commit. Integration merges into `feature/matchday`: fast and typecheck, plus the database suite when
+server or shared server code changed.
+
+### Commands
+- Gate, each exit code blocking: `npx vitest run --project=packages-fast --project=mobile-fast --project=web-fast > /tmp/fast.log 2>&1; fast=$?`,
+  then `npx vitest run --project=database > /tmp/db.log 2>&1; db=$?`, then `pnpm -s typecheck > /tmp/tc.log 2>&1; tc=$?`.
+- `main` release: `git checkout --detach origin/main && git merge --no-ff origin/feature/matchday`, gate that exact tree, push only
+  if green and `origin/main` is still an ancestor. A board push mid-gate means folding `origin/main` in and pushing (board only).
+  `main` carries web-only files that `feature/matchday` lacks (squad link page, copyright, crests): check the merge's diff
+  against `HEAD^1`, not against the gated tree.
+- Vercel: `gh api repos/{owner}/{repo}/commits/<sha>/status --jq .state`.
+- Runtime: `cd apps/mobile && npx expo-updates runtimeversion:resolve --platform ios` (only the first field matters).
+- EAS read: `npx -y eas-cli@latest update:list --branch production --limit 1 --json --non-interactive > <scratchpad>/eas.json`,
+  then parse with node using the Windows path `C:/Users/.../scratchpad/eas.json` (node does not read Git Bash's `/tmp`).
+- Owner publish, given as three blocks from `campus-ball-merge-b20`: `git fetch origin && git checkout --detach origin/feature/matchday && pnpm install`;
+  the runtime check; `npx eas-cli@latest update --channel production --platform ios --message "..."`.
+- Read-only production queries: a `.tmp-*.mjs` in `campus-ball-live/packages/db` using `sql.begin("read only", ...)` with
+  `campus-ball-merge-b20/apps/web/.env.local`; never print secrets; delete the script afterwards. Writes only with the owner's
+  explicit approval: a dry run (`DRY=1`, rolled back) first, then one transaction.
+- QStash: the owner made `campus-ball-merge-b20/apps/web/.env.qstash.local` (`QSTASH_URL`, `QSTASH_TOKEN`). Vercel stores them as
+  sensitive, so `vercel env pull` writes only placeholders. Production callback base: `https://ball.nhyiramante.com`.
+
+### Lessons from Sep 29–30 (also in memory)
+- Resolve merge conflicts **by hunk**: `git checkout --theirs <file>` silently dropped a line (`d8ae1a0`, restored in `3737e10`).
+- A hung database worker (`[vitest-pool]: Timeout terminating forks worker`): confirm the PIDs are Claude OG's (start time equals
+  the gate's), stop them, re-run. Hook or test timeouts under load mean a re-run, not a failed merge.
+- Seats must not re-point `node_modules` links (board warning); `campus-ball-live`'s links were repaired once.
+- Seat headers: rewrite `### Seat — **NOW ...**` every time and collapse finished records; stale "resume here" text read as live.
+
+### Product decisions (Sep 29–30) now in code
+Vouch counts as attended (rate and be rated); attendance review on any played match, locked or not; the check-in card (Home and
+match screen, T-30 to the end) with one-tap `?start=1`; the T-20 reminder always says check in; `checkin_nudge` at kickoff + 10;
+no-answer nudges at 5 h ("{Squad} needs n more" or "Ball is on") and 2 h (only while short) to members with **no answer at all**;
+no required ball by default; auto-balance is the default and draft is gone; auto lineups fill on every join, "lineup is out" once
+at lock; **the max decides the pitch**: the earliest confirmations play, past the max is the **bench** (in-squad **and** off-app),
+squad-v-squad keeps its waitlist; a keeper slot only when a player lists GK, outfield 1 = mid, 2 = def and fwd, 3 = def, mid and
+fwd; off-app one-side lineups grow to the max before and after lock; the Angled/Flat one-side pitch switch (device preference,
+Home follows); interrupted lineup drags cancel (AppState, stray touch, late-drop guard) and the bench sits under the pitch.
+
+### Owner's open items
+1. **Privacy UK/EU** text (`codex-new/review-privacy-uk-eu` @ `be31051`; the owner's copy was sent as `privacy-draft-uk-eu.md`):
+   four decisions (controller named personally, UK/EU representative, 16 stated but not enforced, provider DPAs). Not on `main`
+   until approved.
+2. The drag-freeze publish (see above).
+3. The morning `main` go for #14 and the database speed-up.
+4. Later or parked: squad-v-squad bench (shared max), an "X joined your squad" push, #11 intro tour refresh (screens), **#15** the
+   "How I built this" card (blocked until the case study is live; career board CR-026 R2 and R3), build 21 crisp pitch lines
+   (SVG, a native dependency).
+
+### Production facts (read-only, Sep 30)
+33 real accounts (42 rows; 9 deleted "Former player"), 4 active squads: Mandem Fc 22 (after the owner-approved removal of a
+leftover deleted-account membership), Temu Ballers 18, Jama Black Stars 15, Test 3. "Easy 5-0 Boys" (Sep 30) was cancelled at
+14:55 by the squad; the noon no-answer nudge (booked by hand, owner-approved) had reached 12 phones.
+
+---
+
+## (History) Handoff to the local Claude OG — 2026-09-26 ~19:05 EDT
 
 **Goal: build 20 to Apple on Sunday 2026-09-27** (live Mon/Tue; the owner shares with the group Wednesday).
 The ordered checklist is on `WORKPLAN.md` → *🚀 Build 20 to Apple*. Name: **Ballers HQ** (owner, 2026-09-26).
