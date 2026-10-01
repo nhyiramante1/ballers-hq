@@ -39,6 +39,8 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 
 - **Codex New:** (1) database speed-up → (2) review Codex Third's #14 + polish (focused) → (3) Website facts R1 (career board).
 - **Codex Third:** (1) #14 link preview → (2) polish batch → (3) review Codex New's speed-up.
+- **Live (Thu 01:36):** the owner's drag-freeze update `e75b4fc0` (from `feature/matchday` @ `e7a2596`). Nothing on
+  `feature/matchday` is waiting to be published.
 
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 

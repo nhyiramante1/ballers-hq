@@ -18,8 +18,8 @@ them (by design). Push monitor: `scratchpad/watch-origin.sh` via the Monitor too
   200, `/api/venues` 401.
 - **App line `feature/matchday` @ `e7a2596`**, runtime `0b4273df76854eac2dc3fe993d7ef03aaaf4836d` (build 20, version 1.1.0).
 - **EAS production updates on Sep 30:** `07a9758f` (release 1), `d7218b08` (release 2: bench rule), `3a34d0c3` (pitch switch
-  and off-app bench copy). **The drag-freeze update from `e7a2596` is NOT on EAS** although the owner said the publish was done.
-  Ask for the end of the publish output (it may have stopped at a prompt). Every EAS branch was checked.
+  and off-app bench copy). **Thu 01:36: `e75b4fc0`, the drag-freeze fix**, built from `e7a2596` on a clean tree (the owner
+  re-ran it; the first attempt never reached EAS). So everything on `feature/matchday` is live.
 
 ### Overnight (owner-approved 01:00) — board section "🌙 Overnight"
 - **Codex New (started `d937c78`):** (1) faster database tests on `codex-new/faster-database-tests` (the one job that runs the database suite
@@ -78,7 +78,7 @@ Home follows); interrupted lineup drags cancel (AppState, stray touch, late-drop
 1. **Privacy UK/EU** text (`codex-new/review-privacy-uk-eu` @ `be31051`; the owner's copy was sent as `privacy-draft-uk-eu.md`):
    four decisions (controller named personally, UK/EU representative, 16 stated but not enforced, provider DPAs). Not on `main`
    until approved.
-2. The drag-freeze publish (see above).
+2. ~~The drag-freeze publish~~: done Thu 01:36 (`e75b4fc0`).
 3. The morning `main` go for #14 and the database speed-up.
 4. Later or parked: squad-v-squad bench (shared max), an "X joined your squad" push, #11 intro tour refresh (screens), **#15** the
    "How I built this" card (blocked until the case study is live; career board CR-026 R2 and R3), build 21 crisp pitch lines
