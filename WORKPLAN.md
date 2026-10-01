@@ -65,7 +65,10 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 - **EU trader status: declared NOT a trader** (done at submission; no in-app purchases). Never raise it again.
 - **Squad-v-squad: each squad gets its own bench — merged Thu ~14:05: `feature/matchday` @ `c58dca8`** (Codex New `63de97c`,
   Claude OG review `e9c5245`: accepted, one stale Sep 30 guard updated). Gate: fast 2,836 · database 650 · typecheck; runtime
-  unchanged. **Next: owner `main` go (server half), then owner publish (app copy: per-side bench prediction, drop-out line).**
+  unchanged.
+- **Joined push accepted by Codex New (`f94ce26`, no code changes) and merged: `feature/matchday` @ `861df17`** (fast 2,841 · database
+  657 · typecheck). **Combined `main` release `f04d31f` (per-squad benches + joined push) gated: fast 2,852 · database 659 ·
+  typecheck; waits for the owner's go**, then the owner publishes the app half from `feature/matchday` @ `861df17`.
 - **"X joined your squad" push to every member** (Claude OG): **submitted `claude-og/squad-joined-push` @ `0570439`**
   (server only; "{Name} joined the squad.", opens `/squads`; blocks either way and deleted accounts skipped; respects the
   Match notifications switch; database 56 + route/push 9 tests, two mutations). Reviewer: Codex New after the squad bench,
@@ -692,7 +695,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Thu 14:05): review Claude OG's joined push (`claude-og/squad-joined-push` @ `0570439`)** — brief below. Then career board CR-024 part 1. Squad bench: accepted and merged (`c58dca8`), thank you. Status: ASSIGNED
+### Codex New — **NEXT: career board CR-024 part 1 (the Duet fact brief), when the owner relays.** Joined-push review accepted (`f94ce26`), thank you. Status: ASSIGNED
 - **Owner decision (Thu 08:10):** in a match between two app squads, **each squad gets its own bench**, the same rule as in-squad
   and off-app matches: the earliest confirmations **of that squad** play up to that side's cap; that squad's later sign-ups are
   `in` on **its** bench (reminders, check-in, ratings, bench list); when a starter drops, the earliest bench player **of the same
