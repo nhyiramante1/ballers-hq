@@ -41,7 +41,7 @@ import { loadFailureMessage } from '@/view-models/load-failure';
 import { starsAsTenScale } from '@/view-models/rating';
 import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfirmed } from '@campus-ball/shared/match-rules';
-import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress } from '@/view-models/match';
+import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -481,7 +481,7 @@ export default function MatchDetailScreen() {
       )}
       <Section
         title="Lineup"
-        trailing={match.lockedAt === null
+        trailing={lineupIsProvisional(match)
           ? <ThemedText type="small" themeColor="warning">Provisional</ThemedText>
           : match.lineup.generatedAt !== null && match.lineup.isStale
             ? <ThemedText type="small" themeColor="warning">Needs refreshing</ThemedText>

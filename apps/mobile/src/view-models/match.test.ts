@@ -7,7 +7,7 @@ import { TIMEZONE } from '@campus-ball/shared/config';
 import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches, rosterSections,
+import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches, rosterSections,
   showsLockProgress,
 } from './match';
 
@@ -110,6 +110,14 @@ describe('match view model', () => {
     ]);
 
     expect(ordered.map((match) => match.id)).toEqual(['filling']);
+  });
+
+  it('never calls a finished lineup provisional when an old match has no lock timestamp', () => {
+    for (const status of ['completed', 'settled', 'cancelled'] as const) {
+      expect(lineupIsProvisional({ status, lockedAt: null })).toBe(false);
+    }
+    expect(lineupIsProvisional({ status: 'filling', lockedAt: null })).toBe(true);
+    expect(lineupIsProvisional({ status: 'filling', lockedAt: KICKOFF })).toBe(false);
   });
 
   /**

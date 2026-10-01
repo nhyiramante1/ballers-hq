@@ -197,6 +197,13 @@ function saveControl() {
 }
 
 describe('what the lineup editor hands its own controls', () => {
+  it('does not describe a completed or settled lineup as provisional', () => {
+    expect(renderEditor('h1')).toContain('Provisional lineup');
+    for (const status of ['completed', 'settled'] as const) {
+      expect(renderEditor('h1', { ...squadMatch(), status })).not.toContain('Provisional lineup');
+    }
+  });
+
   /**
    * Codex New's probe 1: changing `players={shownPlayers}` to `players={preview}` at the caller
    * left every helper test green while fully placed opponents became interactive again on a pitch

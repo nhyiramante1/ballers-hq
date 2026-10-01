@@ -13,8 +13,9 @@ const seams = vi.hoisted(() => ({
   dispute: vi.fn(),
   withdraw: vi.fn(),
 }));
-const { passThrough, nothing } = vi.hoisted(() => ({
+const { passThrough, sectionThrough, nothing } = vi.hoisted(() => ({
   passThrough: ({ children }: { children?: unknown }) => children ?? null,
+  sectionThrough: ({ children, trailing }: { children?: unknown; trailing?: unknown }) => [trailing, children],
   nothing: () => null,
 }));
 
@@ -26,7 +27,7 @@ vi.mock('expo-router', () => ({
   useFocusEffect: vi.fn(),
 }));
 vi.mock('@/components/ui/screen', () => ({ Screen: passThrough }));
-vi.mock('@/components/ui/section', () => ({ Section: passThrough }));
+vi.mock('@/components/ui/section', () => ({ Section: sectionThrough }));
 vi.mock('@/components/themed-text', () => ({ ThemedText: passThrough }));
 vi.mock('@/components/ui/action-button', () => ({
   ActionButton: (props: Record<string, unknown>) => { seams.buttons.push(props); return null; },
@@ -109,6 +110,14 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it('does not label a finished match lineup provisional when lockedAt is absent', async () => {
+    const base = await baseMatch();
+    for (const status of ['completed', 'settled'] as const) {
+      const finished = { ...base, status, lockedAt: null } as MatchDetail;
+      expect(render(finished).markup).not.toContain('Provisional');
+    }
+  });
+
   it('gives the home chair the first report and correction using the rendered revision', async () => {
     const base = await baseMatch();
     const unreported = { ...report('unreported', 0), outcome: null, homeScore: null, awayScore: null,
