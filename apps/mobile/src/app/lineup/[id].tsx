@@ -23,6 +23,7 @@ import { editablePlayers, editableTeams, viewedSquadId } from '@/view-models/lin
 import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
+import { lineupIsProvisional } from '@/view-models/match';
 import {
   dragGhostPoint,
   lineupDropPlacement,
@@ -568,7 +569,7 @@ export default function LineupEditorScreen() {
         </ThemedText>
       </View>
       <ThemedText type="title">{match.opponentName != null ? 'Build our lineup' : 'Build the teams'}</ThemedText>
-      {match.lockedAt === null && (
+      {lineupIsProvisional(match) && (
         <ThemedText type="small" themeColor="warning">
           Provisional lineup · it can change as confirmations change before lock.
         </ThemedText>
