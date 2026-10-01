@@ -14,8 +14,8 @@ them (by design). Push monitor: `scratchpad/watch-origin.sh` via the Monitor too
 `watch-origin.sh` PIDs.
 
 ### Lines and what is live
-- **Server (`main`)** = `d09f4de` plus board commits (latest board `f100c03`). Vercel green; smoke: `/` 200, `/pick-location`
-  200, `/api/venues` 401.
+- **Server (`main`)** = **`d91f48b`** (Thu 07:34, owner go): `feature/matchday` @ `082e2a5` + #14 link preview. Vercel green; smoke:
+  `/` 200, `/pick-location` 200, `/opengraph-image` 200 PNG, `/api/venues` 401.
 - **App line `feature/matchday` @ `082e2a5`** (Thu 03:40: database speed-up + polish batch on top of `e7a2596`), runtime
   `0b4273df76854eac2dc3fe993d7ef03aaaf4836d` (build 20, version 1.1.0). **The polish batch (`082e2a5`) awaits the owner's publish.**
   The database project now runs 4 workers (30 s hook / 20 s test watchdogs): about 105 s instead of 7–10 min.
@@ -82,7 +82,7 @@ Home follows); interrupted lineup drags cancel (AppState, stray touch, late-drop
    until approved.
 2. ~~The drag-freeze publish~~: done Thu 01:36 (`e75b4fc0`). **Next publish: the polish batch from `082e2a5`.**
    Seats Thu night: Codex Third out (weekly limit, "Oct 5" unless reset); Codex New out until 06:29 with the #14 review uncommitted.
-3. The morning `main` go: `feature/matchday` (`082e2a5`: speed-up, polish, drag fix; no server code) and #14 after Codex New's review.
+3. ~~The morning `main` go~~: done Thu 07:34 (`d91f48b`, includes #14).
 4. Later or parked: squad-v-squad bench (shared max), an "X joined your squad" push, #11 intro tour refresh (screens), **#15** the
    "How I built this" card (blocked until the case study is live; career board CR-026 R2 and R3), build 21 crisp pitch lines
    (SVG, a native dependency).

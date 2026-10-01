@@ -48,8 +48,10 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   - **Owner: publish the polish batch** from `082e2a5` (a finished match no longer says "Provisional"). Nothing else in it is user-visible.
   - **Owner: `main` go** when ready: `feature/matchday` → `main` (test config + app-only changes, no server code, no migration) and,
     after Codex New's review, #14 (`b2df464`, web only). The full gate now takes about 3.5 minutes.
-  - **Thu 07:15:** #14 accepted by Codex New (`7f69af2`). Release tree `main` + `feature/matchday` + #14 = `7f448cd`, full gate
-    running; **pushed only on the owner's go.** Codex New on R1.
+  - **Thu 07:34: `main` @ `d91f48b` is live** (owner go): `feature/matchday` (speed-up, polish, drag fix) + #14, gated on `7f448cd`
+    (fast 2,843 · database 649 · typecheck), board-only fold on top. Vercel green; smoke `/` `/pick-location` `/privacy` 200,
+    `/opengraph-image` 200 PNG (the reviewed card), `/api/venues` 401; home page carries `og:image` and `twitter:image`.
+    **Still the owner's: publish the polish batch** from `feature/matchday` @ `082e2a5`.
 
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
