@@ -194,7 +194,7 @@ describe("approveGuest", () => {
       .toMatchObject({ isVerified: true, team: null, lineupSlot: null });
   });
 
-  it("keeps the full shared-roster refusal for a squad-v-squad match", async () => {
+  it("approves a squad-v-squad guest onto its own bench at the cap", async () => {
     const seed = matchWithStatus("filling");
     const guestId = withPendingGuest(seed);
     const match = seed.matches[0];
@@ -217,9 +217,9 @@ describe("approveGuest", () => {
     match.opponentResponse = { status: "accepted", respondedAt: seed.now.toISOString() };
     match.maxPlayers = confirmedCount(match.players);
 
-    await expect(createMockApi(seed).approveGuest(match.id, guestId)).rejects.toMatchObject({
-      code: "match_full",
-    });
+    const result = await createMockApi(seed).approveGuest(match.id, guestId);
+    expect(result.players.find((player) => player.id === guestId))
+      .toMatchObject({ isVerified: true, rsvp: "in", team: null, lineupSlot: null });
   });
 
   it.each([

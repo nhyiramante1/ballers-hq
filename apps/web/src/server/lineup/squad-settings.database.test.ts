@@ -485,8 +485,9 @@ describe("item 10 canonical database composition", () => {
     const [extra] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id, squadId: otherSide.id,
       guestName: "New confirmation", rsvp: "in", source: "host_added", isVerified: true }).returning();
     expect(extra).toBeDefined();
-    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBeNull();
-    expect((await canonical(f.match.id)).find(player => player.id === extra?.id)?.team).toBeNull();
+    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBe(3);
+    expect((await canonical(f.match.id)).find(player => player.id === extra?.id)?.team)
+      .toBe(side === "home" ? "b" : "a");
     expect((await canonical(f.match.id)).filter(player => player.squadId === ownSide.id).map(player => [player.id, player.team, player.lineupPosition, player.lineupOrdinal])).toEqual(manual);
     await harness.db.transaction(tx => generateAutomaticLineupOnLock(tx, f.match.id, now));
     expect((await canonical(f.match.id)).filter(player => player.squadId === ownSide.id).map(player => [player.id, player.team, player.lineupPosition, player.lineupOrdinal])).toEqual(manual);
@@ -498,15 +499,16 @@ describe("item 10 canonical database composition", () => {
     const generatedSquad = side === "home" ? f.home : f.away;
     const untouchedSquad = side === "home" ? f.away : f.home;
     await harness.db.update(matches).set(side === "home"
-      ? { homeLineupSource: "generated", awayLineupSource: null }
-      : { homeLineupSource: null, awayLineupSource: "generated" }).where(eq(matches.id, f.match.id));
+      ? { homeLineupSource: "generated", awayLineupSource: null, maxPlayers: 4 }
+      : { homeLineupSource: null, awayLineupSource: "generated", maxPlayers: 4 }).where(eq(matches.id, f.match.id));
     await harness.db.update(matchPlayers).set({ team: null, lineupPosition: null, lineupOrdinal: null })
       .where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.squadId, untouchedSquad.id)));
     const [extra] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id, squadId: generatedSquad.id,
-      guestName: "New confirmation", rsvp: "in", source: "host_added", isVerified: true }).returning();
+      guestName: "New confirmation", rsvp: "in", rsvpAt: new Date("2030-01-01T00:00:00.000Z"),
+      source: "host_added", isVerified: true }).returning();
     expect(extra).toBeDefined();
 
-    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBeNull();
+    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBe(2);
     const after = await canonical(f.match.id);
     expect(after.find(player => player.id === extra?.id)).toMatchObject({
       team: null, lineupPosition: null, lineupOrdinal: null,
@@ -525,7 +527,34 @@ describe("item 10 canonical database composition", () => {
     expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBeNull();
     const [unstartedAfter] = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, unstartedExtra!.id));
     expect(unstartedAfter).toMatchObject({ team: null, lineupPosition: null, lineupOrdinal: null });
-    expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.lineupRevision).toBe(1);
+    expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.lineupRevision).toBe(2);
+  });
+
+  it.each(["home", "away"] as const)("promotes only the same-squad bench after lock on the %s side", async side => {
+    const f = await seed();
+    const squad = side === "home" ? f.home : f.away;
+    const opponent = side === "home" ? f.away : f.home;
+    const team = side === "home" ? "a" : "b";
+    await harness.db.update(matches).set({ maxPlayers: 4, lockedAt: now, status: "locked" })
+      .where(eq(matches.id, f.match.id));
+    const originalOpponent = (await canonical(f.match.id)).filter(player => player.squadId === opponent.id)
+      .map(player => [player.id, player.team, player.lineupPosition, player.lineupOrdinal]);
+    const [bench] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id, squadId: squad.id,
+      guestName: "Same-side bench", rsvp: "in", rsvpAt: new Date("2030-01-01T00:00:00.000Z"),
+      source: "host_added", isVerified: true }).returning();
+    expect(bench).toBeDefined();
+    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, now))).toBe(2);
+    expect((await canonical(f.match.id)).find(player => player.id === bench!.id))
+      .toMatchObject({ team: null, lineupPosition: null, lineupOrdinal: null });
+
+    const starter = f.roster.find(player => player.squadId === squad.id)!;
+    await harness.db.update(matchPlayers).set({ rsvp: "out" }).where(eq(matchPlayers.id, starter.id));
+    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id,
+      new Date(now.getTime() + 2_000)))).toBe(3);
+    expect((await canonical(f.match.id)).find(player => player.id === bench!.id)?.team).toBe(team);
+    expect((await canonical(f.match.id)).filter(player => player.squadId === opponent.id)
+      .map(player => [player.id, player.team, player.lineupPosition, player.lineupOrdinal]))
+      .toEqual(originalOpponent);
   });
 
   it("changes sharing atomically without roster/lineup writes; enforces end, side and stale guards", async () => {

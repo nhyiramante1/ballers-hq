@@ -34,6 +34,22 @@ function fixture(viewer: "home" | "away" | "dual" | "neutral" = "home") {
 }
 
 describe("item 10 mock runtime parity", () => {
+  it("absorbs a verified squad legacy waitlist into its persisted bench without changing order", async () => {
+    const f = fixture("dual");
+    const legacy = f.match.players.find(player => player.squadId === f.away.id)!;
+    legacy.rsvp = "waitlist";
+    legacy.rsvpAt = "2026-08-01T12:00:00.000Z";
+    legacy.team = null;
+    legacy.lineupSlot = null;
+    const api = createMockApi(f.state);
+
+    await api.addPlayer(f.match.id, { name: "Home addition", squadId: f.home.id });
+
+    const detail = await api.getMatch(f.match.id, f.away.id);
+    expect(detail.players.find(player => player.id === legacy.id))
+      .toMatchObject({ squadId: f.away.id, rsvp: "in", rsvpAt: "2026-08-01T12:00:00.000Z" });
+  });
+
   it.each([[true, true], [true, false], [false, true], [false, false]])("projects every directional share pair %s/%s", async (homeShares, awayShares) => {
     for (const viewer of ["home", "away", "neutral"] as const) {
       const f = fixture(viewer);
@@ -138,7 +154,7 @@ describe("item 10 mock runtime parity", () => {
     }]);
   });
 
-  it.each(["home", "away"])("preserves manual %s while a new player joins the other side's bench", async side => {
+  it.each(["home", "away"])("preserves manual %s while the other generated side grows", async side => {
     const f = fixture("dual");
     const own = side === "home" ? f.home : f.away;
     const other = side === "home" ? f.away : f.home;
@@ -152,9 +168,10 @@ describe("item 10 mock runtime parity", () => {
     const after = await f.api.getMatch(f.match.id, own.id);
     expect(after.players.filter(player => player.squadId === own.id).map(player => [player.id, player.team, player.lineupSlot])).toEqual(before);
     const generated = await f.api.getMatch(f.match.id, other.id);
-    expect(generated.players.find(player => player.displayName === "New confirmation")).toMatchObject({
-      team: null, lineupSlot: null,
-    });
+    expect(generated.players.find(player => player.displayName === "New confirmation"))
+      .toMatchObject({ team: side === "home" ? "b" : "a" });
+    expect(generated.players.find(player => player.displayName === "New confirmation")?.lineupSlot)
+      .not.toBeNull();
     await expect(f.api.saveSideLineup(f.match.id, { sideSquadId: own.id, expectedRevision: 1, expectedSettingsRevision: 0, assignments })).rejects.toMatchObject({ code: "lineup_conflict" });
   });
 
@@ -166,6 +183,7 @@ describe("item 10 mock runtime parity", () => {
       ? { home: "generated", away: null } : { home: null, away: "generated" };
     f.match.squadMatchSettings!.homeSharesLineup = true;
     f.match.squadMatchSettings!.awaySharesLineup = true;
+    f.match.maxPlayers = 4;
     f.state.currentUserId = f.dual.id;
     for (const player of f.match.players.filter(player => player.squadId === untouchedSquad.id)) {
       player.team = null;
@@ -183,7 +201,9 @@ describe("item 10 mock runtime parity", () => {
       ? { home: "generated", away: null } : { home: null, away: "generated" });
 
     const unchanged = await api.addPlayer(f.match.id, { name: "Unstarted confirmation", squadId: untouchedSquad.id });
-    expect(unchanged.lineup.revision).toBe(1);
+    // The generated side recorded its new bench at revision 2; adding to the unstarted opponent
+    // must not create another revision.
+    expect(unchanged.lineup.revision).toBe(2);
     expect(unchanged.players.find(player => player.displayName === "Unstarted confirmation"))
       .toMatchObject({ team: null, lineupSlot: null });
     expect(unchanged.lineup.sideSources).toEqual(side === "home"

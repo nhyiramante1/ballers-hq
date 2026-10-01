@@ -1520,7 +1520,8 @@ export function createMockApi(
     const formation = match.lineup.generatedAt === null ? null : match.players.flatMap((player) =>
       player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
     return fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers,
-      !match.awaySquad && match.opponentName != null);
+      !match.awaySquad && match.opponentName != null,
+      match.awaySquad != null);
   }
 
   function findVisibleMatch(matchId: string): MatchDetail {
@@ -1533,13 +1534,10 @@ export function createMockApi(
   }
 
   function absorbLegacyWaitlist(match: MatchDetail): MatchDetail {
-    // The first roster write folds legacy waitlist rows into the bench for every match with only
-    // one in-app roster, including a typed off-app opponent. Preserve `rsvpAt`: it is the ordering
-    // that decides who starts and who moves up when a place opens.
-    if (!match.awaySquad) {
-      for (const player of match.players) {
-        if (player.rsvp === "waitlist" && player.isVerified) player.rsvp = "in";
-      }
+    // The first roster write folds every verified legacy row into its persisted squad bench.
+    // Preserve `rsvpAt`: it decides who starts and who moves up within that side.
+    for (const player of match.players) {
+      if (player.rsvp === "waitlist" && player.isVerified) player.rsvp = "in";
     }
     return match;
   }
@@ -1573,14 +1571,21 @@ export function createMockApi(
     }
     const snapshot = lineupRosterSnapshots.get(result.id);
     const currentRoster = eligibleLineupPlayers(result).map((player) => player.id).sort();
-    if (!result.awaySquad && result.lineup.generatedAt !== null && snapshot &&
-      (snapshot.length !== currentRoster.length || snapshot.some((id, index) => id !== currentRoster[index]))) {
+    const rosterChanged = snapshot !== undefined &&
+      (snapshot.length !== currentRoster.length || snapshot.some((id, index) => id !== currentRoster[index]));
+    const generatedAddition = currentRoster.some((id) => !snapshot?.includes(id) &&
+      result.players.some((player) => player.id === id && (player.squadId === result.squad.id
+        ? result.lineup.sideSources?.home : result.lineup.sideSources?.away) === "generated"));
+    if (result.lineup.generatedAt !== null && result.squadMatchSettings && rosterChanged &&
+      (generatedAddition || automaticAssignmentsDiffer(result))) {
+      return storeLineup(result, automaticLineup(result), result.lineup.generated, undefined, undefined, true);
+    }
+    if (result.lineup.generatedAt !== null && !result.squadMatchSettings && rosterChanged) {
       return storeLineup(result, generatedLineup(result), result.lineup.generated);
     }
     if (
-      result.lockedAt === null &&
       result.lineup.generatedAt !== null &&
-      (result.squadMatchSettings ? automaticallyStale(result) : result.lineup.generated && result.lineup.isStale)
+      !result.squadMatchSettings && result.lineup.generated && result.lineup.isStale
     ) {
       const assignments = automaticLineup(result);
       return storeLineup(match, assignments, true, undefined, undefined, true);
@@ -1742,13 +1747,6 @@ export function createMockApi(
     return updated(match);
   }
 
-  function automaticallyStale(match: MatchDetail): boolean {
-    const owned = match.players.filter(player => (player.squadId === match.squad.id
-      ? match.lineup.sideSources?.home : match.lineup.sideSources?.away) === "generated");
-    return lineupRosterIsStale(owned.filter(countsAsConfirmed).map(player => player.id),
-      owned.filter(player => player.team && player.lineupSlot).map(player => player.id));
-  }
-
   function automaticLineup(match: MatchDetail, includeUnstarted = false): SaveLineupInput["assignments"] {
     const generated = generatedLineup(match);
     if (!match.squadMatchSettings) return generated;
@@ -1763,6 +1761,13 @@ export function createMockApi(
       awaySource: includeUnstarted && match.lineup.sideSources?.away == null
         ? "generated" : match.lineup.sideSources?.away ?? null,
     });
+  }
+
+  function automaticAssignmentsDiffer(match: MatchDetail): boolean {
+    const expected = automaticLineup(match).map(row => row.playerId).sort();
+    const current = match.players.filter(player => player.team && player.lineupSlot)
+      .map(player => player.id).sort();
+    return expected.length !== current.length || expected.some((id, index) => id !== current[index]);
   }
 
   function writeSideLineup(matchId: string, input: GenerateSideLineupInput | SaveSideLineupInput,
@@ -2814,19 +2819,6 @@ export function createMockApi(
         availableSides,
         "not_found",
       );
-      const alreadyConfirmed = rosterPlayer !== undefined && countsAsConfirmed(rosterPlayer);
-      const confirmed = recompute(match, state.players, state.squads, state.currentUserId, state.now).counts
-        .confirmed;
-      if (
-        rsvpCountsAsConfirmed(input.rsvp) &&
-        !alreadyConfirmed &&
-        match.awaySquad != null &&
-        match.maxPlayers !== null &&
-        confirmed >= match.maxPlayers
-      ) {
-        throw new ApiClientError("match_full", "This match is full");
-      }
-
       if (!rosterPlayer) {
         const player = state.players.find((candidate) => candidate.id === state.currentUserId);
         if (!player) {
@@ -3110,10 +3102,6 @@ export function createMockApi(
         persistedSquadId ? [persistedSquadId] : [],
       );
       if (guest.isVerified) return detailForCurrentViewer(match);
-      const confirmed = confirmedCount(match.players);
-      if (match.awaySquad != null && match.maxPlayers !== null && confirmed >= match.maxPlayers) {
-        throw new ApiClientError("match_full", "This match is full");
-      }
       guest.isVerified = true;
       guest.squadId = rosterSquadId;
       return updated(absorbLegacyWaitlist(match));
@@ -3234,11 +3222,8 @@ export function createMockApi(
      * exclusion by "has no account" instead of by source would silently break the
      * guest-to-account bridge.
      *
-     * **A full match waitlists rather than refusing**, mirroring `decideRsvp` rather than
-     * inventing a second rule for capacity. The host still records the intent and the person
-     * is promoted when a place frees, which is closer to the truth than an error telling a
-     * host that somebody standing in front of them cannot be written down. Flagged on the
-     * board: this is the one behaviour here the owner has not explicitly decided.
+     * **Capacity limits the pitch, not attendance.** The host records the person as confirmed;
+     * automatic generation places later confirmations on that persisted squad's bench.
      */
     async addPlayer(matchId, input) {
       const parsed = addPlayerInput.safeParse(input);
@@ -3263,24 +3248,12 @@ export function createMockApi(
       }
       refuseObjectionableName(input.name, "Guest name");
 
-      /**
-       * Counted from the roster, not from `match.counts`.
-       *
-       * `counts` is a cached projection that `recompute` refreshes on the way out, so
-       * reading it here asks a number that was true at the end of the *previous* call
-       * whether there is room now. My first version did exactly that and the fullness test
-       * failed against a stale value — the same class of mistake as trusting a stored
-       * `status` over the derived one, which is why `deriveStatus` exists on the server.
-       */
-      const confirmed = confirmedCount(match.players);
-      const full = match.awaySquad != null &&
-        match.maxPlayers !== null && confirmed >= match.maxPlayers;
       match.players.push({
         id: createId(),
         userId: null,
         displayName: input.name ?? `#${input.jerseyNo}`,
         avatarUrl: null,
-        rsvp: full ? "waitlist" : "in",
+        rsvp: "in",
         rsvpAt: state.now.toISOString(),
         source: "host_added",
         isVerified: true,

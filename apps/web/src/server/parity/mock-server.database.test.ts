@@ -1165,11 +1165,14 @@ describe("mock/server parity probe for historically divergent operations", () =>
     const actorMock = createMockApi(recoveryState);
     await actorMock.setRsvp(match.id, { rsvp: "out" });
     await setRsvp(harness.db, { matchId: match.id, userId: actor.userId!, requested: "out", now: recoveryNow });
-    for (const detail of [await actorMock.getMatch(match.id), await server.get(match.id, actor.userId!)]) {
+    const droppedMock = await actorMock.getMatch(match.id);
+    const droppedServer = await server.get(match.id, actor.userId!);
+    for (const detail of [droppedMock, droppedServer]) {
       expect(detail.status).toBe("at_risk");
       expect(detail.lockedAt).toBe(NOW.toISOString());
-      expect(detail.lineup.revision).toBe(details[0]!.lineup.revision);
     }
+    expect(droppedMock.lineup.revision).toBe(details[0]!.lineup.revision + 1);
+    expect(droppedServer.lineup.revision).toBe(details[0]!.lineup.revision + 1);
     await actorMock.setRsvp(match.id, { rsvp: "in", squadId: home.id });
     await setRsvp(harness.db, { matchId: match.id, userId: actor.userId!, requested: "in", squadId: home.id, now: recoveryNow });
     const recovered = [await actorMock.getMatch(match.id), await server.get(match.id, actor.userId!)];
@@ -1177,7 +1180,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     for (const detail of recovered) {
       expect(detail.status).toBe("locked");
       expect(detail.lockedAt).toBe(NOW.toISOString());
-      expect(detail.lineup.revision).toBe(details[0]!.lineup.revision + 1);
+      expect(detail.lineup.revision).toBe(details[0]!.lineup.revision + 2);
     }
     expect(JSON.stringify(state)).toBe(seedSnapshot);
   });
@@ -1187,8 +1190,10 @@ describe("mock/server parity probe for historically divergent operations", () =>
     const guest = { ...first(match.players, "provisional guest template"),
       id: "90000000-0000-4000-8000-000000000032", userId: null,
       source: "web_guest" as const, displayName: "Provisional guest",
-      squadId: home.id, isVerified: false, team: null, lineupSlot: null };
+      squadId: home.id, isVerified: false, team: null, lineupSlot: null,
+      rsvpAt: new Date(NOW.getTime() + 1_000).toISOString() };
     match.players.push(guest);
+    match.maxPlayers = 6;
     await seedServer(state, match);
     const mock = createMockApi(state);
     const initial = await mock.generateLineup(match.id, { expectedRevision: 0 });
@@ -1206,7 +1211,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(assignment(actual)).toEqual(assignment(stored));
     for (const detail of [actual, stored]) {
       expect(detail.lockedAt).toBeNull();
-      expect(detail.lineup.revision).toBe(initial.lineup.revision);
+      expect(detail.lineup.revision).toBe(initial.lineup.revision + 1);
       expect(detail.lineup.isStale).toBe(false);
       expect(detail.players.find((row) => row.id === guest.id)).toMatchObject({
         squadId: home.id, isVerified: true, team: null, lineupSlot: null,
