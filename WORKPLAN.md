@@ -56,6 +56,21 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
     (`content/site/BALLERS_HQ_FACTS_R1.md`). Claude OG spot-check: all 27 cited files exist on `main`; lane counts match the
     `082e2a5` gate. It is already on the career repo's `main` (`edb7d4e`, pushed by Codex New, identical).
 
+## 🗳 Owner decisions — Thu 2026-10-01 08:10 (recorded by Claude OG)
+
+- **Privacy UK/EU:** the owner is named publicly as the data controller; the contact is the **official email
+  `nhyiramante1@gmail.com`** (`SUPPORT_EMAIL` changes everywhere); **rely on the UK/EU representative exemption**
+  (no representative). Age wording stays (13 floor, 16 in the UK/EU). Provider agreements: Neon and Upstash DPAs are part
+  of their terms; Vercel's covers Pro/Enterprise only; Expo's is enterprise-only (and no user data is sent to Expo).
+- **EU trader status: declared NOT a trader** (done at submission; no in-app purchases). Never raise it again.
+- **Squad-v-squad: each squad gets its own bench** (Codex New's block has the brief).
+- **"X joined your squad" push to every member** (Claude OG). "Ball called off" already exists (`notifyMatchCancelled`).
+- **Update prompt:** "A newer version of Ballers HQ is available" with **Not now / Update**, shipped as a live update before
+  build 21 (Claude OG).
+- **Crisp pitch lines: not a priority**, after the live updates. Explore a route without a new native module first
+  (`expo-image` is already in build 20 and draws SVG files; or a high-resolution overlay image).
+- **#15 How I built this:** no reminders. The owner says when the case study is live (or a career-board notice).
+
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
 *"I don't see the point of you waiting 5–10 minutes for tests, then a reviewer waiting 5–10 minutes, and then another 5–10
@@ -670,10 +685,26 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Thu 07:15): (3) website facts R1.** #14 review accepted with fixes `7f69af2`, thank you (halfway line across, no em dash). Status: ASSIGNED
-- **Thu 07:39: R1 submitted (career branch `codex-new/ballers-hq-facts-r1` @ `2884c39`). Overnight queue complete. Next: owner's call (proposed: career board CR-024 part 1).**
-- The speed-up is merged (`feature/matchday` @ `082e2a5`). **Claude OG's `main` gate runs about 07:10–07:16**: start the R1 timing samples
-  after it (check for running vitest processes first), so the measured lanes are on a quiet machine.
+### Codex New — **NEXT (Thu 08:15, when the owner relays): squad-v-squad, each squad gets its own bench.** Then career board CR-024 part 1. Status: ASSIGNED
+- **Owner decision (Thu 08:10):** in a match between two app squads, **each squad gets its own bench**, the same rule as in-squad
+  and off-app matches: the earliest confirmations **of that squad** play up to that side's cap; that squad's later sign-ups are
+  `in` on **its** bench (reminders, check-in, ratings, bench list); when a starter drops, the earliest bench player **of the same
+  squad** moves up. No shared waitlist, no cross-squad promotion.
+- **Today:** `apps/web/src/server/match/state.ts` ~167 `usesWaitlist = match.awaySquadId != null` against one shared `maxPlayers`
+  (the comment above it: "until a per-side product decision is made" — this is it); `rsvp.ts` `promoteFromWaitlist`;
+  `add-player.ts`; `guest.ts`; the mock; `fillLineupFormation` keeps squad-v-squad sides at their first-generation size.
+- **Per-side cap:** derive it from the existing `maxPlayers` (each side `floor(maxPlayers / 2)`; `null` = no cap). Per-side
+  minimums already exist (`homeMinPlayers` / `awayMinPlayers`). **No migration:** if you conclude per-side max columns are
+  needed, stop and write the case up first (the owner applies migrations).
+- **Legacy:** absorb existing squad-v-squad `waitlist` rows into the right squad's bench, keeping `rsvpAt` (model: the off-app
+  bench work, `codex-third/offapp-bench` `36d75fe` + your review `c625243`).
+- **Lineups:** each side grows to its cap as its squad signs up (before and after lock) and records its own bench; the other side
+  is untouched. **App:** each side's bench on the match screen and in the editor, **checked from both chairs** (home and away
+  viewer). Installed builds keep parsing (additive contract only). Mock parity + the parity probe.
+- **Tests (author):** focused + typecheck + the database suite (server code changes). Evidence doc with both chairs. Branch
+  `codex-new/squad-bench` from `feature/matchday`. Reviewer: Claude OG (Codex Third is out). `Sol · medium`.
+- *(Done overnight, history only:)* (1) speed-up `aff16a9` merged; (2) #14 review `7f69af2` merged; (3) R1 facts on the career
+  repo's `main` (`edb7d4e`). The original overnight briefs follow.
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
    (`vitest.config.ts` ~91: `maxWorkers: 1`) runs ~649 PGlite tests in ~43 files, each booting a harness and applying every
    migration: 426–609 s per run on Sep 30, with occasional 5 s test / 10 s hook timeouts under load. Measure a baseline on a quiet
