@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SITE_PREVIEW_IMAGE, siteMetadata } from "./site-metadata";
+import { SITE_PREVIEW_ALT, SITE_PREVIEW_IMAGE, siteMetadata } from "./site-metadata";
 
 describe("site link-preview metadata", () => {
   it("publishes the 1200×630 site card to Open Graph", () => {
@@ -22,5 +22,10 @@ describe("site link-preview metadata", () => {
       card: "summary_large_image",
       images: ["/opengraph-image"],
     });
+  });
+
+  it("keeps preview copy free of em dashes", () => {
+    expect(SITE_PREVIEW_ALT).not.toContain("—");
+    expect(JSON.stringify(siteMetadata)).not.toContain("—");
   });
 });

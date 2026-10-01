@@ -15,7 +15,7 @@ Reviewer: Codex New
 
 Rendered evidence: [`docs/assets/site-link-preview/site-opengraph.png`](../assets/site-link-preview/site-opengraph.png)
 
-The rendered response is a 1200×630 PNG (115,743 bytes). A live request to `/privacy` emitted:
+The corrected rendered response is a 1200×630 PNG (114,306 bytes). A live request to `/privacy` emitted:
 
 ```text
 og:title       Ballers HQ

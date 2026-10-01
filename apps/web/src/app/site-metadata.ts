@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { APP_NAME, APP_TAGLINE, SITE_URL } from "@campus-ball/shared";
 
 export const SITE_PREVIEW_IMAGE = "/opengraph-image";
+export const SITE_PREVIEW_ALT = `${APP_NAME}: ${APP_TAGLINE}`;
 
 export const siteMetadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
@@ -17,7 +18,7 @@ export const siteMetadata: Metadata = {
         url: SITE_PREVIEW_IMAGE,
         width: 1200,
         height: 630,
-        alt: `${APP_NAME} — ${APP_TAGLINE}`,
+        alt: SITE_PREVIEW_ALT,
       },
     ],
   },
