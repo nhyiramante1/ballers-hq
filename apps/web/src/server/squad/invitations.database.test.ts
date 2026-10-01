@@ -128,6 +128,41 @@ describe("squad invitations against a real database", () => {
     expect(after).toHaveLength(1);
   });
 
+  /** "X joined your squad" (owner, 2026-10-01): accepting tells the squad; declining tells nobody. */
+  it("returns a join notice for the rest of the squad when an invitation is accepted", async () => {
+    const host = await seedUser("Host");
+    const teammate = await seedUser("Teammate");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id, teammate.id]);
+    await inviteToSquad(harness.db, { squadId: squad.id, inviterId: host.id, inviteeId: invitee.id });
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+
+    const { notification } = await respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: invitee.id, accept: true,
+    });
+
+    expect(notification).toEqual({
+      squadId: squad.id,
+      squadName: "Mandem FC",
+      joinerName: "Invitee",
+      memberIds: [host.id, teammate.id].sort(),
+    });
+  });
+
+  it("returns no join notice for a decline", async () => {
+    const host = await seedUser("Host");
+    const invitee = await seedUser("Invitee");
+    const squad = await seedSquad(host.id, [host.id]);
+    await inviteToSquad(harness.db, { squadId: squad.id, inviterId: host.id, inviteeId: invitee.id });
+    const [invitation] = await listMyInvitations(harness.db, invitee.id);
+
+    const { notification } = await respondToInvitation(harness.db, {
+      invitationId: invitation!.id, userId: invitee.id, accept: false,
+    });
+
+    expect(notification).toBeNull();
+  });
+
   it("acceptance remains the admission path when the squad is private", async () => {
     const host = await seedUser("Host");
     const invitee = await seedUser("Invitee");

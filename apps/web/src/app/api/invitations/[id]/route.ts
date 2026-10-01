@@ -1,6 +1,8 @@
 import { getDb } from "@campus-ball/db";
 import { respondToInvitationInput } from "@campus-ball/shared";
 import { apiResponse, parseId, parseJson, requireUserId } from "@/server/http";
+import { notifySquadMemberJoined } from "@/server/push/squad-events";
+import { bestEffortApnsSender } from "@/server/push/runtime";
 import { respondToInvitation } from "@/server/squad/invitations";
 
 /**
@@ -18,11 +20,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const userId = await requireUserId(request);
     const { id } = await params;
     const input = await parseJson(request, respondToInvitationInput);
-    await respondToInvitation(getDb(), {
+    const db = getDb();
+    const { notification } = await respondToInvitation(db, {
       invitationId: parseId(id),
       userId,
       accept: input.accept,
     });
+    // An accepted invitation tells the rest of the squad (owner, 2026-10-01), after commit.
+    if (notification) await notifySquadMemberJoined(db, bestEffortApnsSender(), notification);
     return { ok: true };
   });
 }

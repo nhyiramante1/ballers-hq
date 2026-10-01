@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
-import { accounts, matches, squadMembers, squads, type Db } from "@campus-ball/db";
+import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { accounts, matches, profiles, squadMembers, squads, userBlocks, users, type Db } from "@campus-ball/db";
 import { normalizeSquadHandle, squadCrest } from "@campus-ball/shared/squad";
 import { resolveSquadTimeZone } from "@campus-ball/shared/time";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
@@ -326,8 +326,67 @@ export async function joinSquad(
   db: Db,
   args: { squadId: string; userId: string },
 ): Promise<Squad> {
+  return (await joinSquadWithNotice(db, args)).squad;
+}
+
+/**
+ * **"X joined your squad" — owner, 2026-10-01: every other member hears about a new member.**
+ *
+ * Worked out inside the joining transaction, so the recipients are exactly the members at the
+ * moment of the join, and produced only when a membership row was actually inserted: a double
+ * tap, or someone who is already a member, tells nobody anything. The route sends it after
+ * commit, the same split as the visibility notice.
+ *
+ * Live accounts only (a deleted account keeps its membership row as a tombstone), and a block in
+ * either direction drops that member: a block hides both people from each other, and a push
+ * naming the blocked person would undo it.
+ */
+export type SquadJoinNotice = {
+  squadId: string;
+  squadName: string;
+  joinerName: string;
+  memberIds: string[];
+};
+
+export async function squadJoinNotice(
+  db: DbLike,
+  args: { squadId: string; squadName: string; joinerId: string },
+): Promise<SquadJoinNotice | null> {
+  const [joiner] = await db
+    .select({ displayName: profiles.displayName, accountName: users.name })
+    .from(users)
+    .leftJoin(profiles, eq(profiles.userId, users.id))
+    .where(eq(users.id, args.joinerId));
+  // `profiles.displayName` first, falling back to the account name: the order `leave.ts` uses.
+  const joinerName = joiner?.displayName?.trim() || joiner?.accountName?.trim() || "";
+  if (!joinerName) return null;
+
+  const members = await db
+    .selectDistinct({ userId: squadMembers.userId })
+    .from(squadMembers)
+    .innerJoin(accounts, eq(accounts.userId, squadMembers.userId))
+    .where(and(eq(squadMembers.squadId, args.squadId), ne(squadMembers.userId, args.joinerId)));
+  if (members.length === 0) return null;
+
+  const blocks = await db
+    .select({ blockerId: userBlocks.blockerId, blockedUserId: userBlocks.blockedUserId })
+    .from(userBlocks)
+    .where(or(eq(userBlocks.blockerId, args.joinerId), eq(userBlocks.blockedUserId, args.joinerId)));
+  const blocked = new Set(blocks.map((row) =>
+    row.blockerId === args.joinerId ? row.blockedUserId : row.blockerId));
+  const memberIds = members.map((row) => row.userId).filter((id) => !blocked.has(id)).sort();
+  return memberIds.length === 0
+    ? null
+    : { squadId: args.squadId, squadName: args.squadName, joinerName, memberIds };
+}
+
+/** `joinSquad`, plus the post-commit join notice when this request created the membership. */
+export async function joinSquadWithNotice(
+  db: Db,
+  args: { squadId: string; userId: string },
+): Promise<{ squad: Squad; notification: SquadJoinNotice | null }> {
   return db.transaction(async (tx) => {
-    const { squad } = await joinSquadMembership(tx, args);
+    const { squad, inserted } = await joinSquadMembership(tx, args);
 
     /**
      * Counted straight off `squad_members` rather than through the correlated subquery used
@@ -343,18 +402,25 @@ export async function joinSquad(
         inArray(squadMembers.userId, tx.select({ userId: accounts.userId }).from(accounts)),
       ));
 
+    const notification = inserted
+      ? await squadJoinNotice(tx, { squadId: squad.id, squadName: squad.name, joinerId: args.userId })
+      : null;
+
     return {
-      resultRecord: (await loadSquadResultRecords(tx, [squad.id])).get(squad.id) ?? null,
-      id: squad.id,
-      name: squad.name,
-      handle: squad.normalizedHandle,
-      crest: squadCrest(squad.crest, squad.crestPrimary, squad.crestSecondary),
-      memberCount: counted?.value ?? 0,
-      isArchived: false,
-      isOwner: squad.createdBy === args.userId,
-      viewerRole: squad.createdBy === args.userId ? "owner" : "member",
-      timezone: squad.timezone,
-      visibility: squad.visibility,
+      squad: {
+        resultRecord: (await loadSquadResultRecords(tx, [squad.id])).get(squad.id) ?? null,
+        id: squad.id,
+        name: squad.name,
+        handle: squad.normalizedHandle,
+        crest: squadCrest(squad.crest, squad.crestPrimary, squad.crestSecondary),
+        memberCount: counted?.value ?? 0,
+        isArchived: false,
+        isOwner: squad.createdBy === args.userId,
+        viewerRole: squad.createdBy === args.userId ? "owner" : "member",
+        timezone: squad.timezone,
+        visibility: squad.visibility,
+      },
+      notification,
     };
   });
 }

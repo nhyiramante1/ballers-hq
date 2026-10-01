@@ -12,7 +12,7 @@ import {
 import type { SquadInvitation, SquadPendingInvitation } from "@campus-ball/shared/contract";
 import { ApiError } from "../errors";
 import { assertDirectInteractionAllowed } from "../moderation/service";
-import { joinSquadMembership } from "./membership";
+import { joinSquadMembership, squadJoinNotice, type SquadJoinNotice } from "./membership";
 
 /**
  * Squad invitations — CV-77.
@@ -224,7 +224,7 @@ export async function listSquadPendingInvitations(
 export async function respondToInvitation(
   db: Db,
   args: { invitationId: string; userId: string; accept: boolean; now?: Date },
-): Promise<void> {
+): Promise<{ notification: SquadJoinNotice | null }> {
   const now = args.now ?? new Date();
 
   return db.transaction(async (tx) => {
@@ -260,12 +260,17 @@ export async function respondToInvitation(
       .set({ status: args.accept ? "accepted" : "declined", respondedAt: now })
       .where(eq(squadInvitations.id, args.invitationId));
 
-    if (args.accept) {
-      await joinSquadMembership(tx, {
-        squadId: invitation.squadId,
-        userId: args.userId,
-        admission: "invitation",
-      });
-    }
+    if (!args.accept) return { notification: null };
+    const { squad, inserted } = await joinSquadMembership(tx, {
+      squadId: invitation.squadId,
+      userId: args.userId,
+      admission: "invitation",
+    });
+    // "X joined your squad" (owner, 2026-10-01), sent by the route after commit.
+    return {
+      notification: inserted
+        ? await squadJoinNotice(tx, { squadId: squad.id, squadName: squad.name, joinerId: args.userId })
+        : null,
+    };
   });
 }
