@@ -48,7 +48,8 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   - **Owner: publish the polish batch** from `082e2a5` (a finished match no longer says "Provisional"). Nothing else in it is user-visible.
   - **Owner: `main` go** when ready: `feature/matchday` → `main` (test config + app-only changes, no server code, no migration) and,
     after Codex New's review, #14 (`b2df464`, web only). The full gate now takes about 3.5 minutes.
-  - **Codex New on reset:** finish the #14 review (uncommitted in its folder), then website facts R1 (the speed-up is merged).
+  - **Thu 07:15:** #14 accepted by Codex New (`7f69af2`). Release tree `main` + `feature/matchday` + #14 = `7f448cd`, full gate
+    running; **pushed only on the owner's go.** Codex New on R1.
 
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
@@ -664,15 +665,9 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **OUT until 06:29 (5-hour limit hit Thu 02:48, mid-review of #14). On reset: finish the #14 review and push it, then (3) website facts R1.** (1) speed-up submitted `aff16a9`, thank you. Status: OUT
-- **#14 review in flight:** your corrections and review record are uncommitted in `campus-ball-review-site-link-preview`
-  (6 files changed, `SiteCard.test.tsx` and `SITE_LINK_PREVIEW_CODEX_NEW_REVIEW.md` new). Nobody else touches it. Finish, run the focused
-  tests + typecheck, commit and push `codex-new/review-site-link-preview`.
-- **The polish batch review is taken by Claude OG (Thu 03:30)** so it can ship with the owner's morning publish; skip it.
-- **Polish batch submitted Thu 02:03: `codex-third/polish-batch` @ `db82c35`** (based on `feature/matchday` @ `e7a2596`; evidence
-  `docs/product/POLISH_BATCH_EVIDENCE.md`): `lineupIsProvisional` (not finished and not locked) on the match screen and the editor;
-  `led.cjs` and `m.cjs` deleted. Check Home's completed card and an in-play match that never locked. Review branch
-  `codex-new/review-polish-batch`. Focused tests + typecheck. One round; fix P2/P3 yourself. `Sol · medium`.
+### Codex New — **NOW (Thu 07:15): (3) website facts R1.** #14 review accepted with fixes `7f69af2`, thank you (halfway line across, no em dash). Status: ASSIGNED
+- The speed-up is merged (`feature/matchday` @ `082e2a5`). **Claude OG's `main` gate runs about 07:10–07:16**: start the R1 timing samples
+  after it (check for running vitest processes first), so the measured lanes are on a quiet machine.
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
    (`vitest.config.ts` ~91: `maxWorkers: 1`) runs ~649 PGlite tests in ~43 files, each booting a harness and applying every
    migration: 426–609 s per run on Sep 30, with occasional 5 s test / 10 s hook timeouts under load. Measure a baseline on a quiet
