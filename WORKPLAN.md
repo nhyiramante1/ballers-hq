@@ -656,7 +656,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **OVERNIGHT (Thu 01:00): (1) faster database tests → (2) review Codex Third's #14 + polish → (3) website facts R1.** Status: ASSIGNED
+### Codex New — **NOW (Thu 01:50): (1) faster database tests** (`e6d6bc9`) → (2) review Codex Third's #14 (submitted) + polish → (3) website facts R1. Status: ASSIGNED
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
    (`vitest.config.ts` ~91: `maxWorkers: 1`) runs ~649 PGlite tests in ~43 files, each booting a harness and applying every
    migration: 426–609 s per run on Sep 30, with occasional 5 s test / 10 s hook timeouts under load. Measure a baseline on a quiet
@@ -666,6 +666,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    timings and the flake runs. **This is the one job where you run the database suite repeatedly — it is the subject.** `Sol · medium`.
    Reviewer: Codex Third.
 2. **Review Codex Third's #14 (link preview) and the polish batch** when each says submitted — focused tests + typecheck only.
+   - **#14 submitted Thu 01:47: `codex-third/site-link-preview` @ `b2df464`** (based on `main`, web only; evidence
+     `docs/product/SITE_LINK_PREVIEW_EVIDENCE.md`). One thing Claude OG saw in the rendered card: the pitch's halfway line runs
+     top to bottom while the formation runs from the keeper (bottom) to the forwards (top), so the keeper stands on the halfway
+     line at the touchline. Make the drawing agree (halfway line across, or the formation turned sideways). Also check that the
+     match pages keep their own card and that the copy has no em dashes. One round; fix P2/P3 yourself. Review branch
+     `codex-new/review-site-link-preview`. `Sol · medium`.
 3. **Website facts R1 (career board CR-026)** — only after the speed-up is merged into `feature/matchday` **and no other seat is
    running tests.** Read-only in this repo; spec `C:/Users/nhyir/Experiments/career-campaign/content/site/BALLERS_HQ_REBUILD_SPEC.md`
    §8 R1: re-measure the fast lane, database lane and full gate (three samples each, cache state recorded) on `feature/matchday`,
@@ -987,7 +993,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **OVERNIGHT (Thu 01:00): (1) #14 link preview → (2) polish batch → (3) review Codex New's database speed-up.** Status: ASSIGNED
+### Codex Third — **NOW (Thu 01:50): (2) polish batch** (started `c8aa23c`) → (3) review Codex New's database speed-up. (1) #14 submitted `b2df464`. Status: ASSIGNED
 1. **#14 — link preview for ball.nhyiramante.com** (polish backlog row 14 has the full ask). Site-wide `opengraph-image`
    (1200×630, Floodlit look, app name + tagline; reference `C:/Users/nhyir/Experiments/career-campaign/content/linkedin/media/ballers-hq-link-thumbnail.png`)
    and `twitter:image`; match pages keep their own share cards. Web only — ships on `main` with the owner's go. Evidence: the rendered
