@@ -708,6 +708,12 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   viewer). Installed builds keep parsing (additive contract only). Mock parity + the parity probe.
 - **Tests (author):** focused + typecheck + the database suite (server code changes). Evidence doc with both chairs. Branch
   `codex-new/squad-bench` from `feature/matchday`. Reviewer: Claude OG (Codex Third is out). `Sol · medium`.
+- **Queued after the bench: review `claude-og/squad-joined-push` @ `0570439`** (owner: "X joined your squad" to every member).
+  Server only. Check: the notice is settled inside the joining transaction and only for a new membership (a double tap, an
+  existing member, a decline and the legacy-squad bootstrap stay silent); a block either way and deleted accounts are left out;
+  the Match notifications switch is respected; `/squads` is a route installed builds accept; both routes send after commit.
+  Focused tests + typecheck only (`membership.database.test.ts`, `invitations.database.test.ts`, `squad-events.test.ts`, the join
+  and invitation route tests). One round; fix P2/P3 yourself. Review branch `codex-new/review-squad-joined-push`. `Sol · medium`.
 - *(Done overnight, history only:)* (1) speed-up `aff16a9` merged; (2) #14 review `7f69af2` merged; (3) R1 facts on the career
   repo's `main` (`edb7d4e`). The original overnight briefs follow.
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
