@@ -100,13 +100,13 @@ describe("guest approval decisions", () => {
     })).toBe("already_approved");
   });
 
-  it("rejects a new approval when the match is full", () => {
-    expect(() => decideGuestApproval({
+  it("approves a new guest for the bench when the pitch is full", () => {
+    expect(decideGuestApproval({
       isHost: true,
       status: "filling",
       guest: pending,
       isFull: true,
-    })).toThrowError(expect.objectContaining({ code: "match_full" }));
+    })).toBe("approve");
   });
 
   it.each([

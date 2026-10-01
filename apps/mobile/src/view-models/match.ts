@@ -245,7 +245,7 @@ export type DropOutNotice = { tone: 'secondary' | 'warning'; text: string };
  *   vanishes once it bites is how someone taps "I'm out" believing it is still free.
  *
  * Never phrased as a warning against dropping out. The honest signal opens a pitch place
- * for the bench on an ordinary ball, or frees a waitlist place on a squad match, and beats
+ * for the bench on an ordinary ball, or moves up that squad's own bench, and beats
  * the silence that reads the same as a no-show.
  *
  * Silent for any viewer who cannot be marked in the first place. Adjudication walks the
@@ -278,7 +278,7 @@ export function dropOutNotice(
   if (dropOutCountsAsNoShow(new Date(match.kickoffAt), now)) {
     const placeCopy = match.awaySquad == null
       ? 'it opens a pitch place for the bench.'
-      : 'it frees your spot for the waitlist.';
+      : "someone from your squad's bench moves up.";
     return { tone: 'warning', text: `Dropping out now counts as a no-show. Still worth doing — ${placeCopy}` };
   }
   return {
@@ -578,39 +578,25 @@ export function cancelAvailability(
  *
  * **Mirrors `decideGuestApproval` in `apps/web/src/server/match/guest.ts`.** That function
  * refuses a non-host, a `cancelled` match, and `completed`/`settled` ones; it treats an
- * already-verified guest as a no-op and rejects a full shared squad-v-squad roster with
- * `match_full`. A one-roster ball — including one against a typed opponent — accepts overflow
- * onto the bench instead.
+ * already-verified guest as a no-op. Capacity limits the pitch rather than approval; overflow
+ * remains confirmed on the player's own squad bench.
  *
  * Scoped to `web_guest` for the same reason the server's query is: a member is not a pending
  * guest, and approving one through this path would be a different operation wearing this
  * one's name.
  *
- * `usesWaitlist` is the product boundary, not `opponentName`: only a real away squad shares the
- * capped roster. The count can still be stale, so the server rechecks it transactionally.
+ * The capacity object stays in the installed caller contract, but no longer gates approval.
  */
 export function canApproveGuest(
   status: MatchSummary['status'],
   isHost: boolean,
   player: Pick<MatchPlayer, 'source' | 'isVerified'>,
-  capacity: { maxPlayers: number | null; confirmed: number; usesWaitlist: boolean },
+  _capacity: { maxPlayers: number | null; confirmed: number; usesWaitlist: boolean },
 ): boolean {
   if (!isHost) return false;
   if (status === 'cancelled' || status === 'completed' || status === 'settled') return false;
   if (player.source !== 'web_guest' || player.isVerified) return false;
-  /**
-   * The server's last refusal, and the one this mirror was missing, applies only to a shared
-   * squad-v-squad roster. Ordinary and typed-opponent matches keep the approval confirmed and let
-   * the lineup place overflow on the bench.
-   *
-   *     const full = maxPlayers !== null && confirmed >= maxPlayers;   guest.ts:341
-   *     if (args.isFull) throw new ApiError("match_full", …)           guest.ts:89
-   *
-   * Without it a squad-match controller at the cap is offered an Approve button the server
-   * refuses. `maxPlayers` is nullable and a null cap is never full.
-   */
-  return capacity.usesWaitlist !== true ||
-    capacity.maxPlayers === null || capacity.confirmed < capacity.maxPlayers;
+  return true;
 }
 
 /** The client mirror of `decideGuestRejection`; only pending public requests get a control. */

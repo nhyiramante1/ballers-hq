@@ -49,8 +49,8 @@ describe("addPlayerAvailability agrees with decideAddPlayer", () => {
 
   /**
    * The second dimension, and the one a status-only agreement would miss entirely.
-   * `decideAddPlayer` waitlists rather than refusing when full, so the control must stay
-   * visible *and* must say what will happen. Asserting `willWaitlist` against the server's
+   * `decideAddPlayer` confirms rather than refusing when full, so the control must stay
+   * visible *and* must say what will happen. Asserting the prediction against the server's
    * own `rsvp` keeps the two from drifting apart on capacity.
    */
   it.each(MATCH_STATUS)("predicts the resulting rsvp on a full %s match", (status) => {
@@ -66,13 +66,13 @@ describe("addPlayerAvailability agrees with decideAddPlayer", () => {
     expect(control?.willBench).toBe(server.rsvp === "in");
   });
 
-  it.each(MATCH_STATUS)("keeps squad-match waitlisting on a full %s match", (status) => {
+  it.each(MATCH_STATUS)("predicts the squad bench on a full %s match", (status) => {
     const control = addPlayerAvailability({
       status, isHost: true, maxPlayers: 10, confirmed: 10, usesWaitlist: true,
     });
     const server = allows(status, true, true, true);
     if (server === null) return expect(control).toBeNull();
-    expect(control).toEqual({ willWaitlist: server.rsvp === "waitlist", willBench: false });
+    expect(control).toEqual({ willWaitlist: false, willBench: server.rsvp === "in" });
   });
 
   it.each(MATCH_STATUS)("predicts the resulting rsvp on a %s match with room", (status) => {

@@ -139,16 +139,15 @@ export type RsvpDecision =
   | { allowed: false; reason: "match_cancelled" | "rsvp_closed" };
 
 /**
- * Decides what an RSVP actually becomes. Requesting `in` on a full match yields
- * `waitlist` rather than an error — the player has still expressed intent, and we want
- * that recorded so they can be promoted automatically when someone drops.
+ * Decides what an RSVP actually becomes. `maxPlayers` limits who starts, not who may confirm:
+ * every match keeps later confirmations `in` and its lineup records the relevant bench.
  */
 export function decideRsvp(
   match: MatchFacts,
   players: readonly PlayerFacts[],
   requested: Extract<Rsvp, "in" | "conditional" | "out">,
   now: Date,
-  opts: { isExistingConfirmed: boolean },
+  _opts: { isExistingConfirmed: boolean },
 ): RsvpDecision {
   if (!match.publishedAt) return { allowed: false, reason: "rsvp_closed" };
   if (match.cancelledAt) return { allowed: false, reason: "match_cancelled" };
@@ -157,23 +156,9 @@ export function decideRsvp(
   }
 
   // Dropping out stays possible right up to the end. Someone realising at kickoff that
-  // they can't make it should be able to say so — that frees a waitlist spot and is far
+  // they can't make it should be able to say so — that frees a starting spot and is far
   // better than the silence that reads as a no-show.
   if (requested === "out") return { allowed: true, rsvp: "out" };
-
-  // An ordinary match's max is pitch capacity, not RSVP capacity. Later confirmations are
-  // still `in` and the lineup places them on the bench. Squad-v-squad retains its existing
-  // shared capacity rule until a per-side product decision is made.
-  const usesWaitlist = match.awaySquadId != null;
-  const full = usesWaitlist &&
-    match.maxPlayers !== null && confirmedCount(players) >= match.maxPlayers;
-
-  // Someone already counted in the total cannot be pushed onto the waitlist by their
-  // own change of mind (in -> conditional), since they are part of the count that
-  // makes it look full.
-  if (full && !opts.isExistingConfirmed) {
-    return { allowed: true, rsvp: "waitlist" };
-  }
 
   return { allowed: true, rsvp: requested };
 }

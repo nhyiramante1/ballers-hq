@@ -1,6 +1,7 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import { resolveSquadLineupView } from '@campus-ball/shared/squad';
 import { describe, expect, it } from 'vitest';
+import { benchPlayers } from './bench';
 
 import {
   canChooseLineupView,
@@ -169,6 +170,25 @@ describe('lineupView', () => {
     };
     expect(ownSidePlayers(match, 'viewer').map((row) => row.id)).toEqual(['p1', 'p3']);
   });
+
+  it.each([[HOME, 'home-bench'], [AWAY, 'away-bench']] as const)(
+    'shows the %s chair only its own bench on the match screen and in the editor',
+    (viewerSquadId, expectedBench) => {
+      const match = {
+        squad: { id: HOME, name: 'Home FC' },
+        awaySquad: { id: AWAY, name: 'Away FC' },
+        viewer: { ...VIEWER, viewerSquadId },
+        players: [
+          player({ id: 'home-starter', squadId: HOME, team: 'a', lineupSlot: placed }),
+          player({ id: 'home-bench', squadId: HOME }),
+          player({ id: 'away-starter', squadId: AWAY, team: 'b', lineupSlot: placed }),
+          player({ id: 'away-bench', squadId: AWAY }),
+        ],
+      };
+      expect(benchPlayers(ownSidePlayers(match, null)).map(row => row.id)).toEqual([expectedBench]);
+      expect(benchPlayers(editablePlayers(match, null)).map(row => row.id)).toEqual([expectedBench]);
+    },
+  );
 });
 
 describe('editableTeams', () => {

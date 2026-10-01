@@ -257,9 +257,10 @@ describe('match view model', () => {
     expect(notice?.text).toContain('opens a pitch place for the bench');
   });
 
-  it('keeps the waitlist wording for a squad match', () => {
+  it('names the same-squad bench for a squad match', () => {
     const notice = dropOutNotice({ ...lockedMatch, awaySquad: { ...squadRef, id: 'squad-2' } }, new Date('2026-08-22T19:30:00.000Z'));
-    expect(notice?.text).toContain('frees your spot for the waitlist');
+    expect(notice?.text).toContain("your squad's bench moves up");
+    expect(notice?.text).not.toContain('waitlist');
   });
 
   it('promises no consequence on a match that never locked', () => {
@@ -422,21 +423,7 @@ describe('canApproveGuest', () => {
   });
 });
 
-/**
- * CV-33 — review debt collected on CV-30, which merged unreviewed.
- *
- * `canApproveGuest` mirrors `decideGuestApproval`, and the mirror is missing a case. The
- * server refuses approval on a full match with `match_full`:
- *
- *     const full = maxPlayers !== null && confirmed >= maxPlayers;   guest.ts:341
- *     if (args.isFull) throw new ApiError("match_full", …)           guest.ts:89
- *
- * The client checks the same shared-roster boundary so a squad-match controller is not shown an
- * Approve button the server will refuse. A one-roster match still accepts overflow on its bench.
- *
- * Everything needed to close it is already on the screen: `maxPlayers` and
- * `counts.confirmed` are both on `MatchSummary`.
- */
+/** Capacity limits the pitch rather than approval; the client cannot hide an action the server accepts. */
 describe('canApproveGuest — fullness', () => {
   const guest = { source: 'web_guest', isVerified: false } as const;
 
@@ -446,10 +433,10 @@ describe('canApproveGuest — fullness', () => {
     })).toBe(true);
   });
 
-  it('refuses a squad-v-squad guest when the shared roster is at its cap', () => {
+  it('allows a squad-v-squad guest onto that squad bench at its cap', () => {
     expect(canApproveGuest('filling', true, guest, {
       maxPlayers: 14, confirmed: 14, usesWaitlist: true,
-    })).toBe(false);
+    })).toBe(true);
   });
 
   it('still allows approval below the cap', () => {

@@ -321,14 +321,9 @@ export function guestsPendingCount(players: readonly ConfirmablePlayer[]): numbe
 }
 
 export type AddPlayerAvailability = {
-  /**
-   * The server will record this add as `waitlist` rather than `in`, because the match is at
-   * its cap. Not a refusal — the intent is still recorded and the person is promoted
-   * automatically when a place frees — but the host is told, because a host who writes
-   * somebody down and is not told they are twelfth has been misled by silence.
-   */
+  /** Kept for installed callers; new writes never create waitlist rows. */
   willWaitlist: boolean;
-  /** Ordinary matches keep the player confirmed but place overflow beyond max on the bench. */
+  /** Every match keeps the player confirmed and places overflow beyond its pitch cap on the bench. */
   willBench: boolean;
 };
 
@@ -346,11 +341,8 @@ export type AddPlayerAvailability = {
  * convention on mobile. A disabled control reads as broken — F-2 settled that here — and a
  * host who is not the host has no use for the answer.
  *
- * **Fullness does not hide the control, and that is deliberate.** `decideAddPlayer`
- * waitlists a full match rather than refusing it, so hiding the button would offer *less*
- * than the server accepts — which is the CV-34 mistake pointing the other way. Compare
- * `canApproveGuest`, which checks fullness for a shared squad-v-squad roster because there the
- * server genuinely refuses with `match_full`. One-roster matches use the bench in both paths.
+ * **Fullness does not hide the control.** `decideAddPlayer` confirms overflow and the lineup
+ * places it on the relevant bench, so the host is told what the add will do.
  */
 export function addPlayerAvailability(args: {
   status: MatchStatus;
@@ -363,8 +355,8 @@ export function addPlayerAvailability(args: {
   if (!acceptsMatchActions(args.status)) return null;
   const pastPitchMax = args.maxPlayers !== null && args.confirmed >= args.maxPlayers;
   return {
-    willWaitlist: pastPitchMax && args.usesWaitlist === true,
-    willBench: pastPitchMax && args.usesWaitlist !== true,
+    willWaitlist: false,
+    willBench: pastPitchMax,
   };
 }
 

@@ -137,6 +137,37 @@ describe("RSVP squad authorization against a real database", () => {
     expect(row).toMatchObject({ rsvp: "in", rsvpAt: originalOrder });
   });
 
+  it("absorbs a squad match's legacy waitlist into its persisted side without changing order", async () => {
+    const { host, member, squad, match } = await seedMatch();
+    const [away] = await harness.db.insert(squads).values({
+      name: "Legacy Visitors",
+      normalizedHandle: `legacy-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: member.id,
+    }).returning();
+    if (!away) throw new Error("failed to seed away squad");
+    await harness.db.delete(squadMembers).where(and(
+      eq(squadMembers.squadId, squad.id), eq(squadMembers.userId, member.id),
+    ));
+    await harness.db.insert(squadMembers).values({ squadId: away.id, userId: member.id });
+    await harness.db.update(matches).set({ awaySquadId: away.id, awaySquadAcceptedAt: new Date(), maxPlayers: 2 })
+      .where(eq(matches.id, match.id));
+    await harness.db.update(matchPlayers).set({ squadId: squad.id }).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, host.id),
+    ));
+    const originalOrder = new Date("2026-08-01T12:00:00.000Z");
+    await harness.db.insert(matchPlayers).values({
+      matchId: match.id, userId: member.id, squadId: away.id, rsvp: "waitlist", rsvpAt: originalOrder,
+      source: "app", isVerified: true,
+    });
+
+    await setRsvp(harness.db, { matchId: match.id, userId: host.id, requested: "conditional" });
+
+    const [row] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.userId, member.id),
+    ));
+    expect(row).toMatchObject({ squadId: away.id, rsvp: "in", rsvpAt: originalOrder });
+  });
+
   it("grows an unlocked ordinary lineup when another player joins", async () => {
     const { host, member, match } = await seedMatch();
     await generateLineup(harness.db, {

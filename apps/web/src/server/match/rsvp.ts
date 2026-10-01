@@ -22,7 +22,7 @@ import {
 export type SetRsvpResult = {
   statusBefore: MatchStatus;
   statusAfter: MatchStatus;
-  /** What the RSVP actually became — `in` may come back as `waitlist` on a full match. */
+  /** What the RSVP actually became. Legacy waitlist rows are only read for absorption. */
   rsvp: Rsvp;
   /** Side effects to act on *after* the transaction commits: pushes, mostly. */
   effects: MatchEffect[];
@@ -294,11 +294,8 @@ export function dropHostAndTransfer(
 }
 
 /**
- * Fills spaces freed by a drop-out, oldest waitlist entry first.
- *
- * Promotion is automatic and immediate rather than an invitation to accept: a spot
- * that sits waiting for a reply is a spot that goes unfilled, and the person already
- * said they wanted in. They can drop out again if they've changed their mind.
+ * Absorbs legacy verified waitlist rows into the bench, oldest first for deterministic events.
+ * `rsvpAt` is deliberately preserved: it decides who starts and who moves up within that squad.
  */
 export async function promoteFromWaitlist(
   tx: DbLike,
@@ -306,23 +303,12 @@ export async function promoteFromWaitlist(
   now: Date,
 ): Promise<string[]> {
   const loaded = await loadMatchForUpdate(tx, matchId);
-  const max = loaded.facts.maxPlayers;
-  // A typed opponent has no second in-app roster, so its max is pitch capacity just like an
-  // in-squad ball. Only squad-v-squad keeps the shared-capacity waitlist.
-  const ordinaryMatch = loaded.facts.awaySquadId == null;
-  if (max === null && !ordinaryMatch) return [];
-
-  const confirmed = loaded.players.filter(countsAsConfirmed).length;
-  let free = ordinaryMatch ? Number.POSITIVE_INFINITY : (max ?? confirmed) - confirmed;
-  if (free <= 0) return [];
-
   const waiting = loaded.players
     .filter(isEligibleForWaitlistPromotion)
     .sort((a, b) => a.rsvpAt.getTime() - b.rsvpAt.getTime());
 
   const promoted: string[] = [];
   for (const player of waiting) {
-    if (free <= 0) break;
     await tx
       .update(matchPlayers)
       .set({ rsvp: "in", updatedAt: now })
@@ -333,7 +319,6 @@ export async function promoteFromWaitlist(
       userId: player.userId,
     });
     promoted.push(player.id);
-    free -= 1;
   }
 
   return promoted;
