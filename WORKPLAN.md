@@ -51,7 +51,10 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   - **Thu 07:34: `main` @ `d91f48b` is live** (owner go): `feature/matchday` (speed-up, polish, drag fix) + #14, gated on `7f448cd`
     (fast 2,843 · database 649 · typecheck), board-only fold on top. Vercel green; smoke `/` `/pick-location` `/privacy` 200,
     `/opengraph-image` 200 PNG (the reviewed card), `/api/venues` 401; home page carries `og:image` and `twitter:image`.
-    **Still the owner's: publish the polish batch** from `feature/matchday` @ `082e2a5`.
+    **Polish published by the owner Thu 07:44: `240b0315`** (from `082e2a5`, clean). Everything on `feature/matchday` is live.
+  - **Thu 07:39: Codex New's R1 submitted** on the career repo, branch `codex-new/ballers-hq-facts-r1` @ `2884c39`
+    (`content/site/BALLERS_HQ_FACTS_R1.md`). Claude OG spot-check: all 27 cited files exist on `main`; lane counts match the
+    `082e2a5` gate. Landing it on the career repo's `main` waits for the owner.
 
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
@@ -668,6 +671,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 
 <!-- seat:codex-new -->
 ### Codex New — **NOW (Thu 07:15): (3) website facts R1.** #14 review accepted with fixes `7f69af2`, thank you (halfway line across, no em dash). Status: ASSIGNED
+- **Thu 07:39: R1 submitted (career branch `codex-new/ballers-hq-facts-r1` @ `2884c39`). Overnight queue complete. Next: owner's call (proposed: career board CR-024 part 1).**
 - The speed-up is merged (`feature/matchday` @ `082e2a5`). **Claude OG's `main` gate runs about 07:10–07:16**: start the R1 timing samples
   after it (check for running vitest processes first), so the measured lanes are on a quiet machine.
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project

@@ -80,7 +80,7 @@ Home follows); interrupted lineup drags cancel (AppState, stray touch, late-drop
 1. **Privacy UK/EU** text (`codex-new/review-privacy-uk-eu` @ `be31051`; the owner's copy was sent as `privacy-draft-uk-eu.md`):
    four decisions (controller named personally, UK/EU representative, 16 stated but not enforced, provider DPAs). Not on `main`
    until approved.
-2. ~~The drag-freeze publish~~: done Thu 01:36 (`e75b4fc0`). **Next publish: the polish batch from `082e2a5`.**
+2. ~~The drag-freeze publish~~: done Thu 01:36 (`e75b4fc0`). ~~The polish batch~~: done Thu 07:44 (`240b0315` from `082e2a5`).
    Seats Thu night: Codex Third out (weekly limit, "Oct 5" unless reset); Codex New out until 06:29 with the #14 review uncommitted.
 3. ~~The morning `main` go~~: done Thu 07:34 (`d91f48b`, includes #14).
 4. Later or parked: squad-v-squad bench (shared max), an "X joined your squad" push, #11 intro tour refresh (screens), **#15** the
