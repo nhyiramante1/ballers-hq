@@ -39,8 +39,16 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 
 - **Codex New:** (1) database speed-up → (2) review Codex Third's #14 + polish (focused) → (3) Website facts R1 (career board).
 - **Codex Third:** (1) #14 link preview → (2) polish batch → (3) review Codex New's speed-up.
-- **Live (Thu 01:36):** the owner's drag-freeze update `e75b4fc0` (from `feature/matchday` @ `e7a2596`). Nothing on
-  `feature/matchday` is waiting to be published.
+- **Live (Thu 01:36):** the owner's drag-freeze update `e75b4fc0` (from `feature/matchday` @ `e7a2596`).
+- **☀️ Morning status (Claude OG, Thu 03:45):**
+  - **`feature/matchday` @ `082e2a5`** = the database speed-up (`aff16a9`) + the polish batch (`db82c35`), both reviewed by Claude OG
+    after both Codex seats hit usage limits (Codex Third 02:24, weekly, "Oct 5"; Codex New 02:48, 5-hour, resets 06:29). Gate on
+    that exact tree: parity 342/342 · database 647/647 three times (128 s, 104 s, 104 s, no timeouts) · fast 2,832 · typecheck.
+    Runtime still `0b4273df…`.
+  - **Owner: publish the polish batch** from `082e2a5` (a finished match no longer says "Provisional"). Nothing else in it is user-visible.
+  - **Owner: `main` go** when ready: `feature/matchday` → `main` (test config + app-only changes, no server code, no migration) and,
+    after Codex New's review, #14 (`b2df464`, web only). The full gate now takes about 3.5 minutes.
+  - **Codex New on reset:** finish the #14 review (uncommitted in its folder), then website facts R1 (the speed-up is merged).
 
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
