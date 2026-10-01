@@ -51,8 +51,10 @@ server or shared server code changed.
 - Runtime: `cd apps/mobile && npx expo-updates runtimeversion:resolve --platform ios` (only the first field matters).
 - EAS read: `npx -y eas-cli@latest update:list --branch production --limit 1 --json --non-interactive > <scratchpad>/eas.json`,
   then parse with node using the Windows path `C:/Users/.../scratchpad/eas.json` (node does not read Git Bash's `/tmp`).
-- Owner publish, given as three blocks from `campus-ball-merge-b20`: `git fetch origin && git checkout --detach origin/feature/matchday && pnpm install`;
-  the runtime check; `npx eas-cli@latest update --channel production --platform ios --message "..."`.
+- Owner publish, given as **PowerShell** blocks (the owner's shell; never `&&`) from `campus-ball-merge-b20`:
+  `git fetch origin; if ($?) { git checkout --detach origin/feature/matchday }; if ($?) { pnpm install }`; then
+  `Set-Location apps\mobile; npx expo-updates runtimeversion:resolve --platform ios`; then
+  `npx eas-cli@latest update --channel production --platform ios --message "..."`.
 - Read-only production queries: a `.tmp-*.mjs` in `campus-ball-live/packages/db` using `sql.begin("read only", ...)` with
   `campus-ball-merge-b20/apps/web/.env.local`; never print secrets; delete the script afterwards. Writes only with the owner's
   explicit approval: a dry run (`DRY=1`, rolled back) first, then one transaction.
