@@ -81,6 +81,12 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   (`expo-image` is already in build 20 and draws SVG files; or a high-resolution overlay image).
 - **#15 How I built this:** no reminders. The owner says when the case study is live (or a career-board notice).
 
+## 🌐 The full app on the web — plan drafted Fri 2026-10-02, decisions pending (owner's desk session)
+
+Android players only have the web, which is far thinner than the app. Owner direction: web first, a full port from the same
+Expo code (not a second UI), using the wide screen; Apple sign-in on web, web push and an Android store app later. Draft plan and
+six decisions: [`docs/product/WEB_APP_PLAN.md`](docs/product/WEB_APP_PLAN.md). **Nothing starts until the owner decides.**
+
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
 *"I don't see the point of you waiting 5–10 minutes for tests, then a reviewer waiting 5–10 minutes, and then another 5–10
@@ -162,7 +168,7 @@ Venue picker (create match, arrange, competition schedule): **Recommended** / **
 | 12 | **Home with no upcoming match** (owner): the "demo example, not a real match" sample does not do a new player justice. A simple graphic of how the app works, beside "Call for a match", that does not become repetitive for someone who already knows the app | Claude OG (screens) | **Done** — How it works drawing + the new-player guide (`cbd783f`), merged. |
 | 13 | **Hide "Owner test pitch" (New Jersey) in production; keep the Grand Rapids test pitch** (owner). It is a row in prod `venues`, not code. The venue list and match creation both filter `is_active`, so **the owner runs** `update venues set is_active = false where id = '<the NJ row>';` (find it with `select id, name, area from venues where name ilike '%test%';`). No delete, no history lost | owner | ✅ **Done** (checked read-only Thu 08:05: Owner Test Pitch (NJ) `is_active = false`; Grand Rapids test pitch active) |
 | 14 | **Link-preview image for ball.nhyiramante.com** (owner, 2026-09-29). The home page sends `og:title` and `og:description` but **no `og:image`**, so links to the site show no picture in iMessage, Snapchat, LinkedIn and Slack. Add a site-wide `opengraph-image` (1200×630, Floodlit, app name and tagline; a reference design is in the career repo at `content/linkedin/media/ballers-hq-link-thumbnail.png`) and `twitter:image`. Match pages keep their own share cards. **Web only: ships on `main`, not a live update.** Check with a link-preview debugger after deploy | Codex Third (overnight 10/1) | Assigned |
-| 15 | **"How I built this" window on ball.nhyiramante.com** (owner, 2026-09-30). A large card styled as a browser window onto the case study at `nhyiramante.com/projects/ballers-hq`, so first-time web visitors can read what the app is and how it was built. **Do not start until the case study is live** (it is on an unmerged `nhyira-os` branch; career-campaign CR-026 tracks it). Placement and copy: see `career-campaign/content/site/BALLERS_HQ_REBUILD_SPEC.md` section 6. | unassigned | queued |
+| 15 | **"How I built this" window on ball.nhyiramante.com** (owner, 2026-09-30). A large card styled as a browser window onto the case study at `nhyiramante.com/projects/ballers-hq`, so first-time web visitors can read what the app is and how it was built. **Unblocked: the case study is live and merged (owner, 2026-10-02).** Placement and copy: see `career-campaign/content/site/BALLERS_HQ_REBUILD_SPEC.md` section 6. | unassigned | **ready** |
 
 **#7, the launch path — owner 2026-09-26:** *"the lineup flash thing I filed on the board earlier … the one
 that shows on the first app open, it is still there on first open … also I think the thing where the app
