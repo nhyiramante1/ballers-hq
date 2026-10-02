@@ -695,7 +695,14 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NEXT: career board CR-024 part 1 (the Duet fact brief), when the owner relays.** Joined-push review accepted (`f94ce26`), thank you. Status: ASSIGNED
+### Codex New — **NEXT (Fri 2026-10-02): review `claude-og/one-launch-screen` @ `747dcc3`**, then career board CR-024 part 1. Status: ASSIGNED
+- **Owner bug:** a cold open "flashes between different screens that load". Cause: four loaders in a row (iOS splash → "Loading…" update
+  check → "Opening Ballers HQ…" session check → "Loading matches…"). Fix: `lib/launch-splash.ts` keeps the native splash up
+  (`preventAutoHideAsync` at the first import in `_layout.tsx`) while any `LoadingBall` is mounted during launch; it fades out after
+  150 ms with nothing holding it; a 5 s cap always releases. **Check:** the splash can never stay up (cap; a loader that never
+  unmounts; the EAS reload path; signed-out entry choices; a cold start from a push into a match, which has no LoadingBall), later
+  loaders are unaffected, web is a no-op. Device check if you can. Focused tests + typecheck only (`launch-splash.test.ts`, the wiring
+  test). One round; fix P2/P3 yourself. Review branch `codex-new/review-one-launch-screen`. `Sol · medium`.
 - **Owner decision (Thu 08:10):** in a match between two app squads, **each squad gets its own bench**, the same rule as in-squad
   and off-app matches: the earliest confirmations **of that squad** play up to that side's cap; that squad's later sign-ups are
   `in` on **its** bench (reminders, check-in, ratings, bench list); when a starter drops, the earliest bench player **of the same
