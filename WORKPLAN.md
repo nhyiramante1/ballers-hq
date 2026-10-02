@@ -68,7 +68,7 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   unchanged.
 - **Joined push accepted by Codex New (`f94ce26`, no code changes) and merged: `feature/matchday` @ `861df17`** (fast 2,841 · database
   657 · typecheck). **Combined `main` release `f04d31f` (per-squad benches + joined push) gated: fast 2,852 · database 659 ·
-  typecheck. **LIVE Thu 16:44: `main` @ `a6932d8`** (owner go; Vercel green, smoke ok). Owner publishes the app half from `feature/matchday` @ `861df17`.
+  typecheck. **LIVE Thu 16:44: `main` @ `a6932d8`** (owner go; Vercel green, smoke ok). **App half published Thu ~21:18: `ed398989`** (also fixes the demo's "This match is full" on rejoin).
 - **"X joined your squad" push to every member** (Claude OG): **submitted `claude-og/squad-joined-push` @ `0570439`**
   (server only; "{Name} joined the squad.", opens `/squads`; blocks either way and deleted accounts skipped; respects the
   Match notifications switch; database 56 + route/push 9 tests, two mutations). Reviewer: Codex New after the squad bench,
