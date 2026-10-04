@@ -62,3 +62,21 @@ emulator), phone-width and laptop-width windows.
 - **#15, the "How I built this" window** on ball.nhyiramante.com, opening onto the live case study at
   `nhyiramante.com/projects/ballers-hq`. The case study is live and merged (owner, 2026-10-02), so this is
   unblocked. Placement and copy: `career-campaign/content/site/BALLERS_HQ_REBUILD_SPEC.md` section 6.
+
+## Step 0, first pass (Claude OG, Sun 2026-10-04): the app's web build, demo mode
+
+Run with `expo start --web` from `feature/matchday` + the launch fix, at laptop width and phone width (375 px).
+
+| Area | Result |
+|---|---|
+| Entry, mode choice, Home, match screen, lineup editor, Squad, Profile | **Render and work.** Today's bench copy shows. |
+| Lineup editing with a mouse | Works: a drag becomes the built-in tap-to-place mode ("Placing Marcus H.: tap a section"). |
+| Check-in | Asks for the browser's location (owner checked, 2026-10-02). |
+| Navigation | On the web the tabs are a **top menu at every width**, including phones (no bottom tab bar). |
+| Layout | Every screen is a **phone-width column** in the middle of a laptop screen: the wide layout (phase 3) is real work. |
+| Reload or a direct link | **Returns to "How do you want to enter?"**: demo mode is not remembered and the link's destination is lost. For real accounts the session is a cookie and may survive; deep links after sign-in still need handling. |
+| Server address | The web build calls `/api/...` **on its own address** by design (`auth-session-provider.tsx`: no base URL on web). It must be served from `ball.nhyiramante.com` itself, which settles decision 1 in favour of `/app`. Real accounts cannot be tested locally until the app is served next to the server (phase 1). |
+
+**Not yet walked:** rating, player page, competitions, squad manage and invite, account and delete, create a match, Add a pitch,
+report, feedback, onboarding, tour, organiser mode, and every real-account flow. Proposed: the full screen-by-screen table as a
+Codex seat task (screens at both widths), and real-account checks once phase 1 serves the app at `/app`.
