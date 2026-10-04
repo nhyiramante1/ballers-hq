@@ -701,7 +701,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NEXT (Fri 2026-10-02): review `claude-og/one-launch-screen` @ `747dcc3`**, then career board CR-024 part 1. Status: ASSIGNED
+### Codex New — **NOW: (1) review `claude-og/one-launch-screen` @ `747dcc3` (brief below) → (2) web app step 0, the screen inventory (brief below)** → (3) career board CR-024 part 1. Status: ASSIGNED
 - **Owner bug:** a cold open "flashes between different screens that load". Cause: four loaders in a row (iOS splash → "Loading…" update
   check → "Opening Ballers HQ…" session check → "Loading matches…"). Fix: `lib/launch-splash.ts` keeps the native splash up
   (`preventAutoHideAsync` at the first import in `_layout.tsx`) while any `LoadingBall` is mounted during launch; it fades out after
@@ -732,6 +732,15 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
   the Match notifications switch is respected; `/squads` is a route installed builds accept; both routes send after commit.
   Focused tests + typecheck only (`membership.database.test.ts`, `invitations.database.test.ts`, `squad-events.test.ts`, the join
   and invitation route tests). One round; fix P2/P3 yourself. Review branch `codex-new/review-squad-joined-push`. `Sol · medium`.
+- **(2) Web app step 0: the screen-by-screen inventory** (owner, Sun 2026-10-04). Plan and Claude OG's first pass:
+  `docs/product/WEB_APP_PLAN.md`. Run the app's web build (`pnpm --filter @campus-ball/mobile exec expo start --web`) from
+  `feature/matchday`, **demo mode only** (real accounts wait for phase 1: the web build calls `/api` on its own origin). **Every**
+  route in `apps/mobile/src/app` (about 33), in **player and organiser mode**, at **390 px and 1280 px**: one row per screen with
+  works / breaks / missing, what breaks (console errors, layout, controls that do nothing, native-only features), and a screenshot
+  at each width. Reach screens by tapping through the app (a page load resets demo mode; that is finding #1 already). Include
+  the flows, not just the first paint: rate players, add a pitch, invite, manage squad, create a match, report, delete account
+  (stop before the final confirm), competitions, onboarding and tour. **No code changes.** Output on `codex-new/web-inventory`:
+  `docs/product/WEB_APP_INVENTORY.md` + `docs/assets/web-inventory/`. `Sol · medium`.
 - *(Done overnight, history only:)* (1) speed-up `aff16a9` merged; (2) #14 review `7f69af2` merged; (3) R1 facts on the career
   repo's `main` (`edb7d4e`). The original overnight briefs follow.
 1. **Faster database suite** — branch `codex-new/faster-database-tests` from `feature/matchday`. The `database` vitest project
