@@ -1,6 +1,5 @@
 import { APP_NAME, APP_SCHEME } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
-import { publicMatchUrl } from "@campus-ball/shared/linking";
 import { isFinished } from "@campus-ball/shared/match-rules";
 import type { ReactNode } from "react";
 
@@ -183,28 +182,17 @@ export function PublicMatchView({
           page is opened by both kinds of reader: the app link for people who already
           have it, the guest form for the majority who do not. They sit together, since
           a visitor resolves "how do I get in" once rather than in two places. */}
-      {/* CV-92. In a detected embedded browser, identify the working bottom-toolbar
-          escape hatch before showing the universal-link button that the WebView may
-          swallow. The button stays available for false-positive detection and for use
-          after the page reaches the system browser. */}
-      {inAppBrowser ? <InAppBrowserHandoff /> : null}
-      {/* Owner, 2026-10-05: "if the squad invites can open the app, why can't match share links?" On
-          this page the universal link is the page's own address, and iOS never hands a link to the
-          app from the same site in Safari or Chrome, so the button only reloaded the page. A normal
-          browser gets the app's scheme, exactly as the squad invitation page does; a detected
-          in-app browser keeps the universal link, because those block custom schemes (CV-92). */}
-      <a
-        href={inAppBrowser ? publicMatchUrl(match.slug) : `${APP_SCHEME}://m/${match.slug}`}
-        className={inAppBrowser ? "mt-3 block" : "mt-8 block"}
-      >
-        <Button
-          size={inAppBrowser ? "md" : "lg"}
-          variant={inAppBrowser ? "secondary" : "primary"}
-          className="w-full"
-        >
+      {/* Owner, 2026-10-05: the match button behaves exactly like the squad invitation's. Both open
+          the app through its scheme, in Safari, Chrome and Snapchat's in-app browser alike (the owner
+          opens squads from Snapchat this way). The old universal link was this page's own address,
+          which iOS never hands to the app from the same site, so the button only reloaded the page.
+          CV-92's browser-toolbar hint stays, under the button, for embedded browsers that block it. */}
+      <a href={`${APP_SCHEME}://m/${match.slug}`} className="mt-8 block">
+        <Button size="lg" variant="primary" className="w-full">
           Open in {APP_NAME}
         </Button>
       </a>
+      {inAppBrowser ? <div className="mt-3"><InAppBrowserHandoff /></div> : null}
       <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
         Pickup football at Calvin. Everyone counted above tapped in themselves —
         that&rsquo;s the whole point.

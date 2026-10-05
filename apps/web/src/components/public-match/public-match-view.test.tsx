@@ -76,11 +76,13 @@ describe("PublicMatchView", () => {
   // block on principle — this pins the regression directly rather than only asserting
   // what the href should be, since a href that happens to equal the right string by luck
   // would pass the positive assertion above too.
-  it("does not link through the custom URL scheme inside an in-app browser", async () => {
+  /** Owner, 2026-10-05: the same button as the squad invitation, Snapchat's in-app browser included. */
+  it("opens the app through the scheme inside an in-app browser too", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser />);
 
-    expect(html).not.toContain("realballers://");
+    expect(html).toContain(`href="realballers://m/${match.slug}"`);
+    expect(html).not.toContain(`href="${publicMatchUrl(match.slug)}"`);
   });
 
   it("shows the in-app-browser fallback only when asked to", async () => {
@@ -97,12 +99,11 @@ describe("PublicMatchView", () => {
     expect(withBanner).not.toContain("Button not opening the app?");
   });
 
-  it("leads with the visual escape hatch in an in-app browser", async () => {
+  it("leads with the app button and keeps the browser hint as a fallback in an in-app browser", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser />);
 
-    expect(html.indexOf("Tap this icon")).toBeLessThan(html.indexOf(">Open in Ballers HQ<"));
-    expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
+    expect(html.indexOf(">Open in Ballers HQ<")).toBeLessThan(html.indexOf("Tap this icon"));
   });
 
   it("does not fold a pending guest into confirmed", async () => {
