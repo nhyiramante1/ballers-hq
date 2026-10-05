@@ -713,7 +713,18 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW: (1) review `claude-og/one-launch-screen` @ `747dcc3` (brief below) → (2) web app step 0, the screen inventory (brief below)** → (3) career board CR-024 part 1. Status: ASSIGNED
+### Codex New — **NOW (Mon 2026-10-05): review web app phase 1, `claude-og/web-app-hosting` @ `af97296`** (brief below), then career board CR-024 part 1. Launch-screen review (`c1b8d11`) and the step 0 inventory (`96be749`): accepted and used, thank you. Status: ASSIGNED
+- **Phase 1: the app's web build at ball.nhyiramante.com/app.** The site's build runs `apps/mobile/scripts/export-web.mjs`
+  (Expo web export, single page, base `/app`, into `apps/web/public/app`, git-ignored) then `next build`; `next.config.ts`
+  rewrites `/app` and `/app/:path*` to `/app/index.html` after real files. `EXPO_WEB_BASE_URL` switches `app.config.ts` only
+  during the export; `EXPO_PUBLIC_WEB_BASE_URL` returns web sign-ins to `/app`. **Already proven:** local `/app` + deep paths
+  serve the app and a direct `/app/m/x` calls `/api/auth/get-session` same-origin and settles (your P1); the Vercel **preview
+  build** of `af97296` ran the export (75 s) and compiled; build 20's runtime is still `0b4273df…` (an `export:web` script in
+  `apps/mobile/package.json` had changed it, because Expo fingerprints package.json scripts; it was moved out).
+  **Check:** the runtime fingerprint (resolve it); rewrites never shadow `/api`, `/m`, `/s`, `/.well-known` or the site's pages;
+  hashed `/app/_expo` files are served as files; sign-in return on web; the build's failure mode (a failed export must fail the
+  deploy, not ship a site without `/app`); Vercel build time. Focused tests + typecheck (`web-app-hosting.test.ts`). One round; fix
+  P2/P3 yourself. Review branch `codex-new/review-web-app-hosting`. `Sol · medium`.
 - **Owner bug:** a cold open "flashes between different screens that load". Cause: four loaders in a row (iOS splash → "Loading…" update
   check → "Opening Ballers HQ…" session check → "Loading matches…"). Fix: `lib/launch-splash.ts` keeps the native splash up
   (`preventAutoHideAsync` at the first import in `_layout.tsx`) while any `LoadingBall` is mounted during launch; it fades out after

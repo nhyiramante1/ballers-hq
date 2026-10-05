@@ -80,3 +80,12 @@ Run with `expo start --web` from `feature/matchday` + the launch fix, at laptop 
 **Not yet walked:** rating, player page, competitions, squad manage and invite, account and delete, create a match, Add a pitch,
 report, feedback, onboarding, tour, organiser mode, and every real-account flow. Proposed: the full screen-by-screen table as a
 Codex seat task (screens at both widths), and real-account checks once phase 1 serves the app at `/app`.
+
+## Step 0 done, phase 1 built (Mon 2026-10-05)
+
+- **Step 0:** Codex New's inventory, `docs/product/WEB_APP_INVENTORY.md` on `codex-new/web-inventory`: 28 of 32 screens work
+  in the browser (demo); direct `/m` and `/s` links stalled (server on another origin); onboarding and the OG reveal need a fresh
+  test account; laptop layout is a phone column; tabs are a top capsule at every width.
+- **Decision 1 settled:** `ball.nhyiramante.com/app`, inside the site's own Vercel build (no new project).
+- **Phase 1 built:** `claude-og/web-app-hosting` @ `af97296`, Vercel preview built; in review (Codex New), then owner `main` go,
+  then real-account checks on production (sign in at `/app`, open a match link and a squad link).
