@@ -87,6 +87,13 @@ Android players only have the web, which is far thinner than the app. Owner dire
 Expo code (not a second UI), using the wide screen; Apple sign-in on web, web push and an Android store app later. Draft plan and
 six decisions: [`docs/product/WEB_APP_PLAN.md`](docs/product/WEB_APP_PLAN.md). **Nothing starts until the owner decides.**
 
+## 🔗 Match links open the app like squad links — LIVE Mon 2026-10-05 (`main` @ `8a2febb`, owner go)
+
+The public match page's "Open in Ballers HQ" now links `realballers://m/<slug>` in every browser, Snapchat's included, exactly as the
+squad invitation does (`realballers://s/<handle>`). The old universal link was the page's own address, which iOS never hands to the
+app from the same site. CV-92's in-app browser hint stays under the button. Gate: fast 2,852 · database 659 · typecheck; checked
+on a live match page. Owner to try a match link from Snapchat.
+
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
 *"I don't see the point of you waiting 5–10 minutes for tests, then a reviewer waiting 5–10 minutes, and then another 5–10
