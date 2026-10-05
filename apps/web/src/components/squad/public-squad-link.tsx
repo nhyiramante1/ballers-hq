@@ -4,7 +4,7 @@ import { initialsFor } from "@campus-ball/shared/avatar";
 import type { SquadSearchResult } from "@campus-ball/shared/contract";
 import { crestPlate } from "@campus-ball/shared/squad";
 
-import { OpenInBrowserHandoff } from "@/components/in-app-browser/open-in-browser-handoff";
+import { InAppBrowserBottomBar, OpenInBrowserHandoff } from "@/components/in-app-browser/open-in-browser-handoff";
 import type { InAppBrowserKind } from "@/view-models/public-match";
 import { BallMark } from "@/components/brand/ball-mark";
 
@@ -90,6 +90,7 @@ export function PublicSquadLink({
           )}
         </div>
       </section>
+      <InAppBrowserBottomBar browser={inAppBrowser} />
     </main>
   );
 }

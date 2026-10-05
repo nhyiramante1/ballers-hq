@@ -50,29 +50,47 @@ export function OpenInBrowserHandoff({ browser, buttonLabel }: {
           </div>
         </div>
       </aside>
-      {browser === "snapchat" ? <SnapchatToolbarArrow /> : null}
     </>
   );
 }
 
-function SnapchatToolbarArrow() {
+/**
+ * **A solid bar along the bottom edge, not an arrow floating over the page** (owner, 2026-10-05: a loose
+ * "Tap here" arrow landed on the squad page's "Get the app" button). Render it as the page's last child:
+ * the spacer then ends the page, so no control can sit hidden behind the bar. Everything stays inside the
+ * opaque bar and only the small arrow moves; the copy of the icon sits at the toolbar button's position
+ * (about 69% across) and the arrow points down past the bar's bottom edge, at Snapchat's own button.
+ * Snapchat only: other in-app browsers put their control elsewhere.
+ */
+export function InAppBrowserBottomBar({ browser }: { browser: InAppBrowserKind | null }) {
+  if (browser !== "snapchat") return null;
   return (
-    <div
-      aria-hidden="true"
-      data-handoff-arrow="snapchat"
-      className="pointer-events-none fixed bottom-[max(6px,env(safe-area-inset-bottom))] left-[69%] z-50 flex -translate-x-1/2 flex-col items-center gap-1 animate-bounce motion-reduce:animate-none"
-    >
-      <span className="rounded-full bg-primary px-3 py-1 text-sm font-bold text-on-primary shadow-lg">Tap here</span>
-      <svg viewBox="0 0 24 24" className="h-10 w-10 text-primary drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]" fill="none">
-        <path d="M12 3v15m0 0-6-6m6 6 6-6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </div>
+    <>
+      <div aria-hidden="true" className="h-28" />
+      <div
+        aria-hidden="true"
+        data-handoff-arrow="snapchat"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-50 h-24 border-t-2 border-primary bg-panel-raised pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.35)]"
+      >
+        <p className="absolute left-4 top-1/2 w-[50%] -translate-y-1/2 text-base font-bold leading-tight text-foreground">
+          Tap the icon just below to open this in your browser
+        </p>
+        <div className="absolute left-[69%] top-2 flex -translate-x-1/2 flex-col items-center gap-1">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
+            <OpenInBrowserIcon className="h-7 w-7" />
+          </span>
+          <svg viewBox="0 0 24 24" className="h-7 w-7 text-primary animate-bounce motion-reduce:animate-none" fill="none">
+            <path d="M12 3v15m0 0-6-6m6 6 6-6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+      </div>
+    </>
   );
 }
 
-function OpenInBrowserIcon() {
+function OpenInBrowserIcon({ className = "h-14 w-14" }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className="h-14 w-14" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 32 32" className={className} fill="none" aria-hidden="true">
       <path d="M18 6h8v8M26 6 14.5 17.5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
       <path
         d="M23 18v4.5a3.5 3.5 0 0 1-3.5 3.5h-10A3.5 3.5 0 0 1 6 22.5v-10A3.5 3.5 0 0 1 9.5 9H14"

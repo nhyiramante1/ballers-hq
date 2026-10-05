@@ -9,7 +9,7 @@ import { SlotMeter } from "./slot-meter";
 import { Button } from "@/components/ui/button";
 import { BallMark } from "@/components/brand/ball-mark";
 import { PublicFooter } from "@/components/legal/public-footer";
-import { OpenInBrowserHandoff } from "@/components/in-app-browser/open-in-browser-handoff";
+import { InAppBrowserBottomBar, OpenInBrowserHandoff } from "@/components/in-app-browser/open-in-browser-handoff";
 import type { InAppBrowserKind } from "@/view-models/public-match";
 import {
   formatKickoff,
@@ -239,6 +239,7 @@ export function PublicMatchView({
       </section>
       </main>
       <PublicFooter />
+      <InAppBrowserBottomBar browser={inAppBrowser} />
     </>
   );
 }
