@@ -4,6 +4,8 @@ import { initialsFor } from "@campus-ball/shared/avatar";
 import type { SquadSearchResult } from "@campus-ball/shared/contract";
 import { crestPlate } from "@campus-ball/shared/squad";
 
+import { OpenInBrowserHandoff } from "@/components/in-app-browser/open-in-browser-handoff";
+import type { InAppBrowserKind } from "@/view-models/public-match";
 import { BallMark } from "@/components/brand/ball-mark";
 
 function SquadCrest({ squad }: { squad: SquadSearchResult }) {
@@ -46,9 +48,12 @@ function SquadCrest({ squad }: { squad: SquadSearchResult }) {
 export function PublicSquadLink({
   squad,
   appStoreUrl,
+  inAppBrowser = null,
 }: {
   squad: SquadSearchResult;
   appStoreUrl: string | null;
+  /** The in-app browser this page was opened in, if any (owner, 2026-10-05). */
+  inAppBrowser?: InAppBrowserKind | null;
 }) {
   return (
     <main className="mx-auto flex min-h-[80vh] w-full max-w-xl flex-col justify-center gap-6 px-5 py-12 sm:px-8">
@@ -65,6 +70,9 @@ export function PublicSquadLink({
             {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"} · Join them on {APP_NAME}.
           </p>
         </div>
+        {/* Owner, 2026-10-05: an in-app browser (Snapchat) ignores the app link below, so it leads
+            with the way out, exactly as the match page does. */}
+        {inAppBrowser ? <div className="w-full"><OpenInBrowserHandoff browser={inAppBrowser} buttonLabel="Open in the app" /></div> : null}
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
           <a
             className="inline-flex h-14 items-center justify-center rounded-2xl bg-primary px-7 font-semibold text-on-primary hover:bg-primary-hover"

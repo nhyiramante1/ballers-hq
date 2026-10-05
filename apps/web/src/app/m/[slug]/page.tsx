@@ -6,7 +6,7 @@ import { getDb } from "@campus-ball/db";
 
 import { PublicMatchView } from "@/components/public-match/public-match-view";
 import { GuestTapInForm } from "@/components/public-match/guest-tap-in-form";
-import { acceptsGuestTapIn, isInAppBrowser } from "@/view-models/public-match";
+import { acceptsGuestTapIn, inAppBrowserKind } from "@/view-models/public-match";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 import { getActiveSessionUserId } from "@/lib/session";
@@ -57,7 +57,7 @@ export default async function PublicMatchPage({ params }: Props) {
     <PublicMatchView
       match={match}
       guestAction={acceptsGuestTapIn(match.status) ? <GuestTapInForm match={match} /> : undefined}
-      inAppBrowser={isInAppBrowser(userAgent)}
+      inAppBrowser={inAppBrowserKind(userAgent)}
     />
   );
 }

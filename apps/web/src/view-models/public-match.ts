@@ -43,8 +43,16 @@ const IN_APP_BROWSER_SIGNATURES = [
  * that has a request to read it from.
  */
 export function isInAppBrowser(userAgent: string | null): boolean {
-  if (!userAgent) return false;
-  return IN_APP_BROWSER_SIGNATURES.some((signature) => userAgent.includes(signature));
+  return inAppBrowserKind(userAgent) !== null;
+}
+
+export type InAppBrowserKind = "snapchat" | "other";
+
+/** Which in-app browser, when it matters where its open-in-browser control is (owner, 2026-10-05). */
+export function inAppBrowserKind(userAgent: string | null): InAppBrowserKind | null {
+  if (!userAgent) return null;
+  if (userAgent.includes("Snapchat")) return "snapchat";
+  return IN_APP_BROWSER_SIGNATURES.some((signature) => userAgent.includes(signature)) ? "other" : null;
 }
 
 export function formatKickoff(value: string, timeZone: string): string {
