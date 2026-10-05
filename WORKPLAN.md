@@ -92,7 +92,12 @@ six decisions: [`docs/product/WEB_APP_PLAN.md`](docs/product/WEB_APP_PLAN.md). *
 The public match page's "Open in Ballers HQ" now links `realballers://m/<slug>` in every browser, Snapchat's included, exactly as the
 squad invitation does (`realballers://s/<handle>`). The old universal link was the page's own address, which iOS never hands to the
 app from the same site. CV-92's in-app browser hint stays under the button. Gate: fast 2,852 · database 659 · typecheck; checked
-on a live match page. Owner to try a match link from Snapchat.
+on a live match page.
+- **Snapchat still blocks app links** (owner: does nothing in Snapchat, works in Safari and iMessage; same as CV-92 in August;
+  no link-related code changed after Sep 27). **LIVE Mon 2026-10-05 (`main` @ `691b0ba`):** both invite pages, in an in-app
+  browser, lead with a large open-in-browser icon and steps naming the page's button; in Snapchat a solid bottom bar points at
+  its fourth toolbar icon (open in browser, from the owner's screenshot). Gate: fast 2,855 · database 659 · typecheck. Owner to
+  check the bar lines up with Snapchat's icon.
 
 ## ⏱ Test policy — owner, Wed 2026-09-30 (every seat)
 
