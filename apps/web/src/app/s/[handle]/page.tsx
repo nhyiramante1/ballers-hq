@@ -1,10 +1,12 @@
 import { cache } from "react";
+import { headers } from "next/headers";
 import type { Metadata } from "next";
 import { getDb } from "@campus-ball/db";
 
 import { ClosedSquadLink, PublicSquadLink } from "@/components/squad/public-squad-link";
 import { readAppStoreUrl } from "@/server/client-policy";
 import { findPublicSquadByHandle } from "@/server/squad/membership";
+import { inAppBrowserKind } from "@/view-models/public-match";
 
 import { squadLinkMetadata } from "./squad-link-metadata";
 
@@ -22,5 +24,12 @@ export default async function SquadLinkPage({ params }: Props) {
   const squad = await getSquad((await params).handle);
   if (squad === null) return <ClosedSquadLink />;
 
-  return <PublicSquadLink squad={squad} appStoreUrl={readAppStoreUrl(process.env.APP_STORE_URL)} />;
+  const userAgent = (await headers()).get("user-agent");
+  return (
+    <PublicSquadLink
+      squad={squad}
+      appStoreUrl={readAppStoreUrl(process.env.APP_STORE_URL)}
+      inAppBrowser={inAppBrowserKind(userAgent)}
+    />
+  );
 }

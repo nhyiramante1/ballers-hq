@@ -10,7 +10,7 @@ import {
   type PlayerFacts,
   type RoleFacts,
 } from "@/server/match/state";
-import { acceptsGuestTapIn, formatKickoff, isInAppBrowser, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
+import { acceptsGuestTapIn, formatKickoff, inAppBrowserKind, isInAppBrowser, publicCountCopy, publicHeadline, publicRoleBlocker, publicRosters, showsReliabilityMark, thresholdSlots } from "./public-match";
 
 const KICKOFF = new Date("2026-08-20T20:00:00.000Z");
 const DURATION_MIN = 90;
@@ -244,5 +244,16 @@ describe("isInAppBrowser", () => {
     // A missing user agent shows no banner rather than throwing — the fallback is a
     // courtesy sentence, not a gate anything depends on.
     expect(isInAppBrowser(null)).toBe(false);
+  });
+
+  /** Owner, 2026-10-05: only Snapchat gets the arrow, because only its toolbar position is known. */
+  it("names Snapchat apart from the other in-app browsers", () => {
+    expect(inAppBrowserKind(IOS_SNAPCHAT)).toBe("snapchat");
+    for (const ua of [IOS_INSTAGRAM, IOS_FACEBOOK, ANDROID_TIKTOK, IOS_LINE, ANDROID_WECHAT]) {
+      expect(inAppBrowserKind(ua)).toBe("other");
+    }
+    expect(inAppBrowserKind(IOS_SAFARI)).toBeNull();
+    expect(inAppBrowserKind(ANDROID_CHROME)).toBeNull();
+    expect(inAppBrowserKind(null)).toBeNull();
   });
 });
