@@ -1,4 +1,4 @@
-import { APP_NAME } from "@campus-ball/shared/config";
+import { APP_NAME, APP_SCHEME } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
 import { publicMatchUrl } from "@campus-ball/shared/linking";
 import { isFinished } from "@campus-ball/shared/match-rules";
@@ -188,7 +188,15 @@ export function PublicMatchView({
           swallow. The button stays available for false-positive detection and for use
           after the page reaches the system browser. */}
       {inAppBrowser ? <InAppBrowserHandoff /> : null}
-      <a href={publicMatchUrl(match.slug)} className={inAppBrowser ? "mt-3 block" : "mt-8 block"}>
+      {/* Owner, 2026-10-05: "if the squad invites can open the app, why can't match share links?" On
+          this page the universal link is the page's own address, and iOS never hands a link to the
+          app from the same site in Safari or Chrome, so the button only reloaded the page. A normal
+          browser gets the app's scheme, exactly as the squad invitation page does; a detected
+          in-app browser keeps the universal link, because those block custom schemes (CV-92). */}
+      <a
+        href={inAppBrowser ? publicMatchUrl(match.slug) : `${APP_SCHEME}://m/${match.slug}`}
+        className={inAppBrowser ? "mt-3 block" : "mt-8 block"}
+      >
         <Button
           size={inAppBrowser ? "md" : "lg"}
           variant={inAppBrowser ? "secondary" : "primary"}

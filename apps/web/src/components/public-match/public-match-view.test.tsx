@@ -29,11 +29,16 @@ describe("PublicMatchView", () => {
     });
   }
 
-  it("carries the referenced match into the app link", async () => {
+  /**
+   * Owner, 2026-10-05. In Safari or Chrome the page's own https address never reaches the app (iOS
+   * keeps same-site links in the browser), so a normal browser gets the scheme, as the squad page does.
+   */
+  it("opens the referenced match in the app from a normal browser", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(<PublicMatchView match={match} />);
 
-    expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
+    expect(html).toContain(`href="realballers://m/${match.slug}"`);
+    expect(html).not.toContain(`href="${publicMatchUrl(match.slug)}"`);
   });
 
   it("renders a final result fact and nothing when no public result exists", async () => {
@@ -71,9 +76,9 @@ describe("PublicMatchView", () => {
   // block on principle — this pins the regression directly rather than only asserting
   // what the href should be, since a href that happens to equal the right string by luck
   // would pass the positive assertion above too.
-  it("does not link through the custom URL scheme", async () => {
+  it("does not link through the custom URL scheme inside an in-app browser", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
-    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+    const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser />);
 
     expect(html).not.toContain("realballers://");
   });
