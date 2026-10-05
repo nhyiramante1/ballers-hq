@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import nextConfig from "../../next.config";
+
+/**
+ * **Web app phase 1 (owner, 2026-10-05): the app's web build is served at /app, from the site's own
+ * origin.** The app calls `/api` on its own origin, so this is what lets a match or squad link load.
+ */
+describe("the app at /app", () => {
+  it("sends every /app screen to the app's single page, after real files", async () => {
+    const rewrites = await nextConfig.rewrites?.();
+    // An array is Next's afterFiles list: public/app's scripts and assets are matched before it.
+    expect(Array.isArray(rewrites)).toBe(true);
+    expect(rewrites).toEqual([
+      { source: "/app", destination: "/app/index.html" },
+      { source: "/app/:path*", destination: "/app/index.html" },
+    ]);
+  });
+
+  it("exports the app into the site before every site build", () => {
+    const web = JSON.parse(readFileSync("apps/web/package.json", "utf8")) as { scripts: Record<string, string> };
+    const mobile = JSON.parse(readFileSync("apps/mobile/package.json", "utf8")) as { scripts: Record<string, string> };
+    expect(web.scripts.build).toBe("node ../mobile/scripts/export-web.mjs && next build");
+    // Not a script in the app's own package.json: Expo's live-update fingerprint hashes those scripts,
+    // and adding one changed build 20's runtime (caught 2026-10-05 before it shipped).
+    expect(Object.values(mobile.scripts).join(" ")).not.toContain("export-web");
+    const script = readFileSync("apps/mobile/scripts/export-web.mjs", "utf8");
+    expect(script).toContain('export const WEB_BASE_URL = "/app";');
+    expect(script).toContain('"../web/public/app"');
+    expect(script).toContain("EXPO_WEB_BASE_URL: WEB_BASE_URL");
+    expect(script).toContain("EXPO_PUBLIC_WEB_BASE_URL: WEB_BASE_URL");
+  });
+
+  it("keeps the /app switches out of native builds and the live-update fingerprint", () => {
+    const config = readFileSync("apps/mobile/app.config.ts", "utf8");
+    expect(config).toContain("const WEB_BASE_URL = process.env.EXPO_WEB_BASE_URL;");
+    expect(config).toMatch(/\.\.\.\(WEB_BASE_URL\s*\?\s*\{[\s\S]*?baseUrl: WEB_BASE_URL[\s\S]*?output: "single"[\s\S]*?\}\s*:\s*\{\}\)/);
+  });
+
+  it("returns web sign-ins to the app, not the site's home page", () => {
+    const signIn = readFileSync("apps/mobile/src/app/sign-in.tsx", "utf8");
+    expect(signIn).toContain("Platform.OS === 'web' ? process.env.EXPO_PUBLIC_WEB_BASE_URL || '/' : undefined");
+  });
+});

@@ -29,8 +29,22 @@ import { SHARE_PATH_PREFIX } from "@campus-ball/shared/linking-config";
 const EXPO_OWNER = "nhyiramante1s-team";
 const EAS_PROJECT_ID = "6060896f-7791-46df-aa93-c51ef1d05818";
 
+/**
+ * **The web build served at ball.nhyiramante.com/app (owner, 2026-10-05, web app phase 1).** Set only by
+ * the web export (`EXPO_WEB_BASE_URL=/app`): routes and assets live under that path and the build is one
+ * page the site rewrites every `/app/*` request to. Native builds and the live-update runtime fingerprint
+ * are resolved without it, so they never see these keys.
+ */
+const WEB_BASE_URL = process.env.EXPO_WEB_BASE_URL;
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
+  ...(WEB_BASE_URL
+    ? {
+        experiments: { ...config.experiments, baseUrl: WEB_BASE_URL },
+        web: { ...config.web, output: "single" as const },
+      }
+    : {}),
   name: APP_NAME,
   slug: "real-ballers",
   scheme: APP_SCHEME,
