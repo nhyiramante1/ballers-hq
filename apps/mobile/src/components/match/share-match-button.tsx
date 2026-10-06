@@ -16,7 +16,8 @@ export function ShareMatchButton({ match }: { match: MatchSummary }) {
     try {
       await executeShare(match, {
         shareText: async (payload) => {
-          await Share.share({ title: payload.title, message: payload.message, url: payload.publicUrl });
+          // Message only, link inside it once: a separate `url` made iOS Copy paste the link twice.
+          await Share.share({ title: payload.title, message: payload.message });
         },
       });
     } catch {
