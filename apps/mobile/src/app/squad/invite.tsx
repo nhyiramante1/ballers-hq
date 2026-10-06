@@ -96,7 +96,9 @@ export default function InviteToSquadScreen() {
     setSharing(true);
     setFallbackUrl(null);
     try {
-      await Share.share({ title: payload.title, message: payload.message, url: payload.url });
+      // The link travels inside the message only: a separate `url` makes iOS hand the share sheet two items,
+      // so Copy put the link on the clipboard twice and a paste showed both (owner, 2026-10-05).
+      await Share.share({ title: payload.title, message: payload.message });
     } catch {
       setFallbackUrl(payload.url);
     } finally {
