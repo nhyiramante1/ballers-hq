@@ -1,12 +1,13 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Screen } from '@/components/ui/screen';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { isMissingFailure } from '@/view-models/load-failure';
-import { isSignedOut } from '@/view-models/sign-in';
+import { isSignedOut, sharedLinkSignInHref } from '@/view-models/sign-in';
 
 /**
  * The landing point for `realballers://m/<slug>`, and the reason that link can carry a
@@ -80,7 +81,14 @@ export default function MatchBySlugScreen() {
           {/* Keep this resolver underneath sign-in. On success, sign-in goes back here;
               the focus effect then retries with the newly stored session. Replacing this
               route destroyed the slug and sent the user home after authentication. */}
-          <ActionButton label="Sign in" onPress={() => router.push('/sign-in')} />
+          <ActionButton
+            label="Sign in"
+            onPress={() => router.push(sharedLinkSignInHref(
+              `/m/${encodeURIComponent(slug)}`,
+              Platform.OS,
+              process.env.EXPO_PUBLIC_WEB_BASE_URL,
+            ) as never)}
+          />
         </>
       )}
 

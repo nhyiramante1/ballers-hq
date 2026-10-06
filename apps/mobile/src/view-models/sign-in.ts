@@ -47,6 +47,59 @@ export function signInLanding(canGoBack: boolean): SignInLanding {
   return canGoBack ? { action: 'back' } : { action: 'replace', href: '/' };
 }
 
+const WEB_APP_ROOT = '/app';
+const RETURN_ORIGIN = 'https://ballers-return.invalid';
+
+function sameOriginAppPath(value: string | null | undefined): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) {
+    return null;
+  }
+  if (/\p{Cc}/u.test(value)) return null;
+
+  try {
+    const parsed = new URL(value, RETURN_ORIGIN);
+    if (parsed.origin !== RETURN_ORIGIN) return null;
+    if (parsed.pathname !== WEB_APP_ROOT && !parsed.pathname.startsWith(`${WEB_APP_ROOT}/`)) {
+      return null;
+    }
+    // Returning to the sign-in screen would complete OAuth and immediately ask the person
+    // to sign in again. It is same-origin, but it is never a useful destination.
+    if (parsed.pathname === `${WEB_APP_ROOT}/sign-in`) return null;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The destination Better Auth may receive from the browser.
+ *
+ * Query parameters are user-controlled. Accepting only a relative, normalised `/app` path
+ * makes an external callback impossible even when somebody edits `returnTo` by hand.
+ */
+export function webSignInCallbackURL(
+  returnTo: string | null | undefined,
+  configuredRoot: string | null | undefined,
+): string {
+  // This is a deployment root, not another return destination. A subpath, query or hash
+  // here would corrupt the shared-link path assembled below, so only exact `/app` counts.
+  const safeConfiguredRoot = sameOriginAppPath(configuredRoot);
+  const fallback = safeConfiguredRoot === WEB_APP_ROOT ? safeConfiguredRoot : WEB_APP_ROOT;
+  return sameOriginAppPath(returnTo) ?? fallback;
+}
+
+/** Preserve a shared match or squad destination through web OAuth, without changing native. */
+export function sharedLinkSignInHref(
+  destination: `/m/${string}` | `/s/${string}`,
+  platform: string,
+  configuredRoot: string | null | undefined,
+): string {
+  if (platform !== 'web') return '/sign-in';
+  const root = webSignInCallbackURL(undefined, configuredRoot);
+  const returnTo = webSignInCallbackURL(`${root}${destination}`, root);
+  return `/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
+}
+
 /** The shape this needs from Better Auth's client. Structural, so the real client fits. */
 export type SocialSignIn = (input: {
   provider: string;

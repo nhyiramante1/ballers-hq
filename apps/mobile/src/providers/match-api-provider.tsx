@@ -35,7 +35,7 @@ export function configuredApi(
   // copying a production value into local Expo configuration. Preview and local servers
   // can still override it explicitly.
   const baseUrl = process.env.EXPO_PUBLIC_API_URL ?? SITE_URL;
-  const buildHeaders = clientBuildHeaders();
+  const buildHeaders = clientBuildHeaders(undefined, Platform.OS);
   return createHttpMatchApi({
     baseUrl,
     // CV-181. **Absent rather than empty where there is no binary to name** — same reasoning as

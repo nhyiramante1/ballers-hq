@@ -20,8 +20,8 @@ vi.mock('react', async (importOriginal) => {
 vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
 vi.mock('expo-apple-authentication', () => ({}));
 vi.mock('expo-router', async () => {
-  const { staticRouter } = await import('@/test-support/screen-render');
-  return { router: staticRouter };
+  const { staticRouter, useStaticRouteParams } = await import('@/test-support/screen-render');
+  return { router: staticRouter, useLocalSearchParams: useStaticRouteParams };
 });
 vi.mock('@/hooks/use-match-api', async () => {
   const { useStaticMatchApi } = await import('@/test-support/screen-render');
