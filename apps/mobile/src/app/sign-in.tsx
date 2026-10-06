@@ -74,6 +74,9 @@ export default function SignInScreen() {
       provider,
       (input) => authClient.signIn.social(input),
       () => authClient.getSession(),
+      // On the web the app lives under ball.nhyiramante.com/app (web app phase 1, 2026-10-05), so the
+      // provider must send the browser back there, not to the site's home page.
+      Platform.OS === 'web' ? process.env.EXPO_PUBLIC_WEB_BASE_URL || '/' : undefined,
     );
     if (!outcome.ok) {
       setError(outcome.message);
