@@ -22,6 +22,17 @@ describe("supportsBuild20", () => {
   });
 });
 
+describe("the app's web build", () => {
+  it("is always current: it names itself, never a build number", () => {
+    const web = (headers: Record<string, string>) =>
+      supportsBuild20(new Request("https://ball.example/api/me", { headers }));
+    expect(web({ "X-Client-Platform": "web" })).toBe(true);
+    expect(web({ "X-Client-Platform": "Web" })).toBe(false);
+    expect(web({ "X-Client-Platform": "ios" })).toBe(false);
+    expect(web({ "X-Client-Platform": "web", "X-Client-Build": "19" })).toBe(true);
+  });
+});
+
 describe("supportsSocialPlatform", () => {
   it.each([
     [undefined, false],

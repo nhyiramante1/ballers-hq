@@ -1,5 +1,16 @@
+/**
+ * **The app's own web build names itself instead of a build number (owner, 2026-10-06).** It is
+ * exported from the deployed tree at `/app` (web app phase 1), so it is always the newest client
+ * the server knows; there is no installed binary to be behind. Without this, every web request
+ * read as Build 19: the web app got legacy projections and a fresh account could not choose a role
+ * ("This app version cannot change account mode"). It never claims a native build number.
+ */
+export const CLIENT_PLATFORM_HEADER = "X-Client-Platform";
+export const WEB_CLIENT_PLATFORM = "web";
+
 /** One numeric Build 20 boundary for every installed-client compatibility rule. */
 export function supportsBuild20(request: Request): boolean {
+  if (request.headers.get(CLIENT_PLATFORM_HEADER) === WEB_CLIENT_PLATFORM) return true;
   const value = request.headers.get("X-Client-Build");
   if (value === null) return false;
   const build = Number(value);

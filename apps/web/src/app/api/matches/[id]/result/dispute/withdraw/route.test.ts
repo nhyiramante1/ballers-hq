@@ -28,10 +28,19 @@ describe("result dispute withdrawal route", () => {
   it.each(actingSquadIds)("preserves selected side %s through the withdrawal response", async actingSquadId => {
     const input = { expectedRevision: 3, actingSquadId };
     const response = await POST(new Request("https://local.test/api/result/dispute/withdraw", {
-      method: "POST", body: JSON.stringify(input), headers: { "X-Client-Build": "19" },
+      method: "POST", body: JSON.stringify(input), headers: { "X-Client-Platform": "web" },
     }), { params: Promise.resolve({ id: matchId }) });
     expect(response.status).toBe(200);
     expect(mocks.withdraw).toHaveBeenCalledWith({ kind: "db" }, { matchId, actorId, input });
     expect(mocks.get).toHaveBeenCalledWith(matchId, actorId, actingSquadId, true);
+  });
+
+  it("keeps Build 19 on the legacy projection", async () => {
+    const input = { expectedRevision: 3, actingSquadId: actingSquadIds[0] };
+    await POST(new Request("https://local.test/api/result/dispute/withdraw", {
+      method: "POST", body: JSON.stringify(input), headers: { "X-Client-Build": "19" },
+    }), { params: Promise.resolve({ id: matchId }) });
+
+    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId, actingSquadIds[0], false);
   });
 });

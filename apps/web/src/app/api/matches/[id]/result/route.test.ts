@@ -35,6 +35,17 @@ describe("result report route", () => {
     expect(await response.json()).toEqual(matchDetailSchema.parse(detail));
   });
 
+  it("returns the current projection to the web client after reporting", async () => {
+    const input = { kind: "score", expectedRevision: 0, homeScore: 3, awayScore: 1 };
+    await POST(new Request("https://local.test/api/result", {
+      method: "POST",
+      body: JSON.stringify(input),
+      headers: { "X-Client-Platform": "web" },
+    }), { params: Promise.resolve({ id: matchId }) });
+
+    expect(mocks.get).toHaveBeenCalledWith(matchId, actorId, undefined, true);
+  });
+
   it("rejects malformed or contradictory request shapes before a write", async () => {
     const response = await POST(new Request("https://local.test/api/result", {
       method: "POST", body: JSON.stringify({ kind: "score", expectedRevision: 0, homeScore: 3 }),

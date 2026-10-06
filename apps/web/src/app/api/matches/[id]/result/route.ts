@@ -1,6 +1,7 @@
 import { matchDetailSchema, reportMatchResultInput } from "@campus-ball/shared";
 import { getDb } from "@campus-ball/db";
 import { apiResponse, parseId, parseJson, requireUserId } from "@/server/http";
+import { supportsBuild20 } from "@/server/client-build";
 import { createMatchService } from "@/server/match/service";
 import { reportMatchResult } from "@/server/match/result";
 
@@ -12,7 +13,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const input = await parseJson(request, reportMatchResultInput);
     await reportMatchResult(getDb(), { matchId, actorId, input });
     return matchDetailSchema.parse(await createMatchService().get(
-      matchId, actorId, undefined, request.headers.has("X-Client-Build"),
+      matchId, actorId, undefined, supportsBuild20(request),
     ));
   });
 }

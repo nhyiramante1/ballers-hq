@@ -126,7 +126,11 @@ describe('mobile match API selection', () => {
 
     configuredApi();
 
-    expect(mocks.createHttpMatchApi).toHaveBeenCalledWith({ baseUrl: SITE_URL });
+    // Owner, 2026-10-06: the web build names itself, so the server treats it as current.
+    expect(mocks.createHttpMatchApi).toHaveBeenCalledWith({
+      baseUrl: SITE_URL,
+      clientBuildHeaders: { 'X-Client-Platform': 'web', 'X-Client-Capabilities': 'social-platform' },
+    });
   });
 
   it('always isolates guest mode in the in-memory demo world', async () => {
