@@ -14,6 +14,8 @@ vi.mock("next/image", () => ({
   ),
 }));
 
+const html = () => renderToStaticMarkup(<HowIBuiltThis />);
+
 describe("How I built this", () => {
   it("opens the live Ballers HQ deep dive from a real browser-window preview", () => {
     const html = renderToStaticMarkup(<HowIBuiltThis />);
@@ -28,15 +30,34 @@ describe("How I built this", () => {
     expect(html).not.toContain("—");
   });
 
-  it("sits after How it works on the public home page", () => {
+  /** Owner, 2026-10-06: what went into building this is the page's main focus. */
+  it("is the first thing on the public home page, then the pitch, the example match and how it works", () => {
     const source = readFileSync(
       new URL("../../app/page.tsx", import.meta.url),
       "utf8",
     );
-
-    expect(source.indexOf("<HowIBuiltThis />")).toBeGreaterThan(
-      source.indexOf('id="how-it-works"'),
+    const signedOut = source.slice(source.indexOf("getDemoMatchHref(getDb())"));
+    const order = ["<HowIBuiltThis />", "{APP_TAGLINE}", "Example match", 'id="how-it-works"'].map((marker) =>
+      signedOut.indexOf(marker),
     );
+
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html()).toContain("<h1");
+  });
+
+  /** Owner, 2026-10-06: someone who came only to use the app gets there in one tap. */
+  it("puts an obvious Open the web app button in the signed-out header", () => {
+    const source = readFileSync(
+      new URL("../../app/page.tsx", import.meta.url),
+      "utf8",
+    );
+    const signedOut = source.slice(source.indexOf("getDemoMatchHref(getDb())"));
+    const header = signedOut.slice(signedOut.indexOf("<header"), signedOut.indexOf("</header>"));
+
+    expect(source).toContain('const WEB_APP_PATH = "/app";');
+    expect(header).toContain("<a href={WEB_APP_PATH}>");
+    expect(header).toMatch(/<Button size="sm">Open the web app<\/Button>/);
   });
 
   it("uses the established theme tokens instead of literal colours", () => {

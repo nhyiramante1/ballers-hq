@@ -14,6 +14,9 @@ import { loadHomeMatches } from "@/lib/home-matches";
 import { PublicFooter } from "@/components/legal/public-footer";
 import { HowIBuiltThis } from "@/components/home/how-i-built-this";
 
+/** The app's own web build (web app phase 1), served by this site at `/app`. */
+const WEB_APP_PATH = "/app";
+
 /**
  * Landing page, and — once you are signed in — the home screen.
  *
@@ -76,48 +79,56 @@ export default async function Home() {
           </span>
         </Link>
         <div className="flex items-center gap-2">
-          {demoMatchHref ? (
-            <Link href={demoMatchHref}>
-              <Button variant="ghost" size="sm">
-                See a live match
-              </Button>
-            </Link>
-          ) : null}
-          <Link href="/beta">
+          <Link href="/beta" className="hidden sm:block">
             <Button variant="ghost" size="sm">
               Get the app
             </Button>
           </Link>
-          <SessionNav session={session} />
+          {/* Owner, 2026-10-06: someone who came only to use the app gets there in one tap. A plain
+              anchor: /app is the app's own web build, served beside the site, not a Next route. */}
+          <a href={WEB_APP_PATH}>
+            <Button size="sm">Open the web app</Button>
+          </a>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-6 pb-24 pt-10 sm:pt-16">
-        <div className="flex flex-col gap-6">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-16 px-6 pb-24 pt-6 sm:pt-12">
+        {/* Owner, 2026-10-06: what went into building this is the page's main focus, so it comes first;
+            then why it exists, the example match, and how it works. */}
+        <HowIBuiltThis />
+
+        <section className="flex flex-col gap-6" aria-labelledby="why-title">
           <p className="label-caps">Campus football</p>
-          <h1 className="max-w-3xl text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+          <h2 id="why-title" className="max-w-3xl text-3xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
             {APP_TAGLINE}
-          </h1>
+          </h2>
           <p className="max-w-xl text-lg leading-relaxed text-foreground-muted">
-            Ball gets called in the group and nobody commits, because nobody can
-            tell if anyone else will. So it dies — even when enough people wanted
-            to play. This is the phone round, automated.
+            Someone posts &ldquo;ball at 4&rdquo; in the group chat. A few people
+            react, nobody commits, and by 4:15 the game is dead, even when ten
+            people wanted to play. On Ballers HQ you pledge to play if enough
+            people do. When the count hits the number, every pledge becomes a
+            yes and the whole squad hears the match is on.
           </p>
           <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+            <a href={WEB_APP_PATH}>
+              <Button size="lg" className="w-full sm:w-auto">
+                Open the web app
+              </Button>
+            </a>
             {demoMatchHref ? (
               <Link href={demoMatchHref}>
-                <Button size="lg" className="w-full sm:w-auto">
+                <Button variant="secondary" size="lg" className="w-full sm:w-auto">
                   See a live match
                 </Button>
               </Link>
             ) : null}
             <a href="#how-it-works">
-              <Button variant="secondary" size="lg" className="w-full sm:w-auto">
+              <Button variant="ghost" size="lg" className="w-full sm:w-auto">
                 How it works
               </Button>
             </a>
           </div>
-        </div>
+        </section>
 
         <Panel accent className="p-6 sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-6">
@@ -161,8 +172,8 @@ export default async function Home() {
               },
               {
                 step: "02",
-                title: "No ball, no lock",
-                body: "A match can’t go on without someone bringing one. Equipment is a blocker, not a nice-to-have.",
+                title: "Full means bench",
+                body: "Once a match is full, later sign-ups wait on the bench. If a starter drops, the first one on the bench moves up.",
               },
               {
                 step: "03",
@@ -184,8 +195,6 @@ export default async function Home() {
             ))}
           </div>
         </section>
-
-        <HowIBuiltThis />
       </main>
 
       <PublicFooter />
