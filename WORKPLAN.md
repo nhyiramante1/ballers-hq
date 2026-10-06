@@ -81,6 +81,18 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   (`expo-image` is already in build 20 and draws SVG files; or a high-resolution overlay image).
 - **#15 How I built this:** no reminders. The owner says when the case study is live (or a career-board notice).
 
+## 🗺 Remaining work by seat — Tue 2026-10-06 (owner: "plan out the remaining work to the other seats")
+
+| Seat | In order |
+|---|---|
+| **Codex Third** (back from its weekly limit) | (1) review the share-link fix `98275c9`; (2) **#15** "How I built this" window (web, ships on `main`); (3) web phase 2a: a link survives sign-in |
+| **Codex New** | (1) career CR-024 part 1; (2) web phase 2: the real-account walk, every screen, both widths, local test accounts only; (3) crisp pitch lines without a native module (prototype, runtime unchanged) |
+| **Claude OG** | merge and gate everything above; phase 1 to `main` on the owner's go, then the production checks with the owner; review #15 and the pitch-lines prototype; **two wide-layout mock-ups for decision 2**; fix what the real-account walk finds, with the seats |
+| **Owner** | the `main` go for phase 1; sign in at `/app` and open a match and a squad link on production; publish the share-link fix once merged; check the Snapchat bar against Snapchat's icon; read #15's copy; pick a wide layout |
+| **Codex OG** | not planned (out unless the owner says) |
+
+Parked, unchanged: #11 intro tour refresh; signed-in `/` sending visitors to `/app` (after parity, phase 4); Sign in with Apple on the web, web push, Android store app (phase 5).
+
 ## 🌐 The full app on the web — plan drafted Fri 2026-10-02, decisions pending (owner's desk session)
 
 Android players only have the web, which is far thinner than the app. Owner direction: web first, a full port from the same
@@ -713,7 +725,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Mon 2026-10-05): review web app phase 1, `claude-og/web-app-hosting` @ `af97296`** (brief below), then career board CR-024 part 1. Launch-screen review (`c1b8d11`) and the step 0 inventory (`96be749`): accepted and used, thank you. Status: ASSIGNED
+### Codex New — **NOW (Tue 2026-10-06): (1) career board CR-024 part 1, then (2) the web app's real-account walk, then (3) crisp pitch lines without a native module.** Phase 1 review (`0f3f02f`): accepted, merged, thank you. Status: ASSIGNED
+- **(1) CR-024 part 1** (Duet fact brief) on the career board, as queued.
+- **(2) Web app phase 2: the real-account walk.** Your inventory (`docs/product/WEB_APP_INVENTORY.md`) ran the demo. Now run the
+  site's production build locally (`pnpm --filter @campus-ball/web build`, then start it; the app is at `/app`, the server beside it)
+  against a **local** database with **test accounts only** (the project's seed or ones you create locally; never production, never
+  a real person's account). Walk every screen at 375 px and laptop width, signed in: Home, match, in/out, lineup view, check-in,
+  rating, player card, squad (manage, invite, join), create a match, Add a pitch, report, feedback, account and **delete account**,
+  onboarding and the OG reveal on a fresh account. One row per screen: works / breaks (what, with a screenshot) / missing. Rank the
+  breaks. Second pass of the inventory doc on `codex-new/web-inventory-2` (from `feature/matchday` after phase 1 is merged). No
+  fixes in this pass. `Sol · medium`.
+- **(3) Crisp pitch lines (owner: after the live updates, which are now out).** Explore drawing the pitch lines without a new native
+  module: `expo-image` (already in build 20) rendering an SVG file, or a high-resolution overlay image. A design note with
+  side-by-side screenshots (today vs. candidate, phone, both pitch styles) and a prototype branch `codex-new/crisp-pitch-lines`
+  from `feature/matchday`. **The runtime must stay `0b4273df…`** (resolve it). Focused tests + typecheck. Reviewer: Claude OG.
+  `Sol · medium`.
+
+### *(Earlier)* Codex New — Mon 2026-10-05: review web app phase 1 (accepted `0f3f02f`)
 - **Phase 1: the app's web build at ball.nhyiramante.com/app.** The site's build runs `apps/mobile/scripts/export-web.mjs`
   (Expo web export, single page, base `/app`, into `apps/web/public/app`, git-ignored) then `next build`; `next.config.ts`
   rewrites `/app` and `/app/:path*` to `/app/index.html` after real files. `EXPO_WEB_BASE_URL` switches `app.config.ts` only
@@ -1102,7 +1130,34 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **OUT: usage limit hit Thu 02:24 ("try again Oct 5", the weekly limit — the owner may reset it).** (1) #14 submitted `b2df464`; (2) polish submitted `db82c35`. Status: OUT
+### Codex Third — **NOW (Tue 2026-10-06): (1) review the share-link fix, then (2) #15 "How I built this" window, then (3) the web link survives sign-in.** Welcome back. Status: ASSIGNED
+- **(1) Review `claude-og/share-link-once` @ `98275c9`** (owner bug, Mon night: after Invite → Share link → Copy, a paste gives
+  **two** links, every time). Cause: the message already contains the link and `url` passed it again, so iOS's share sheet got
+  two items and Copy took both. Fix: `Share.share({ title, message })` only, in `app/squad/invite.tsx` and
+  `components/match/share-match-button.tsx`; payload tests (`lib/share-link-once.test.ts`) and a source guard
+  (`apps/web/src/app/share-link-once-wiring.test.ts`). **Check:** Messages, Snapchat, WhatsApp and Copy still get a working link
+  (the link is in the message text); the web build's `navigator.share` path; Android; the "Share unavailable" fallback still shows
+  the link; no other share path in the app. App only, `src/` only (runtime unchanged). Focused tests + typecheck. One round; fix
+  P2/P3 yourself. Review branch `codex-third/review-share-link-once`. `Sol · medium`.
+- **(2) #15, the "How I built this" window on ball.nhyiramante.com** (owner: give it to Codex Third). A large card on the site's home
+  page (`apps/web/src/app/page.tsx`) **styled as a browser window** (title bar, three dots, an address bar reading
+  `nhyiramante.com/projects/ballers-hq`) that opens the live case study at `https://nhyiramante.com/projects/ballers-hq` (200,
+  checked Mon). Purpose (spec `career-campaign/content/site/BALLERS_HQ_REBUILD_SPEC.md` §6): most web visitors are first-timers, and
+  this tells them what the app is and how it was built. Heading "How I built this"; one or two lines of copy drawn from the case
+  study (read it; **no em dashes** in public copy); inside the window, a real preview of the case study (its own Open Graph image if
+  it has one, or a screenshot you capture of its top), never invented content. Place it below "How it works". Colours from tokens
+  only (the colour guard test); phone first; screenshots light/dark × phone/laptop in an evidence doc. Web only: branch
+  `codex-third/how-i-built-this` **from `origin/main`** (it ships on `main`). Focused tests + typecheck. Reviewer: Claude OG; the
+  owner reads the copy before `main`. `Sol · medium`.
+- **(3) Web app phase 2a: a link survives sign-in.** Today a signed-out visitor who opens `ball.nhyiramante.com/app/m/<slug>` (or
+  `/app/s/<handle>`) and signs in with Google lands on Home: the destination is lost. Make sign-in on the web return to the page
+  the visitor asked for (only same-origin `/app/...` paths; never an open redirect), keeping native sign-in unchanged. Base
+  `feature/matchday` after phase 1 is merged (`claude-og/web-app-hosting`; Claude OG merges it Tue night). Read
+  `docs/product/WEB_APP_PLAN.md` and `apps/web/src/app/web-app-hosting.test.ts` first. Check locally with the site's production
+  build (`pnpm --filter @campus-ball/web build`, which exports the app to `/app`). Branch `codex-third/web-return-to-link`. Focused
+  tests + typecheck. Reviewer: Codex New. `Sol · medium`.
+
+### *(Earlier)* Codex Third — OUT Thu 02:24 to Mon (weekly limit)
 - **(3) the speed-up review is taken by Claude OG (Thu 03:30).** Your runs at 02:15–02:24 were on the branch before it was submitted
   (one worker), so no review progress is lost; your review branch `codex-third/review-faster-database-tests` holds only its start
   commit and can be deleted. When you are back: nothing is queued; read the board first.
