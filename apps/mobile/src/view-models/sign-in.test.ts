@@ -4,11 +4,54 @@ import { ApiClientError } from '@campus-ball/shared/mock';
 
 import {
   isSignedOut,
+  sharedLinkSignInHref,
   signInLanding,
   socialButtonDimmed,
   socialSignInStatus,
   startSocialSignIn,
+  webSignInCallbackURL,
 } from './sign-in';
+
+describe('web sign-in return paths', () => {
+  it('keeps shared match and squad paths inside the hosted app', () => {
+    expect(webSignInCallbackURL('/app/m/friday?from=chat#teams', '/app')).toBe(
+      '/app/m/friday?from=chat#teams',
+    );
+    expect(webSignInCallbackURL('/app/s/mandem-fc', '/app')).toBe('/app/s/mandem-fc');
+  });
+
+  it('refuses every path that could leave /app', () => {
+    for (const returnTo of [
+      'https://evil.example/app/m/friday',
+      '//evil.example/app/m/friday',
+      '/m/friday',
+      '/app/../outside',
+      '/app/%2e%2e/outside',
+      '/app\\m\\friday',
+      '/app/sign-in',
+    ]) {
+      expect(webSignInCallbackURL(returnTo, '/app')).toBe('/app');
+    }
+  });
+
+  it('does not trust a misconfigured fallback root', () => {
+    expect(webSignInCallbackURL(undefined, 'https://evil.example/app')).toBe('/app');
+    expect(webSignInCallbackURL(undefined, '//evil.example/app')).toBe('/app');
+    expect(webSignInCallbackURL(undefined, '/app/other')).toBe('/app');
+    expect(webSignInCallbackURL(undefined, '/app?from=somewhere')).toBe('/app');
+  });
+
+  it('carries a link in the web sign-in URL and leaves native navigation unchanged', () => {
+    expect(sharedLinkSignInHref('/m/friday-kickabout', 'web', '/app')).toBe(
+      '/sign-in?returnTo=%2Fapp%2Fm%2Ffriday-kickabout',
+    );
+    expect(sharedLinkSignInHref('/s/mandem-fc', 'web', '/app')).toBe(
+      '/sign-in?returnTo=%2Fapp%2Fs%2Fmandem-fc',
+    );
+    expect(sharedLinkSignInHref('/m/friday-kickabout', 'ios', '/app')).toBe('/sign-in');
+    expect(sharedLinkSignInHref('/s/mandem-fc', 'android', '/app')).toBe('/sign-in');
+  });
+});
 
 describe('signInLanding', () => {
   it('returns you to whatever sent you here', () => {

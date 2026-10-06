@@ -1,5 +1,5 @@
 import { APP_NAME } from '@campus-ball/shared/config';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { useExperienceMode } from '@/providers/experience-mode-provider';
 import {
   PROVIDER_LABEL,
   signInLanding,
+  webSignInCallbackURL,
   socialButtonDimmed,
   socialSignInStatus,
   startSocialSignIn,
@@ -39,6 +40,8 @@ import { needsRoleChoice } from '@/view-models/role-choice';
  * control is dead. So `pending` clears on every path.
  */
 export default function SignInScreen() {
+  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const returnTo = typeof params.returnTo === 'string' ? params.returnTo : undefined;
   const authClient = useAuthClient();
   const api = useMatchApi();
   const { browseAsGuest, returnToChoices } = useExperienceMode();
@@ -76,7 +79,9 @@ export default function SignInScreen() {
       () => authClient.getSession(),
       // On the web the app lives under ball.nhyiramante.com/app (web app phase 1, 2026-10-05), so the
       // provider must send the browser back there, not to the site's home page.
-      Platform.OS === 'web' ? process.env.EXPO_PUBLIC_WEB_BASE_URL || '/' : undefined,
+      Platform.OS === 'web'
+        ? webSignInCallbackURL(returnTo, process.env.EXPO_PUBLIC_WEB_BASE_URL)
+        : undefined,
     );
     if (!outcome.ok) {
       setError(outcome.message);

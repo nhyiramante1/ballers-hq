@@ -38,8 +38,15 @@ describe("the app at /app", () => {
     expect(config).toMatch(/\.\.\.\(WEB_BASE_URL\s*\?\s*\{[\s\S]*?baseUrl: WEB_BASE_URL[\s\S]*?output: "single"[\s\S]*?\}\s*:\s*\{\}\)/);
   });
 
-  it("returns web sign-ins to the app, not the site's home page", () => {
+  it("returns web sign-ins to the requested app link, without changing native", () => {
     const signIn = readFileSync("apps/mobile/src/app/sign-in.tsx", "utf8");
-    expect(signIn).toContain("Platform.OS === 'web' ? process.env.EXPO_PUBLIC_WEB_BASE_URL || '/' : undefined");
+    const matchLink = readFileSync("apps/mobile/src/app/m/[slug].tsx", "utf8");
+    const squadLink = readFileSync("apps/mobile/src/app/s/[handle].tsx", "utf8");
+    expect(signIn).toContain("webSignInCallbackURL(returnTo, process.env.EXPO_PUBLIC_WEB_BASE_URL)");
+    expect(signIn).toMatch(/Platform\.OS === 'web'[\s\S]*?: undefined/);
+    expect(matchLink).toContain("sharedLinkSignInHref(");
+    expect(matchLink).toContain("`/m/${encodeURIComponent(slug)}`");
+    expect(squadLink).toContain("sharedLinkSignInHref(");
+    expect(squadLink).toContain("`/s/${encodeURIComponent(handle)}`");
   });
 });

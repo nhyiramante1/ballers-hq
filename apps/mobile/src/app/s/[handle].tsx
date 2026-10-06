@@ -2,7 +2,7 @@ import type { SquadSearchResult } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { ThemedText } from '@/components/themed-text';
@@ -14,7 +14,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
 import { writeSelectedSquad } from '@/lib/selected-squad-store';
 import { linkHandle, resolveSquadLink } from '@/lib/share-squad';
-import { isSignedOut } from '@/view-models/sign-in';
+import { isSignedOut, sharedLinkSignInHref } from '@/view-models/sign-in';
 
 type LinkState = 'loading' | 'ready' | 'closed' | 'signedOut' | 'failed';
 
@@ -144,7 +144,14 @@ export default function SquadLinkScreen() {
           <ThemedText themeColor="textSecondary">You will come straight back to this squad afterwards.</ThemedText>
           {/* Pushed, not replaced — the match link learned this: sign-in returns here, and the focus
               effect resolves the link again with the new session. */}
-          <ActionButton label="Sign in" onPress={() => router.push('/sign-in')} />
+          <ActionButton
+            label="Sign in"
+            onPress={() => router.push(sharedLinkSignInHref(
+              `/s/${encodeURIComponent(handle)}`,
+              Platform.OS,
+              process.env.EXPO_PUBLIC_WEB_BASE_URL,
+            ) as never)}
+          />
         </>
       )}
 
