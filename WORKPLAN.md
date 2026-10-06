@@ -98,7 +98,7 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 
 | Seat | In order |
 |---|---|
-| **Codex Third** (back from its weekly limit) | (1) review the share-link fix `98275c9`; (2) **#15** "How I built this" window (web, ships on `main`); (3) web phase 2a: a link survives sign-in |
+| **Codex Third** (Tue 09:50: **review the web-client P1 fix `816a042`**; earlier items done) | (1) review the share-link fix `98275c9`; (2) **#15** "How I built this" window (web, ships on `main`); (3) web phase 2a: a link survives sign-in |
 | **Codex New** | (1) career CR-024 part 1; (2) web phase 2: the real-account walk, every screen, both widths, local test accounts only; (3) crisp pitch lines without a native module (prototype, runtime unchanged) |
 | **Claude OG** | **LIVE Tue: `main` @ `6cbdc94`** (owner go; web app at `ball.nhyiramante.com/app` + share-link fix; gate fast 2,867 · database 659 · typecheck; Vercel green; smoke: `/` `/app` `/app/m/x` `/privacy` 200, `/app` serves the Expo bundle 200, `/api/venues` 401, AASA 200). **#15 accepted by Claude OG** (`codex-third/how-i-built-this` @ `93a7e01`: focused 7 · typecheck · merges clean with `main`); **waiting for the owner's copy read**. Owner, Tue: the squad invite's Open in app **does open the app from Snapchat right now** (tested twice), so Snapchat's behaviour varies. **So the button comes first (LIVE Tue, `main` @ `065253f`, owner go; gate fast 2,867 · database 659 · typecheck; Vercel green; checked live with a Snapchat user agent):** in Snapchat both invite pages show the app button, then "If that doesn't open the app, tap this icon at the bottom of your screen to open this page in your browser, then tap <button> there."; the bar reads "Didn't open? Tap the icon just below…". **#15:** owner saw the full-page preview; **Owner, Tue 01:00: How I built this is the page's main focus and comes first; then the phone round (copy rewritten), the example match, How it works; an obvious Open the web app button; swap the picture.** Built by Claude OG on Codex Third's commit: `claude-og/home-build-first` @ `99f8d74` (window on a phone's first screen; chapters picture; header "Open the web app" → `/app`; How it works card 02 "No ball, no lock" was stale and now describes the bench). Focused 8 · typecheck. **LIVE Tue ~01:40: `main` @ `9f599bf`** (owner go; gate fast 2,871 · database 659 · typecheck; Vercel green; live home shows How I built this, Open the web app, Full means bench, no "No ball, no lock"). **Owner: review the page again before publicizing it, at least redraw the background pitch lines** (owner's board #111). **Done Tue:** phase 1 merged (`feature/matchday` @ `83c9b4e`, Codex New `0f3f02f`); share-link fix accepted (Codex Third `d6be604`) and merged (`ff30a39`: fast 2,853 · typecheck; runtime unchanged), **waiting for the owner's publish**. Next: merge and gate everything above; phase 1 to `main` on the owner's go, then the production checks with the owner; review #15 and the pitch-lines prototype; **two wide-layout mock-ups for decision 2**; fix what the real-account walk finds, with the seats |
 | **Owner** | the `main` go for phase 1; sign in at `/app` and open a match and a squad link on production; publish the share-link fix once merged; check the Snapchat bar against Snapchat's icon; read #15's copy; pick a wide layout |
@@ -1143,7 +1143,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Tue 2026-10-06): (1) review the share-link fix, then (2) #15 "How I built this" window, then (3) the web link survives sign-in.** Welcome back. Status: ASSIGNED
+### Codex Third — **NOW (Tue 09:50): review `claude-og/web-client-current` @ `816a042` — a live P1 on the web app — then nothing queued.** #108 (link survives sign-in): accepted by Claude OG, merged `ee24429`, thank you. Status: ASSIGNED
+- **The P1 (Codex New's real-account walk, `codex-new/web-inventory-2` @ `fbc0c5a`):** a fresh account on the web app cannot get
+  past role choice: `PATCH /api/me {appMode}` → 403 "This app version cannot change account mode", because the web build sends
+  no `X-Client-Build` and `supportsBuild20` needs `>= 20`. Every web request read as Build 19 (legacy projections everywhere).
+  **This is live at `ball.nhyiramante.com/app` now.**
+- **Fix:** the web build sends `X-Client-Platform: web` + `X-Client-Capabilities` (`lib/client-build.ts`, `match-api-provider.tsx`;
+  same-origin since phase 1, so no CORS preflight); `server/client-build.ts` treats `X-Client-Platform: web` as current. It never
+  claims a native build number. Native unchanged (still `X-Client-Build`).
+- **Check:** native requests are byte-for-byte unchanged; every `supportsBuild20` caller is right to give the web build the
+  current projection (matches list, match by id and slug, `/api/me` GET and PATCH, players, result routes); the web build handles
+  those projections (it is the same JS as the build 20 bundle); dev and preview origins (an `EXPO_PUBLIC_API_URL` on another
+  origin would preflight: is that acceptable or does it need a guard?); **then the real tap path**: production build locally
+  (`pnpm --filter @campus-ball/web build`, local database, a fresh test account only) → sign in → role choice → onboarding →
+  Home, and Account → switch Player/Organiser. Focused tests + typecheck + the database suite (server code). One round; fix
+  P2/P3 yourself. Review branch `codex-third/review-web-client-current`. `Sol · medium`.
+
+### *(Earlier)* Codex Third — Tue 2026-10-06 night: share-link review (accepted `d6be604`), #15 window (`93a7e01`, then restructured by Claude OG, live `9f599bf`), link survives sign-in (`4a18b92`, merged)
 - **(1) Review `claude-og/share-link-once` @ `98275c9`** (owner bug, Mon night: after Invite → Share link → Copy, a paste gives
   **two** links, every time). Cause: the message already contains the link and `url` passed it again, so iOS's share sheet got
   two items and Copy took both. Fix: `Share.share({ title, message })` only, in `app/squad/invite.tsx` and
