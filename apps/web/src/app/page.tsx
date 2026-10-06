@@ -12,6 +12,7 @@ import { getDemoMatchHref } from "@/server/demo-match/service";
 import { sessionSummary } from "@/lib/session-summary";
 import { loadHomeMatches } from "@/lib/home-matches";
 import { PublicFooter } from "@/components/legal/public-footer";
+import { HowIBuiltThis } from "@/components/home/how-i-built-this";
 
 /**
  * Landing page, and — once you are signed in — the home screen.
@@ -183,6 +184,8 @@ export default async function Home() {
             ))}
           </div>
         </section>
+
+        <HowIBuiltThis />
       </main>
 
       <PublicFooter />
