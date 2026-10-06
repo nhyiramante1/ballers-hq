@@ -81,6 +81,20 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   (`expo-image` is already in build 20 and draws SVG files; or a high-resolution overlay image).
 - **#15 How I built this:** no reminders. The owner says when the case study is live (or a career-board notice).
 
+## 🌙 Overnight Tue 2026-10-06 ~01:20 — owner signed off; both Codex seats hit their limits mid-run (resume in the morning)
+
+- **Codex Third (limit 00:39, "try again 5:04 AM"): resume #108, the web link survives sign-in.** Nearly done, **uncommitted in
+  its worktree**: its last note says the real production build passes end to end and it was about to run one mutation probe on the
+  open-redirect boundary, write the evidence, push `codex-third/web-return-to-link`, and close #108. Do not restart from scratch:
+  finish the probe, write the evidence, push. Reviewer: Codex New.
+- **Codex New (limit 00:45, "try again 1:22 AM"): resume the web app real-account walk** on `codex-new/web-inventory-2` (pushed:
+  start + carried-over inventory `b3b430b`; the rest is uncommitted in its worktree). Then crisp pitch lines. Career CR-024 part 1
+  is still queued.
+- **Waiting for the owner:** read the new home page text (`claude-og/home-build-first` @ `99f8d74`, previews in chat), then the
+  `main` go; publish the share-link fix (`feature/matchday` @ `ff30a39`); the three live web app checks (sign in at `/app`, reload,
+  a squad link); the Snapchat bar against Snapchat's icon.
+- **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
+
 ## 🗺 Remaining work by seat — Tue 2026-10-06 (owner: "plan out the remaining work to the other seats")
 
 | Seat | In order |
