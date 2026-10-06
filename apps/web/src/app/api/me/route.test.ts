@@ -201,6 +201,20 @@ describe("PATCH /api/me", () => {
     expect(getMine.mock.calls[1]?.[2]).toBe(true);
   });
 
+  /** Owner, 2026-10-06: a fresh account on the web app at /app could not get past role choice. */
+  it("lets the app's web build choose and change account mode", async () => {
+    await PATCH(new Request("https://ball.example/api/me", {
+      method: "PATCH",
+      body: JSON.stringify({ appMode: "playing" }),
+      headers: { "X-Client-Platform": "web", "X-Client-Capabilities": "social-platform" },
+    }));
+    expect(update.mock.calls[0]?.[2]).toBe(true);
+    expect(update.mock.calls[0]?.[3]).toBe(true);
+
+    await GET(new Request("https://ball.example/api/me", { headers: { "X-Client-Platform": "web" } }));
+    expect(getMine.mock.calls.at(-1)?.[1]).toBe(true);
+  });
+
   it("does not expose app-mode capability to the shipped Build 19 client", async () => {
     await GET(new Request("https://ball.example/api/me", {
       headers: { "X-Client-Build": "19" },

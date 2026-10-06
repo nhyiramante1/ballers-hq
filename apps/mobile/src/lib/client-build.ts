@@ -32,13 +32,23 @@ export const CLIENT_BUILD: number | null = parseClientBuild(nativeBuildVersion()
 export const CLIENT_CAPABILITIES_HEADER = 'X-Client-Capabilities';
 export const CLIENT_CAPABILITIES: readonly string[] = ['social-platform'];
 
+/**
+ * **The web build names itself (owner, 2026-10-06).** It is exported from the deployed tree, so the
+ * server treats it as current; it never claims a native build number. Since web app phase 1 it is
+ * served from the API's own origin (`ball.nhyiramante.com/app`), so these headers are same-origin and
+ * cost no CORS preflight. Without them every web request read as Build 19, and a fresh web account
+ * could not choose a role.
+ */
+export const CLIENT_PLATFORM_HEADER = 'X-Client-Platform';
+
 export function clientBuildHeaders(
   build: number | null = CLIENT_BUILD,
+  platform?: string,
 ): Record<string, string> {
-  // Native only, like the build header: on web a custom header would turn every request into a
-  // CORS preflight the API does not answer.
-  if (build === null) return {};
-  return { [CLIENT_BUILD_HEADER]: String(build), [CLIENT_CAPABILITIES_HEADER]: CLIENT_CAPABILITIES.join(',') };
+  const capabilities = { [CLIENT_CAPABILITIES_HEADER]: CLIENT_CAPABILITIES.join(',') };
+  if (build !== null) return { [CLIENT_BUILD_HEADER]: String(build), ...capabilities };
+  if (platform === 'web') return { [CLIENT_PLATFORM_HEADER]: 'web', ...capabilities };
+  return {};
 }
 
 /** Fetch the public policy. Any transport, status, or shape failure is left for the gate to fail open. */

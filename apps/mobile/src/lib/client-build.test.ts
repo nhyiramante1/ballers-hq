@@ -38,4 +38,10 @@ describe('clientBuildHeaders', () => {
     expect(clientBuildHeaders(20)).toEqual({ 'X-Client-Build': '20', 'X-Client-Capabilities': 'social-platform' });
     expect(clientBuildHeaders(null)).toEqual({});
   });
+
+  it('names the web build instead of claiming a native build number', () => {
+    expect(clientBuildHeaders(null, 'web')).toEqual({ 'X-Client-Platform': 'web', 'X-Client-Capabilities': 'social-platform' });
+    expect(clientBuildHeaders(null, 'ios')).toEqual({});
+    expect(clientBuildHeaders(20, 'ios')).toEqual({ 'X-Client-Build': '20', 'X-Client-Capabilities': 'social-platform' });
+  });
 });
