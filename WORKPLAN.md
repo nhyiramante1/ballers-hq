@@ -98,7 +98,7 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 
 | Seat | In order |
 |---|---|
-| **Codex Third** (Tue 09:50: **review the web-client P1 fix `816a042`**; earlier items done) | (1) review the share-link fix `98275c9`; (2) **#15** "How I built this" window (web, ships on `main`); (3) web phase 2a: a link survives sign-in |
+| **Codex Third** (Tue 10:40: **two wide-layout mock-ups for decision 2**; earlier items done) | (1) review the share-link fix `98275c9`; (2) **#15** "How I built this" window (web, ships on `main`); (3) web phase 2a: a link survives sign-in |
 | **Codex New** | (1) career CR-024 part 1; (2) web phase 2: the real-account walk, every screen, both widths, local test accounts only; (3) crisp pitch lines without a native module (prototype, runtime unchanged) |
 | **Claude OG** | **LIVE Tue: `main` @ `6cbdc94`** (owner go; web app at `ball.nhyiramante.com/app` + share-link fix; gate fast 2,867 · database 659 · typecheck; Vercel green; smoke: `/` `/app` `/app/m/x` `/privacy` 200, `/app` serves the Expo bundle 200, `/api/venues` 401, AASA 200). **#15 accepted by Claude OG** (`codex-third/how-i-built-this` @ `93a7e01`: focused 7 · typecheck · merges clean with `main`); **waiting for the owner's copy read**. Owner, Tue: the squad invite's Open in app **does open the app from Snapchat right now** (tested twice), so Snapchat's behaviour varies. **So the button comes first (LIVE Tue, `main` @ `065253f`, owner go; gate fast 2,867 · database 659 · typecheck; Vercel green; checked live with a Snapchat user agent):** in Snapchat both invite pages show the app button, then "If that doesn't open the app, tap this icon at the bottom of your screen to open this page in your browser, then tap <button> there."; the bar reads "Didn't open? Tap the icon just below…". **#15:** owner saw the full-page preview; **Owner, Tue 01:00: How I built this is the page's main focus and comes first; then the phone round (copy rewritten), the example match, How it works; an obvious Open the web app button; swap the picture.** Built by Claude OG on Codex Third's commit: `claude-og/home-build-first` @ `99f8d74` (window on a phone's first screen; chapters picture; header "Open the web app" → `/app`; How it works card 02 "No ball, no lock" was stale and now describes the bench). Focused 8 · typecheck. **LIVE Tue ~01:40: `main` @ `9f599bf`** (owner go; gate fast 2,871 · database 659 · typecheck; Vercel green; live home shows How I built this, Open the web app, Full means bench, no "No ball, no lock"). **Owner: review the page again before publicizing it, at least redraw the background pitch lines** (owner's board #111). **Done Tue:** phase 1 merged (`feature/matchday` @ `83c9b4e`, Codex New `0f3f02f`); share-link fix accepted (Codex Third `d6be604`) and merged (`ff30a39`: fast 2,853 · typecheck; runtime unchanged), **waiting for the owner's publish**. Next: merge and gate everything above; phase 1 to `main` on the owner's go, then the production checks with the owner; review #15 and the pitch-lines prototype; **two wide-layout mock-ups for decision 2**; fix what the real-account walk finds, with the seats |
 | **Owner** | the `main` go for phase 1; sign in at `/app` and open a match and a squad link on production; publish the share-link fix once merged; check the Snapchat bar against Snapchat's icon; read #15's copy; pick a wide layout |
@@ -1143,7 +1143,23 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Tue 09:50): review `claude-og/web-client-current` @ `816a042` — a live P1 on the web app — then nothing queued.** #108 (link survives sign-in): accepted by Claude OG, merged `ee24429`, thank you. Status: ASSIGNED
+### Codex Third — **NOW (Tue 10:40): web app decision 2, two wide-layout mock-ups for the owner's review tonight.** Web-client review (`616fc50`, with the result-route fix): accepted, thank you; merging. Status: ASSIGNED
+- **Why:** the owner reviews the web app in depth at close of day (Tue). On a laptop every screen is still a phone-width column
+  (both inventories). Phase 3 needs the owner to pick a wide layout first (`docs/product/WEB_APP_PLAN.md`, decision 2).
+- **Make two options, both real renders of the app's own screens, not drawings:** on a throwaway prototype branch
+  `codex-third/wide-layout-mockups` from `feature/matchday` (never merged), add a wide shell to the Expo web build only (width
+  ≥ 1024; phones unchanged), and capture it from a local web run in **demo mode** (no accounts needed).
+  - **A. Left rail + list + detail:** tabs become a left rail; Home's match list sits beside the open match; the match screen puts
+    the pitch/lineup beside the roster.
+  - **B. Top bar + two columns:** tabs stay a top bar across the width; content becomes a main column plus a right context column
+    (next match, squad, check-in callout).
+- **Screens:** Home, the match screen, Squad, at 1280 and 1440 wide, light and dark; plus a 375 capture proving phones are unchanged.
+  Put them in `docs/product/WEB_WIDE_LAYOUT_MOCKUPS.md` with one paragraph per option on what it costs to build (which shared
+  components change, what breaks on tablets).
+- **Out of scope:** no merge, no `main`, no native change (runtime must stay `0b4273df…` even on the throwaway branch, so web-only
+  code paths, `Platform.OS === 'web'` guards). Typecheck only; no test suites. Reviewer: none, the owner picks. `Sol · medium`.
+
+### *(Earlier)* Codex Third — Tue 09:50: review the web-client P1 fix — **accepted with a fix, `616fc50`**
 - **The P1 (Codex New's real-account walk, `codex-new/web-inventory-2` @ `fbc0c5a`):** a fresh account on the web app cannot get
   past role choice: `PATCH /api/me {appMode}` → 403 "This app version cannot change account mode", because the web build sends
   no `X-Client-Build` and `supportsBuild20` needs `>= 20`. Every web request read as Build 19 (legacy projections everywhere).
