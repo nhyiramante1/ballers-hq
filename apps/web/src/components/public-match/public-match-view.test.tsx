@@ -93,7 +93,8 @@ describe("PublicMatchView", () => {
 
     expect(withoutBanner).not.toContain('data-handoff-icon="open-in-browser"');
     expect(snapchat).toContain('data-handoff-icon="open-in-browser"');
-    expect(snapchat).toContain("Snapchat can&#x27;t open apps.");
+    expect(snapchat).toContain("If that doesn&#x27;t open the app,");
+    expect(snapchat).not.toContain("can&#x27;t open apps");
     expect(other).toContain('data-handoff-icon="open-in-browser"');
   });
 
@@ -108,13 +109,14 @@ describe("PublicMatchView", () => {
     expect(renderToStaticMarkup(<PublicMatchView match={match} />)).not.toContain("data-handoff-arrow");
   });
 
-  it("leads with the way out, then the app button, in an in-app browser", async () => {
+  /** Owner, 2026-10-06: Snapchat sometimes does open the app, so the button comes first. */
+  it("offers the app button first, then the way out, in an in-app browser", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser="snapchat" />);
 
-    expect(html.indexOf("Snapchat can&#x27;t open apps.")).toBeLessThan(html.indexOf(">Open in Ballers HQ<"));
+    expect(html.indexOf(">Open in Ballers HQ<")).toBeLessThan(html.indexOf("If that doesn&#x27;t open the app,"));
     expect(html).toContain(`href="realballers://m/${match.slug}"`);
-    expect(html).toContain("then tap <span class=\"font-semibold\">Open in Ballers HQ</span>");
+    expect(html).toContain("then tap <span class=\"font-semibold\">Open in Ballers HQ</span> there.");
   });
 
   it("does not fold a pending guest into confirmed", async () => {

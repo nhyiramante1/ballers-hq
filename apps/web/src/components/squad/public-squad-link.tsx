@@ -70,9 +70,6 @@ export function PublicSquadLink({
             {squad.memberCount} {squad.memberCount === 1 ? "member" : "members"} · Join them on {APP_NAME}.
           </p>
         </div>
-        {/* Owner, 2026-10-05: an in-app browser (Snapchat) ignores the app link below, so it leads
-            with the way out, exactly as the match page does. */}
-        {inAppBrowser ? <div className="w-full"><OpenInBrowserHandoff browser={inAppBrowser} buttonLabel="Open in the app" /></div> : null}
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
           <a
             className="inline-flex h-14 items-center justify-center rounded-2xl bg-primary px-7 font-semibold text-on-primary hover:bg-primary-hover"
@@ -89,6 +86,9 @@ export function PublicSquadLink({
             </a>
           )}
         </div>
+        {/* An in-app browser (Snapchat) often ignores the app link above, so the way out sits right
+            under the buttons, exactly as on the match page (owner, 2026-10-06: button first). */}
+        {inAppBrowser ? <div className="w-full"><OpenInBrowserHandoff browser={inAppBrowser} buttonLabel="Open in the app" /></div> : null}
       </section>
       <InAppBrowserBottomBar browser={inAppBrowser} />
     </main>

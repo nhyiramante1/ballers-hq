@@ -186,15 +186,15 @@ export function PublicMatchView({
           have it, the guest form for the majority who do not. They sit together, since
           a visitor resolves "how do I get in" once rather than in two places. */}
       {/* Owner, 2026-10-05: the match button behaves exactly like the squad invitation's, through
-          the app's scheme. Snapchat's browser ignores it (Safari and iMessage open it), and no page
-          can leave that browser on its own, so an in-app browser leads with the way out: its own
-          open-in-browser button, made impossible to miss. */}
-      {inAppBrowser ? <div className="mt-8"><OpenInBrowserHandoff browser={inAppBrowser} buttonLabel={`Open in ${APP_NAME}`} /></div> : null}
-      <a href={`${APP_SCHEME}://m/${match.slug}`} className={inAppBrowser ? "mt-4 block" : "mt-8 block"}>
+          the app's scheme. Snapchat's browser often ignores it (Safari and iMessage open it) but
+          sometimes opens the app, so the button comes first and an in-app browser gets the way out
+          right under it: its own open-in-browser button, made impossible to miss (owner, 2026-10-06). */}
+      <a href={`${APP_SCHEME}://m/${match.slug}`} className="mt-8 block">
         <Button size="lg" variant="primary" className="w-full">
           Open in {APP_NAME}
         </Button>
       </a>
+      {inAppBrowser ? <div className="mt-4"><OpenInBrowserHandoff browser={inAppBrowser} buttonLabel={`Open in ${APP_NAME}`} /></div> : null}
       <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
         Pickup football at Calvin. Everyone counted above tapped in themselves —
         that&rsquo;s the whole point.

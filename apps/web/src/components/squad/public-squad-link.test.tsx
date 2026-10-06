@@ -33,16 +33,18 @@ describe("public squad link", () => {
   });
 
   /** Owner, 2026-10-05: the same way out of Snapchat's browser as the match page, arrow included. */
-  it("leads with the in-app browser way out and points at Snapchat's toolbar button", () => {
+  /** Owner, 2026-10-06: Snapchat sometimes does open the app, so the buttons come first. */
+  it("offers the app button first, then the way out, and points at Snapchat's toolbar button", () => {
     const snapchat = renderToStaticMarkup(
       <PublicSquadLink squad={squad} appStoreUrl={null} inAppBrowser="snapchat" />,
     );
     const plain = renderToStaticMarkup(<PublicSquadLink squad={squad} appStoreUrl={null} />);
 
-    expect(snapchat.indexOf("Snapchat can&#x27;t open apps.")).toBeLessThan(snapchat.indexOf(">Open in the app<"));
+    expect(snapchat.indexOf(">Open in the app<")).toBeLessThan(snapchat.indexOf("If that doesn&#x27;t open the app,"));
+    expect(snapchat).not.toContain("can&#x27;t open apps");
     expect(snapchat).toContain('data-handoff-arrow="snapchat"');
     expect(snapchat).toContain('href="realballers://s/link-united"');
-    expect(snapchat).toContain('then tap <span class="font-semibold">Open in the app</span>');
+    expect(snapchat).toContain('then tap <span class="font-semibold">Open in the app</span> there.');
     expect(plain).not.toContain('data-handoff-icon="open-in-browser"');
     expect(plain).not.toContain("data-handoff-arrow");
   });

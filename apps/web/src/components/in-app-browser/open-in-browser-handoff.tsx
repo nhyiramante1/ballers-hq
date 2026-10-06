@@ -1,13 +1,14 @@
-import { APP_NAME } from "@campus-ball/shared/config";
-
 import type { InAppBrowserKind } from "@/view-models/public-match";
 
 /**
- * **Getting out of an in-app browser — owner, 2026-10-05.** Snapchat's browser ignores every link that
- * would open an app (the `realballers://` buttons do nothing there; Safari and iMessage open them
- * fine), and no page can open Safari on its own. The way out is the browser's own button, so this
- * makes that button impossible to miss: a large copy of its icon, the steps, and in Snapchat an arrow
- * pinned over the real button.
+ * **Getting out of an in-app browser — owner, 2026-10-05.** Snapchat's browser often ignores links that
+ * would open an app (the `realballers://` buttons; Safari and iMessage open them fine), and no page can
+ * open Safari on its own. The way out is the browser's own button, so this makes that button impossible
+ * to miss: a large copy of its icon, the steps, and in Snapchat an arrow pinned over the real button.
+ *
+ * **A fallback, under the app button (owner, 2026-10-06).** Snapchat sometimes does open the app from the
+ * button (the owner, twice, on a squad invitation), so the page offers the button first and this explains
+ * what to do if it does nothing. It never claims the browser can't open apps.
  *
  * **Where the arrow points.** Snapchat's toolbar has five evenly spaced icons (back, forward, history,
  * open in browser, share); the open-in-browser icon is the fourth, centred about 69% across (owner's
@@ -36,16 +37,14 @@ export function OpenInBrowserHandoff({ browser, buttonLabel }: {
           </span>
           <div className="space-y-2 text-left">
             <p className="text-xl font-bold leading-tight text-foreground">
-              {browser === "snapchat"
-                ? "Snapchat can't open apps."
-                : "This browser can't open apps."}
+              If that doesn&apos;t open the app,
             </p>
             <p className="text-base leading-snug text-foreground">
               {browser === "snapchat"
-                ? "Tap this icon at the bottom of your screen, then tap "
-                : "Open this page in your browser from the menu, then tap "}
+                ? "tap this icon at the bottom of your screen to open this page in your browser, then tap "
+                : "open this page in your browser from the menu, then tap "}
               <span className="font-semibold">{buttonLabel}</span>
-              {buttonLabel.includes(APP_NAME) ? "." : ` to go to ${APP_NAME}.`}
+              {" there."}
             </p>
           </div>
         </div>
@@ -73,7 +72,7 @@ export function InAppBrowserBottomBar({ browser }: { browser: InAppBrowserKind |
         className="pointer-events-none fixed inset-x-0 bottom-0 z-50 h-24 border-t-2 border-primary bg-panel-raised pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.35)]"
       >
         <p className="absolute left-4 top-1/2 w-[50%] -translate-y-1/2 text-base font-bold leading-tight text-foreground">
-          Tap the icon just below to open this in your browser
+          Didn&apos;t open? Tap the icon just below to open this in your browser
         </p>
         <div className="absolute left-[69%] top-2 flex -translate-x-1/2 flex-col items-center gap-1">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
