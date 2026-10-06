@@ -1,9 +1,19 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // @campus-ball/shared and /db ship raw TypeScript rather than a build step, so Next
-  // has to compile them itself.
   transpilePackages: ["@campus-ball/shared", "@campus-ball/db"],
+  /**
+   * **The app's web build lives at /app (owner, 2026-10-05, web app phase 1).** The build step exports it
+   * into `public/app`, whose hashed scripts and assets are served as plain files. Every other `/app/...`
+   * path is one of the app's own screens, so it gets the app's single page and the app's router takes it
+   * from there. These run after the filesystem check, so real files under `/app` always win.
+   */
+  async rewrites() {
+    return [
+      { source: "/app", destination: "/app/index.html" },
+      { source: "/app/:path*", destination: "/app/index.html" },
+    ];
+  },
 };
 
 export default nextConfig;

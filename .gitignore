@@ -38,3 +38,6 @@ Thumbs.db
 
 *.tsbuildinfo
 .vercel
+
+# The app's web build, exported into the site at build time (web app phase 1).
+apps/web/public/app/

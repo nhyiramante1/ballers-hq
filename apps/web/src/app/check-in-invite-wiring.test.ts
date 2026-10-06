@@ -96,3 +96,13 @@ describe('the lineup editor cannot be frozen by an interrupted drag (owner, 2026
     expect(bench).toBeLessThan(source.indexOf('<View style={styles.teams}>'));
   });
 });
+
+describe('one launch screen (owner, 2026-10-02)', () => {
+  it('keeps the native splash up from the first import and holds it while any loader shows', () => {
+    const layout = read('app', '_layout.tsx');
+    expect(layout.indexOf("import { launchSplash } from '@/lib/launch-splash';")).toBeLessThan(layout.indexOf("from 'expo-font'"));
+    expect(layout).toContain('launchSplash.start();');
+    expect(read('lib', 'launch-splash.ts')).toContain('SplashScreen.preventAutoHideAsync()');
+    expect(read('components', 'ui', 'loading-ball.tsx')).toMatch(/export function LoadingBall\([^)]*\) \{\s*(\/\/[^\n]*\n\s*)?useLaunchHold\(\);/);
+  });
+});

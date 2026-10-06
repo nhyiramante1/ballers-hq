@@ -1,3 +1,5 @@
+// First, so the native splash is told to stay up before anything renders (owner, 2026-10-02).
+import { launchSplash } from '@/lib/launch-splash';
 import { useFonts } from 'expo-font';
 import { DarkTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
 import { useEffect } from 'react';
@@ -26,6 +28,7 @@ export default function RootLayout() {
   // before it registers, then swaps. Referencing the family before it loads is safe on both
   // platforms — it renders the fallback, it does not throw.
   useFonts({ DancingScript: require('@/assets/fonts/DancingScript.ttf') });
+  useEffect(() => { launchSplash.start(); }, []);
 
   return (
     // Two providers, two jobs: React Navigation's ThemeProvider styles the navigator

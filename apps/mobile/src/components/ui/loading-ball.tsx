@@ -11,6 +11,7 @@ import Animated, {
 
 import { ThemedText } from '@/components/themed-text';
 import { Screen } from '@/components/ui/screen';
+import { useLaunchHold } from '@/lib/launch-splash';
 
 /**
  * What waiting looks like — the owner's build-5 note: *"Want to have a better loading screen,
@@ -33,6 +34,8 @@ const ROTATION_MS = 2200;
 const BALL_SIZE = 72;
 
 export function LoadingBall({ label }: { label: string }) {
+  // During a cold open any loader keeps the iOS splash up, so launch shows one screen, not four.
+  useLaunchHold();
   const spin = useSharedValue(0);
 
   useEffect(() => {
