@@ -94,6 +94,8 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   a squad link); the Snapchat bar against Snapchat's icon.
 - **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
 
+## Decision 2 (web wide layout): owner leans **B** (top bar + main column + context column), Thu 2026-10-08, "still subject to change".
+
 ## 🗺 Remaining work by seat — Tue 2026-10-06 (owner: "plan out the remaining work to the other seats")
 
 | Seat | In order |

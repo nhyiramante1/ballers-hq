@@ -89,3 +89,10 @@ Codex seat task (screens at both widths), and real-account checks once phase 1 s
 - **Decision 1 settled:** `ball.nhyiramante.com/app`, inside the site's own Vercel build (no new project).
 - **Phase 1 built:** `claude-og/web-app-hosting` @ `af97296`, Vercel preview built; in review (Codex New), then owner `main` go,
   then real-account checks on production (sign in at `/app`, open a match link and a squad link).
+
+## Decision 2: leaning B (owner, Thu 2026-10-08)
+
+Owner: "B is my pick but still subject to change." Option B = tabs stay a top bar across the width; each page is a main column
+plus a right context column of cards (check-in, squad, next match), collapsing to the phone stack below 1024 px. Mock-ups:
+Codex Third's `codex-third/wide-layout-mockups` (26 renders; still uncommitted in its worktree, the pushed tip is only the start
+commit). Nothing is built yet; phase 3 implementation waits for a scoped brief.
