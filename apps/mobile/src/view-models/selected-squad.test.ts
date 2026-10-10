@@ -21,6 +21,14 @@ const legacy = squad('b-legacy', LEGACY_SQUAD_HANDLE, 12);
 const mandem = squad('a-mandem', 'mandem-fc', 1);
 
 describe('resolveSelectedSquad', () => {
+  it('lets an explicit route request overrule a different stored squad', () => {
+    expect(resolveSelectedSquad([legacy, mandem], legacy.id, legacy.id, mandem.id)?.id).toBe(mandem.id);
+  });
+
+  it('ignores a requested squad the viewer has left', () => {
+    expect(resolveSelectedSquad([legacy, mandem], mandem.id, null, 'gone')?.id).toBe(mandem.id);
+  });
+
   it('shows the squad you chose', () => {
     expect(resolveSelectedSquad([legacy, mandem], 'a-mandem')?.id).toBe('a-mandem');
   });

@@ -33,6 +33,7 @@ describe('wide Home squad summary', () => {
     } as unknown as MatchDetail;
 
     expect(homeWideSquad(match, null)).toEqual({
+      id: 'away',
       name: 'Knollcrest United',
       confirmed: 2,
       bench: 1,

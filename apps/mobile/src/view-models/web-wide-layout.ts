@@ -15,11 +15,12 @@ export function usesWideWebLayout(platform: string, width: number): boolean {
 export function homeWideSquad(
   match: MatchDetail,
   viewerId: string | null,
-): { name: string; confirmed: number; bench: number } {
+): { id: string; name: string; confirmed: number; bench: number } {
   const squadId = viewedSquadId(match, viewerId);
   const squad = squadId === (match.awaySquad?.id ?? null) ? match.awaySquad : match.squad;
   const players = ownSidePlayers(match, viewerId);
   return {
+    id: squad?.id ?? match.squad.id,
     name: squad?.name ?? match.squad.name,
     confirmed: players.filter(countsAsConfirmed).length,
     bench: benchPlayers(players).length,

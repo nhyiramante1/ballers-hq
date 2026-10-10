@@ -113,7 +113,11 @@ export type SocialSignIn = (input: {
  */
 export type GetSession = () => Promise<{ data?: unknown } | null | undefined>;
 
-export type SignInOutcome = { ok: true } | { ok: false; message: string | null };
+export type SignInOutcome =
+  | { ok: true }
+  | { ok: false; message: string | null; leaving?: false }
+  /** The web provider is taking the whole page to its sign-in; nothing to show or confirm here. */
+  | { ok: false; message: null; leaving: true };
 
 /**
  * The providers this app offers.
@@ -172,6 +176,7 @@ export async function startSocialSignIn(
   socialSignIn: SocialSignIn,
   getSession: GetSession,
   callbackURL = '/',
+  leavesPage = false,
 ): Promise<SignInOutcome> {
   let response: Awaited<ReturnType<SocialSignIn>>;
   try {
@@ -183,6 +188,11 @@ export async function startSocialSignIn(
   if (response.error) {
     return { ok: false, message: response.error.message ?? 'Sign-in could not be started. Try again.' };
   }
+  // **On the web the provider takes the whole page away (owner, 2026-10-10).** Better Auth resolves
+  // as it sends the browser to Google; asking for a session at that instant found none and flashed
+  // "Sign-in did not complete" in the moment before the page left. The session is confirmed when the
+  // provider sends the browser back, so there is nothing to check here.
+  if (leavesPage) return { ok: false, message: null, leaving: true };
 
   try {
     // **The absence of an error is not a session.** This returned `{ ok: true }` here, and
