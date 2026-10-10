@@ -1,0 +1,75 @@
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+}
+
+.pitch {
+  width: 100%;
+  height: 100%;
+  color: var(--color-border);
+  opacity: 0.55;
+}
+
+@media (min-width: 64rem) {
+  .atmosphere {
+    overflow: hidden;
+  }
+
+  .atmosphere::before,
+  .atmosphere::after {
+    position: absolute;
+    top: -28%;
+    width: 52%;
+    height: 86%;
+    content: "";
+    background: radial-gradient(
+      ellipse at top,
+      color-mix(in oklch, var(--color-primary) 14%, transparent),
+      transparent 68%
+    );
+    opacity: 0.62;
+    transform-origin: top center;
+    animation: floodlight-sweep 18s ease-in-out infinite alternate;
+  }
+
+  .atmosphere::before {
+    left: -12%;
+    transform: rotate(8deg);
+  }
+
+  .atmosphere::after {
+    right: -12%;
+    transform: rotate(-8deg);
+    animation-delay: -9s;
+  }
+
+  .pitch {
+    position: absolute;
+    inset: -4%;
+    width: 108%;
+    height: 108%;
+    color: var(--color-border);
+    opacity: 0.42;
+    animation: pitch-breathe 22s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pitch-breathe {
+  from { transform: scale(1.01) translate3d(-0.4%, 0, 0); }
+  to { transform: scale(1.035) translate3d(0.4%, -0.5%, 0); }
+}
+
+@keyframes floodlight-sweep {
+  from { opacity: 0.44; }
+  to { opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere::before,
+  .atmosphere::after,
+  .pitch {
+    animation: none;
+  }
+}
