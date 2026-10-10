@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { siteMetadata } from "./site-metadata";
+import { THEME_MODE_SCRIPT } from "@/components/theme/theme-mode";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -22,7 +23,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // The stored light/dark choice is applied to <html> before React hydrates (owner, 2026-10-10).
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_MODE_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

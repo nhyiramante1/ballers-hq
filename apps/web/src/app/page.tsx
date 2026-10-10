@@ -6,6 +6,7 @@ import { BallMark } from "@/components/brand/ball-mark";
 import { SessionNav } from "@/components/auth/session-nav";
 import { HomeAtmosphere } from "@/components/home/home-atmosphere";
 import { HowIBuiltThis } from "@/components/home/how-i-built-this";
+import { ThemeModeToggle } from "@/components/theme/theme-mode-toggle";
 import { SignedInHome } from "@/components/home/signed-in-home";
 import { getSession } from "@/lib/session";
 import { sessionSummary } from "@/lib/session-summary";
@@ -48,6 +49,7 @@ export default async function Home() {
                 Get the app
               </Button>
             </a>
+            <ThemeModeToggle />
             <SessionNav session={session} />
           </div>
         </header>
@@ -69,6 +71,7 @@ export default async function Home() {
           </span>
         </Link>
         <div className="flex items-center gap-2">
+          <ThemeModeToggle />
           <a
             href={APP_STORE_URL}
             target="_blank"
