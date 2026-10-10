@@ -28,7 +28,7 @@ export function HomeWideContext({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${squad.name} squad`}
-        onPress={() => router.push('/squad' as never)}
+        onPress={() => router.push({ pathname: '/squad', params: { squadId: squad.id } } as never)}
         style={({ pressed }) => [cardStyle, pressed && styles.pressed]}>
         <ThemedText type="caption" themeColor="primary">YOUR SQUAD</ThemedText>
         <ThemedText type="section">{squad.name}</ThemedText>
