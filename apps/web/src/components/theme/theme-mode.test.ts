@@ -22,7 +22,7 @@ describe("the site's light/dark switch", () => {
     expect(THEME_MODE_SCRIPT).toContain("document.documentElement.dataset.mode=m");
     expect(THEME_MODE_SCRIPT.startsWith("try{")).toBe(true);
     const layout = readFileSync("apps/web/src/app/layout.tsx", "utf8");
-    expect(layout).toContain("dangerouslySetInnerHTML={{ __html: THEME_MODE_SCRIPT }}");
+    expect(layout).toContain('strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: THEME_MODE_SCRIPT }}');
     expect(layout).toContain("suppressHydrationWarning");
   });
 
