@@ -94,6 +94,39 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   a squad link); the Snapchat bar against Snapchat's icon.
 - **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
 
+## 🧭 Round 2 — Sat 2026-10-10 afternoon
+
+**Merged into `feature/matchday` @ `5bf5f12`** (fast 2,876 · typecheck; `src/` only, runtime unchanged): squad member search
+(Codex OG `494a1c8`, accepted `e133274`) and the wide web shell, phase 3 slice 1 (Codex New `fcd2943`, accepted with a fix
+`6d71c6c`: stack screens keep their theme control at wide widths). **Waiting for the owner:** #146 home page
+(`claude-og/home-review-146-fixes` @ `5a164f7` on Codex Third `6a7f9b2`: real capture of the deep dive hub as the window;
+owner previewing on localhost:3013) and the `main` go; then an app publish for the squad search.
+**Owner bug, Sat:** on the web app a yellow "Sign-in did not complete" flashed before the page went to Google. Fixed:
+`claude-og/web-sign-in-no-flash` @ `b8092da` (on the web a started sign-in keeps the button pending and shows nothing).
+
+### Codex Third — **NOW (Sat afternoon): review `claude-og/web-sign-in-no-flash` @ `b8092da`.** #149 done, thank you (Claude OG finished the window preview with a real capture and pushed your mock-ups' record separately). Status: ASSIGNED (card #150)
+- **Check:** `startSocialSignIn(..., leavesPage)` returns `{ ok: false, message: null, leaving: true }` on the web without asking for
+  a session; the screen keeps pending and shows nothing; provider errors still show; native still confirms the session after the
+  browser closes (`leavesPage` is `Platform.OS === 'web'` only). Is there any web path where Better Auth resolves **without**
+  leaving the page (popup blocked, `disableRedirect`, an error page) that would now leave the button pending forever? If so, a
+  timeout or a `pageshow` reset. Focused tests + typecheck. One round; fix P2/P3 yourself. Review branch
+  `codex-third/review-web-sign-in-no-flash`. `Sol · medium`.
+
+### Codex New — **NOW (Sat afternoon): phase 3, slice 2: the match screen in the wide shell.** Status: ASSIGNED (card #151)
+- Base `feature/matchday` @ `5bf5f12` (slice 1 merged). Same rules as slice 1: web ≥ 1024 only, native and narrow web unchanged,
+  runtime `0b4273df…`. **Match screen** (`app/match/[id].tsx`): main column = the pitch/lineup and the roster as today; context
+  column = the match status and your action (in/out, check-in when it applies), kit/roles, share. One owner per control at each
+  width (as you did for the check-in callout). Evidence: 1280/1440 light/dark demo, 375 unchanged, 1024 boundary. Focused tests
+  + typecheck. Branch `codex-new/web-wide-match`. Reviewer: Claude OG. `Sol · medium`.
+
+### Codex OG — **NOW (Sat afternoon): phase 3, slice 3: the Squad tab in the wide shell.** Squad search accepted and merged, thank you. Status: ASSIGNED (card #152)
+- Base `feature/matchday` @ `5bf5f12`. Same rules (web ≥ 1024 only; native and narrow web unchanged; runtime unchanged). **Squad
+  tab** (`app/(tabs)/squad.tsx`, which you just worked in): main column = Overview / Members as today (your search included);
+  context column = next match, invite, manage, the reliability summary. Slice 1's review noted: "Open squad" from Home opens the
+  selected squad, which can differ from the squad of Home's next match; make the Squad tab honour a squad passed from that card
+  if it is cheap, otherwise note it. Evidence: 1280/1440 light/dark demo, 375 unchanged, 1024 boundary, **with screenshots this
+  time**. Focused tests + typecheck. Branch `codex-og/web-wide-squad`. Reviewer: Claude OG. `Sol · medium`.
+
 ## 🧭 Briefs — Sat 2026-10-10 (owner: all three seats ready, full quota)
 
 **State:** `main` @ `0f17aab` (web app at `/app`; fresh web accounts can choose a role, owner-verified Sat; a shared web link
