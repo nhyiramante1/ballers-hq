@@ -82,7 +82,10 @@ export default function SignInScreen() {
       Platform.OS === 'web'
         ? webSignInCallbackURL(returnTo, process.env.EXPO_PUBLIC_WEB_BASE_URL)
         : undefined,
+      Platform.OS === 'web',
     );
+    // The page is leaving for the provider: keep the button in its pending state, show nothing.
+    if (!outcome.ok && outcome.leaving) return;
     if (!outcome.ok) {
       setError(outcome.message);
       inFlight.current = null;
