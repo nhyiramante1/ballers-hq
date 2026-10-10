@@ -53,6 +53,28 @@ describe('web sign-in return paths', () => {
   });
 });
 
+describe('web sign-in leaves the page', () => {
+  /** Owner, 2026-10-10: a yellow "Sign-in did not complete" flashed before the web page went to Google. */
+  it('does not ask for a session while the browser is leaving for the provider', async () => {
+    const getSession = vi.fn(async () => ({ data: null }));
+    const outcome = await startSocialSignIn('google', async () => ({ data: { url: 'https://accounts.google.com/x', redirect: true } } as never), getSession, '/app', true);
+    expect(outcome).toEqual({ ok: false, message: null, leaving: true });
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it('still reports a provider error on the web', async () => {
+    const outcome = await startSocialSignIn('google', async () => ({ error: { message: 'Provider is not configured' } }), vi.fn(), '/app', true);
+    expect(outcome).toEqual({ ok: false, message: 'Provider is not configured' });
+  });
+
+  it('keeps confirming the session natively', async () => {
+    const getSession = vi.fn(async () => ({ data: null }));
+    const outcome = await startSocialSignIn('google', async () => ({}), getSession);
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(outcome).toEqual({ ok: false, message: 'Sign-in did not complete. Try again.' });
+  });
+});
+
 describe('signInLanding', () => {
   it('returns you to whatever sent you here', () => {
     // The profile or squad tab bounced you; going back is what you were trying to do.

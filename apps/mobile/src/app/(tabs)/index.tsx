@@ -30,6 +30,8 @@ import { PLAYER_STEPS, showsPlayerHowItWorks } from '@/view-models/organiser-hom
 import { PullIndicator } from '@/components/ui/pull-indicator';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { HomeCheckInCall } from '@/components/match/home-check-in-call';
+import { HomeWideContext } from '@/components/home/home-wide-context';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -45,6 +47,7 @@ function HomeScreen() {
   const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
   const pull = usePullToRefresh(refresh);
+  const wideWeb = useWideWebLayout();
   const signedOut = isSignedOutFailure(error);
   const ordered = orderMatches(matches);
   const next = ordered[0];
@@ -59,7 +62,10 @@ function HomeScreen() {
   }
 
   return (
-    <Screen scrollProps={pull.scrollProps}>
+    <Screen
+      scrollProps={pull.scrollProps}
+      wideLayout
+      wideContext={next ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} /> : undefined}>
       <PullIndicator stage={pull.stage} />
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
@@ -168,7 +174,7 @@ function HomeScreen() {
       )}
       {next && (
         <View style={styles.hero}>
-          <HomeCheckInCall match={next} />
+          {!wideWeb && <HomeCheckInCall match={next} />}
           <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}

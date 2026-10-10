@@ -17,7 +17,10 @@ describe('the check-in call is wired into the screens', () => {
     expect(match).toContain('/check-in/${match.id}?start=1');
     // One way in while the call shows: the old section stands aside (owner, 2026-09-29).
     expect(match).toContain('{live && !checkInCall && (');
-    expect(read('app', '(tabs)', 'index.tsx')).toMatch(/<HomeCheckInCall match=\{next\} \/>\s*<SquadNextMatch/);
+    const home = read('app', '(tabs)', 'index.tsx');
+    expect(home).toMatch(/\{!wideWeb && <HomeCheckInCall match=\{next\} \/>\}\s*<SquadNextMatch/);
+    expect(home).toMatch(/wideContext=\{next \? <HomeWideContext match=\{next\}/);
+    expect(read('components', 'home', 'home-wide-context.tsx')).toContain('<HomeCheckInCall match={match} />');
     expect(read('components', 'match', 'home-check-in-call.tsx')).toContain('?start=1');
     const checkIn = read('app', 'check-in', '[id].tsx');
     expect(checkIn).toContain("start !== '1'");

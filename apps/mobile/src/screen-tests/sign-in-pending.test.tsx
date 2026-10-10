@@ -6,16 +6,26 @@
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
-const { nothing } = vi.hoisted(() => ({ nothing: () => null }));
+const { effects, nothing, stateSetters } = vi.hoisted(() => ({
+  effects: [] as (() => void | (() => void))[],
+  nothing: () => null,
+  stateSetters: [] as ReturnType<typeof vi.fn>[],
+}));
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
   const { takeStaticScreenState } = await import('@/test-support/static-screen-state');
   const useState = ((initial: unknown) => {
     const next = takeStaticScreenState();
-    return next.overridden ? [next.value, () => {}] : actual.useState(initial);
+    if (!next.overridden) return actual.useState(initial);
+    const setState = vi.fn();
+    stateSetters.push(setState);
+    return [next.value, setState];
   }) as typeof actual.useState;
-  return { ...actual, useState };
+  const useEffect = ((effect: () => void | (() => void)) => {
+    effects.push(effect);
+  }) as typeof actual.useEffect;
+  return { ...actual, useEffect, useState };
 });
 vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
 vi.mock('expo-apple-authentication', () => ({}));
@@ -83,4 +93,29 @@ describe('the sign-in buttons while a sign-in is in flight', () => {
     expect(markup).not.toContain('Continuing with Apple…');
   });
 
+});
+
+describe('returning from web sign-in', () => {
+  it('re-enables a pending sign-in page restored by browser history', () => {
+    effects.length = 0;
+    stateSetters.length = 0;
+    let onPageShow: (() => void) | undefined;
+    const addEventListener = vi.fn((event: string, listener: () => void) => {
+      if (event === 'pageshow') onPageShow = listener;
+    });
+    const removeEventListener = vi.fn();
+    vi.stubGlobal('window', { addEventListener, removeEventListener });
+
+    render('google');
+    const cleanups = effects.map((effect) => effect()).filter((cleanup) => cleanup !== undefined);
+
+    expect(addEventListener).toHaveBeenCalledWith('pageshow', expect.any(Function));
+    expect(onPageShow).toBeTypeOf('function');
+    onPageShow?.();
+    expect(stateSetters[0]).toHaveBeenCalledWith(null);
+
+    cleanups.forEach((cleanup) => cleanup());
+    expect(removeEventListener).toHaveBeenCalledWith('pageshow', onPageShow);
+    vi.unstubAllGlobals();
+  });
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { TabList, TabSlot, Tabs, TabTrigger, type TabListProps, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { APP_NAME } from '@campus-ball/shared/config';
@@ -5,14 +6,14 @@ import { APP_NAME } from '@campus-ball/shared/config';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
+import { WideTabBarThemeContext } from '@/hooks/wide-tab-bar-context';
 import { useAppMode } from '@/providers/app-mode-provider';
 import { accountTabLabel } from '@/view-models/organiser-account';
+import { WEB_WIDE_LAYOUT_MAX_WIDTH } from '@/view-models/web-wide-layout';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 
-/**
- * No theme control here — walk-through, 2026-09-15: web showed two moons on every tab screen. `Screen`
- * already mounts the one theme control on every screen (CV-123/CV-194), so the tab bar no longer
- * repeats it.
- */
+/** The wide web bar owns the theme control; narrow web and native keep Screen's existing placement. */
 export default function AppTabs() {
   // TabList is rendered before TabSlot on purpose. `Tabs` is a plain flex-column View
   // (see expo-router/ui), so whichever child comes first sits on top with no extra
@@ -26,7 +27,8 @@ export default function AppTabs() {
   // either route resolves; the one that does not belong to this mode is simply not drawn.
   const { appMode } = useAppMode();
   const organising = appMode === 'organizing';
-  return <Tabs><TabList asChild><CustomTabList><TabTrigger name="home" href="/" asChild><TabButton>{organising ? 'Fixtures' : 'Home'}</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton hidden={organising}>Squad</TabButton></TabTrigger><TabTrigger name="competitions" href={'/competitions' as never} asChild><TabButton hidden={!organising}>Competitions</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>{accountTabLabel(appMode)}</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs>;
+  const wide = useWideWebLayout();
+  return <WideTabBarThemeContext.Provider value={wide}><Tabs><TabList asChild><CustomTabList wide={wide} endControl={wide ? <ThemeToggle /> : null}><TabTrigger name="home" href="/" asChild><TabButton>{organising ? 'Fixtures' : 'Home'}</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton hidden={organising}>Squad</TabButton></TabTrigger><TabTrigger name="competitions" href={'/competitions' as never} asChild><TabButton hidden={!organising}>Competitions</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>{accountTabLabel(appMode)}</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs></WideTabBarThemeContext.Provider>;
 }
 
 function TabButton({ children, isFocused, hidden = false, ...props }: TabTriggerSlotProps & { hidden?: boolean }) {
@@ -34,7 +36,7 @@ function TabButton({ children, isFocused, hidden = false, ...props }: TabTrigger
   return <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}><ThemedView type={isFocused ? 'backgroundSelected' : 'backgroundElement'} style={styles.button}><ThemedText type="caption" themeColor={isFocused ? 'primary' : 'textSecondary'}>{children}</ThemedText></ThemedView></Pressable>;
 }
 
-function CustomTabList(props: TabListProps) {
+function CustomTabList({ wide, endControl, children, ...props }: TabListProps & { wide: boolean; endControl: ReactNode }) {
   // The tabs and the theme control live in their own non-wrapping row, so when the bar
   // runs out of width they move to a second line *together* rather than the wrap point
   // falling wherever the tab labels happen to end. The first attempt let the list wrap
@@ -42,7 +44,7 @@ function CustomTabList(props: TabListProps) {
   // split across two rows at an arbitrary place. Grouping them makes the only possible
   // break the one between identity and controls, which is the meaningful seam, and it
   // needs no width threshold to go stale.
-  return <View {...props} style={styles.shell}><ThemedView type="backgroundElement" style={styles.list}><ThemedText type="label" style={styles.brand}>{APP_NAME}</ThemedText><View style={styles.controls}>{props.children}</View></ThemedView></View>;
+  return <View {...props} style={[styles.shell, wide && styles.wideShell]}><ThemedView type="backgroundElement" style={[styles.list, wide && styles.wideList]}><ThemedText type="label" themeColor={wide ? 'primary' : undefined} style={styles.brand}>{APP_NAME}</ThemedText><View style={styles.controls}>{children}{endControl}</View></ThemedView></View>;
 }
 
 const styles = StyleSheet.create({
@@ -51,6 +53,7 @@ const styles = StyleSheet.create({
   // pushing the page past the viewport. flex: 1 fills whatever remains.
   slot: { flex: 1 },
   shell: { width: '100%', padding: Spacing.three, alignItems: 'center' },
+  wideShell: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.four },
   // `flexWrap` and a non-shrinking toggle. The row is brand + three tabs + the theme
   // control, and at 375 their combined min-content width exceeds the bar. Without wrap
   // the overflow lands on the last child, so the toggle was sliced in half at the right
@@ -58,6 +61,7 @@ const styles = StyleSheet.create({
   // Wrapping lets the tabs drop to a second line when they must, which is self-adjusting
   // for whatever the labels become later, rather than a breakpoint that goes stale.
   list: { width: '100%', maxWidth: MaxContentWidth, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderRadius: Radius.lg },
+  wideList: { maxWidth: WEB_WIDE_LAYOUT_MAX_WIDTH, flexWrap: 'nowrap', paddingHorizontal: 0, backgroundColor: 'transparent' },
   brand: { marginRight: 'auto' },
   controls: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   // minHeight rather than more padding: the three labels are different lengths, and

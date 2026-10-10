@@ -1,6 +1,6 @@
 import { APP_NAME } from '@campus-ball/shared/config';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { AppleSignInButton } from '@/components/auth/apple-sign-in-button';
@@ -56,6 +56,21 @@ export default function SignInScreen() {
   const status = socialSignInStatus(pending);
   const localBrowserPreview = Platform.OS === 'web' && __DEV__ && !process.env.EXPO_PUBLIC_API_URL;
 
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+
+    // A person can leave for the provider and then use Back. Browsers commonly restore this
+    // page from the back/forward cache, including its React state, so the deliberately-pending
+    // button would otherwise come back dead. A fresh reload already starts idle; `pageshow` is
+    // the missing signal for the preserved-page case.
+    const resetRestoredSignIn = () => {
+      inFlight.current = null;
+      setPending(null);
+    };
+    window.addEventListener('pageshow', resetRestoredSignIn);
+    return () => window.removeEventListener('pageshow', resetRestoredSignIn);
+  }, []);
+
   async function signIn(provider: SocialProvider) {
     if (localBrowserPreview) {
       setError(`Sign-in is not connected in this local browser preview. Use an installed ${APP_NAME} development build.`);
@@ -82,7 +97,10 @@ export default function SignInScreen() {
       Platform.OS === 'web'
         ? webSignInCallbackURL(returnTo, process.env.EXPO_PUBLIC_WEB_BASE_URL)
         : undefined,
+      Platform.OS === 'web',
     );
+    // The page is leaving for the provider: keep the button in its pending state, show nothing.
+    if (!outcome.ok && outcome.leaving) return;
     if (!outcome.ok) {
       setError(outcome.message);
       inFlight.current = null;
