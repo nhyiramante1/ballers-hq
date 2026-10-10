@@ -26,6 +26,7 @@ const actionSeams = vi.hoisted(() => ({
 }));
 
 const appModeSeams = vi.hoisted(() => ({ appMode: 'playing' as AppMode }));
+const layoutSeams = vi.hoisted(() => ({ wide: false }));
 
 type BlockedPlayersSectionProps = {
   blocks: readonly UserBlock[];
@@ -86,6 +87,7 @@ vi.mock('@/hooks/use-match-api', async () => {
   const { useStaticMatchApi } = await import('@/test-support/screen-render');
   return { useMatchApi: useStaticMatchApi };
 });
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => layoutSeams.wide }));
 vi.mock('@/providers/auth-session-provider', async () => {
   const { useStaticAuthClient } = await import('@/test-support/screen-render');
   return { useAuthClient: useStaticAuthClient };
@@ -381,6 +383,21 @@ describe('mobile screen composition', () => {
     for (const playerOnly of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
       expect(organising).not.toContain(playerOnly);
     }
+
+    layoutSeams.wide = true;
+    actionSeams.buttons = [];
+    const wideOrganising = renderStaticScreen(ProfileTab, {
+      api,
+      pathname: '/profile',
+      state,
+    });
+    layoutSeams.wide = false;
+    expect(wideOrganising).toContain('aria-label="Profile context"');
+    expect(wideOrganising).toContain('Send feedback');
+    expect(wideOrganising).not.toContain('Show me around');
+    expect(wideOrganising).not.toContain('Report a bug or ask for something');
+    expect(wideOrganising).not.toContain('APPEARANCE');
+    expect(actionSeams.buttons.filter((button) => button.label === 'Switch to playing')).toHaveLength(1);
 
     appModeSeams.appMode = 'playing';
     const playing = renderStaticScreen(AccountScreen, {

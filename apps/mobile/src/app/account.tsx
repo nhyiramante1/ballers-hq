@@ -33,6 +33,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { useAuthClient } from '@/providers/auth-session-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import type { AppMode } from '@campus-ball/shared/contract';
@@ -43,6 +44,7 @@ import { tourAppliesTo } from '@/view-models/tour';
 import { ClientUpdateGateScreen } from '@/components/client-update-gate';
 import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
+import { ProfileWideContext } from '@/components/profile/profile-wide-context';
 
 /**
  * Account.
@@ -72,6 +74,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
   const { mode, returnToChoices } = useExperienceMode();
   const { appMode, setAppMode } = useAppMode();
   const theme = useTheme();
+  const wideWeb = useWideWebLayout();
   // Read, not owned. §11's theme seam: this screen consumes the mechanism and must not
   // edit it. `persists` is the same question `ThemeToggle` asks itself — see the section
   // below for why the heading has to ask it too.
@@ -349,7 +352,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
   // now the single boundary at which the settings surface appears.
   if (loading) {
     return (
-      <Screen placeholder>
+      <Screen placeholder wideLayout={asTab}>
         {!asTab && (
           <View style={styles.pinnedRow}>
             <BackButton />
@@ -375,7 +378,20 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
   });
 
   return (
-    <Screen>
+    <Screen
+      wideLayout={asTab}
+      wideContext={asTab && player ? (
+        <ProfileWideContext
+          profile={player}
+          mode={player.appMode ?? appMode}
+          modeDisabled={modeSaving || saving || pending}
+          modeSaving={modeSaving}
+          showAccount={false}
+          showReliability={false}
+          showTour={false}
+          onSwitchMode={(target) => { void switchMode(target); }}
+        />
+      ) : undefined}>
       {!asTab && (
         <View style={styles.pinnedRow}>
           <BackButton />
@@ -449,7 +465,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
         exactly what it is. Switching says what goes quiet and what does not, together, at the moment
         of choosing — a missed at-risk match is the one failure this feature could cause.
       */}
-      {player && showsModeSwitch(player) && (() => {
+      {player && !(asTab && wideWeb) && showsModeSwitch(player) && (() => {
         const current = player.appMode ?? 'playing';
         const copy = modeSwitchCopy(current);
         return (
@@ -567,7 +583,10 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
         when a choice would not survive a restart, and a group with nothing in it is a stranded
         label, worse than the missing control it advertises.
       */}
-      {themePersists && (
+      {/* The wide tab bar owns the same toggle while Account is a tab. Stack Account keeps this
+          group, and narrow web/native still need it here, so the suppression is exactly the
+          intersection of `asTab` and the wide shell rather than a route or platform guess. */}
+      {themePersists && !(asTab && wideWeb) && (
         <SettingsGroup title="APPEARANCE">
           <SettingsRow title="Theme" trailing={<ThemeToggle />} />
         </SettingsGroup>
@@ -578,9 +597,11 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
         be things I don't notice in testing."* Above Help and policies deliberately: those are pages
         to read, this is the one control on the screen that answers back.
       */}
-      <SettingsGroup title="SOMETHING WRONG?">
-        <SettingsRow title="Report a bug or ask for something" onPress={() => router.push('/feedback')} />
-      </SettingsGroup>
+      {!(asTab && wideWeb) && (
+        <SettingsGroup title="SOMETHING WRONG?">
+          <SettingsRow title="Report a bug or ask for something" onPress={() => router.push('/feedback')} />
+        </SettingsGroup>
+      )}
 
       {/*
         CV-102 and the policy pages. Rows rather than five full-width buttons: these are places to
