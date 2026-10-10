@@ -105,6 +105,8 @@ typecheck; Vercel green; live: home has How I built this, the theme script and t
   (`SUPPORT_EMAIL` in `packages/shared/src/config.ts`, read by the app config) changed on `main` only. Harmless (EAS publishes
   come from `feature/matchday`, still `0b4273df…`), but **the iPhone app still shows the old support address**; bringing it to the
   app changes the runtime, so it waits for build 21.
+- **Seats (owner, Sat evening):** Codex OG and Codex New hit their limits mid-run (slices 3 and 2); they resume at 1:44. Codex Third on slice 4 (Profile).
+- **Deep dive follow-up (owner):** its "Try it on the web" link should be `ball.nhyiramante.com/app` and its screenshot is the old site home; board card #154 (nhyira-os), screenshot after the wide slices land.
 - **App publish waiting:** the squad member search (and the web-only changes) are on `feature/matchday` @ `d582ec4`; the owner
   publishes when ready.
 
