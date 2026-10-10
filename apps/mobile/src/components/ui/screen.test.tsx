@@ -288,6 +288,17 @@ describe('web-wide shell composition', () => {
     tabBarOwnsTheme = false;
   });
 
+  /** Review of slice 2: the match screen's pinned back button lined up with a phone column, not the shell. */
+  it('widens the pinned header to the shell on a wide screen that uses the wide layout', () => {
+    wideWeb = true;
+    const wide = JSON.stringify(Screen({ children: 'match', pinnedHeader: 'back', wideLayout: true }));
+    wideWeb = false;
+    const narrow = JSON.stringify(Screen({ children: 'match', pinnedHeader: 'back', wideLayout: true }));
+    // Twice for the content shell (row and main column), once more for the pinned header.
+    expect(wide.match(/"maxWidth":1220/g)).toHaveLength(3);
+    expect(narrow).not.toContain('"maxWidth":1220');
+  });
+
   /** A match, Account, Create: stack screens are not under the wide tab bar, so they keep their own. */
   it('keeps the theme control on a wide screen the tab bar does not cover', () => {
     wideWeb = true;

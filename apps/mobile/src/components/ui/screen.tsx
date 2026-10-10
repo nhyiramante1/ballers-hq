@@ -174,7 +174,8 @@ export function Screen({
       )}
       {pinnedHeader && (
         <View style={[styles.pinned, { backgroundColor: theme.background, borderColor: theme.divider }]}>
-          <View style={styles.pinnedInner}>{pinnedHeader}</View>
+          {/* At wide widths the pinned header spans the same shell as the content below (review of slice 2). */}
+          <View style={[styles.pinnedInner, wideWeb && wideLayout && styles.widePinnedInner]}>{pinnedHeader}</View>
         </View>
       )}
       {/*
@@ -300,6 +301,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   wideMain: { flex: 1, minWidth: 0 },
+  widePinnedInner: { maxWidth: WEB_WIDE_LAYOUT_MAX_WIDTH },
   wideMainContent: { maxWidth: WEB_WIDE_LAYOUT_MAX_WIDTH, paddingHorizontal: 0 },
   wideContext: { width: WEB_CONTEXT_COLUMN_WIDTH, paddingTop: Spacing.four },
 });
