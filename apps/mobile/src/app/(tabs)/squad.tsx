@@ -3,7 +3,7 @@ import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { PlayerRow } from '@/components/player/player-row';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
@@ -29,6 +29,7 @@ import { orderMatches, recentMatches } from '@/view-models/match';
 import { sortPlayers, squadSummary } from '@/view-models/player';
 import { resolveSelectedSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
+import { filterSquadMembers } from '@/view-models/squad-member-search';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 
 type SquadView = 'overview' | 'members';
@@ -65,6 +66,7 @@ export default function SquadScreen() {
    * Declared last so the positional screen-test seeds keep their order; null means not yet known.
    */
   const [membersFor, setMembersFor] = useState<string | null>(null);
+  const [memberQuery, setMemberQuery] = useState('');
   const refreshTracker = useRef(createRefreshTracker());
 
   const load = useCallback(async () => {
@@ -124,6 +126,7 @@ export default function SquadScreen() {
     await writeSelectedSquad(squadId);
     setShowAllUpcoming(false);
     setShowAllRecent(false);
+    setMemberQuery('');
     setSelectedId(squadId);
   }, []);
 
@@ -145,6 +148,10 @@ export default function SquadScreen() {
   const upcoming = ordered.slice(1);
   const recent = recentMatches(squadMatches);
   const roster = sortPlayers(players);
+  // PlayerRow currently shows the display name but not the social handle. Searching a hidden handle
+  // would leave a row on screen that does not explain its match; enable the option when that row
+  // visibly gains the handle.
+  const filteredRoster = filterSquadMembers(roster, memberQuery);
   const memberPreview = roster.slice(0, 5);
   const reliableCount = players.filter((player) => player.badge === 'always').length;
   // The squad's size, from the membership query — the roster above is privacy-filtered, so its
@@ -357,13 +364,48 @@ export default function SquadScreen() {
               {!switching && <ThemedText themeColor="textSecondary">{squadSummary(players, memberCount)}</ThemedText>}
             </View>
           </View>
+          {!switching && roster.length > 0 && (
+            <View style={styles.memberSearchRow}>
+              <TextInput
+                accessibilityLabel="Search squad members"
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                value={memberQuery}
+                onChangeText={setMemberQuery}
+                returnKeyType="search"
+                placeholder="Search members"
+                placeholderTextColor={theme.textSecondary}
+                style={[styles.memberSearchField, {
+                  color: theme.text,
+                  borderColor: theme.border,
+                  backgroundColor: theme.backgroundElement,
+                }]}
+              />
+              {memberQuery.length > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear member search"
+                  onPress={() => setMemberQuery('')}
+                  style={({ pressed }) => [
+                    styles.clearSearch,
+                    { borderColor: theme.border },
+                    pressed && styles.pressed,
+                  ]}>
+                  <ThemedText type="smallBold" themeColor="primary">Clear</ThemedText>
+                </Pressable>
+              )}
+            </View>
+          )}
           {switching ? (
             <LoadingBall label="Loading members…" />
           ) : roster.length === 0 ? (
             <EmptyPanel copy="Nobody has joined yet. Call a match and the squad builds itself." />
+          ) : filteredRoster.length === 0 ? (
+            <EmptyPanel copy={`No members match “${memberQuery.trim()}”.`} />
           ) : (
             <View style={styles.list}>
-              {roster.map((player) => (
+              {filteredRoster.map((player) => (
                 <PlayerRow key={player.id} player={player} squadRole={roles.get(player.id)} blocked={blocked.ids.has(player.id)} />
               ))}
             </View>
@@ -485,6 +527,21 @@ const styles = StyleSheet.create({
   remainingMembers: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 20 },
   memberCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
   memberHeading: { flexDirection: 'row', alignItems: 'center' },
+  memberSearchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  memberSearchField: {
+    minHeight: MinTouchTarget,
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.compact,
+  },
+  clearSearch: {
+    minHeight: MinTouchTarget,
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.compact,
+  },
   emptyPanel: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
   pressed: { opacity: 0.72 },
 });
