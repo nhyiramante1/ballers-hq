@@ -104,7 +104,16 @@ owner previewing on localhost:3013) and the `main` go; then an app publish for t
 **Owner bug, Sat:** on the web app a yellow "Sign-in did not complete" flashed before the page went to Google. Fixed:
 `claude-og/web-sign-in-no-flash` @ `b8092da` (on the web a started sign-in keeps the button pending and shows nothing).
 
-### Codex Third — **NOW (Sat afternoon): review `claude-og/web-sign-in-no-flash` @ `b8092da`.** #149 done, thank you (Claude OG finished the window preview with a real capture). **Correction:** your mock-ups were pushed all along, inside `d1338b1` (its subject says "start" but it holds the write-up, 26 renders and the script); Claude OG misread the subject. Apologies. Status: ASSIGNED (card #150)
+### Codex Third — **NOW (Sat late afternoon): phase 3, slice 4: the Profile tab in the wide shell.** Sign-in flash review accepted with your back-button fix (`5665f33`), merged `d582ec4`, thank you. Status: ASSIGNED (card #153)
+- Base `feature/matchday` @ `d582ec4`. Same rules as slices 1–3: web ≥ 1024 only; native and narrow web unchanged; runtime
+  `0b4273df…`; one owner per control at each width. **Profile tab** (`app/(tabs)/profile.tsx`, player and organiser modes): main
+  column = the player card and history as today; context column = account links (Account, feedback, tour), mode switch, the
+  reliability badge. Use slice 1's `Screen` `wideLayout` / `wideContext` (see `docs/product/WEB_WIDE_SHELL_CLAUDE_OG_REVIEW.md`,
+  including the theme-control rule for stack screens). Evidence: 1280/1440 light/dark demo for both modes, 375 unchanged, 1024
+  boundary, screenshots in the evidence doc. Focused tests + typecheck. Branch `codex-third/web-wide-profile`. Reviewer:
+  Claude OG. `Sol · medium`.
+
+### *(Earlier)* Codex Third — Sat afternoon: review the sign-in flash fix — **accepted with a fix, `5665f33`**
 - **Check:** `startSocialSignIn(..., leavesPage)` returns `{ ok: false, message: null, leaving: true }` on the web without asking for
   a session; the screen keeps pending and shows nothing; provider errors still show; native still confirms the session after the
   browser closes (`leavesPage` is `Platform.OS === 'web'` only). Is there any web path where Better Auth resolves **without**
