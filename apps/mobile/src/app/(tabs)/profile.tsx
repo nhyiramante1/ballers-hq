@@ -1,4 +1,5 @@
-import type { PlayerSummary } from '@campus-ball/shared/contract';
+import type { AppMode, MyProfile } from '@campus-ball/shared/contract';
+import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -12,13 +13,17 @@ import { ActionButton } from '@/components/ui/action-button';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Screen } from '@/components/ui/screen';
+import { ProfileWideContext } from '@/components/profile/profile-wide-context';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { punctualityCopy, showRateCopy } from '@/view-models/player';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { tabScreenState } from '@/view-models/tab-screen-state';
 import { showsPlayerSettings } from '@/view-models/organiser-account';
+import { modeSwitchRefusal } from '@/view-models/app-mode-switch';
+import { isSignedOut } from '@/view-models/sign-in';
 import { useAppMode } from '@/providers/app-mode-provider';
 import AccountScreen from '@/app/account';
 
@@ -45,13 +50,17 @@ export default function ProfileTab() {
 
 function ProfileScreen() {
   const api = useMatchApi();
-  const [player, setPlayer] = useState<PlayerSummary | null>(null);
+  const { setAppMode } = useAppMode();
+  const wideWeb = useWideWebLayout();
+  const [player, setPlayer] = useState<MyProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
   // Tracked and deliberately not rendered — the reasoning is in `squad.tsx`, where the
   // same decision is written out once rather than twice.
   const [refreshing, setRefreshing] = useState(false);
+  const [modeSaving, setModeSaving] = useState(false);
+  const [modeError, setModeError] = useState<string | null>(null);
 
   const refreshTracker = useRef(createRefreshTracker());
 
@@ -114,6 +123,28 @@ function ProfileScreen() {
     return () => refreshTracker.current.invalidate();
   }, [load]));
 
+  async function switchMode(target: AppMode) {
+    if (!player || modeSaving) return;
+    setModeSaving(true);
+    setModeError(null);
+    try {
+      const saved = await api.updateProfile({ appMode: target });
+      setPlayer(saved);
+      setAppMode(saved.appMode ?? target);
+    } catch (cause) {
+      if (isSignedOut(cause)) {
+        setPlayer(null);
+        setSignedOut(true);
+        return;
+      }
+      setModeError(cause instanceof ApiClientError && cause.code === 'forbidden'
+        ? modeSwitchRefusal()
+        : 'Could not switch mode.');
+    } finally {
+      setModeSaving(false);
+    }
+  }
+
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
 
   if (state === 'loading') {
@@ -121,7 +152,20 @@ function ProfileScreen() {
   }
 
   return (
-    <Screen>
+    <Screen
+      wideLayout
+      wideContext={player ? (
+        <ProfileWideContext
+          profile={player}
+          mode={player.appMode ?? 'playing'}
+          modeDisabled={modeSaving}
+          modeSaving={modeSaving}
+          showAccount
+          showReliability
+          showTour
+          onSwitchMode={(target) => { void switchMode(target); }}
+        />
+      ) : undefined}>
       {/* The caption only introduces the empty and error states. When the card is real the
           jersey is the first thing on screen and introduces itself, so the label would just
           be a smaller, weaker restatement of the shirt below it. */}
@@ -166,9 +210,11 @@ function ProfileScreen() {
 
           <RatingCrest player={player} nameShown={false} />
 
-          <View style={styles.reliability}>
-            <ReliabilityBadge badge={player.badge} />
-          </View>
+          {!wideWeb && (
+            <View style={styles.reliability}>
+              <ReliabilityBadge badge={player.badge} />
+            </View>
+          )}
 
           <View style={styles.stats}>
             <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
@@ -179,11 +225,16 @@ function ProfileScreen() {
               account settings are a different thing that happens to belong to the same
               person, and putting them at the end keeps the screen's one dominant object
               intact. */}
-          <ActionButton
-            label="Account"
-            tone="secondary"
-            onPress={() => router.push('/account')}
-          />
+          {!wideWeb && (
+            <ActionButton
+              label="Account"
+              tone="secondary"
+              onPress={() => router.push('/account')}
+            />
+          )}
+          {modeError && (
+            <ThemedText accessibilityRole="alert" themeColor="warning">{modeError}</ThemedText>
+          )}
         </>
       )}
     </Screen>
