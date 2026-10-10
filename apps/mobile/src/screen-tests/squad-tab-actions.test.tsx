@@ -7,11 +7,14 @@
  * "Join or start a squad" action is. This replaces the Squad tab's half of CV-95's source guard,
  * which asserted the card was *hidden* at one squad — the opposite of what the owner now wants.
  */
-import type { Squad } from '@campus-ball/shared/contract';
+import type { MatchDetail, Squad } from '@campus-ball/shared/contract';
 import { createMockApi } from '@campus-ball/shared/mock';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { nothing } = vi.hoisted(() => ({ nothing: () => null }));
+let wideWeb = false;
+
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => wideWeb }));
 
 vi.mock('react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react')>();
@@ -65,18 +68,22 @@ async function squads(): Promise<Squad[]> {
  * State in declaration order: `useBlockedIds`'s set, then members, matches, mine, selectedId,
  * viewerId, view, showAllUpcoming, showAllRecent, loading, error, signedOut, refreshing.
  */
-function render(mine: Squad[], selectedId: string | null) {
+function render(mine: Squad[], selectedId: string | null, matches: MatchDetail[] = []) {
   return renderStaticScreen(SquadScreen, {
     api,
     pathname: '/squad',
     state: [
       initial,
-      [], [], mine, selectedId, initial,
+      [], matches, mine, selectedId, initial,
       'overview', initial, initial,
       false, initial, initial, initial,
     ],
   });
 }
+
+afterEach(() => {
+  wideWeb = false;
+});
 
 describe('the Squad tab header and squad card', () => {
   it('offers Invite and a Manage gear, and no Find, when you have a squad', async () => {
@@ -113,5 +120,41 @@ describe('the Squad tab header and squad card', () => {
     expect(markup).toMatch(/>Join or start a squad</);
     expect(markup).not.toContain('>Invite<');
     expect(markup).not.toContain('aria-label="Manage this squad"');
+  });
+});
+
+describe('the Squad tab in the wide web shell', () => {
+  it('moves next match, Invite, Manage and reliability into one context rail', async () => {
+    const [one] = await squads();
+    const [summary] = await api.listMatches();
+    if (!one || !summary) throw new Error('the demo needs a squad and a match');
+    const next = await api.getMatch(summary.id);
+    wideWeb = true;
+
+    const markup = render([one], one.id, [next]);
+
+    expect(markup).toContain('aria-label="Squad context"');
+    expect(markup).toContain('>NEXT MATCH<');
+    expect(markup).toContain('aria-label="Invite players"');
+    expect(markup).toContain('aria-label="Manage squad"');
+    expect(markup).toContain('>RELIABILITY<');
+    expect(markup).not.toContain('aria-label="Invite a player to this squad"');
+    expect(markup).not.toContain('aria-label="Manage this squad"');
+    expect(markup).not.toContain('>Next match<');
+  });
+
+  it('leaves the narrow hierarchy unchanged', async () => {
+    const [one] = await squads();
+    const [summary] = await api.listMatches();
+    if (!one || !summary) throw new Error('the demo needs a squad and a match');
+    const next = await api.getMatch(summary.id);
+
+    const markup = render([one], one.id, [next]);
+
+    expect(markup).not.toContain('aria-label="Squad context"');
+    expect(markup).toContain('aria-label="Invite a player to this squad"');
+    expect(markup).toContain('aria-label="Manage this squad"');
+    expect(markup).toContain('>Next match<');
+    expect(markup).not.toContain('>NEXT MATCH<');
   });
 });

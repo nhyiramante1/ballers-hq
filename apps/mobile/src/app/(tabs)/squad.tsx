@@ -1,6 +1,6 @@
 import type { MatchDetail, Squad, SquadMember } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -9,6 +9,7 @@ import { PlayerRow } from '@/components/player/player-row';
 import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { SquadSelector } from '@/components/squad/squad-selector';
 import { SquadRecordCard } from '@/components/squad/squad-record-card';
+import { SquadWideContext } from '@/components/squad/squad-wide-context';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
@@ -23,6 +24,7 @@ import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import type { ActionButtonIcon } from '@/components/ui/action-button';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { orderMatches, recentMatches } from '@/view-models/match';
@@ -47,6 +49,9 @@ const GEAR_GLYPH: ActionButtonIcon = { ios: 'gearshape', android: 'settings', we
 export default function SquadScreen() {
   const api = useMatchApi();
   const theme = useTheme();
+  const wideWeb = useWideWebLayout();
+  const { squadId: requestedSquadParam } = useLocalSearchParams<{ squadId?: string | string[] }>();
+  const requestedSquadId = Array.isArray(requestedSquadParam) ? requestedSquadParam[0] ?? null : requestedSquadParam ?? null;
   /** CV-165. Blocked squad members stay listed; the mark is what explains why. */
   const blocked = useBlockedIds();
   const [members, setMembers] = useState<SquadMember[]>([]);
@@ -80,7 +85,10 @@ export default function SquadScreen() {
       const stored = await readSelectedSquad();
       // Both values, in that order, decided inside `resolveSelectedSquad` — see its docblock for
       // why this call site is not allowed to compose them itself any more.
-      const selected = resolveSelectedSquad(squads, stored, selectedId);
+      const selected = resolveSelectedSquad(squads, stored, selectedId, requestedSquadId);
+      if (selected?.id === requestedSquadId && stored !== requestedSquadId) {
+        await writeSelectedSquad(requestedSquadId);
+      }
       // This work starts early so the roster does not wait for it, but it must remain observed if
       // the roster request fails first. `allSettled` cannot reject while this function is awaiting
       // members; the individual failure is rethrown once members have loaded and reaches the same
@@ -117,18 +125,21 @@ export default function SquadScreen() {
         setRefreshing(false);
       }
     }
-  }, [api, selectedId]);
+  }, [api, requestedSquadId, selectedId]);
 
   const choose = useCallback(async (squadId: string) => {
     // **Persist before adopting.** `load` re-runs on `selectedId` and now treats the store as the
     // authority, so setting the state first would send it to read a store that still held the
     // previous squad — and it would resolve straight back to it.
     await writeSelectedSquad(squadId);
+    // The route request is an instruction for opening the tab, not a permanent lock. Once the
+    // viewer chooses here, remove it so later refreshes keep that new explicit choice.
+    if (requestedSquadId !== null) router.setParams({ squadId: undefined });
     setShowAllUpcoming(false);
     setShowAllRecent(false);
     setMemberQuery('');
     setSelectedId(squadId);
-  }, []);
+  }, [requestedSquadId]);
 
   const pull = usePullToRefresh(load);
 
@@ -164,7 +175,18 @@ export default function SquadScreen() {
   }
 
   return (
-    <Screen scrollResetKey={`${selectedId ?? 'none'}:${view}`} scrollProps={pull.scrollProps}>
+    <Screen
+      scrollResetKey={`${selectedId ?? 'none'}:${view}`}
+      scrollProps={pull.scrollProps}
+      wideLayout
+      wideContext={state === 'ready' && selected ? (
+        <SquadWideContext
+          squad={selected}
+          next={next}
+          memberCount={memberCount}
+          reliableCount={reliableCount}
+        />
+      ) : undefined}>
       <PullIndicator stage={pull.stage} />
       <View style={styles.eyebrowRow}>
         <ThemedText type="caption" themeColor="primary">SQUAD</ThemedText>
@@ -176,7 +198,7 @@ export default function SquadScreen() {
           start", where somebody looks when they are thinking about which squad. With no squad
           there is nothing to invite to or manage, so neither is offered.
         */}
-        {selected && (
+        {selected && !wideWeb && (
           <View style={styles.eyebrowActions}>
             <Pressable
               accessibilityRole="button"
@@ -275,11 +297,15 @@ export default function SquadScreen() {
       {state === 'ready' && selected && view === 'overview' && (
         <>
           {selected.resultRecord && <SquadRecordCard record={selected.resultRecord} />}
-          <SectionHeading title="Next match" />
-          {next ? (
-            <SquadNextMatch match={next} viewerId={viewerId} onPress={() => openMatch(next.id)} />
-          ) : (
-            <EmptyPanel copy="No upcoming matches for this squad." />
+          {!wideWeb && (
+            <>
+              <SectionHeading title="Next match" />
+              {next ? (
+                <SquadNextMatch match={next} viewerId={viewerId} onPress={() => openMatch(next.id)} />
+              ) : (
+                <EmptyPanel copy="No upcoming matches for this squad." />
+              )}
+            </>
           )}
 
           <SectionHeading title="Upcoming" />
