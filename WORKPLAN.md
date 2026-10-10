@@ -94,6 +94,60 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   a squad link); the Snapchat bar against Snapchat's icon.
 - **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
 
+## 🧭 Briefs — Sat 2026-10-10 (owner: all three seats ready, full quota)
+
+**State:** `main` @ `0f17aab` (web app at `/app`; fresh web accounts can choose a role, owner-verified Sat; a shared web link
+survives sign-in). `feature/matchday` @ `c346288`, runtime `0b4273df…`. **The share-link fix never reached phones:** EAS
+"Copied share links paste once" (`70cd0e3b`) was built from `f4612fa`, not `ff30a39`; the owner republishes from `c346288`.
+Decision 2: owner leans **B** (top bar + main column + context column), "still subject to change". Snapchat bar: owner-verified.
+
+### Codex OG — **NOW (Sat 2026-10-10): search squad members in the Members view.** Status: ASSIGNED (board card #147)
+- **Owner, Sat:** "add a search through squad members in the members tab". Screen: `apps/mobile/src/app/(tabs)/squad.tsx`, the
+  `view === 'members'` block (~line 352): heading "Squad members", then `roster.map(... <PlayerRow ...>)`.
+- **Build:** a search field between the heading and the list that filters the already-loaded roster on the device (no API
+  change): matches display name (and the player's social handle if the row shows one), case- and accent-insensitive, trimmed;
+  a clear control; "No members match "<query>"" when nothing matches; the summary line keeps the full squad count. Hide the field
+  while `switching` or when the roster is empty. Put the matching rule in a small view-model with its own tests. Blocked players
+  stay as they are today (filtered like anyone else, still marked).
+- **Constraints:** app only, `src/` only, so build 20's runtime stays `0b4273df…` (resolve it); installed builds unaffected;
+  works on the web build too (`/app`). Mock parity (the demo squad).
+- **Tests:** focused (the view-model + a screen test) + typecheck. Evidence: phone screenshots, light/dark, with a query, no
+  match, cleared. Branch `codex-og/squad-member-search` from `feature/matchday`. Reviewer: Claude OG. `Sol · medium`.
+
+### Codex New — **NOW (Sat 2026-10-10): web app phase 3, slice 1: the wide shell (option B) on Home.** Status: ASSIGNED (board card #148)
+- **Decision 2 (owner leans B, may still change):** on the web at **≥ 1024 px**, tabs stay a top bar across the width; the page is a
+  main column plus a ~330 px right context column of cards; below 1024 px the current phone layout, unchanged. Reference renders:
+  Codex Third's `codex-third/wide-layout-mockups` (Option B; its prototype code is a reference only, do not merge it).
+- **Slice 1 scope:** the shell (layout primitive + top bar at width) and **Home** in it: main column = today's Home content;
+  context column = check-in callout (when one applies), your squad (name, confirmed / bench), next match after this. Real data from
+  existing hooks and API calls only; no server change. Match and Squad screens come in later slices.
+- **Constraints:** web-only code paths (`Platform.OS === 'web'` + window width); native screens byte-for-byte unchanged in
+  behaviour and build 20's runtime stays `0b4273df…`. Phones on the web (375) unchanged. Light/dark, keyboard focus order sensible.
+  It ships through `main` (the site builds `/app`), so the owner's go applies.
+- **Evidence:** 1280 and 1440, light and dark, demo and a local real account; 375 proving phones unchanged; a 1024 boundary capture.
+- **Tests:** focused + typecheck. Branch `codex-new/web-wide-shell` from `feature/matchday`. Reviewer: Claude OG. **If the owner
+  switches to A before you finish, stop and say so.** `Sol · medium`.
+
+### Codex Third — **NOW (Sat 2026-10-10): (1) push the wide-layout mock-ups; (2) #146, the home page review changes.** Status: ASSIGNED (board card #146)
+- **(1) First, two minutes:** `codex-third/wide-layout-mockups` on GitHub is still only the start commit `d1338b1`. The write-up,
+  the 26 PNGs (`docs/product/assets/web-wide-layout/`) and `scripts/capture-wide-layout-mockups.mjs` are uncommitted in
+  `campus-ball-wide-layout-mockups`. Commit, push with the safe-push script, confirm the new tip. (Codex New uses them.)
+- **(2) #146, the owner's review of `ball.nhyiramante.com` (career chat, Sat).** Full text on board card #146. Web only, ships on
+  `main`. Base `origin/main`. **The phone view is fine as it is**; the changes are mainly for wider screens:
+  1. **Background:** replace the static pitch backdrop with a quiet animation ("some animation of sorts"), wide screens; keep text
+     readable, colours from tokens, light and dark, and a still frame under `prefers-reduced-motion`. No heavy library.
+  2. **Header on wide screens:** "Open the web app" (`/app`) and "Get the app" (the App Store link the site already uses) top right.
+  3. **End the page at the "Know who's actually coming" block with "Open the web app":** remove the "How it works" button, the
+     "How it works" section (01–03) and the "Example match" card. Update `how-i-built-this.test.tsx` (its order test names them).
+  4. **The window's preview:** show what the click opens, the deep dive hub at `nhyiramante.com/projects/ballers-hq` (headline,
+     pitch, App Store button, the 6 weeks / 2,650+ / 3,400+ numbers), not the chapter list. The hub's pitch now loops (nhyira-os
+     `3477bad`): a short muted looping capture (small webm/mp4 or animated webp, under ~1.5 MB) is ideal, with a still image under
+     reduced motion. Keep `public/projects/` paths.
+  - Items 3 and 4 change the phone page too (it ends earlier, new preview); everything else on the phone stays as it is.
+- **Evidence:** before/after at 375, 1280 and 1440, light and dark; reduced motion still frame. No em dashes in copy. Focused tests
+  + typecheck. Branch `codex-third/home-review-146`. Reviewer: Codex OG (after #147) or Claude OG. The owner sees it before
+  `main`; LinkedIn Post 2 waits on it. `Sol · medium`.
+
 ## Decision 2 (web wide layout): owner leans **B** (top bar + main column + context column), Thu 2026-10-08, "still subject to change".
 
 ## 🗺 Remaining work by seat — Tue 2026-10-06 (owner: "plan out the remaining work to the other seats")
@@ -608,7 +662,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
    say in your evidence which ones you checked. A test that only exercises the thing you added will pass.
 
 <!-- seat:codex-og -->
-### Codex OG — **NOW (Sun 14:30): organiser deletion × competitions (moved from Codex New), then the L7 mock fix.** Status: ASSIGNED
+### *(Earlier)* Codex OG — **was NOW (Sun 14:30): organiser deletion × competitions (moved from Codex New), then the L7 mock fix.** Status: ASSIGNED
 - **Merged today — thank you:** multi-pitch, L3, crests (C4), L6 and L4 reviews are all on `feature/matchday`.
 - **1. Organiser account deletion × competitions** (the C2 rule-7 gap; spec in Codex New's block — *"Next after the
   bracket"*). Moved to you: Codex New is on L2 and had not started it. Branch `codex-og/competition-organiser-deletion`
@@ -740,7 +794,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 <!-- /seat -->
 
 <!-- seat:codex-new -->
-### Codex New — **NOW (Tue 10:15): career board CR-024 part 1.** Real-account walk (`fbc0c5a`, found the live P1, now fixed and live) and the crisp pitch lines prototype (`8c7bd95`, accepted as a prototype): thank you. Status: ASSIGNED
+### *(Earlier)* Codex New — **was NOW (Tue 10:15): career board CR-024 part 1.** Real-account walk (`fbc0c5a`, found the live P1, now fixed and live) and the crisp pitch lines prototype (`8c7bd95`, accepted as a prototype): thank you. Status: ASSIGNED
 - **(1) CR-024 part 1** (Duet fact brief) on the career board, as queued.
 - **(2) Web app phase 2: the real-account walk.** Your inventory (`docs/product/WEB_APP_INVENTORY.md`) ran the demo. Now run the
   site's production build locally (`pnpm --filter @campus-ball/web build`, then start it; the app is at `/app`, the server beside it)
@@ -1145,7 +1199,7 @@ two-sided dispute renders it wrongly or offers an action that fails. **CV-181 is
 > typecheck; Vercel green) and the owner's EAS update on `production`, runtime `0b4273df…` (group `0acb8ea3`). Open: privacy fact-check
 > (Codex New, not yet started at 18:54), then the owner's read of the draft.
 
-### Codex Third — **NOW (Tue 10:40): web app decision 2, two wide-layout mock-ups for the owner's review tonight.** Web-client review (`616fc50`, with the result-route fix): accepted, thank you; merging. Status: ASSIGNED
+### *(Earlier)* Codex Third — **was NOW (Tue 10:40): web app decision 2, two wide-layout mock-ups for the owner's review tonight.** Web-client review (`616fc50`, with the result-route fix): accepted, thank you; merging. Status: ASSIGNED
 - **Why:** the owner reviews the web app in depth at close of day (Tue). On a laptop every screen is still a phone-width column
   (both inventories). Phase 3 needs the owner to pick a wide layout first (`docs/product/WEB_APP_PLAN.md`, decision 2).
 - **Make two options, both real renders of the app's own screens, not drawings:** on a throwaway prototype branch
