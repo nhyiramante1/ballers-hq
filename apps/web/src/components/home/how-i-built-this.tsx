@@ -1,3 +1,10 @@
+import styles from "./how-i-built-this.module.css";
+
+const HUB_CAPTURES = [
+  { theme: "light", loop: "/projects/ballers-hq-hub-loop.webp", still: "/projects/ballers-hq-hub.webp" },
+  { theme: "dark", loop: "/projects/ballers-hq-hub-loop-dark.webp", still: "/projects/ballers-hq-hub-dark.webp" },
+] as const;
+
 export const BALLERS_HQ_DEEP_DIVE_URL =
   "https://nhyiramante.com/projects/ballers-hq";
 
@@ -41,20 +48,26 @@ export function HowIBuiltThis() {
         </div>
 
         {/* Owner, 2026-10-10: the preview is what the click opens, the deep dive hub with its own looping
-            pitch, captured from nhyiramante.com/projects/ballers-hq (1280 x 960 at 2x, light). Reduced motion gets
-            its first frame. A plain picture element: next/image would re-encode the animation. */}
-        <picture className="block aspect-[4/3] overflow-hidden bg-panel-raised">
-          <source srcSet="/projects/ballers-hq-hub.webp" media="(prefers-reduced-motion: reduce)" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/projects/ballers-hq-hub-loop.webp"
-            alt="The Ballers HQ deep dive: Know who's actually coming, the pitch filling to 10 of 10, and 6 weeks, 2,650+ commits, 3,400+ tests"
-            width={2048}
-            height={1536}
-            loading="eager"
-            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
-          />
-        </picture>
+            pitch, captured from nhyiramante.com/projects/ballers-hq (1280 x 960 at 2x) in its light and its dark
+            theme; the page shows the one matching its own mode (see the module CSS). Reduced motion gets the
+            first frame. Plain picture elements: next/image would re-encode the animation. Lazy, so the hidden
+            theme's file is never fetched. */}
+        <div className="relative aspect-[4/3] overflow-hidden bg-panel-raised">
+          {HUB_CAPTURES.map((capture) => (
+            <picture key={capture.theme} className={`${styles.capture} ${styles[capture.theme]}`}>
+              <source srcSet={capture.still} media="(prefers-reduced-motion: reduce)" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={capture.loop}
+                alt="The Ballers HQ deep dive: Know who's actually coming, the pitch filling to 10 of 10, and 6 weeks, 2,650+ commits, 3,400+ tests"
+                width={2048}
+                height={1536}
+                loading="lazy"
+                className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+              />
+            </picture>
+          ))}
+        </div>
 
         <div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
           <span className="text-base font-semibold text-foreground">Read how I built it</span>

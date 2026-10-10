@@ -18,7 +18,10 @@ describe("How I built this", () => {
     // for reduced motion, never a hand-drawn imitation of it.
     expect(markup).toContain('src="/projects/ballers-hq-hub-loop.webp"');
     expect(markup).toContain('srcSet="/projects/ballers-hq-hub.webp" media="(prefers-reduced-motion: reduce)"');
-    for (const asset of ["ballers-hq-hub-loop.webp", "ballers-hq-hub.webp"]) {
+    // Owner, 2026-10-10: the hub in the page's own theme, light and dark.
+    expect(markup).toContain('src="/projects/ballers-hq-hub-loop-dark.webp"');
+    expect(markup).toContain('srcSet="/projects/ballers-hq-hub-dark.webp" media="(prefers-reduced-motion: reduce)"');
+    for (const asset of ["ballers-hq-hub-loop.webp", "ballers-hq-hub.webp", "ballers-hq-hub-loop-dark.webp", "ballers-hq-hub-dark.webp"]) {
       expect(existsSync(new URL(`../../../public/projects/${asset}`, import.meta.url))).toBe(true);
     }
     expect(markup).toContain("How I built this");
