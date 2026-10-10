@@ -137,7 +137,18 @@ owner previewing on localhost:3013) and the `main` go; then an app publish for t
   timeout or a `pageshow` reset. Focused tests + typecheck. One round; fix P2/P3 yourself. Review branch
   `codex-third/review-web-sign-in-no-flash`. `Sol · medium`.
 
-### Codex New — **NOW (Sat afternoon): phase 3, slice 2: the match screen in the wide shell.** Status: ASSIGNED (card #151)
+### Codex New — **NOW (Sat midday): real-account walk of the wide layout, plus the phase 2 rating write.** Slice 2 (match screen, `2d7b5d7`) accepted with a pinned-header fix, merged `849381c`, thank you. Status: ASSIGNED (card #156)
+- **Why:** every wide slice so far was captured in demo mode. Re-run your phase 2 local real-account setup (disposable local
+  database, synthetic sessions, never production) on `feature/matchday` @ `849381c` with a fresh production web build, at 1280 and
+  1440, light and dark, as a player and as an organiser: Home, the match screen (before lock, locked, live with check-in, finished),
+  Squad (Overview and Members with search, a multi-squad player opening another squad from Home's card), Profile once slice 4 lands
+  (skip it if not merged yet). One row per screen: works / breaks (screenshot) / note.
+- **The phase 2 leftover:** a genuinely open ratings window fixture and one real rating submission through the web UI (your walk
+  could not reach it last time).
+- Output: a third section in `docs/product/WEB_APP_INVENTORY.md` on `codex-new/web-inventory-3`. No fixes in this pass; rank the
+  breaks. `Sol · medium`.
+
+### *(Earlier)* Codex New — Sat afternoon: slice 2, the match screen — **accepted with a fix, merged `849381c`**
 - Base `feature/matchday` @ `5bf5f12` (slice 1 merged). Same rules as slice 1: web ≥ 1024 only, native and narrow web unchanged,
   runtime `0b4273df…`. **Match screen** (`app/match/[id].tsx`): main column = the pitch/lineup and the roster as today; context
   column = the match status and your action (in/out, check-in when it applies), kit/roles, share. One owner per control at each
