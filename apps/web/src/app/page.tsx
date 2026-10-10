@@ -17,7 +17,16 @@ const WEB_APP_PATH = "/app";
 const APP_STORE_URL =
   "https://apps.apple.com/us/app/ballers-hq/id6802320742";
 
-/** Landing page, and, once you are signed in, the home screen. */
+/**
+ * Landing page, and, once you are signed in, the home screen.
+ *
+ * Every control here goes somewhere real. A button that does nothing when clicked is
+ * worse than no button, and on a product whose entire pitch is "the information here
+ * is true", a dead call-to-action undercuts the argument on the first tap.
+ *
+ * Signed out (owner, 2026-10-10): How I built this first, then the pitch, ending on Open the web app.
+ * The How it works cards and the example match are gone; the case study covers them.
+ */
 export default async function Home() {
   const session = await getSession();
   const summary = sessionSummary(session);

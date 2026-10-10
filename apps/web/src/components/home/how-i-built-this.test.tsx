@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
@@ -14,11 +14,13 @@ describe("How I built this", () => {
 
     expect(markup).toContain(`href="${BALLERS_HQ_DEEP_DIVE_URL}"`);
     expect(markup).toContain("nhyiramante.com/projects/ballers-hq");
-    expect(markup).toContain("Know who&#x27;s actually coming.");
-    expect(markup).toContain("Get it on the App Store");
-    expect(markup).toContain("6 weeks");
-    expect(markup).toContain("2,650+");
-    expect(markup).toContain("3,400+");
+    // Owner, 2026-10-10: the preview is a capture of that hub (its looping pitch), with its first frame
+    // for reduced motion, never a hand-drawn imitation of it.
+    expect(markup).toContain('src="/projects/ballers-hq-hub-loop.webp"');
+    expect(markup).toContain('srcSet="/projects/ballers-hq-hub.webp" media="(prefers-reduced-motion: reduce)"');
+    for (const asset of ["ballers-hq-hub-loop.webp", "ballers-hq-hub.webp"]) {
+      expect(existsSync(new URL(`../../../public/projects/${asset}`, import.meta.url))).toBe(true);
+    }
     expect(markup).toContain("How I built this");
     expect(markup).not.toContain("—");
   });

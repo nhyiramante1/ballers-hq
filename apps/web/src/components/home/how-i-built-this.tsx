@@ -1,13 +1,12 @@
 export const BALLERS_HQ_DEEP_DIVE_URL =
   "https://nhyiramante.com/projects/ballers-hq";
 
-const BUILD_FACTS = [
-  { value: "6 weeks", label: "First commit to App Store approval" },
-  { value: "2,650+", label: "Commits" },
-  { value: "3,400+", label: "Tests" },
-] as const;
 
-/** The first public-home section and a faithful window into the linked case-study hub. */
+/**
+ * **What went into building this is the page's main focus (owner, 2026-10-06).** So it is the first thing
+ * on the signed-out home and carries the page's `h1`. The window opens the case study's hub and shows
+ * that hub (owner, 2026-10-10), so the click lands where the picture promised.
+ */
 export function HowIBuiltThis() {
   return (
     <section id="how-i-built-this" aria-labelledby="how-i-built-this-title" className="flex scroll-mt-8 flex-col gap-7">
@@ -18,8 +17,7 @@ export function HowIBuiltThis() {
         </h1>
         <p className="max-w-2xl text-lg leading-relaxed text-foreground-muted">
           Ballers HQ is the app I built so pickup football games actually
-          happen. Here is the product story, the decisions behind it, and what I
-          learned while shipping it.
+          happen. Here is what went into it, in seven chapters.
         </p>
       </div>
 
@@ -42,41 +40,21 @@ export function HowIBuiltThis() {
           <span aria-hidden className="shrink-0 text-sm font-semibold text-primary transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span>
         </div>
 
-        <div className="grid min-h-[20rem] overflow-hidden bg-background sm:grid-cols-[1.15fr_0.85fr]">
-          <div className="flex flex-col justify-center px-6 py-8 sm:px-9 sm:py-10">
-            <p className="label-caps">Ballers HQ · iPhone and web · 2026</p>
-            <p className="mt-4 max-w-lg text-3xl font-bold leading-[1.02] tracking-tight text-foreground sm:text-5xl">
-              Know who&apos;s actually coming.
-            </p>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground-muted sm:text-base">
-              Pledge to play if enough people do. When the count lands, every
-              pledge turns into a yes at once.
-            </p>
-            <span className="mt-6 w-fit rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-primary shadow-lg">
-              Get it on the App Store
-            </span>
-          </div>
-
-          <div className="relative min-h-64 overflow-hidden border-t border-divider bg-panel-raised sm:min-h-0 sm:border-l sm:border-t-0">
-            <div className="absolute inset-[12%] rotate-[-4deg] rounded-[1.75rem] border border-border bg-primary/10 shadow-xl transition-transform duration-500 group-hover:rotate-[-2deg] group-hover:scale-[1.02]">
-              <div className="absolute inset-[7%] rounded-[1.35rem] border border-primary/45">
-                <span className="absolute inset-y-0 left-1/2 border-l border-primary/45" />
-                <span className="absolute left-1/2 top-1/2 size-[28%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-primary/45" />
-                <span className="absolute left-[12%] top-1/2 size-3 -translate-y-1/2 rounded-full bg-primary" />
-                <span className="absolute right-[12%] top-1/2 size-3 -translate-y-1/2 rounded-full bg-primary" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <dl className="grid grid-cols-3 border-t border-divider bg-panel/85">
-          {BUILD_FACTS.map((fact) => (
-            <div key={fact.label} className="border-r border-divider px-3 py-4 last:border-r-0 sm:px-5">
-              <dd className="font-mono text-lg font-bold tracking-tight text-primary sm:text-2xl">{fact.value}</dd>
-              <dt className="mt-1 text-[0.6875rem] leading-snug text-foreground-muted sm:text-xs">{fact.label}</dt>
-            </div>
-          ))}
-        </dl>
+        {/* Owner, 2026-10-10: the preview is what the click opens, the deep dive hub with its own looping
+            pitch, captured from nhyiramante.com/projects/ballers-hq (1280 x 960, light). Reduced motion gets
+            its first frame. A plain picture element: next/image would re-encode the animation. */}
+        <picture className="block aspect-[4/3] overflow-hidden bg-panel-raised">
+          <source srcSet="/projects/ballers-hq-hub.webp" media="(prefers-reduced-motion: reduce)" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/projects/ballers-hq-hub-loop.webp"
+            alt="The Ballers HQ deep dive: Know who's actually coming, the pitch filling to 10 of 10, and 6 weeks, 2,650+ commits, 3,400+ tests"
+            width={1120}
+            height={840}
+            loading="eager"
+            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
+          />
+        </picture>
 
         <div className="flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
           <span className="text-base font-semibold text-foreground">Read how I built it</span>

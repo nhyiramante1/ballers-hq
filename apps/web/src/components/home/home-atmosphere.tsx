@@ -5,7 +5,8 @@ import styles from "./home-atmosphere.module.css";
 export function HomeAtmosphere() {
   return (
     <div className={styles.atmosphere} aria-hidden="true">
-      <PitchBackdrop className={styles.pitch} />
+      {/* text-border names the theme token the backdrop guard checks; the module sets the same colour. */}
+      <PitchBackdrop className={`${styles.pitch} text-border`} />
     </div>
   );
 }
