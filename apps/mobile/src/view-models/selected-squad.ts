@@ -17,12 +17,14 @@ import type { Squad } from '@campus-ball/shared/contract';
  *
  * The ladder, in order:
  *
- * 1. **The stored choice**, if you are still in that squad. Leaving one you had selected must not
+ * 1. **A route's requested squad**, if supplied and still joined. A Home card that names one squad
+ *    must not open whichever different squad happened to be stored before it.
+ * 2. **The stored choice**, if you are still in that squad. Leaving one you had selected must not
  *    strand the tab on a squad you cannot see.
- * 2. **A screen's own local choice**, if it has one and it is still a squad you are in.
- * 3. **The legacy squad**, which CV-67 guarantees you cannot leave — so this is a real floor
+ * 3. **A screen's own local choice**, if it has one and it is still a squad you are in.
+ * 4. **The legacy squad**, which CV-67 guarantees you cannot leave — so this is a real floor
  *    rather than a hopeful one.
- * 4. **The lowest id**, and *only* as a last resort. Sorted by id rather than by name or count
+ * 5. **The lowest id**, and *only* as a last resort. Sorted by id rather than by name or count
  *    because it is the one ordering no other user's action can change.
  *
  * **`local` is a parameter rather than something a caller folds in with `??`** — owner-reported
@@ -40,9 +42,10 @@ export function resolveSelectedSquad(
   mine: readonly Squad[],
   stored: string | null,
   local: string | null = null,
+  requested: string | null = null,
 ): Squad | null {
   if (mine.length === 0) return null;
-  for (const candidate of [stored, local]) {
+  for (const candidate of [requested, stored, local]) {
     if (candidate === null) continue;
     const chosen = mine.find((squad) => squad.id === candidate);
     if (chosen) return chosen;
