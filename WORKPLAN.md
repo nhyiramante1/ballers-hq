@@ -120,7 +120,16 @@ owner previewing on localhost:3013) and the `main` go; then an app publish for t
 **Owner bug, Sat:** on the web app a yellow "Sign-in did not complete" flashed before the page went to Google. Fixed:
 `claude-og/web-sign-in-no-flash` @ `b8092da` (on the web a started sign-in keeps the button pending and shows nothing).
 
-### Codex Third — **NOW (Sat late afternoon): phase 3, slice 4: the Profile tab in the wide shell.** Sign-in flash review accepted with your back-button fix (`5665f33`), merged `d582ec4`, thank you. Status: ASSIGNED (card #153)
+### Codex Third — **NOW (Sat afternoon): phase 3, slice 6: the remaining screens at wide widths.** Slice 4 (Profile, `3f6a92c`) accepted and merged (`5414797`, record `5a5fae5`); Claude OG captured the screenshots you could not export, thank you for saying so plainly. Status: ASSIGNED (card #157)
+- Base `feature/matchday` @ `5a5fae5`. Same rules (web ≥ 1024 only; native and narrow web unchanged; runtime `0b4273df…`; one owner
+  per control). **Every stack screen not yet covered**: the player card (`player/[id]`), rate and ratings received, create match
+  and Add a pitch, check-in, the lineup editor, squad manage / invite / join, Account as a page, feedback, report, delete account.
+  For each, decide: a main + context layout where there is real context to move (the player card's stats; rate's match summary),
+  or a deliberately centred reading column for forms and flows (create, check-in, delete). No screen may look broken or stretched
+  at 1280/1440. One row per screen in the evidence doc with the decision and a screenshot (if export fails again, say which, and
+  Claude OG captures them). Focused tests + typecheck. Branch `codex-third/web-wide-rest`. Reviewer: Claude OG. `Sol · medium`.
+
+### *(Earlier)* Codex Third — Sat: slice 4, the Profile tab — **accepted, merged `5414797`**
 - Base `feature/matchday` @ `d582ec4`. Same rules as slices 1–3: web ≥ 1024 only; native and narrow web unchanged; runtime
   `0b4273df…`; one owner per control at each width. **Profile tab** (`app/(tabs)/profile.tsx`, player and organiser modes): main
   column = the player card and history as today; context column = account links (Account, feedback, tour), mode switch, the
