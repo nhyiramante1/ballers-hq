@@ -98,7 +98,7 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 
 **State:** `main` @ `0f17aab` (web app at `/app`; fresh web accounts can choose a role, owner-verified Sat; a shared web link
 survives sign-in). `feature/matchday` @ `c346288`, runtime `0b4273df…`. **The share-link fix never reached phones:** EAS
-"Copied share links paste once" (`70cd0e3b`) was built from `f4612fa`, not `ff30a39`; the owner republishes from `c346288`.
+"Copied share links paste once" (`70cd0e3b`) was built from `f4612fa`, not `ff30a39`; **republished Sat: EAS `59cc5a82` from `c3462888` (verified), owner: double link fixed.** Cause of the miss: a duplicate `.vercel` line in `campus-ball-merge-b20/.gitignore` blocked the checkout, so the folder stayed on `f4612fa`.
 Decision 2: owner leans **B** (top bar + main column + context column), "still subject to change". Snapchat bar: owner-verified.
 
 ### Codex OG — **NOW (Sat 2026-10-10): search squad members in the Members view.** Status: ASSIGNED (board card #147)
