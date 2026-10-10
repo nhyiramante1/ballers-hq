@@ -14,6 +14,7 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
 import { resolveSquadLineupView } from '@campus-ball/shared/squad';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const seams = vi.hoisted(() => ({
@@ -22,6 +23,12 @@ const seams = vi.hoisted(() => ({
   sections: [] as string[],
   match: null as unknown,
   setLineupView: null as unknown as ReturnType<typeof import('vitest')['vi']['fn']>,
+  wideWeb: false,
+  screenProps: null as null | Record<string, unknown>,
+  statusPills: 0,
+  rsvpControls: 0,
+  roleRows: 0,
+  shareControls: 0,
 }));
 
 const { passThrough, nothing } = vi.hoisted(() => ({
@@ -36,7 +43,14 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'match' }),
   useFocusEffect: vi.fn(),
 }));
-vi.mock('@/components/ui/screen', () => ({ Screen: passThrough }));
+vi.mock('@/components/ui/screen', () => ({
+  Screen: (props: { children?: unknown; pinnedHeader?: unknown; wideContext?: unknown }) => {
+    seams.screenProps = props as Record<string, unknown>;
+    return seams.wideWeb
+      ? <>{props.pinnedHeader}{props.children}{props.wideContext}</>
+      : <>{props.pinnedHeader}{props.children}</>;
+  },
+}));
 vi.mock('@/components/ui/section', () => ({
   Section: ({ children, title }: { children?: unknown; title?: string | null }) => {
     if (title) {
@@ -62,18 +76,28 @@ vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: nothing 
 vi.mock('@/components/match/match-lock-progress', () => ({ MatchLockProgress: nothing }));
 vi.mock('@/components/match/attendance-row', () => ({ AttendanceRow: nothing }));
 vi.mock('@/components/match/roster-row', () => ({ RosterRow: nothing }));
-vi.mock('@/components/match/rsvp-control', () => ({ RsvpControl: nothing }));
-vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: nothing }));
+vi.mock('@/components/match/rsvp-control', () => ({
+  RsvpControl: () => { seams.rsvpControls += 1; return null; },
+}));
+vi.mock('@/components/match/share-match-button', () => ({
+  ShareMatchButton: () => { seams.shareControls += 1; return null; },
+}));
 vi.mock('@/components/ui/back-button', () => ({ BackButton: nothing }));
-vi.mock('@/components/ui/status-pill', () => ({ StatusPill: nothing }));
+vi.mock('@/components/ui/status-pill', () => ({
+  StatusPill: () => { seams.statusPills += 1; return null; },
+}));
 vi.mock('@/components/match/matchup-strip', () => ({ MatchupStrip: nothing }));
-vi.mock('@/components/match/role-row', () => ({ RoleRow: nothing, roleClaimantAvatarUrl: () => null }));
+vi.mock('@/components/match/role-row', () => ({
+  RoleRow: () => { seams.roleRows += 1; return null; },
+  roleClaimantAvatarUrl: () => null,
+}));
 vi.mock('@/hooks/use-theme', async () => {
   const { Colors } = await import('@/constants/theme');
   return { useTheme: () => Colors.dark };
 });
 vi.mock('@/hooks/use-blocked-ids', () => ({ useBlockedIds: () => ({ state: 'known', ids: new Set() }) }));
 vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ listSquadMembers: vi.fn() }) }));
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wideWeb }));
 vi.mock('@/hooks/use-match', () => ({
   useMatch: () => new Proxy({
     match: seams.match,
@@ -86,8 +110,19 @@ vi.mock('@/hooks/use-match', () => ({
 }));
 
 import { renderStaticScreen } from '@/test-support/screen-render';
+import { RoleRow } from '@/components/match/role-row';
+import { RsvpControl } from '@/components/match/rsvp-control';
+import { ShareMatchButton } from '@/components/match/share-match-button';
+import { StatusPill } from '@/components/ui/status-pill';
 
 const MatchScreen = (await import('@/app/match/[id]')).default;
+
+function countByType(node: unknown, type: unknown): number {
+  if (Array.isArray(node)) return node.reduce((count, child) => count + countByType(child, type), 0);
+  if (node === null || typeof node !== 'object') return 0;
+  const element = node as { type?: unknown; props?: { children?: ReactNode } };
+  return (element.type === type ? 1 : 0) + countByType(element.props?.children, type);
+}
 
 async function squadMatch(): Promise<MatchDetail> {
   const state = createReviewFixtureState(FIXTURE_ANCHOR);
@@ -121,6 +156,11 @@ function render(match: MatchDetail) {
   seams.layout.length = 0;
   seams.sections.length = 0;
   seams.setLineupView = vi.fn();
+  seams.screenProps = null;
+  seams.statusPills = 0;
+  seams.rsvpControls = 0;
+  seams.roleRows = 0;
+  seams.shareControls = 0;
   const markup = renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
   return {
     both: seams.buttons.find((props) => props.label === 'Both squads'),
@@ -130,6 +170,49 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
+  it('gives wide web one owner for status, RSVP, roles, and sharing while keeping narrow composition', async () => {
+    const match = {
+      ...(await squadMatch()),
+      // Keep sharing inside its real time boundary regardless of the day this regression runs.
+      kickoffAt: new Date(Date.now() + 86_400_000).toISOString(),
+    } as MatchDetail;
+
+    seams.wideWeb = false;
+    render(match);
+    expect(seams.screenProps?.wideLayout).toBe(true);
+    expect(seams.screenProps?.wideContext).toBeUndefined();
+    expect(countByType(seams.screenProps?.pinnedHeader, StatusPill)).toBe(1);
+    expect(countByType(seams.screenProps?.children, RsvpControl)).toBe(1);
+    expect(countByType(seams.screenProps?.children, RoleRow)).toBe(match.roles.length);
+    expect(countByType(seams.screenProps?.children, ShareMatchButton)).toBe(1);
+    expect(seams.statusPills).toBe(1);
+    expect(seams.rsvpControls).toBe(1);
+    expect(seams.roleRows).toBe(match.roles.length);
+    expect(seams.shareControls).toBe(1);
+
+    seams.wideWeb = true;
+    render(match);
+    expect(seams.screenProps?.wideContext).toBeDefined();
+    expect(countByType(seams.screenProps?.pinnedHeader, StatusPill)).toBe(0);
+    expect(countByType(seams.screenProps?.wideContext, StatusPill)).toBe(1);
+    expect(countByType(seams.screenProps?.children, RsvpControl)).toBe(0);
+    expect(countByType(seams.screenProps?.wideContext, RsvpControl)).toBe(1);
+    expect(countByType(seams.screenProps?.children, RoleRow)).toBe(0);
+    expect(countByType(seams.screenProps?.wideContext, RoleRow)).toBe(match.roles.length);
+    expect(countByType(seams.screenProps?.children, ShareMatchButton)).toBe(0);
+    expect(countByType(seams.screenProps?.wideContext, ShareMatchButton)).toBe(1);
+    expect(seams.sections).toContain('Match status');
+    expect(seams.sections).toContain('Your RSVP');
+    expect(seams.sections).toContain('Match roles');
+    expect(seams.sections).toContain('Share');
+    expect(seams.statusPills).toBe(1);
+    expect(seams.rsvpControls).toBe(1);
+    expect(seams.roleRows).toBe(match.roles.length);
+    expect(seams.shareControls).toBe(1);
+
+    seams.wideWeb = false;
+  });
+
   it('keeps the compact match facts together and puts decisions in their settled order', async () => {
     const base = await squadMatch();
     const match = {
