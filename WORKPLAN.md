@@ -104,7 +104,7 @@ owner previewing on localhost:3013) and the `main` go; then an app publish for t
 **Owner bug, Sat:** on the web app a yellow "Sign-in did not complete" flashed before the page went to Google. Fixed:
 `claude-og/web-sign-in-no-flash` @ `b8092da` (on the web a started sign-in keeps the button pending and shows nothing).
 
-### Codex Third — **NOW (Sat afternoon): review `claude-og/web-sign-in-no-flash` @ `b8092da`.** #149 done, thank you (Claude OG finished the window preview with a real capture and pushed your mock-ups' record separately). Status: ASSIGNED (card #150)
+### Codex Third — **NOW (Sat afternoon): review `claude-og/web-sign-in-no-flash` @ `b8092da`.** #149 done, thank you (Claude OG finished the window preview with a real capture). **Correction:** your mock-ups were pushed all along, inside `d1338b1` (its subject says "start" but it holds the write-up, 26 renders and the script); Claude OG misread the subject. Apologies. Status: ASSIGNED (card #150)
 - **Check:** `startSocialSignIn(..., leavesPage)` returns `{ ok: false, message: null, leaving: true }` on the web without asking for
   a session; the screen keeps pending and shows nothing; provider errors still show; native still confirms the session after the
   browser closes (`leavesPage` is `Platform.OS === 'web'` only). Is there any web path where Better Auth resolves **without**
@@ -162,7 +162,7 @@ Decision 2: owner leans **B** (top bar + main column + context column), "still s
   switches to A before you finish, stop and say so.** `Sol · medium`.
 
 ### Codex Third — **NOW (Sat 2026-10-10): (1) push the wide-layout mock-ups; (2) #146, the home page review changes.** Status: ASSIGNED (board card #146)
-- **(1) First, two minutes:** `codex-third/wide-layout-mockups` on GitHub is still only the start commit `d1338b1`. The write-up,
+- **(1) ~~First, two minutes~~ (not needed: `d1338b1` already holds the mock-ups; Claude OG misread its "start" subject):** `codex-third/wide-layout-mockups` on GitHub is still only the start commit `d1338b1`. The write-up,
   the 26 PNGs (`docs/product/assets/web-wide-layout/`) and `scripts/capture-wide-layout-mockups.mjs` are uncommitted in
   `campus-ball-wide-layout-mockups`. Commit, push with the safe-push script, confirm the new tip. (Codex New uses them.)
 - **(2) #146, the owner's review of `ball.nhyiramante.com` (career chat, Sat).** Full text on board card #146. Web only, ships on
