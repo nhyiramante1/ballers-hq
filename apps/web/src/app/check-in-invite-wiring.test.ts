@@ -13,10 +13,13 @@ const read = (...parts: string[]) => readFileSync(MOBILE(...parts), 'utf8');
 describe('the check-in call is wired into the screens', () => {
   it('leads the match screen and Home, and one tap starts the check-in', () => {
     const match = read('app', 'match', '[id].tsx');
-    expect(match).toMatch(/<Screen pinnedHeader=\{pinnedHeader\}>\s*\{checkInCall && \(\s*<CheckInCallout/);
+    expect(match).toMatch(/const wideContext = wideWeb \? \([\s\S]*?\{checkInCall && \(\s*<CheckInCallout/);
+    expect(match).toMatch(/<Screen pinnedHeader=\{pinnedHeader\} wideLayout wideContext=\{wideContext\}>\s*\{!wideWeb && checkInCall && \(\s*<CheckInCallout/);
     expect(match).toContain('/check-in/${match.id}?start=1');
-    // One way in while the call shows: the old section stands aside (owner, 2026-09-29).
-    expect(match).toContain('{live && !checkInCall && (');
+    // One way in at each width while the call shows: the ordinary section stands aside, and
+    // the focused screen-composition test proves the narrow and rail owners never mount together.
+    expect(match).toContain('const checkInPanel = !live || checkInCall ? null : (');
+    expect(match).toContain('{!wideWeb && checkInPanel}');
     const home = read('app', '(tabs)', 'index.tsx');
     expect(home).toMatch(/\{!wideWeb && <HomeCheckInCall match=\{next\} \/>\}\s*<SquadNextMatch/);
     expect(home).toMatch(/wideContext=\{next \? <HomeWideContext match=\{next\}/);
