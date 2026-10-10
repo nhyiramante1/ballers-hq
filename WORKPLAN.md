@@ -94,6 +94,20 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   a squad link); the Snapchat bar against Snapchat's icon.
 - **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
 
+## ✅ LIVE Sat 2026-10-10 evening: `main` @ `8013cc9` (owner go)
+
+The home page review #146 (Codex Third `6a7f9b2` + Claude OG: real deep dive capture in light and dark at 2x, the aurora
+background the owner chose, a light/dark switch with no flash, the page ending at Open the web app) **and** `feature/matchday` @
+`d582ec4` (squad member search; wide web shell slice 1; no sign-in flash on the web). Gate: fast 2,905 · database 659 ·
+typecheck; Vercel green; live: home has How I built this, the theme script and the dark capture, no How it works; both captures
+200; `/app` bundle carries the wide shell, member search and the sign-in fix; production console clean.
+- **Runtime note:** `main` resolves to `78f18b0c…`, not build 20's `0b4273df…`, and has since Oct 1: the official support email
+  (`SUPPORT_EMAIL` in `packages/shared/src/config.ts`, read by the app config) changed on `main` only. Harmless (EAS publishes
+  come from `feature/matchday`, still `0b4273df…`), but **the iPhone app still shows the old support address**; bringing it to the
+  app changes the runtime, so it waits for build 21.
+- **App publish waiting:** the squad member search (and the web-only changes) are on `feature/matchday` @ `d582ec4`; the owner
+  publishes when ready.
+
 ## 🧭 Round 2 — Sat 2026-10-10 afternoon
 
 **Merged into `feature/matchday` @ `5bf5f12`** (fast 2,876 · typecheck; `src/` only, runtime unchanged): squad member search
