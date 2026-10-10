@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ background: '#000000', warning: '#ffff00', onWarning: '#000000', divider: '#222222' }) }));
 vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ mode: 'real', returnToChoices: vi.fn() }) }));
+let wideWeb = false;
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => wideWeb }));
 vi.mock('react-native-safe-area-context', async () => {
   const { View } = await import('react-native');
   return { SafeAreaView: View, useSafeAreaInsets: () => ({ top: 47, right: 0, bottom: 34, left: 0 }) };
@@ -49,6 +51,13 @@ function countByType(node: unknown, type: unknown): number {
   if (node === null || typeof node !== 'object') return 0;
   const element = node as TestElement;
   return (element.type === type ? 1 : 0) + countByType(element.props?.children, type);
+}
+
+function containsText(node: unknown, text: string): boolean {
+  if (Array.isArray(node)) return node.some((child) => containsText(child, text));
+  if (node === text) return true;
+  if (node === null || typeof node !== 'object') return false;
+  return containsText((node as TestElement).props?.children, text);
 }
 
 /** The element wrapping `type`, which is where positioning lives when the child is a bare mount. */
@@ -253,5 +262,25 @@ describe('CV-194 — the theme control starts the content flow', () => {
 
     expect(findByType(Screen({ children: 'create', presentedAsModal: true }), ThemeToggle)).toBeNull();
     expect(findByType(Screen({ children: 'create' }), ThemeToggle)).not.toBeNull();
+  });
+});
+
+describe('web-wide shell composition', () => {
+  it('keeps narrow web on the existing content and theme-control path', () => {
+    wideWeb = false;
+    const output = Screen({ children: 'home', wideLayout: true, wideContext: 'desktop context' });
+
+    expect(findByType(output, ThemeToggle)).not.toBeNull();
+    expect(containsText(output, 'desktop context')).toBe(false);
+  });
+
+  it('moves the theme control to the wide top bar and mounts the context rail', () => {
+    wideWeb = true;
+    const output = Screen({ children: 'home', wideLayout: true, wideContext: 'desktop context' });
+
+    expect(findByType(output, ThemeToggle)).toBeNull();
+    expect(containsText(output, 'desktop context')).toBe(true);
+
+    wideWeb = false;
   });
 });

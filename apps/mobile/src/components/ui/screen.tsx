@@ -8,6 +8,8 @@ import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/th
 import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
+import { WEB_CONTEXT_COLUMN_WIDTH, WEB_WIDE_LAYOUT_MAX_WIDTH } from '@/view-models/web-wide-layout';
 
 type ScreenProps = PropsWithChildren<{
   scroll?: boolean;
@@ -48,6 +50,10 @@ type ScreenProps = PropsWithChildren<{
   scrollResetKey?: string;
   /** Scroll handlers a page owns, such as `usePullToRefresh`'s. Passed straight to the ScrollView. */
   scrollProps?: Pick<ScrollViewProps, 'onScroll' | 'onScrollEndDrag' | 'scrollEventThrottle'>;
+  /** Optional desktop context rail. It is omitted entirely below the web-wide boundary. */
+  wideContext?: ReactNode;
+  /** Opts this screen into the desktop shell while preserving narrow web and native layouts. */
+  wideLayout?: boolean;
 }>;
 
 export function Screen({
@@ -60,11 +66,14 @@ export function Screen({
   placeholder = false,
   scrollResetKey,
   scrollProps,
+  wideContext,
+  wideLayout = false,
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { mode, returnToChoices } = useExperienceMode();
   const { ready: themeReady, persists: themePersists } = useThemePreference();
+  const wideWeb = useWideWebLayout();
   /**
    * **CV-123. The phone's only route to the theme control, and it had none.**
    *
@@ -96,9 +105,9 @@ export function Screen({
    * a presented sheet also mounted one, the user would still see two theme controls. The route
    * continues to state that it is modal; this primitive continues to suppress the duplicate.
    */
-  const showsThemeControl = themeReady && themePersists && !presentedAsModal && !placeholder;
-  const content = (
-    <View style={[styles.content, contentStyle]}>
+  const showsThemeControl = themeReady && themePersists && !presentedAsModal && !placeholder && !wideWeb;
+  const mainContent = (
+    <View style={[styles.content, wideWeb && wideLayout && styles.wideMainContent, contentStyle]}>
       {showsThemeControl && (
         <View style={styles.themeControlRow}>
           <ThemeToggle />
@@ -107,6 +116,12 @@ export function Screen({
       {children}
     </View>
   );
+  const content = wideWeb && wideLayout ? (
+    <View style={styles.wideContent}>
+      <View style={styles.wideMain}>{mainContent}</View>
+      {wideContext && <View style={styles.wideContext}>{wideContext}</View>}
+    </View>
+  ) : mainContent;
 
   return (
     /*
@@ -274,4 +289,15 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.four,
     gap: Spacing.three,
   },
+  wideContent: {
+    width: '100%',
+    maxWidth: WEB_WIDE_LAYOUT_MAX_WIDTH,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.four,
+    paddingHorizontal: Spacing.three,
+  },
+  wideMain: { flex: 1, minWidth: 0 },
+  wideMainContent: { maxWidth: WEB_WIDE_LAYOUT_MAX_WIDTH, paddingHorizontal: 0 },
+  wideContext: { width: WEB_CONTEXT_COLUMN_WIDTH, paddingTop: Spacing.four },
 });
