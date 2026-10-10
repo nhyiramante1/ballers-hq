@@ -9,6 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
+import { useWideTabBarOwnsTheme } from '@/hooks/wide-tab-bar-context';
 import { WEB_CONTEXT_COLUMN_WIDTH, WEB_WIDE_LAYOUT_MAX_WIDTH } from '@/view-models/web-wide-layout';
 
 type ScreenProps = PropsWithChildren<{
@@ -74,6 +75,7 @@ export function Screen({
   const { mode, returnToChoices } = useExperienceMode();
   const { ready: themeReady, persists: themePersists } = useThemePreference();
   const wideWeb = useWideWebLayout();
+  const tabBarOwnsTheme = useWideTabBarOwnsTheme();
   /**
    * **CV-123. The phone's only route to the theme control, and it had none.**
    *
@@ -105,7 +107,7 @@ export function Screen({
    * a presented sheet also mounted one, the user would still see two theme controls. The route
    * continues to state that it is modal; this primitive continues to suppress the duplicate.
    */
-  const showsThemeControl = themeReady && themePersists && !presentedAsModal && !placeholder && !wideWeb;
+  const showsThemeControl = themeReady && themePersists && !presentedAsModal && !placeholder && !tabBarOwnsTheme;
   const mainContent = (
     <View style={[styles.content, wideWeb && wideLayout && styles.wideMainContent, contentStyle]}>
       {showsThemeControl && (

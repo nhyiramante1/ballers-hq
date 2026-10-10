@@ -6,6 +6,8 @@ vi.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ background: '#000000', 
 vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ mode: 'real', returnToChoices: vi.fn() }) }));
 let wideWeb = false;
 vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => wideWeb }));
+let tabBarOwnsTheme = false;
+vi.mock('@/hooks/wide-tab-bar-context', () => ({ useWideTabBarOwnsTheme: () => tabBarOwnsTheme }));
 vi.mock('react-native-safe-area-context', async () => {
   const { View } = await import('react-native');
   return { SafeAreaView: View, useSafeAreaInsets: () => ({ top: 47, right: 0, bottom: 34, left: 0 }) };
@@ -276,11 +278,21 @@ describe('web-wide shell composition', () => {
 
   it('moves the theme control to the wide top bar and mounts the context rail', () => {
     wideWeb = true;
+    tabBarOwnsTheme = true;
     const output = Screen({ children: 'home', wideLayout: true, wideContext: 'desktop context' });
 
     expect(findByType(output, ThemeToggle)).toBeNull();
     expect(containsText(output, 'desktop context')).toBe(true);
 
+    wideWeb = false;
+    tabBarOwnsTheme = false;
+  });
+
+  /** A match, Account, Create: stack screens are not under the wide tab bar, so they keep their own. */
+  it('keeps the theme control on a wide screen the tab bar does not cover', () => {
+    wideWeb = true;
+    tabBarOwnsTheme = false;
+    expect(findByType(Screen({ children: 'match' }), ThemeToggle)).not.toBeNull();
     wideWeb = false;
   });
 });

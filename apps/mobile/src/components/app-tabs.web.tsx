@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
+import { WideTabBarThemeContext } from '@/hooks/wide-tab-bar-context';
 import { useAppMode } from '@/providers/app-mode-provider';
 import { accountTabLabel } from '@/view-models/organiser-account';
 import { WEB_WIDE_LAYOUT_MAX_WIDTH } from '@/view-models/web-wide-layout';
@@ -27,7 +28,7 @@ export default function AppTabs() {
   const { appMode } = useAppMode();
   const organising = appMode === 'organizing';
   const wide = useWideWebLayout();
-  return <Tabs><TabList asChild><CustomTabList wide={wide} endControl={wide ? <ThemeToggle /> : null}><TabTrigger name="home" href="/" asChild><TabButton>{organising ? 'Fixtures' : 'Home'}</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton hidden={organising}>Squad</TabButton></TabTrigger><TabTrigger name="competitions" href={'/competitions' as never} asChild><TabButton hidden={!organising}>Competitions</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>{accountTabLabel(appMode)}</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs>;
+  return <WideTabBarThemeContext.Provider value={wide}><Tabs><TabList asChild><CustomTabList wide={wide} endControl={wide ? <ThemeToggle /> : null}><TabTrigger name="home" href="/" asChild><TabButton>{organising ? 'Fixtures' : 'Home'}</TabButton></TabTrigger><TabTrigger name="squad" href={'/squad' as never} asChild><TabButton hidden={organising}>Squad</TabButton></TabTrigger><TabTrigger name="competitions" href={'/competitions' as never} asChild><TabButton hidden={!organising}>Competitions</TabButton></TabTrigger><TabTrigger name="profile" href={'/profile' as never} asChild><TabButton>{accountTabLabel(appMode)}</TabButton></TabTrigger></CustomTabList></TabList><TabSlot style={styles.slot} /></Tabs></WideTabBarThemeContext.Provider>;
 }
 
 function TabButton({ children, isFocused, hidden = false, ...props }: TabTriggerSlotProps & { hidden?: boolean }) {
