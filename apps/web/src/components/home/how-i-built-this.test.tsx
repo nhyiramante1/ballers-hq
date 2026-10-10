@@ -1,66 +1,68 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   BALLERS_HQ_DEEP_DIVE_URL,
   HowIBuiltThis,
 } from "./how-i-built-this";
 
-vi.mock("next/image", () => ({
-  default: ({ fill: _fill, ...props }: Record<string, unknown>) => (
-    // The component contract is what matters here; Next's image optimizer has its own suite.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img {...props} />
-  ),
-}));
-
 const html = () => renderToStaticMarkup(<HowIBuiltThis />);
 
 describe("How I built this", () => {
-  it("opens the live Ballers HQ deep dive from a real browser-window preview", () => {
-    const html = renderToStaticMarkup(<HowIBuiltThis />);
+  it("opens the live deep dive from a preview of its actual hub", () => {
+    const markup = html();
 
-    expect(html).toContain(`href="${BALLERS_HQ_DEEP_DIVE_URL}"`);
-    expect(html).toContain("nhyiramante.com/projects/ballers-hq");
-    expect(html).toContain("/projects/ballers-hq-preview.webp");
-    expect(html).toContain("How I built this");
-    expect(html).toContain(
-      "Ballers HQ is the app I built so pickup football games actually happen.",
-    );
-    expect(html).not.toContain("—");
+    expect(markup).toContain(`href="${BALLERS_HQ_DEEP_DIVE_URL}"`);
+    expect(markup).toContain("nhyiramante.com/projects/ballers-hq");
+    // Owner, 2026-10-10: the preview is a capture of that hub (its looping pitch), with its first frame
+    // for reduced motion, never a hand-drawn imitation of it.
+    expect(markup).toContain('src="/projects/ballers-hq-hub-loop.webp"');
+    expect(markup).toContain('srcSet="/projects/ballers-hq-hub.webp" media="(prefers-reduced-motion: reduce)"');
+    // Owner, 2026-10-10: the hub in the page's own theme, light and dark.
+    expect(markup).toContain('src="/projects/ballers-hq-hub-loop-dark.webp"');
+    expect(markup).toContain('srcSet="/projects/ballers-hq-hub-dark.webp" media="(prefers-reduced-motion: reduce)"');
+    for (const asset of ["ballers-hq-hub-loop.webp", "ballers-hq-hub.webp", "ballers-hq-hub-loop-dark.webp", "ballers-hq-hub-dark.webp"]) {
+      expect(existsSync(new URL(`../../../public/projects/${asset}`, import.meta.url))).toBe(true);
+    }
+    expect(markup).toContain("How I built this");
+    expect(markup).not.toContain("—");
   });
 
-  /** Owner, 2026-10-06: what went into building this is the page's main focus. */
-  it("is the first thing on the public home page, then the pitch, the example match and how it works", () => {
+  it("is first on the public home page, which ends after the product pitch", () => {
     const source = readFileSync(
       new URL("../../app/page.tsx", import.meta.url),
       "utf8",
     );
-    const signedOut = source.slice(source.indexOf("getDemoMatchHref(getDb())"));
-    const order = ["<HowIBuiltThis />", "{APP_TAGLINE}", "Example match", 'id="how-it-works"'].map((marker) =>
+    const signedOut = source.slice(source.indexOf("<HomeAtmosphere />"));
+    const order = ["<HowIBuiltThis />", "{APP_TAGLINE}"].map((marker) =>
       signedOut.indexOf(marker),
     );
 
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(signedOut).not.toContain("Example match");
+    expect(signedOut).not.toContain('id="how-it-works"');
+    expect(signedOut).not.toContain("How it works");
     expect(html()).toContain("<h1");
   });
 
-  /** Owner, 2026-10-06: someone who came only to use the app gets there in one tap. */
-  it("puts an obvious Open the web app button in the signed-out header", () => {
+  it("puts both product actions at the top right on wide screens", () => {
     const source = readFileSync(
       new URL("../../app/page.tsx", import.meta.url),
       "utf8",
     );
-    const signedOut = source.slice(source.indexOf("getDemoMatchHref(getDb())"));
+    const signedOut = source.slice(source.indexOf("<HomeAtmosphere />"));
     const header = signedOut.slice(signedOut.indexOf("<header"), signedOut.indexOf("</header>"));
 
     expect(source).toContain('const WEB_APP_PATH = "/app";');
+    expect(source).toContain("https://apps.apple.com/us/app/ballers-hq/id6802320742");
+    expect(header).toContain("href={APP_STORE_URL}");
+    expect(header).toContain("Get the app");
     expect(header).toContain("<a href={WEB_APP_PATH}>");
     expect(header).toMatch(/<Button size="sm">Open the web app<\/Button>/);
   });
 
-  it("uses the established theme tokens instead of literal colours", () => {
+  it("uses established theme tokens instead of literal colours", () => {
     const source = readFileSync(
       new URL("./how-i-built-this.tsx", import.meta.url),
       "utf8",

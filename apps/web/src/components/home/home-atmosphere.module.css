@@ -1,0 +1,68 @@
+/* The home background: three soft lights drifting. See home-atmosphere.tsx. */
+
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.light {
+  position: absolute;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(60px);
+  background: radial-gradient(
+    circle,
+    color-mix(in oklch, var(--color-primary) 34%, transparent),
+    transparent 62%
+  );
+  opacity: 0.6;
+}
+
+.light:nth-child(1) {
+  left: -20vmax;
+  top: -30vmax;
+  animation: drift-one 26s ease-in-out infinite alternate;
+}
+
+/* The teal light: the primary green turned toward blue, so it follows the theme. */
+.light:nth-child(2) {
+  right: -25vmax;
+  top: -10vmax;
+  /* Fallback for browsers without relative colour syntax: a fixed teal. */
+  background: radial-gradient(circle, color-mix(in oklch, oklch(0.62 0.12 190) 30%, transparent), transparent 62%);
+  background: radial-gradient(
+    circle,
+    color-mix(in oklch, oklch(from var(--color-primary) l c calc(h + 42)) 30%, transparent),
+    transparent 62%
+  );
+  animation: drift-two 32s ease-in-out infinite alternate;
+}
+
+.light:nth-child(3) {
+  left: 20vmax;
+  bottom: -45vmax;
+  opacity: 0.45;
+  animation: drift-three 38s ease-in-out infinite alternate;
+}
+
+@keyframes drift-one {
+  to { transform: translate3d(18vmax, 12vmax, 0) scale(1.15); }
+}
+
+@keyframes drift-two {
+  to { transform: translate3d(-16vmax, 14vmax, 0) scale(0.9); }
+}
+
+@keyframes drift-three {
+  to { transform: translate3d(-12vmax, -10vmax, 0) scale(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light {
+    animation: none;
+  }
+}
