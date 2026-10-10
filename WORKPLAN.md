@@ -144,7 +144,15 @@ owner previewing on localhost:3013) and the `main` go; then an app publish for t
   width (as you did for the check-in callout). Evidence: 1280/1440 light/dark demo, 375 unchanged, 1024 boundary. Focused tests
   + typecheck. Branch `codex-new/web-wide-match`. Reviewer: Claude OG. `Sol · medium`.
 
-### Codex OG — **NOW (Sat afternoon): phase 3, slice 3: the Squad tab in the wide shell.** Squad search accepted and merged, thank you. Status: ASSIGNED (card #152)
+### Codex OG — **NOW (Sat midday): phase 3, slice 5: the organiser screens in the wide shell.** Slice 3 (Squad tab, `d4ad437`) accepted and merged `ecb8c3a`, thank you; the screenshots helped. Status: ASSIGNED (card #155)
+- Base `feature/matchday` @ `ecb8c3a`. Same rules as slices 1–4 (web ≥ 1024 only; native and narrow web unchanged; runtime
+  `0b4273df…`; one owner per control at each width; `Screen` `wideLayout` / `wideContext`). **Organiser mode:** the Fixtures home
+  (the first tab when organising) and `app/competitions` + `app/competition/[id]`: main column = the fixture list / the competition
+  table, bracket and rounds as today; context column = what to do next (fixtures needing a time or a result, Schedule round,
+  New competition / Arrange). Evidence: 1280/1440 light/dark demo in organiser mode, 375 unchanged, 1024 boundary, screenshots.
+  Focused tests + typecheck. Branch `codex-og/web-wide-organiser`. Reviewer: Claude OG. `Sol · medium`.
+
+### *(Earlier)* Codex OG — Sat afternoon: slice 3, the Squad tab — **accepted, merged `ecb8c3a`**
 - Base `feature/matchday` @ `5bf5f12`. Same rules (web ≥ 1024 only; native and narrow web unchanged; runtime unchanged). **Squad
   tab** (`app/(tabs)/squad.tsx`, which you just worked in): main column = Overview / Members as today (your search included);
   context column = next match, invite, manage, the reliability summary. Slice 1's review noted: "Open squad" from Home opens the
