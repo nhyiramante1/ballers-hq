@@ -41,7 +41,7 @@ export function HowIBuiltThis() {
         </div>
 
         {/* Owner, 2026-10-10: the preview is what the click opens, the deep dive hub with its own looping
-            pitch, captured from nhyiramante.com/projects/ballers-hq (1280 x 960, light). Reduced motion gets
+            pitch, captured from nhyiramante.com/projects/ballers-hq (1280 x 960 at 2x, light). Reduced motion gets
             its first frame. A plain picture element: next/image would re-encode the animation. */}
         <picture className="block aspect-[4/3] overflow-hidden bg-panel-raised">
           <source srcSet="/projects/ballers-hq-hub.webp" media="(prefers-reduced-motion: reduce)" />
@@ -49,8 +49,8 @@ export function HowIBuiltThis() {
           <img
             src="/projects/ballers-hq-hub-loop.webp"
             alt="The Ballers HQ deep dive: Know who's actually coming, the pitch filling to 10 of 10, and 6 weeks, 2,650+ commits, 3,400+ tests"
-            width={1120}
-            height={840}
+            width={2048}
+            height={1536}
             loading="eager"
             className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
           />

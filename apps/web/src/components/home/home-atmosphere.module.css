@@ -1,4 +1,4 @@
-/* The home background: a quiet field of pledges filling to ten. See home-atmosphere.tsx. */
+/* The home background: three soft lights drifting. See home-atmosphere.tsx. */
 
 .atmosphere {
   position: fixed;
@@ -6,113 +6,63 @@
   z-index: -10;
   overflow: hidden;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 90% 70% at 50% 0%,
-    color-mix(in oklch, var(--color-primary) 7%, transparent),
-    transparent 70%
-  );
 }
 
-/* Two soft floodlights, drifting slowly. */
-.atmosphere::before,
-.atmosphere::after {
+.light {
   position: absolute;
-  top: -30%;
-  width: 60%;
-  height: 90%;
-  content: "";
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(60px);
   background: radial-gradient(
-    ellipse at top,
-    color-mix(in oklch, var(--color-primary) 12%, transparent),
-    transparent 65%
+    circle,
+    color-mix(in oklch, var(--color-primary) 34%, transparent),
+    transparent 62%
   );
-  animation: floodlight-drift 20s ease-in-out infinite alternate;
+  opacity: 0.6;
 }
 
-.atmosphere::before {
-  left: -15%;
+.light:nth-child(1) {
+  left: -20vmax;
+  top: -30vmax;
+  animation: drift-one 26s ease-in-out infinite alternate;
 }
 
-.atmosphere::after {
-  right: -15%;
-  animation-delay: -10s;
+/* The teal light: the primary green turned toward blue, so it follows the theme. */
+.light:nth-child(2) {
+  right: -25vmax;
+  top: -10vmax;
+  /* Fallback for browsers without relative colour syntax: a fixed teal. */
+  background: radial-gradient(circle, color-mix(in oklch, oklch(0.62 0.12 190) 30%, transparent), transparent 62%);
+  background: radial-gradient(
+    circle,
+    color-mix(in oklch, oklch(from var(--color-primary) l c calc(h + 42)) 30%, transparent),
+    transparent 62%
+  );
+  animation: drift-two 32s ease-in-out infinite alternate;
 }
 
-/* The pledges: a loose grid of faint dots over the whole viewport. */
-.field {
-  position: absolute;
-  inset: 6% 4%;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(6, 1fr);
-  place-items: center;
+.light:nth-child(3) {
+  left: 20vmax;
+  bottom: -45vmax;
+  opacity: 0.45;
+  animation: drift-three 38s ease-in-out infinite alternate;
 }
 
-.dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: var(--color-border);
-  opacity: 0.35;
+@keyframes drift-one {
+  to { transform: translate3d(18vmax, 12vmax, 0) scale(1.15); }
 }
 
-.pledge {
-  animation: pledge var(--pledge-cycle, 14s) ease-in-out infinite;
-  animation-delay: var(--pledge-delay, 0s);
+@keyframes drift-two {
+  to { transform: translate3d(-16vmax, 14vmax, 0) scale(0.9); }
 }
 
-/*
- * Each pledge lights at its own delay and holds while the rest fill (the match is on), then fades in
- * the same order. Delays run 0 to 6.3 s of a 14 s cycle, so all ten are lit together for a few seconds.
- */
-@keyframes pledge {
-  0% {
-    background: var(--color-border);
-    opacity: 0.35;
-    transform: scale(1);
-  }
-  4% {
-    background: var(--color-primary);
-    opacity: 0.75;
-    transform: scale(1.6);
-  }
-  8%,
-  60% {
-    background: var(--color-primary);
-    opacity: 0.55;
-    transform: scale(1.25);
-  }
-  75%,
-  100% {
-    background: var(--color-border);
-    opacity: 0.35;
-    transform: scale(1);
-  }
-}
-
-@keyframes floodlight-drift {
-  from {
-    opacity: 0.5;
-    transform: translate3d(-3%, 0, 0);
-  }
-  to {
-    opacity: 0.85;
-    transform: translate3d(3%, 2%, 0);
-  }
-}
-
-/* Phones: the same field with smaller dots, so the text column stays calm. */
-@media (max-width: 40rem) {
-  .dot {
-    width: 0.375rem;
-    height: 0.375rem;
-  }
+@keyframes drift-three {
+  to { transform: translate3d(-12vmax, -10vmax, 0) scale(1.2); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .atmosphere::before,
-  .atmosphere::after,
-  .pledge {
+  .light {
     animation: none;
   }
 }
