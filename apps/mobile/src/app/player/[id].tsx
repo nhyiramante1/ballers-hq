@@ -9,10 +9,12 @@ import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { PlayerSafetyActions } from '@/components/player/player-safety-actions';
+import { PlayerWideContext } from '@/components/player/player-wide-context';
 import { BackButton } from '@/components/ui/back-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { socialPlatformLabel } from '@/view-models/social-platform';
 import {
   badgeLabel,
@@ -41,6 +43,7 @@ import {
 export default function PlayerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const api = useMatchApi();
+  const wideWeb = useWideWebLayout();
   const [player, setPlayer] = useState<PlayerSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -103,20 +106,23 @@ export default function PlayerProfileScreen() {
   }
 
   return (
-    <Screen>
+    <Screen wideLayout wideContext={<PlayerWideContext player={player} />}>
       <BackButton />
 
       {/* The jersey owns the player's name and number. Repeating either in a page heading or
           the crest below makes the card read as though two profile designs were stacked. */}
       <JerseyCard player={player} isOwn={false} />
-      <RatingCrest player={player} nameShown={false} />
-      <ThemedText themeColor="textSecondary">{badgeLabel(player.badge)}</ThemedText>
-
-      <View style={styles.stats}>
-        <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
-        <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
-        <StatTile label="Matches played" value={String(player.matchesPlayed)} />
-      </View>
+      <RatingCrest player={player} nameShown={false} detailsShown={!wideWeb} />
+      {!wideWeb && (
+        <>
+          <ThemedText themeColor="textSecondary">{badgeLabel(player.badge)}</ThemedText>
+          <View style={styles.stats}>
+            <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
+            <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
+            <StatTile label="Matches played" value={String(player.matchesPlayed)} />
+          </View>
+        </>
+      )}
 
       {/*
         **A named social handle, because it is how this squad actually reaches each other** — the owner asked
@@ -126,7 +132,7 @@ export default function PlayerProfileScreen() {
         rather than reporting one. And **this is the field CV-57 nulls on deletion**, so a
         tombstone shows nothing here rather than a handle belonging to somebody who left.
       */}
-      {player.snapHandle !== null && (
+      {!wideWeb && player.snapHandle !== null && (
         <StatTile label={socialPlatformLabel(player.socialPlatform)} value={player.snapHandle} />
       )}
 

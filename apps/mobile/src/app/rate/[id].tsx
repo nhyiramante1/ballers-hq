@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { SquadSide } from '@/components/match/matchup-strip';
+import { RateWideContext } from '@/components/rating/rate-wide-context';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
@@ -169,7 +170,10 @@ export default function RateMatchScreen() {
    */
   if (!canRateMatch(detail)) {
     return (
-      <Screen pinnedHeader={BACK}>
+      <Screen
+        pinnedHeader={BACK}
+        wideLayout
+        wideContext={<RateWideContext match={detail} />}>
         <ThemedText type="title">Ratings are closed</ThemedText>
         <ThemedText themeColor="textSecondary">
           You can rate the people you played with for a day after the final whistle, and only if
@@ -189,7 +193,10 @@ export default function RateMatchScreen() {
   const opponentNotice = opponentRatingConsentNotice(detail, viewerUserId);
 
   return (
-    <Screen pinnedHeader={BACK}>
+    <Screen
+      pinnedHeader={BACK}
+      wideLayout
+      wideContext={<RateWideContext match={detail} />}>
       <ThemedText type="caption" themeColor="primary">RATE</ThemedText>
       <ThemedText type="title">Today's ratings</ThemedText>
       {/* Walk-through, 2026-09-15: "Saved." sat above a list where nobody had been rated yet. */}
