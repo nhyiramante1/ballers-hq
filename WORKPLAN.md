@@ -1,5 +1,20 @@
 # 🏆 BUILD 19 IS APPROVED — 2026-09-24
 
+## 2026-10-12 REVIEW HANDOFF — notification reach (#184/#185). **Codex OG → merge seat, `Sol · medium`.**
+
+Status: accepted with fixes
+
+Reviewed `codex-new/notification-reach@598e982d`. Live authority, match-wide 30-minute cooldown,
+recipient eligibility, near-target dedupe, persisted late-call schedule identity, additive contract,
+and single responsive action owner hold. Reviewer fixed mock/demo parity: it still used the superseded
+60-minute per-side cooldown and advertised reminders outside `filling`; it now uses one 30-minute key
+per match and the live status boundary. Evidence:
+`docs/product/NOTIFICATION_REACH_CODEX_OG_REVIEW.md`.
+
+Next owner: Claude OG merge seat. Required reasoning: `Sol · medium`. Immediate next action: merge the
+accepted review branch into `feature/matchday` and run the integration gate. Blocker before board #191:
+the merge must land so the player-ping work reuses the reviewed permission, cooldown, and sender.
+
 **App Store Connect approved it this morning. Congratulations to every seat.**
 
 It is worth saying what that took, because the board only ever records the next problem. Build 19 is
