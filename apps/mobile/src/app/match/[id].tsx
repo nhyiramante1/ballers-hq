@@ -42,7 +42,7 @@ import { loadFailureMessage } from '@/view-models/load-failure';
 import { starsAsTenScale } from '@/view-models/rating';
 import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfirmed } from '@campus-ball/shared/match-rules';
-import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress } from '@/view-models/match';
+import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress, viewerCanManageGuests } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
@@ -913,12 +913,12 @@ export default function MatchDetailScreen() {
         </Section>
       ))}
       {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
-        onApprove={canApproveGuest(match.status, match.viewer.isHost, player, {
+        onApprove={canApproveGuest(match.status, viewerCanManageGuests(match.viewer), player, {
           maxPlayers: match.maxPlayers,
           confirmed: match.counts.confirmed,
           usesWaitlist: false,
         }) ? () => { void approveGuest(player.id); } : undefined}
-        onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
+        onReject={canRejectGuest(match.status, viewerCanManageGuests(match.viewer), player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
       <AddPlayerControl
         availability={addOffer}
         open={addingPlayer}

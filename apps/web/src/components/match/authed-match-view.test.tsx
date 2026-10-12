@@ -28,6 +28,12 @@ vi.mock("./vouch-button", () => ({
   ),
 }));
 
+vi.mock("./guest-approval-controls", () => ({
+  GuestApprovalControls: ({ displayName }: { displayName: string }) => (
+    <span aria-label={`Guest controls for ${displayName}`}>Approve Reject</span>
+  ),
+}));
+
 const player = (overrides: Partial<MatchPlayer> & { id: string }): MatchPlayer => ({
   userId: `user-${overrides.id}`,
   displayName: `Player ${overrides.id}`,
@@ -108,6 +114,36 @@ describe("AuthedMatchView", () => {
 
     expect(html).toContain("Player a");
     expect(html).not.toContain("Unapproved Guest");
+  });
+
+  it("offers both guest decisions when the server grants guest-management authority", () => {
+    const html = renderToStaticMarkup(
+      <AuthedMatchView viewerId="user-manager" match={match({
+        viewer: {
+          isHost: false,
+          canManageGuests: true,
+          rsvp: null,
+          canCheckIn: false,
+          hasCheckedIn: false,
+          canRate: false,
+          attendance: "unknown",
+          ratingsGiven: [],
+        },
+        players: [
+          player({ id: "a" }),
+          player({
+            id: "guest",
+            displayName: "Pending Manager Guest",
+            source: "web_guest",
+            isVerified: false,
+          }),
+        ],
+      })} />,
+    );
+
+    expect(html).toContain("Pending guests · 1");
+    expect(html).toContain("Pending Manager Guest");
+    expect(html).toContain("Guest controls for Pending Manager Guest");
   });
 
   it("says so plainly when nobody has answered", () => {

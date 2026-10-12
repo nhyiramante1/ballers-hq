@@ -1031,6 +1031,7 @@ async function loadDetail(
       lineupPreferenceRevision: null,
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
+      canManageGuests: authority.canManageRoster,
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
         (base.match.organizerOfferUserId === null || !pendingOrganizerOfferAvailable) &&

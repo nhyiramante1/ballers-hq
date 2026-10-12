@@ -7,7 +7,7 @@ import { TIMEZONE } from '@campus-ball/shared/config';
 import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 
 import type { MatchPlayer } from '@campus-ball/shared/contract';
-import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches, rosterSections,
+import { showsPreMatchSections, showsRejoinPrompt, playedOnLabel, kickoffIsoFromParts, kickoffPartsFromText, defaultKickoffParts, DEFAULT_KICKOFF_HOUR, DEFAULT_KICKOFF_MINUTE, acceptsActions, canApproveGuest, viewerCanManageGuests, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, orderMatches, requiredRoleBlocker, roleCopy, separateRoster, statusLabel, viewerOwnsRole, recentMatches, rosterSections,
   showsLockProgress,
 } from './match';
 
@@ -384,14 +384,24 @@ describe('cancelAvailability', () => {
 /** Well under any cap: these cases are about the other refusals, not fullness. */
 const ROOMY = { maxPlayers: 14, confirmed: 2, usesWaitlist: false } as const;
 
+describe('viewerCanManageGuests', () => {
+  it('follows the server flag and keeps the caller as a floor when the flag is missing', () => {
+    expect(viewerCanManageGuests({ canManageGuests: true, isHost: false })).toBe(true);
+    expect(viewerCanManageGuests({ canManageGuests: false, isHost: true })).toBe(true);
+    expect(viewerCanManageGuests({ isHost: true })).toBe(true);
+    expect(viewerCanManageGuests({ canManageGuests: false, isHost: false })).toBe(false);
+    expect(viewerCanManageGuests({ isHost: false })).toBe(false);
+  });
+});
+
 describe('canApproveGuest', () => {
   const pendingGuest = { source: 'web_guest', isVerified: false } as const;
 
-  it('lets the host approve a pending guest', () => {
+  it('lets a viewer with server-provided authority approve a pending guest', () => {
     expect(canApproveGuest('filling', true, pendingGuest, ROOMY)).toBe(true);
   });
 
-  it('is hidden from everyone who is not the host', () => {
+  it('is hidden without server-provided guest authority', () => {
     expect(canApproveGuest('filling', false, pendingGuest, ROOMY)).toBe(false);
   });
 
@@ -622,7 +632,7 @@ describe('cancelledMatchPresentation', () => {
 describe('canRejectGuest', () => {
   const pending = { source: 'web_guest' as const, isVerified: false };
 
-  it('offers rejection only to the host for a pending public guest', () => {
+  it('offers rejection only with server-provided authority for a pending public guest', () => {
     expect(canRejectGuest('filling', true, pending)).toBe(true);
     expect(canRejectGuest('filling', false, pending)).toBe(false);
     expect(canRejectGuest('filling', true, { ...pending, isVerified: true })).toBe(false);

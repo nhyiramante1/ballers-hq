@@ -741,6 +741,7 @@ function recompute(
       ...match.viewer,
       canManageMatch: isOrganizer || (match.organizerId == null &&
         (controlsHome || (responseStatus === "accepted" && controlsAway))),
+      canManageGuests: canManageRoster,
       isOrganizer,
       canOfferOrganizer: match.organizerId == null && match.awaySquad != null &&
         match.status !== "cancelled" && activeResultSides &&
@@ -1365,7 +1366,7 @@ export function createMockApi(
   }
 
   function controlsPlayerSide(match: MatchDetail, squadId: string | null): boolean {
-    if (!match.awaySquad) return match.hostId === state.currentUserId;
+    if (!match.awaySquad) return controlledSideIds(match).includes(match.squad.id);
     if (squadId === match.squad.id) return controlledSideIds(match).includes(match.squad.id);
     return match.opponentResponse?.status === "accepted" &&
       squadId === match.awaySquad.id && controlledSideIds(match).includes(match.awaySquad.id);
@@ -3153,8 +3154,11 @@ export function createMockApi(
 
     async approveGuest(matchId, playerId) {
       const match = findMatch(matchId);
-      if (!match.awaySquad && match.hostId !== state.currentUserId) {
-        throw new ApiClientError("forbidden", "Only the host can approve guests");
+      if (!match.awaySquad && !controlsPlayerSide(match, null)) {
+        throw new ApiClientError(
+          "forbidden",
+          "Only the caller or a squad organiser can approve guests",
+        );
       }
       if (match.status === "cancelled") {
         throw new ApiClientError("match_cancelled", "This match was cancelled");
@@ -3189,8 +3193,11 @@ export function createMockApi(
 
     async rejectGuest(matchId, playerId) {
       const match = findMatch(matchId);
-      if (!match.awaySquad && match.hostId !== state.currentUserId) {
-        throw new ApiClientError("forbidden", "Only the host can reject guests");
+      if (!match.awaySquad && !controlsPlayerSide(match, null)) {
+        throw new ApiClientError(
+          "forbidden",
+          "Only the caller or a squad organiser can reject guests",
+        );
       }
       if (match.status === "cancelled") {
         throw new ApiClientError("match_cancelled", "This match was cancelled");

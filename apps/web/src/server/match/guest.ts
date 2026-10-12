@@ -124,12 +124,14 @@ export function assertUniqueGuestTapIn(isDuplicate: boolean): void {
 type ApprovalGuest = { isVerified: boolean } | null;
 
 export function decideGuestApproval(args: {
-  isHost: boolean;
+  canManageGuests: boolean;
   status: MatchStatus;
   guest: ApprovalGuest;
   isFull: boolean;
 }): "approve" | "already_approved" {
-  if (!args.isHost) throw new ApiError("forbidden", "Only the host can approve guests");
+  if (!args.canManageGuests) {
+    throw new ApiError("forbidden", "Only the caller or a squad organiser can approve guests");
+  }
   if (args.status === "cancelled") throw new ApiError("match_cancelled", "This match was cancelled");
   if (args.status === "completed" || args.status === "settled") {
     throw new ApiError("rsvp_closed", "Guest approval is closed");
@@ -140,11 +142,13 @@ export function decideGuestApproval(args: {
 }
 
 export function decideGuestRejection(args: {
-  isHost: boolean;
+  canManageGuests: boolean;
   status: MatchStatus;
   guest: ApprovalGuest;
 }): "reject" {
-  if (!args.isHost) throw new ApiError("forbidden", "Only the host can reject guests");
+  if (!args.canManageGuests) {
+    throw new ApiError("forbidden", "Only the caller or a squad organiser can reject guests");
+  }
   if (args.status === "cancelled") throw new ApiError("match_cancelled", "This match was cancelled");
   if (args.status === "completed" || args.status === "settled") {
     throw new ApiError("rsvp_closed", "Guest rejection is closed");
@@ -538,8 +542,14 @@ export async function approveGuest(
     const persistedSquadId = match.awaySquadId === null
       ? null
       : guest.squadId ?? match.squadId;
-    if (match.awaySquadId !== null && !controlsRosterSide(match, authority, persistedSquadId)) {
-      throw new ApiError("not_found", "Pending guest not found");
+    const canManageGuest = controlsRosterSide(match, authority, persistedSquadId);
+    if (!canManageGuest) {
+      throw new ApiError(
+        match.awaySquadId === null ? "forbidden" : "not_found",
+        match.awaySquadId === null
+          ? "Only the caller or a squad organiser can approve guests"
+          : "Pending guest not found",
+      );
     }
     const rosterSquadId = resolveRosterSideOrThrow({
       match,
@@ -547,7 +557,7 @@ export async function approveGuest(
       availableSquadIds: persistedSquadId ? [persistedSquadId] : [],
     });
     const decision = decideGuestApproval({
-      isHost: match.awaySquadId === null ? match.hostId === args.hostId : true,
+      canManageGuests: canManageGuest,
       status: statusBefore,
       guest,
       // Capacity limits the relevant pitch side; approval keeps this player confirmed and lets
@@ -631,8 +641,14 @@ export async function rejectGuest(
     const persistedSquadId = match.awaySquadId === null
       ? null
       : guest.squadId ?? match.squadId;
-    if (match.awaySquadId !== null && !controlsRosterSide(match, authority, persistedSquadId)) {
-      throw new ApiError("not_found", "Pending guest not found");
+    const canManageGuest = controlsRosterSide(match, authority, persistedSquadId);
+    if (!canManageGuest) {
+      throw new ApiError(
+        match.awaySquadId === null ? "forbidden" : "not_found",
+        match.awaySquadId === null
+          ? "Only the caller or a squad organiser can reject guests"
+          : "Pending guest not found",
+      );
     }
     resolveRosterSideOrThrow({
       match,
@@ -640,7 +656,7 @@ export async function rejectGuest(
       availableSquadIds: persistedSquadId ? [persistedSquadId] : [],
     });
     decideGuestRejection({
-      isHost: match.awaySquadId === null ? match.hostId === args.hostId : true,
+      canManageGuests: canManageGuest,
       status,
       guest,
     });

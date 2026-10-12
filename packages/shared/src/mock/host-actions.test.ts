@@ -136,16 +136,34 @@ describe("approveGuest", () => {
     expect(after.counts.confirmed).toBe(before.counts.confirmed + 1);
   });
 
-  it("refuses anyone who is not the host", async () => {
+  it("lets a non-host home manager approve and exposes the server capability", async () => {
     const seed = matchWithStatus("filling");
     const guestId = withPendingGuest(seed);
     const match = seed.matches[0];
-    if (match) match.hostId = "somebody-else";
+    const home = seed.squads.find((squad) => squad.id === match?.squad.id);
+    if (!match || !home) throw new Error("fixtures have no home match");
+    match.hostId = "somebody-else";
+    home.memberRoles = { ...home.memberRoles, [seed.currentUserId]: "manager" };
     const api = createMockApi(seed);
 
-    await expect(api.approveGuest(firstMatchId(seed), guestId)).rejects.toMatchObject({
-      code: "forbidden",
+    expect((await api.getMatch(match.id)).viewer.canManageGuests).toBe(true);
+    await expect(api.approveGuest(match.id, guestId)).resolves.toMatchObject({
+      players: expect.arrayContaining([expect.objectContaining({ id: guestId, isVerified: true })]),
     });
+  });
+
+  it("refuses an ordinary member who is not the caller", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = withPendingGuest(seed);
+    const match = seed.matches[0];
+    const home = seed.squads.find((squad) => squad.id === match?.squad.id);
+    if (!match || !home) throw new Error("fixtures have no home match");
+    match.hostId = "somebody-else";
+    home.memberRoles = { ...home.memberRoles, [seed.currentUserId]: "member" };
+
+    expect((await createMockApi(seed).getMatch(match.id)).viewer.canManageGuests).toBe(false);
+    await expect(createMockApi(seed).approveGuest(match.id, guestId))
+      .rejects.toMatchObject({ code: "forbidden" });
   });
 
   it("is idempotent for a guest who is already approved", async () => {
@@ -261,10 +279,28 @@ describe("rejectGuest", () => {
     expect(after.counts.confirmed).toBe(before.counts.confirmed);
   });
 
-  it("refuses a non-host and an already-approved guest", async () => {
+  it("lets a non-host home owner reject the request", async () => {
+    const seed = matchWithStatus("filling");
+    const guestId = addPendingGuest(seed);
+    const match = seed.matches[0];
+    const home = seed.squads.find((squad) => squad.id === match?.squad.id);
+    if (!match || !home) throw new Error("fixtures have no home match");
+    match.hostId = "somebody-else";
+    home.memberRoles = { ...home.memberRoles, [seed.currentUserId]: "owner" };
+
+    const result = await createMockApi(seed).rejectGuest(match.id, guestId);
+
+    expect(result.players.some((player) => player.id === guestId)).toBe(false);
+  });
+
+  it("refuses an unauthorized member and an already-approved guest", async () => {
     const nonHost = matchWithStatus("filling");
     const pendingId = addPendingGuest(nonHost);
     nonHost.matches[0]!.hostId = "somebody-else";
+    nonHost.squads[0]!.memberRoles = {
+      ...nonHost.squads[0]!.memberRoles,
+      [nonHost.currentUserId]: "member",
+    };
     await expect(createMockApi(nonHost).rejectGuest(firstMatchId(nonHost), pendingId))
       .rejects.toMatchObject({ code: "forbidden" });
 
