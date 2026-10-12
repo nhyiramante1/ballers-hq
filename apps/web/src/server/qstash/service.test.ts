@@ -7,7 +7,36 @@ import {
   publishReminderPair,
   reminderDeduplicationId,
   reminderDisposition,
+  unansweredReminderSchedule,
 } from "./service";
+
+describe("unansweredReminderSchedule", () => {
+  const kickoff = new Date("2026-10-12T20:00:00.000Z");
+
+  it("adds a catch-up ask 45 minutes after a call made 3h51 before kickoff", () => {
+    expect(unansweredReminderSchedule(kickoff, new Date("2026-10-12T16:09:00.000Z"))).toEqual([
+      { kind: "no_answer_5h", at: new Date("2026-10-12T16:54:00.000Z") },
+      { kind: "no_answer_short_2h", at: new Date("2026-10-12T18:00:00.000Z") },
+    ]);
+  });
+
+  it("keeps the settled schedule for a call made six hours before kickoff", () => {
+    expect(unansweredReminderSchedule(kickoff, new Date("2026-10-12T14:00:00.000Z"))).toEqual([
+      { kind: "no_answer_5h", at: new Date("2026-10-12T15:00:00.000Z") },
+      { kind: "no_answer_short_2h", at: new Date("2026-10-12T18:00:00.000Z") },
+    ]);
+  });
+
+  it("schedules no unanswered ask when a match is called thirty minutes before kickoff", () => {
+    expect(unansweredReminderSchedule(kickoff, new Date("2026-10-12T19:30:00.000Z"))).toEqual([]);
+  });
+
+  it("collapses the one-hour and call-plus-45 candidates when they are too close", () => {
+    expect(unansweredReminderSchedule(kickoff, new Date("2026-10-12T18:30:00.000Z"))).toEqual([
+      { kind: "no_answer_5h", at: new Date("2026-10-12T19:00:00.000Z") },
+    ]);
+  });
+});
 
 /**
  * The deduplication id, which QStash refused for a whole evening.
@@ -115,7 +144,7 @@ describe("publishReminderPair", () => {
     ]);
   });
 
-  it("does not publish stale unanswered nudges for a match created inside their windows", async () => {
+  it("publishes the one-hour late-call ask when the two-hour schedule is already past", async () => {
     const publish = vi.fn<QStashClient["publish"]>().mockResolvedValue("message");
     const result = await publishReminderPair({ publish, cancel: vi.fn() }, {
       matchId: "match-late",
@@ -126,8 +155,9 @@ describe("publishReminderPair", () => {
     });
 
     expect(result.map((message) => message.kind)).toEqual([
-      "reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close",
+      "no_answer_5h", "reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close",
     ]);
+    expect(result[0]?.notBefore).toBe("2026-08-14T19:00:00.000Z");
   });
 });
 

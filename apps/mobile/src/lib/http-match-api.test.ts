@@ -247,6 +247,27 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('checks a typed off-app name against the authenticated squad suggestions resource', async () => {
+    const homeSquadId = crypto.randomUUID();
+    const candidate = {
+      id: crypto.randomUUID(),
+      name: 'Unatletico Madrid',
+      handle: 'unatletico-madrid',
+      crest: null,
+      memberCount: 4,
+      reason: 'close' as const,
+    };
+    const fetcher = vi.fn(async () => Response.json([candidate]));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.matchOffAppOpponentSuggestions(homeSquadId, 'Unathletico Madrid'))
+      .resolves.toEqual([candidate]);
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/squads/${homeSquadId}/opponents/suggestions?name=Unathletico%20Madrid`,
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
   it('marks the current account-setup version through the private profile resource', async () => {
     const profile = await createMockApi().me();
     const fetcher = vi.fn(async () => Response.json({ ...profile, onboardingVersion: 1 }));
@@ -698,5 +719,22 @@ describe('the client build header', () => {
 
     const init = fetcher.mock.calls[0]?.[1];
     expect(init?.headers ?? {}).not.toHaveProperty('X-Client-Build');
+  });
+});
+
+describe('squad reminder transport', () => {
+  it('posts only the selected side and parses the cooldown', async () => {
+    const matchId = '20000000-0000-4000-8000-000000000002';
+    const squadId = '30000000-0000-4000-8000-000000000003';
+    const fetcher = vi.fn(async () => Response.json({ nextAvailableAt: '2026-10-12T18:00:00.000Z' }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.remindSquad(matchId, { squadId })).resolves.toEqual({
+      nextAvailableAt: '2026-10-12T18:00:00.000Z',
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${matchId}/remind-squad`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ squadId }) }),
+    );
   });
 });

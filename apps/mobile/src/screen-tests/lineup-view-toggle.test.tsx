@@ -23,6 +23,7 @@ const seams = vi.hoisted(() => ({
   sections: [] as string[],
   match: null as unknown,
   setLineupView: null as unknown as ReturnType<typeof import('vitest')['vi']['fn']>,
+  remindSquad: vi.fn(),
   wideWeb: false,
   screenProps: null as null | Record<string, unknown>,
   statusPills: 0,
@@ -106,6 +107,7 @@ vi.mock('@/hooks/use-match', () => ({
     pending: false,
     error: null,
     setLineupView: (input: unknown) => { (seams.setLineupView as (i: unknown) => void)(input); },
+    remindSquad: seams.remindSquad,
   }, { get: (target, key) => (key in target ? target[key as keyof typeof target] : key === 'then' ? undefined : vi.fn()) }),
 }));
 
@@ -156,6 +158,7 @@ function render(match: MatchDetail) {
   seams.layout.length = 0;
   seams.sections.length = 0;
   seams.setLineupView = vi.fn();
+  seams.remindSquad.mockClear();
   seams.screenProps = null;
   seams.statusPills = 0;
   seams.rsvpControls = 0;
@@ -170,6 +173,35 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
+  it('gives the eligible controller one reminder button at narrow and wide widths', async () => {
+    const base = await squadMatch();
+    const match = {
+      ...base,
+      kickoffAt: new Date(Date.now() + 4 * 60 * 60_000).toISOString(),
+      viewer: {
+        ...base.viewer,
+        canRemindSquad: true,
+        remindSquadId: base.squad.id,
+        remindSquadAvailableAt: null,
+      },
+    } as MatchDetail;
+
+    seams.wideWeb = false;
+    render(match);
+    expect(seams.buttons.filter((button) => button.label === 'Remind the squad')).toHaveLength(1);
+    expect(seams.sections).toContain('Reach the squad');
+
+    seams.wideWeb = true;
+    render(match);
+    const [button] = seams.buttons.filter((candidate) => candidate.label === 'Remind the squad');
+    expect(button).toBeDefined();
+    expect(button?.disabled).toBe(false);
+    (button?.onPress as (() => void))();
+    expect(seams.remindSquad).toHaveBeenCalledWith({ squadId: base.squad.id });
+
+    seams.wideWeb = false;
+  });
+
   it('gives wide web one owner for status, RSVP, roles, and sharing while keeping narrow composition', async () => {
     const match = {
       ...(await squadMatch()),

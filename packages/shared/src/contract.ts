@@ -421,6 +421,11 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  /** Caller or active owner/manager who may decide the pending guests visible to this viewer. */
+  canManageGuests: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   isOrganizer: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
@@ -448,6 +453,19 @@ export const matchViewerSchema = z.object({
   canConvertToInSquad: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
+  ),
+  /** Server-owned filling nudge capability; absent on older servers means unavailable. */
+  canRemindSquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  remindSquadId: z.preprocess(
+    (value) => value === undefined ? null : value,
+    id.nullable().optional(),
+  ),
+  remindSquadAvailableAt: z.preprocess(
+    (value) => value === undefined ? null : value,
+    isoDateTime.nullable().optional(),
   ),
   /** Slice 1: a current home controller may file the first result before its deadline. */
   canReportResult: z.preprocess(
@@ -924,6 +942,12 @@ export const squadOpponentSuggestionSchema = squadSearchResultSchema.extend({
 });
 export type SquadOpponentSuggestion = z.infer<typeof squadOpponentSuggestionSchema>;
 
+/** Why an off-app opponent name looks like a public squad already on the app. */
+export const offAppOpponentMatchSchema = squadSearchResultSchema.extend({
+  reason: z.enum(["name", "handle", "close"]),
+});
+export type OffAppOpponentMatch = z.infer<typeof offAppOpponentMatchSchema>;
+
 /**
  * An invitation waiting on an answer — CV-77.
  *
@@ -1260,6 +1284,12 @@ export const rsvpInput = z.object({
   squadId: id.optional(),
 });
 export type RsvpInput = z.infer<typeof rsvpInput>;
+
+export const remindSquadInput = z.object({ squadId: id.optional() });
+export type RemindSquadInput = z.infer<typeof remindSquadInput>;
+
+export const squadReminderResultSchema = z.object({ nextAvailableAt: isoDateTime });
+export type SquadReminderResult = z.infer<typeof squadReminderResultSchema>;
 
 /** Drops the current host out and passes ownership atomically. Null auto-picks. */
 export const transferHostInput = z.object({
@@ -1639,6 +1669,7 @@ export const routes = {
   publish: (matchId: string) => `/api/matches/${matchId}/publish`,
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
+  remindSquad: (matchId: string) => `/api/matches/${matchId}/remind-squad`,
   transferHost: (matchId: string) => `/api/matches/${matchId}/host/transfer`,
   generateLineup: (matchId: string) => `/api/matches/${matchId}/lineup/generate`,
   lineup: (matchId: string) => `/api/matches/${matchId}/lineup`,
@@ -1724,8 +1755,10 @@ export const routes = {
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
   squadOpponents: (homeSquadId: string, query: string) =>
     `/api/squads/${homeSquadId}/opponents?q=${encodeURIComponent(query)}`,
-  squadOpponentSuggestions: (homeSquadId: string) =>
-    `/api/squads/${homeSquadId}/opponents/suggestions`,
+  squadOpponentSuggestions: (homeSquadId: string, opponentName?: string) =>
+    `/api/squads/${homeSquadId}/opponents/suggestions${opponentName === undefined
+      ? ""
+      : `?name=${encodeURIComponent(opponentName)}`}`,
   /**
    * CV-135, owner-authorized 2026-08-25. The `n` most popular public squads, so orientation
    * can offer them before someone creates a duplicate not knowing the real one exists. Same

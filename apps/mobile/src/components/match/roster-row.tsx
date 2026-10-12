@@ -13,7 +13,7 @@ import { router } from 'expo-router';
 import { canViewProfile } from '@campus-ball/shared/match-rules';
 
 /**
- * `onApprove` is passed only for a guest the host may actually approve — the decision is
+ * `onApprove` is passed only for a guest this viewer may actually approve — the decision is
  * `canApproveGuest`, made by the screen. This component stays a pure function of its
  * props because the mobile test project has no renderer, so any logic placed here would
  * be unreachable to a test. Same reason `RsvpControl` takes `choosing` as a prop.

@@ -3,6 +3,7 @@ import { attendanceReview } from "@campus-ball/shared/match-rules";
 
 import { RsvpControls } from "./rsvp-controls";
 import { VouchButton } from "./vouch-button";
+import { GuestApprovalControls } from "./guest-approval-controls";
 import { formatKickoff } from "@/view-models/public-match";
 import { authedMatchSummary } from "@/view-models/authed-match";
 
@@ -35,6 +36,8 @@ export function AuthedMatchView({ match, viewerId }: {
   viewerId: string | null;
 }) {
   const summary = authedMatchSummary(match);
+  const pendingGuests = match.players.filter((player) =>
+    player.source === "web_guest" && !player.isVerified);
   // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
   // section off a match that has not been played yet.
   const review = attendanceReview({
@@ -137,6 +140,26 @@ export function AuthedMatchView({ match, viewerId }: {
               {!review.isOpen && <p className="text-xs text-foreground-muted">This record is final.</p>}
             </>
           )}
+        </section>
+      )}
+
+      {match.viewer.canManageGuests === true && pendingGuests.length > 0 && (
+        <section aria-label="Pending guests" className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">
+            Pending guests · {pendingGuests.length}
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {pendingGuests.map((player) => (
+              <li key={player.id} className="flex items-center justify-between gap-3">
+                <span className="text-foreground">{player.displayName}</span>
+                <GuestApprovalControls
+                  matchId={match.id}
+                  playerId={player.id}
+                  displayName={player.displayName}
+                />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

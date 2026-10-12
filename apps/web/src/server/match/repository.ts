@@ -15,6 +15,28 @@ export type LoadedMatch = {
   roles: RoleFacts[];
 };
 
+/** The lifecycle facts `deriveStatus` reads, from a match row. Shared by locked and plain reads. */
+export function matchFactsFromRow(row: typeof matches.$inferSelect): LoadedMatch["facts"] {
+  return {
+    // `status` on the row is a cached projection for querying; the authoritative
+    // value is always derived. See state.ts.
+    publishedAt: row.status === "draft" ? null : row.createdAt,
+    cancelledAt: row.cancelledAt,
+    lockedAt: row.lockedAt,
+    kickoffAt: row.kickoffAt,
+    durationMin: row.durationMin,
+    minPlayers: row.minPlayers,
+    maxPlayers: row.maxPlayers,
+    ratingsRevealedAt: row.ratingsRevealedAt,
+    homeSquadId: row.squadId,
+    awaySquadId: row.awaySquadId,
+    opponentName: row.opponentName,
+    awaySquadAcceptedAt: row.awaySquadAcceptedAt,
+    homeMinPlayers: row.homeMinPlayers,
+    awayMinPlayers: row.awayMinPlayers,
+  };
+}
+
 /**
  * Loads a match and takes a row-level lock on it for the rest of the transaction.
  *
@@ -51,24 +73,7 @@ export async function loadMatchForUpdate(
 
   return {
     match: row,
-    facts: {
-      // `status` on the row is a cached projection for querying; the authoritative
-      // value is always derived. See state.ts.
-      publishedAt: row.status === "draft" ? null : row.createdAt,
-      cancelledAt: row.cancelledAt,
-      lockedAt: row.lockedAt,
-      kickoffAt: row.kickoffAt,
-      durationMin: row.durationMin,
-      minPlayers: row.minPlayers,
-      maxPlayers: row.maxPlayers,
-      ratingsRevealedAt: row.ratingsRevealedAt,
-      homeSquadId: row.squadId,
-      awaySquadId: row.awaySquadId,
-      opponentName: row.opponentName,
-      awaySquadAcceptedAt: row.awaySquadAcceptedAt,
-      homeMinPlayers: row.homeMinPlayers,
-      awayMinPlayers: row.awayMinPlayers,
-    },
+    facts: matchFactsFromRow(row),
     players: playerRows.map((p) => ({
       id: p.id,
       userId: p.userId,

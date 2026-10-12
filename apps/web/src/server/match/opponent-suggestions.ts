@@ -1,6 +1,7 @@
 import { accounts, matches, squadMembers, squads, type Db } from "@campus-ball/db";
-import type { SquadOpponentSuggestion } from "@campus-ball/shared";
+import type { OffAppOpponentMatch, SquadOpponentSuggestion, SquadSearchResult } from "@campus-ball/shared";
 import {
+  matchOffAppOpponentName,
   rankSquadOpponentSuggestions,
   squadCrest,
   type SquadOpponentHistory,
@@ -13,6 +14,38 @@ export async function suggestSquadOpponents(
   homeSquadId: string,
   now: Date,
 ): Promise<SquadOpponentSuggestion[]> {
+  const eligible = await eligibleSquadOpponents(db, homeSquadId);
+  const opponentId = sql<string>`case
+    when ${matches.squadId} = ${homeSquadId} then ${matches.awaySquadId}
+    else ${matches.squadId}
+  end`;
+  const scheduledEnd = sql<Date>`${matches.kickoffAt} + (${matches.durationMin} * interval '1 minute')`;
+  const historyRows = await db
+    .select({
+      opponentId,
+      latestEndedAt: sql<string>`max(${scheduledEnd})`,
+      matchupCount: sql<number>`count(*)::int`,
+    })
+    .from(matches)
+    .where(and(
+      or(eq(matches.squadId, homeSquadId), eq(matches.awaySquadId, homeSquadId)),
+      isNotNull(matches.awaySquadId),
+      isNotNull(matches.awaySquadAcceptedAt),
+      isNull(matches.cancelledAt),
+      sql`${scheduledEnd} <= ${now}`,
+    ))
+    .groupBy(matches.squadId, matches.awaySquadId);
+
+  const history: SquadOpponentHistory[] = historyRows.flatMap((row) =>
+    row.opponentId === null ? [] : [{
+      opponentId: row.opponentId,
+      latestEndedAt: new Date(row.latestEndedAt).toISOString(),
+      matchupCount: row.matchupCount,
+    }]);
+  return rankSquadOpponentSuggestions(eligible, history);
+}
+
+async function eligibleSquadOpponents(db: Db, homeSquadId: string): Promise<SquadSearchResult[]> {
   const memberCounts = db
     .select({
       squadId: squadMembers.squadId,
@@ -42,39 +75,19 @@ export async function suggestSquadOpponents(
       isNull(squads.suspendedAt),
     ));
 
-  const opponentId = sql<string>`case
-    when ${matches.squadId} = ${homeSquadId} then ${matches.awaySquadId}
-    else ${matches.squadId}
-  end`;
-  const scheduledEnd = sql<Date>`${matches.kickoffAt} + (${matches.durationMin} * interval '1 minute')`;
-  const historyRows = await db
-    .select({
-      opponentId,
-      latestEndedAt: sql<string>`max(${scheduledEnd})`,
-      matchupCount: sql<number>`count(*)::int`,
-    })
-    .from(matches)
-    .where(and(
-      or(eq(matches.squadId, homeSquadId), eq(matches.awaySquadId, homeSquadId)),
-      isNotNull(matches.awaySquadId),
-      isNotNull(matches.awaySquadAcceptedAt),
-      isNull(matches.cancelledAt),
-      sql`${scheduledEnd} <= ${now}`,
-    ))
-    .groupBy(matches.squadId, matches.awaySquadId);
-
-  const eligible = eligibleRows.map((row) => ({
+  return eligibleRows.map((row) => ({
     id: row.id,
     name: row.name,
     handle: row.handle,
     crest: squadCrest(row.crest, row.crestPrimary, row.crestSecondary),
     memberCount: row.memberCount,
   }));
-  const history: SquadOpponentHistory[] = historyRows.flatMap((row) =>
-    row.opponentId === null ? [] : [{
-      opponentId: row.opponentId,
-      latestEndedAt: new Date(row.latestEndedAt).toISOString(),
-      matchupCount: row.matchupCount,
-    }]);
-  return rankSquadOpponentSuggestions(eligible, history);
+}
+
+export async function matchOffAppOpponentSuggestions(
+  db: Db,
+  homeSquadId: string,
+  opponentName: string,
+): Promise<OffAppOpponentMatch[]> {
+  return matchOffAppOpponentName(await eligibleSquadOpponents(db, homeSquadId), opponentName);
 }
