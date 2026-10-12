@@ -94,6 +94,20 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   a squad link); the Snapchat bar against Snapchat's icon.
 - **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
 
+## 🔎 Queued feature (owner, Mon 2026-10-12): "did you mean the squad on the app?" when calling against a squad not on the app
+
+**Why:** Jama Black Stars called a match against "Unathletico Madrid" typed as a squad not on the app, while "Unatletico Madrid"
+is on the app (public, 4 members). The match ran as off-app, so the real squad was never invited; Claude OG converted it by hand
+with the owner's approval. **Build:** when the caller types an off-app opponent name in Create, look it up against eligible app
+squads (public, active, not the home squad: the same pool as `server/match/opponent-suggestions.ts`) with a forgiving match:
+normalised (case, accents, punctuation, spacing, "FC"/"F.C.") **and** close spellings (here one letter: "Unathletico" vs
+"Unatletico"; an edit distance of about 2, or a trigram similarity threshold), plus the handle. When there is a likely match,
+show it above the off-app option: crest, name, member count, "Call against Unatletico Madrid instead" (switches to the squad
+match path, which sends the invitation), with "No, a different team" keeping the off-app name. Never block the off-app path.
+Server: a small `GET` (or the existing suggestions response) returns at most 3 candidates with a reason; the app: Create's
+opponent step. Installed builds: additive only. Tests: the matcher (exact, accents, "FC", one/two-letter typos, no false match on
+short or generic names like "FC"), the screen, mock parity. Reviewer: a second seat. `Sol · medium`. Card #158.
+
 ## ✅ LIVE Sat 2026-10-10 evening: `main` @ `8013cc9` (owner go)
 
 The home page review #146 (Codex Third `6a7f9b2` + Claude OG: real deep dive capture in light and dark at 2x, the aurora
