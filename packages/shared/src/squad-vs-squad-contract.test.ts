@@ -37,6 +37,7 @@ describe("squad-vs-squad additive contract", () => {
       opponentResponse: null,
       viewer: {
         canManageMatch: false,
+        canManageGuests: false,
         canRespondForAwaySquad: false,
         canConvertToInSquad: false,
         canReportResult: false,
@@ -195,7 +196,7 @@ describe("squad-vs-squad additive contract", () => {
       awaySquad: { id: away.id },
       opponentResponse: { status: "pending", respondedAt: null },
       teamMode: "none",
-      viewer: { canManageMatch: true, canConvertToInSquad: true },
+      viewer: { canManageMatch: true, canManageGuests: true, canConvertToInSquad: true },
     });
     expect(created.players[0]?.squadId).toBe(home.id);
   });

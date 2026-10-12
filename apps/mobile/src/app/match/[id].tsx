@@ -895,12 +895,12 @@ export default function MatchDetailScreen() {
         </Section>
       ))}
       {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
-        onApprove={canApproveGuest(match.status, match.viewer.isHost, player, {
+        onApprove={canApproveGuest(match.status, match.viewer.canManageGuests === true, player, {
           maxPlayers: match.maxPlayers,
           confirmed: match.counts.confirmed,
           usesWaitlist: false,
         }) ? () => { void approveGuest(player.id); } : undefined}
-        onReject={canRejectGuest(match.status, match.viewer.isHost, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
+        onReject={canRejectGuest(match.status, match.viewer.canManageGuests === true, player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
       <AddPlayerControl
         availability={addOffer}
         open={addingPlayer}

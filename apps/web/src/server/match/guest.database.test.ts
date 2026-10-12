@@ -132,6 +132,68 @@ describe("guest request truthfulness against a real database", () => {
     expect(recorded.map((event) => event.kind)).toContain("guest.rejected");
   });
 
+  it("lets active owners and managers decide off-app guests, but not members or outsiders", async () => {
+    const { host, squad, match } = await seedMatch();
+    await harness.db.update(matches).set({ opponentName: "Northside FC" })
+      .where(eq(matches.id, match.id));
+    const owner = await addMemberToMatch(match.id, "Squad Owner", "public");
+    const manager = await addMemberToMatch(match.id, "Squad Manager", "public");
+    const member = await addMemberToMatch(match.id, "Ordinary Member", "public");
+    const outsider = await addMemberToMatch(match.id, "Other Squad", "public");
+    await harness.db.insert(squadMembers).values([
+      { squadId: squad.id, userId: owner.id, role: "owner" },
+      { squadId: squad.id, userId: manager.id, role: "manager" },
+      { squadId: squad.id, userId: member.id, role: "member" },
+    ]);
+
+    await tapInAsGuest(harness.db, match.slug, { name: "Manager Approval" });
+    await tapInAsGuest(harness.db, match.slug, { name: "Owner Rejection" });
+    await tapInAsGuest(harness.db, match.slug, { name: "Protected Request" });
+    const pending = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.source, "web_guest"),
+    ));
+    const approval = pending.find((player) => player.guestName === "Manager Approval");
+    const rejection = pending.find((player) => player.guestName === "Owner Rejection");
+    const protectedRequest = pending.find((player) => player.guestName === "Protected Request");
+    if (!approval || !rejection || !protectedRequest) throw new Error("failed to seed permission guests");
+
+    for (const actor of [host, owner, manager]) {
+      const detail = await createMatchService(harness.db).get(match.id, actor.id);
+      expect(detail.viewer.canManageGuests).toBe(true);
+      expect(detail.players).toContainEqual(expect.objectContaining({ id: protectedRequest.id }));
+    }
+    for (const actor of [member, outsider]) {
+      const detail = await createMatchService(harness.db).get(match.id, actor.id);
+      expect(detail.viewer.canManageGuests).toBe(false);
+      expect(detail.players.some((player) => player.id === protectedRequest.id)).toBe(false);
+      await expect(approveGuest(harness.db, {
+        matchId: match.id, playerId: protectedRequest.id, hostId: actor.id,
+      })).rejects.toMatchObject({ code: "forbidden" });
+      await expect(rejectGuest(harness.db, {
+        matchId: match.id, playerId: protectedRequest.id, hostId: actor.id,
+      })).rejects.toMatchObject({ code: "forbidden" });
+    }
+
+    await approveGuest(harness.db, {
+      matchId: match.id, playerId: approval.id, hostId: manager.id,
+    });
+    await rejectGuest(harness.db, {
+      matchId: match.id, playerId: rejection.id, hostId: owner.id,
+    });
+
+    const [approved] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.id, approval.id));
+    const [rejected] = await harness.db.select().from(matchPlayers)
+      .where(eq(matchPlayers.id, rejection.id));
+    expect(approved?.isVerified).toBe(true);
+    expect(rejected).toBeUndefined();
+    expect(await harness.db.select({ kind: events.kind, userId: events.userId }).from(events)
+      .where(eq(events.matchId, match.id))).toEqual(expect.arrayContaining([
+      { kind: "guest.approved", userId: manager.id },
+      { kind: "guest.rejected", userId: owner.id },
+    ]));
+  });
+
   it("shows a private member's first name without Snapchat to strangers and unrelated users", async () => {
     const { match } = await seedMatch();
     const member = await addMemberToMatch(match.id, "Private Person", "private");
@@ -277,6 +339,8 @@ describe("guest request truthfulness against a real database", () => {
     expect(guest.squadId).toBe(away.id);
     const homeDetail = await createMatchService(harness.db).get(match.id, host.id);
     const awayDetail = await createMatchService(harness.db).get(match.id, awayOwner.id);
+    expect(homeDetail.viewer.canManageGuests).toBe(true);
+    expect(awayDetail.viewer.canManageGuests).toBe(true);
     expect(homeDetail.players.some((player) => player.id === guest.id)).toBe(false);
     expect(homeDetail.players.some((player) => player.displayName === "Home Guest")).toBe(true);
     expect(homeDetail.counts.guestsPending).toBe(1);

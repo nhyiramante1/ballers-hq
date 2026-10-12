@@ -82,9 +82,9 @@ describe("guest tap-in guards", () => {
 describe("guest approval decisions", () => {
   const pending = { isVerified: false };
 
-  it("enforces host-only approval", () => {
+  it("enforces server-provided guest-management authority", () => {
     expect(() => decideGuestApproval({
-      isHost: false,
+      canManageGuests: false,
       status: "filling",
       guest: pending,
       isFull: false,
@@ -93,7 +93,7 @@ describe("guest approval decisions", () => {
 
   it("returns without writing when the guest is already verified", () => {
     expect(decideGuestApproval({
-      isHost: true,
+      canManageGuests: true,
       status: "filling",
       guest: { isVerified: true },
       isFull: true,
@@ -102,7 +102,7 @@ describe("guest approval decisions", () => {
 
   it("approves a new guest for the bench when the pitch is full", () => {
     expect(decideGuestApproval({
-      isHost: true,
+      canManageGuests: true,
       status: "filling",
       guest: pending,
       isFull: true,
@@ -115,7 +115,7 @@ describe("guest approval decisions", () => {
     ["settled", "rsvp_closed"],
   ] as const)("rejects approval for a %s match", (status, code) => {
     expect(() => decideGuestApproval({
-      isHost: true,
+      canManageGuests: true,
       status,
       guest: pending,
       isFull: false,
@@ -126,15 +126,15 @@ describe("guest approval decisions", () => {
 describe("guest rejection decisions", () => {
   const pending = { isVerified: false };
 
-  it("allows only the host to reject a pending guest", () => {
-    expect(decideGuestRejection({ isHost: true, status: "filling", guest: pending })).toBe("reject");
-    expect(() => decideGuestRejection({ isHost: false, status: "filling", guest: pending }))
+  it("requires guest-management authority to reject a pending guest", () => {
+    expect(decideGuestRejection({ canManageGuests: true, status: "filling", guest: pending })).toBe("reject");
+    expect(() => decideGuestRejection({ canManageGuests: false, status: "filling", guest: pending }))
       .toThrowError(expect.objectContaining({ code: "forbidden" }));
   });
 
   it("cannot be used as a second removal path for an approved guest", () => {
     expect(() => decideGuestRejection({
-      isHost: true,
+      canManageGuests: true,
       status: "filling",
       guest: { isVerified: true },
     })).toThrowError(expect.objectContaining({ code: "forbidden" }));
@@ -145,7 +145,7 @@ describe("guest rejection decisions", () => {
     ["completed", "rsvp_closed"],
     ["settled", "rsvp_closed"],
   ] as const)("rejects rejection for a %s match", (status, code) => {
-    expect(() => decideGuestRejection({ isHost: true, status, guest: pending }))
+    expect(() => decideGuestRejection({ canManageGuests: true, status, guest: pending }))
       .toThrowError(expect.objectContaining({ code }));
   });
 });

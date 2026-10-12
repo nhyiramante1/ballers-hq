@@ -79,7 +79,8 @@ describe('overflow goes to the bench in every match (owner, 2026-09-30 and 2026-
     expect(detail).not.toContain('usesWaitlist: match.awaySquad != null');
     expect(detail).toContain('Math.floor(match.maxPlayers / 2)');
     expect(detail).toMatch(/addPlayerAvailability\(\{[\s\S]*?maxPlayers: pitchCapacity,[\s\S]*?confirmed: squadSideConfirmed,/);
-    expect(detail).toMatch(/canApproveGuest\([\s\S]*?usesWaitlist: false/);
+    expect(detail).toMatch(/canApproveGuest\(match\.status, match\.viewer\.canManageGuests === true,[\s\S]*?usesWaitlist: false/);
+    expect(detail).toContain("canRejectGuest(match.status, match.viewer.canManageGuests === true");
   });
 });
 

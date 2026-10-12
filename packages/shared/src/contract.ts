@@ -421,6 +421,11 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  /** Caller or active owner/manager who may decide the pending guests visible to this viewer. */
+  canManageGuests: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   isOrganizer: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),

@@ -574,10 +574,11 @@ export function cancelAvailability(
 }
 
 /**
- * Whether the host may approve a pending guest right now.
+ * Whether the server-authorized viewer may approve a pending guest right now.
  *
  * **Mirrors `decideGuestApproval` in `apps/web/src/server/match/guest.ts`.** That function
- * refuses a non-host, a `cancelled` match, and `completed`/`settled` ones; it treats an
+ * refuses a viewer without guest-management authority, a `cancelled` match, and
+ * `completed`/`settled` ones; it treats an
  * already-verified guest as a no-op. Capacity limits the pitch rather than approval; overflow
  * remains confirmed on the player's own squad bench.
  *
@@ -589,23 +590,23 @@ export function cancelAvailability(
  */
 export function canApproveGuest(
   status: MatchSummary['status'],
-  isHost: boolean,
+  canManageGuests: boolean,
   player: Pick<MatchPlayer, 'source' | 'isVerified'>,
   _capacity: { maxPlayers: number | null; confirmed: number; usesWaitlist: boolean },
 ): boolean {
-  if (!isHost) return false;
+  if (!canManageGuests) return false;
   if (status === 'cancelled' || status === 'completed' || status === 'settled') return false;
   if (player.source !== 'web_guest' || player.isVerified) return false;
   return true;
 }
 
-/** The client mirror of `decideGuestRejection`; only pending public requests get a control. */
+/** The client mirror of `decideGuestRejection`; only authorized pending requests get a control. */
 export function canRejectGuest(
   status: MatchSummary['status'],
-  isHost: boolean,
+  canManageGuests: boolean,
   player: Pick<MatchPlayer, 'source' | 'isVerified'>,
 ): boolean {
-  return isHost &&
+  return canManageGuests &&
     status !== 'cancelled' &&
     status !== 'completed' &&
     status !== 'settled' &&
