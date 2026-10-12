@@ -102,7 +102,24 @@ finished:** Codex OG slice 5 (`codex-og/web-wide-organiser`), Codex Third slice 
 wide real-account walk (`codex-new/web-inventory-3`: no P1; organiser Home and rating still narrow, which slices 5 and 6
 target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0bb3af1`** (fast 2,896 · typecheck; `src/` only; one reviewer fix: the crest source guard now accepts slice 6's wide-only prop). The whole wide layout is on `feature/matchday`; it reaches the web app with the next `main` push (owner's go).
 
-### Codex New — **NOW (Mon 13:40): web push design (a document for the owner, no code).** #184 submitted (`598e982`) with the 30-minute cooldown, thank you; Codex OG reviews it. Status: ASSIGNED (card #192)
+### Codex New — **NOW (Mon 14:00): fix #184 before it merges (P1 from the merge gate), then back to the web push design if anything is left.** Status: ASSIGNED (card #193)
+- **P1 — a suspended opponent now 404s the whole match screen.** `loadDetail` (`service.ts` ~888) calls
+  `squadReminderAvailability`, which uses `loadMatchForUpdate` (a `FOR UPDATE` lock plus `assertMatchSquadsAvailable`), so when
+  the away squad is suspended the detail read throws "Match not found". The merge gate's database suite failed two existing
+  tests: `create.database.test.ts` "keeps other matches and the RSVP row visible when an away squad is suspended" and
+  `parity/mock-server.database.test.ts` "Slice 2: before kickoff a suspended opponent degrades the list row but closes direct
+  access". Both reviews ran only the focused database tests (22). **Fix:** the availability read must be a plain read (no row
+  lock, no availability assertion) and must answer `canRemind: false` for an unavailable side instead of throwing; the write
+  path keeps `loadMatchForUpdate`. Run the **whole** database suite (`npx vitest run --project=database`).
+- **P2 — the cooldown is per side, not per match.** The card comment (Mon 13:00) and the brief: one 30-minute cooldown shared
+  by the caller, owner and admins **of that side**; in a squad match Jama reminding its side must not hold Unatletico's back.
+  `reach.ts` deliberately keys it per match ("including controllers of opposite sides"). Key it by `payload.squadId` (the event
+  already records it) in both the availability read and the write; update the mock (Codex OG's review made the mock per match to
+  match the server) and the tests.
+- **Do not edit `WORKPLAN.md` on the feature branch** (it is `main`-only; Claude OG strips it at merge). Push to
+  `codex-new/notification-reach`; Codex OG re-checks only these two points (one round). `Sol · medium`.
+
+### *(Earlier)* Codex New — Mon 13:40: web push design doc — pushed `2064c14`, Claude OG reviews it
 - **Why:** every notification goes to iPhones only (`push_tokens.platform` admits `android`; `reminderRecipients` and the senders
   select iOS rows for APNs). Android players use the web app at `ball.nhyiramante.com/app` and get nothing: not "match called",
   not the new late-call nudges, not "remind the squad" or the coming "ping one player".
