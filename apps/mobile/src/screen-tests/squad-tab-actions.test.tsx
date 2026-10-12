@@ -124,6 +124,42 @@ describe('the Squad tab header and squad card', () => {
 });
 
 describe('the Squad tab in the wide web shell', () => {
+  it('uses the shared leading-control row for the narrow view switch', async () => {
+    const [one] = await squads();
+    const markup = render([one!], one!.id);
+
+    expect(markup).toContain('role="tablist"');
+    expect(markup.indexOf('role="tablist"')).toBeLessThan(markup.indexOf('>SQUAD<'));
+  });
+
+  it('keeps the view switch in the content column on wide web', async () => {
+    const [one] = await squads();
+    wideWeb = true;
+    const markup = render([one!], one!.id);
+
+    expect(markup.indexOf('role="tablist"')).toBeGreaterThan(markup.indexOf('>SQUAD<'));
+  });
+
+  it('puts the record immediately after Next match on narrow screens', async () => {
+    const [one] = await squads();
+    const [summary] = await api.listMatches();
+    if (!one || !summary) throw new Error('the demo needs a squad and a match');
+    const next = await api.getMatch(summary.id);
+    const markup = render([one], one.id, [next]);
+
+    expect(markup.indexOf('>Next match<')).toBeLessThan(markup.indexOf('>SQUAD RECORD<'));
+    expect(markup.indexOf('>SQUAD RECORD<')).toBeLessThan(markup.indexOf('>Upcoming<'));
+  });
+
+  it('puts the record below Upcoming in the wide main column', async () => {
+    const [one] = await squads();
+    wideWeb = true;
+    const markup = render([one!], one!.id);
+
+    expect(markup.indexOf('>Upcoming<')).toBeLessThan(markup.indexOf('>SQUAD RECORD<'));
+    expect(markup.indexOf('>SQUAD RECORD<')).toBeLessThan(markup.indexOf('>Squad members<'));
+  });
+
   it('moves next match, Invite, Manage and reliability into one context rail', async () => {
     const [one] = await squads();
     const [summary] = await api.listMatches();

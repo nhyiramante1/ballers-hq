@@ -170,6 +170,10 @@ export default function SquadScreen() {
   const memberCount = selected?.memberCount ?? players.length;
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
 
+  const viewTabs = state === 'ready' && selected ? (
+    <SquadViewTabs view={view} onChange={setView} compact={!wideWeb} />
+  ) : undefined;
+
   if (state === 'loading') {
     return <CenteredLoadingScreen label="Loading squad…" />;
   }
@@ -178,6 +182,7 @@ export default function SquadScreen() {
     <Screen
       scrollResetKey={`${selectedId ?? 'none'}:${view}`}
       scrollProps={pull.scrollProps}
+      leadingControl={!wideWeb ? viewTabs : undefined}
       wideLayout
       wideContext={state === 'ready' && selected ? (
         <SquadWideContext
@@ -251,12 +256,7 @@ export default function SquadScreen() {
         </View>
       )}
 
-      {state === 'ready' && selected && (
-        <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: theme.backgroundElement }]}>
-          <SquadTab label="Overview" selected={view === 'overview'} onPress={() => setView('overview')} />
-          <SquadTab label="Members" selected={view === 'members'} onPress={() => setView('members')} />
-        </View>
-      )}
+      {wideWeb && viewTabs}
 
       {state === 'ready' && selected && (
         <InlineAction
@@ -296,7 +296,6 @@ export default function SquadScreen() {
 
       {state === 'ready' && selected && view === 'overview' && (
         <>
-          {selected.resultRecord && <SquadRecordCard record={selected.resultRecord} />}
           {!wideWeb && (
             <>
               <SectionHeading title="Next match" />
@@ -305,6 +304,7 @@ export default function SquadScreen() {
               ) : (
                 <EmptyPanel copy="No upcoming matches for this squad." />
               )}
+              {selected.resultRecord && <SquadRecordCard record={selected.resultRecord} />}
             </>
           )}
 
@@ -324,6 +324,8 @@ export default function SquadScreen() {
           ) : (
             <ThemedText type="small" themeColor="textSecondary">Nothing else scheduled.</ThemedText>
           )}
+
+          {wideWeb && selected.resultRecord && <SquadRecordCard record={selected.resultRecord} />}
 
           <SectionHeading title="Squad members" action={`View all ${memberCount}`} onAction={() => setView('members')} />
           <Pressable
@@ -446,6 +448,22 @@ function openMatch(matchId: string) {
   router.push(`/match/${matchId}` as never);
 }
 
+function SquadViewTabs({ view, onChange, compact }: {
+  view: SquadView;
+  onChange: (view: SquadView) => void;
+  compact: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.tabs, compact && styles.compactTabs, { backgroundColor: theme.backgroundElement }]}>
+      <SquadTab label="Overview" selected={view === 'overview'} onPress={() => onChange('overview')} />
+      <SquadTab label="Members" selected={view === 'members'} onPress={() => onChange('members')} />
+    </View>
+  );
+}
+
 function SquadTab({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const theme = useTheme();
   return (
@@ -532,6 +550,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
   },
   tabs: { flexDirection: 'row', borderRadius: Radius.md, padding: Spacing.half },
+  compactTabs: { width: 190 },
   callBallAction: { gap: Spacing.one },
   tab: { minHeight: MinTouchTarget, flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.sm },
   inlineAction: { minHeight: MinTouchTarget, justifyContent: 'center' },
