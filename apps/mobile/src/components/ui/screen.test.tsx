@@ -26,7 +26,13 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { BottomTabInset } from '@/constants/theme';
 import { Screen } from './screen';
 
-type StyleEntry = { alignSelf?: string; paddingBottom?: number; position?: string } | undefined;
+type StyleEntry = {
+  alignSelf?: string;
+  justifyContent?: string;
+  paddingBottom?: number;
+  position?: string;
+  width?: string | number;
+} | undefined;
 type TestElement = ReactElement<{
   children?: unknown;
   scrollEnabled?: boolean;
@@ -73,11 +79,17 @@ function findParentOf(node: unknown, type: unknown): ReactElement<{ style?: unkn
   }
   if (node === null || typeof node !== 'object') return null;
   const element = node as TestElement;
-  if (findByType(element.props?.children, type) !== null && !Array.isArray(element.props?.children)) {
-    const direct = element.props?.children as TestElement | undefined;
+  const children = element.props?.children;
+  if (Array.isArray(children) && children.some((child) => {
+    return child !== null && typeof child === 'object' && (child as TestElement).type === type;
+  })) {
+    return element as ReactElement<{ style?: unknown }>;
+  }
+  if (findByType(children, type) !== null && !Array.isArray(children)) {
+    const direct = children as TestElement | undefined;
     if (direct?.type === type) return element as ReactElement<{ style?: unknown }>;
   }
-  return findParentOf(element.props?.children, type);
+  return findParentOf(children, type);
 }
 
 /** Every flattened style entry in the tree, for asserting a reservation exists somewhere in it. */
@@ -233,8 +245,17 @@ describe('CV-194 — the theme control starts the content flow', () => {
     const wrapper = findParentOf(output, ThemeToggle);
     const style = StyleSheet.flatten(wrapper?.props.style) as StyleEntry;
 
-    expect(style?.alignSelf).toBe('flex-end');
+    expect(style?.width).toBe('100%');
+    expect(style?.justifyContent).toBe('space-between');
     expect(style?.position).not.toBe('absolute');
+  });
+
+  it('offers a compact leading-control slot beside the theme toggle', () => {
+    const output = Screen({ children: 'body', leadingControl: 'squad views' });
+    const wrapper = findParentOf(output, ThemeToggle);
+
+    expect(containsText(wrapper, 'squad views')).toBe(true);
+    expect(findByType(wrapper, ThemeToggle)).not.toBeNull();
   });
 
   it('renders before the screen body', () => {
