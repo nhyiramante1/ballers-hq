@@ -12,6 +12,17 @@ import { ThemedText } from '@/components/themed-text';
 import { RsvpBadge } from './rsvp-badge';
 
 describe('RsvpBadge', () => {
+  it("makes the unanswered state explicitly about the viewer", () => {
+    const output = RsvpBadge({
+      match: {
+        status: 'filling',
+        viewer: { rsvp: null, attendance: 'unknown' },
+      },
+    }) as ReactElement<{ children: ReactElement<{ children: string }> }>;
+
+    expect(output.props.children.props.children).toBe("You haven't answered");
+  });
+
   it("labels a confirmed overflow viewer as in and on the bench", () => {
     const output = RsvpBadge({
       match: {

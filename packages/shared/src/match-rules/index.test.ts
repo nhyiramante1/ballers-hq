@@ -191,6 +191,7 @@ describe("rsvpBadge", () => {
   it("nudges exactly one state, and it is the unanswered one", () => {
     const nudging = [...RSVP, null].filter((rsvp) => rsvpBadge(rsvp).nudge);
     expect(nudging).toEqual([null]);
+    expect(rsvpBadge(null).label).toBe("You haven't answered");
   });
 
   it("never gives a waitlisted viewer the same tone as somebody who is in", () => {
