@@ -21,7 +21,16 @@ import { ratingParts } from '@/view-models/player';
  * apart, reads as a bug. When hidden, the `#jerseyNo` fragment goes with the name, since the
  * shirt states the number far larger.
  */
-export function RatingCrest({ player, nameShown = true }: { player: PlayerSummary; nameShown?: boolean }) {
+export function RatingCrest({
+  player,
+  nameShown = true,
+  detailsShown = true,
+}: {
+  player: PlayerSummary;
+  nameShown?: boolean;
+  /** A wide player card moves these facts into its context rail. */
+  detailsShown?: boolean;
+}) {
   const theme = useTheme();
   const { value, qualifier } = ratingParts(player);
   const positions = player.positions.length > 0
@@ -56,8 +65,8 @@ export function RatingCrest({ player, nameShown = true }: { player: PlayerSummar
         <ThemedText type="caption" themeColor="textSecondary">
           {positionLine}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">{player.matchesPlayed} matches</ThemedText>
-        {player.snapHandle && <ThemedText type="small" themeColor="textSecondary">@{player.snapHandle}</ThemedText>}
+        {detailsShown && <ThemedText type="small" themeColor="textSecondary">{player.matchesPlayed} matches</ThemedText>}
+        {detailsShown && player.snapHandle && <ThemedText type="small" themeColor="textSecondary">@{player.snapHandle}</ThemedText>}
       </View>
 
       <View style={styles.numberColumn}>

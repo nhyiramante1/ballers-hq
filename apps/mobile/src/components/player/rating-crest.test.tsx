@@ -48,4 +48,32 @@ describe('RatingCrest rating layout', () => {
     expect(numberStyle).toMatchObject({ minWidth: 76, paddingRight: 4 });
     expect(numberStyle).not.toHaveProperty('lineHeight');
   });
+
+  it('can hand matches and contact to a wide context rail without changing its identity line', () => {
+    const output = RatingCrest({
+      player: {
+        id: '10000000-0000-4000-8000-000000000001',
+        displayName: 'Nhyira Mante',
+        nickname: null,
+        avatarUrl: null,
+        snapHandle: 'mante_jnr',
+        positions: ['fwd'],
+        jerseyNo: 11,
+        rating: 80,
+        isProvisional: false,
+        matchesPlayed: 3,
+        badge: 'always',
+        showRate: 0.9,
+        punctualityMinutes: 1,
+        isFoundingMember: false,
+        ogBadgeRevealedAt: null,
+      },
+      detailsShown: false,
+    }) as ReactElement<{ children: ReactElement[] }>;
+    const identity = output.props.children[1] as ReactElement<{ children: unknown[] }>;
+
+    expect(identity.props.children[1]).toBeTruthy();
+    expect(identity.props.children[2]).toBe(false);
+    expect(identity.props.children[3]).toBe(false);
+  });
 });
