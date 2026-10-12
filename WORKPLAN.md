@@ -94,6 +94,33 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   a squad link); the Snapchat bar against Snapchat's icon.
 - **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
 
+## 🔔 Queued: more reach for matches that need players (owner, Mon 2026-10-12)
+
+**Why (owner):** recent games filled only after the owner posted the link in the group chat. Today's schedule
+(`packages/shared/src/reminders/index.ts`, `server/qstash/service.ts`, `server/push/notify.ts`): everyone gets "match called";
+people with no answer get `no_answer_5h` (skipped when the match is called inside 5 h) and `no_answer_short_2h` (only while
+short); confirmed players get `reconfirm_2h`, `final_20m`, `checkin_nudge` (+10 min, not checked in), lock and lineup-out. A
+match called under 4 h before kickoff reaches a non-responder at most twice. Three changes, one brief, server first:
+
+1. **Late-call nudges.** When a match is called with less than 5 h to go, schedule the no-answer nudges from the call instead:
+   one at call + 45 min and one at kickoff − 60 min (skip any that would land within 20 min of another nudge or after the 2 h
+   one), each **only while the squad is short**, each only to members with no answer, through the same QStash path,
+   deterministic dedupe ids, and the existing copy ("{Squad} needs n more"). Matches called ≥ 5 h ahead keep today's schedule.
+2. **Progress notifications near the target.** When a confirmation leaves the squad within 2 of its lock number (and again at
+   1), tell members with no answer: "{Squad}: 8 in, 2 to go". At most one per threshold per match (dedupe on match + remaining),
+   never after lock, never inside 20 min of kickoff, respects the Match notifications switch. Squad matches: per side.
+3. **"Remind the squad" for the caller, the squad owner and admins only.** A button on the match screen (and the web app) while the
+   match is filling and short: sends one nudge to members with no answer ("{Name} is asking: {Squad} needs n more for {venue},
+   {time}"). Server-enforced: caller (host) or owner/admin of the squad, at most once per hour per match, refuses after lock,
+   when not short, or inside 20 min of kickoff; shows when it can be used next. Squad matches: each side's privileged members
+   remind their own side only.
+
+**All three:** iOS push only today (web push is phase 5, so Android players are still not reached), respect blocks, deleted
+accounts and the Match notifications switch, never notify someone who has answered (in, out, or conditional). Contract
+additive only. Tests: scheduling (called at 3 h 51 m, 6 h, 30 min before), the near-target thresholds and their dedupe, the
+remind permission matrix (caller, owner, admin, member, other squad) and the hourly limit, database suite for the server parts,
+app screen + mock parity for the button. Reviewer: a second seat. `Sol · medium`. Card #184.
+
 ## 🔎 Queued feature (owner, Mon 2026-10-12): "did you mean the squad on the app?" when calling against a squad not on the app
 
 **Why:** Jama Black Stars called a match against "Unathletico Madrid" typed as a squad not on the app, while "Unatletico Madrid"
