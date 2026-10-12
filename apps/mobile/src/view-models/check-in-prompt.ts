@@ -14,6 +14,8 @@ import { matchScheduledEnd } from '@campus-ball/shared/match-rules';
 export type CheckInPrompt = {
   /** `soon` before kickoff, `started` once the ball is rolling (late still counts). */
   phase: 'soon' | 'started';
+  /** Kept separate so the prominent card can give a long venue both of its title lines. */
+  venueName: string;
   title: string;
   line: string;
 };
@@ -39,11 +41,12 @@ export function checkInPrompt(match: PromptMatch, now: Date): CheckInPrompt | nu
   const title = `Check in at ${match.venue.name}`;
   if (now < kickoff) {
     const minutes = Math.max(1, Math.ceil((kickoff.getTime() - now.getTime()) / 60_000));
-    return { phase: 'soon', title, line: `Kickoff in ${minutes} min. Tap when you get to the pitch.` };
+    return { phase: 'soon', venueName: match.venue.name, title, line: `Kickoff in ${minutes} min. Tap when you get to the pitch.` };
   }
   const minutes = Math.floor((now.getTime() - kickoff.getTime()) / 60_000);
   return {
     phase: 'started',
+    venueName: match.venue.name,
     title,
     line: minutes < 1 ? 'Kicking off now. Late still counts, so check in.' : `Started ${minutes} min ago. Late still counts, so check in.`,
   };

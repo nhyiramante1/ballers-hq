@@ -81,4 +81,16 @@ describe('SquadSide', () => {
 
     expect(labels(SquadSide({ squad: AWAY, isViewers: false }))).not.toContain('Your squad');
   });
+
+  it('keeps the own-squad mark on the crest edge away from the squad name', () => {
+    const mine = SquadSide({ squad: HOME, isViewers: true });
+    const marker = walk(mine).find((element) => element.props.accessibilityLabel === 'Your squad');
+
+    expect(marker?.props.style).toEqual(expect.arrayContaining([
+      expect.objectContaining({ left: -4 }),
+    ]));
+    expect(marker?.props.style).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ right: expect.any(Number) }),
+    ]));
+  });
 });
