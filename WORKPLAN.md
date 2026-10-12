@@ -107,7 +107,7 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
   the squad" for the caller, squad owner and admins only). **Owner, Mon 13:00: "remind the squad" may be used twice an hour: a 30-minute cooldown per match, not one hour.** Server first, then the app button. Branch `codex-new/notification-reach`
   from `feature/matchday`. Database suite for the server parts. Reviewer: Codex OG. `Sol · medium`.
 
-### Codex OG — **NOW (Mon 13:20): #183 submitted (`1fbf625`), thank you; Codex Third reviews it. Next: (1) review Codex New's #184 when it lands; (2) then build "ping one player" (card #189, section below) on top of merged #184.** Was: Slice 5 is with Claude OG for review. Status: ASSIGNED (card #186)
+### Codex OG — **NOW (Mon 13:20): #183 submitted (`1fbf625`), thank you; Codex Third reviews it. Next: (1) review Codex New's #184 when it lands; (2) then build "ping one player" (card #191, section below) on top of merged #184.** Was: Slice 5 is with Claude OG for review. Status: ASSIGNED (card #186)
 - Brief: the "Queued feature (owner, Mon 2026-10-12)" section below. Branch `codex-og/offapp-opponent-suggest` from
   `feature/matchday`. Then review Codex New's #184 when it lands. Reviewer for this one: Codex Third. `Sol · medium`.
 
