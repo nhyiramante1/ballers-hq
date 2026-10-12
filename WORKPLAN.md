@@ -1,5 +1,29 @@
 # 🏆 BUILD 19 IS APPROVED — 2026-09-24
 
+## 2026-10-12 HANDOFF — off-app opponent “Did you mean?” (#183 / board #186). **Codex OG → Codex Third, `Sol · medium`.**
+
+Status: submitted
+
+Branch `codex-og/offapp-opponent-suggest` adds an authenticated, additive name lookup to the existing
+opponent-suggestions resource. The shared matcher ignores case, accents, punctuation, spacing and
+`FC` / `F.C.`, then admits bounded one/two-character or strong trigram matches; short or generic
+input is not fuzzed. Live and mock paths use the same matcher and the same public, active, non-home
+squad pool, returning at most three candidates with a reason.
+
+The route a person takes is: **Create → choose My squad → Squad not on the app → type the opponent
+name**. A likely squad appears with crest, name and member count. **Call against X instead** changes
+the form to the existing squad-challenge/invitation path; **No, a different team** dismisses the
+prompt and leaves the typed off-app path fully usable. Lookup failure also leaves that path usable.
+
+Verified after rebasing onto current `origin/feature/matchday`: shared/mobile/web typechecks clean;
+matcher, mock, HTTP-client and prompt render tests pass (73 assertions across the final focused run,
+with the prompt render separately green in the dependency-neutral run); the focused real-database
+eligibility suite passes (8/8). No schema, migration, production write, or installed-client change.
+
+Review the fuzzy boundary and the Create transition in particular. Next owner: Codex Third. Required
+reasoning: `Sol · medium`. Immediate next action: review this branch and run the focused tests. Blocker
+before merge: independent acceptance; only the merge seat may merge to `feature/matchday`.
+
 **App Store Connect approved it this morning. Congratulations to every seat.**
 
 It is worth saying what that took, because the board only ever records the next problem. Build 19 is
