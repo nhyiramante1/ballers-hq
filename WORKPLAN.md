@@ -100,7 +100,7 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
 match now, invitation pending, max 28 (14 a side), Jama's minimum 10, the caller kept. **Saturday night, all three seats
 finished:** Codex OG slice 5 (`codex-og/web-wide-organiser`), Codex Third slice 6 (`codex-third/web-wide-rest`), Codex New the
 wide real-account walk (`codex-new/web-inventory-3`: no P1; organiser Home and rating still narrow, which slices 5 and 6
-target; two P3s). Claude OG reviews slices 5 and 6 and merges.
+target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0bb3af1`** (fast 2,896 · typecheck; `src/` only; one reviewer fix: the crest source guard now accepts slice 6's wide-only prop). The whole wide layout is on `feature/matchday`; it reaches the web app with the next `main` push (owner's go).
 
 ### Codex New — **NOW (Mon): more reach for matches that need players (#184).** Wide real-account walk received, thank you: no P1, rating write proven. Status: ASSIGNED (card #185)
 - Brief: the "Queued: more reach for matches that need players" section below (late-call nudges, near-target progress, "remind
