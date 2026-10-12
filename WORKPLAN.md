@@ -104,7 +104,7 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
 
 ### Codex New — **NOW (Mon): more reach for matches that need players (#184).** Wide real-account walk received, thank you: no P1, rating write proven. Status: ASSIGNED (card #185)
 - Brief: the "Queued: more reach for matches that need players" section below (late-call nudges, near-target progress, "remind
-  the squad" for the caller, squad owner and admins only). Server first, then the app button. Branch `codex-new/notification-reach`
+  the squad" for the caller, squad owner and admins only). **Owner, Mon 13:00: "remind the squad" may be used twice an hour: a 30-minute cooldown per match, not one hour.** Server first, then the app button. Branch `codex-new/notification-reach`
   from `feature/matchday`. Database suite for the server parts. Reviewer: Codex OG. `Sol · medium`.
 
 ### Codex OG — **NOW (Mon): "did you mean the squad on the app?" for off-app opponents (#183).** Slice 5 is with Claude OG for review. Status: ASSIGNED (card #186)
@@ -143,7 +143,8 @@ match called under 4 h before kickoff reaches a non-responder at most twice. Thr
    never after lock, never inside 20 min of kickoff, respects the Match notifications switch. Squad matches: per side.
 3. **"Remind the squad" for the caller, the squad owner and admins only.** A button on the match screen (and the web app) while the
    match is filling and short: sends one nudge to members with no answer ("{Name} is asking: {Squad} needs n more for {venue},
-   {time}"). Server-enforced: caller (host) or owner/admin of the squad, at most once per hour per match, refuses after lock,
+   {time}"). Server-enforced: caller (host) or owner/admin of the squad, **at most twice per hour per match (owner, Mon:
+   at least 30 minutes apart, so two privileged members cannot fire it back to back)**, refuses after lock,
    when not short, or inside 20 min of kickoff; shows when it can be used next. Squad matches: each side's privileged members
    remind their own side only.
 
