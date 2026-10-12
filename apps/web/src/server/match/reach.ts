@@ -17,9 +17,10 @@ import { sendAppNotification } from "../push/transactional";
 import { loadSquadMatchAuthority } from "./authority";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
+import { deriveStatus } from "./state";
 
 const FINAL_GAP_MS = 20 * 60_000;
-const REMIND_COOLDOWN_MS = 60 * 60_000;
+const REMIND_COOLDOWN_MS = 30 * 60_000;
 const PROGRESS_EVENT = "notification.filling_progress.sent";
 const MANUAL_EVENT = "notification.squad_reminder.sent";
 
@@ -136,7 +137,8 @@ export async function notifyNearTargetProgress(
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const match = loaded.match;
     if (!match) throw new ApiError("not_found", "Match not found");
-    if (match.lockedAt !== null || now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
+    if (deriveStatus(loaded.facts, loaded.players, loaded.roles, now) !== "filling" ||
+        now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
       return null;
     }
     const player = loaded.players.find((row) => row.userId === args.userId);
@@ -208,7 +210,7 @@ export async function squadReminderAvailability(
   const squadId = args.preferredSquadId && controlled.includes(args.preferredSquadId)
     ? args.preferredSquadId
     : controlled.length === 1 ? controlled[0]! : null;
-  if (!squadId || match.lockedAt !== null ||
+  if (!squadId || deriveStatus(loaded.facts, loaded.players, loaded.roles, now) !== "filling" ||
       now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
     return { canRemind: false, squadId, nextAvailableAt: null };
   }
@@ -219,7 +221,9 @@ export async function squadReminderAvailability(
   const recent = await db.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
     .where(and(eq(events.matchId, args.matchId), eq(events.kind, MANUAL_EVENT)))
     .orderBy(desc(events.createdAt));
-  const last = recent.find((row) => eventSquadAndRemaining(row.payload).squadId === squadId);
+  // The owner's limit is per match, not per actor or side: two privileged people
+  // (including controllers of opposite sides) cannot send back-to-back reminders.
+  const last = recent[0];
   const nextAvailableAt = last ? new Date(last.createdAt.getTime() + REMIND_COOLDOWN_MS) : null;
   return { canRemind: nextAvailableAt === null || nextAvailableAt <= now, squadId, nextAvailableAt };
 }
@@ -236,11 +240,14 @@ export async function remindSquad(
     const match = loaded.match;
     if (!match) throw new ApiError("not_found", "Match not found");
     const controlled = await controlledSideIds(tx, match, args.userId, now);
-    const squadId = args.squadId && controlled.includes(args.squadId)
-      ? args.squadId
+    const squadId = args.squadId !== undefined && args.squadId !== null
+      ? controlled.includes(args.squadId) ? args.squadId : null
       : controlled.length === 1 ? controlled[0]! : null;
     if (!squadId) throw new ApiError("forbidden", "Only the caller or a squad owner or admin can remind this squad");
-    if (match.lockedAt !== null) throw new ApiError("rsvp_closed", "This match has already locked");
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    if (match.lockedAt !== null || (status !== "filling" && status !== "locked")) {
+      throw new ApiError("rsvp_closed", "Squad reminders are only available while the match is filling");
+    }
     if (now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
       throw new ApiError("rsvp_closed", "Squad reminders close 20 minutes before kickoff");
     }
@@ -252,7 +259,7 @@ export async function remindSquad(
     const recent = await tx.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
       .where(and(eq(events.matchId, args.matchId), eq(events.kind, MANUAL_EVENT)))
       .orderBy(desc(events.createdAt));
-    const last = recent.find((row) => eventSquadAndRemaining(row.payload).squadId === squadId);
+    const last = recent[0];
     const nextAllowed = last ? new Date(last.createdAt.getTime() + REMIND_COOLDOWN_MS) : null;
     if (nextAllowed && nextAllowed > now) {
       throw new ApiError("rate_limited", `This squad can be reminded again at ${nextAllowed.toISOString()}`);
