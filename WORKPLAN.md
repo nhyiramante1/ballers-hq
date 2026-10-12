@@ -160,6 +160,15 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
   (switch moved vs. where it is today); the owner decides which ships. Installed builds: `src/` only, so it can go out as a live
   update. Same branch.
 
+## ✅ LIVE Mon 2026-10-12 afternoon
+
+- **`main` @ `d2ac21a`** (owner go): the whole wide web layout (Home, match, Squad, Profile, organiser, player card, rating),
+  squad member search and the Squad tab order on the web app. Gate fast 2,929 · database 659 · typecheck; the live `/app` bundle
+  carries the wide Home, the wide Squad tab and member search (GitHub's Vercel status stuck on pending again).
+- **App update `47c15883` from `9d25237`** (owner published 14:25, Claude OG verified the commit and runtime `0b4273df…`): squad member
+  search, the Squad tab order (switch beside the theme toggle; Next match first), the check-in card and own-squad star fixes.
+- Today's Jama vs Unatletico match: 7 in at 15:20 (from 3 at 14:00); the 2-hour nudge went out at 14:00.
+
 ## 🧾 Queued: squad owners and admins can approve and reject pending guests (owner, Mon 2026-10-12 14:30)
 
 **Owner:** "I believe I am a manager and should be able to approve." **Today:** the app shows Approve / Reject only when
