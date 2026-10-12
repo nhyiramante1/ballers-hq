@@ -197,7 +197,15 @@ export const env = {
     return required("BETTER_AUTH_URL");
   },
   get google() {
-    return provider("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET");
+    const credentials = provider("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET");
+    if (!credentials) return undefined;
+    /**
+     * Signing out ends the Ballers session, not the browser's Google session. Without an
+     * explicit prompt Google may immediately reuse the last account, which makes a successful
+     * sign-out look broken and prevents switching accounts. This option is consumed by both
+     * web and Expo OAuth because they share the same Better Auth server configuration.
+     */
+    return { ...credentials, prompt: "select_account" as const };
   },
   get github() {
     return provider("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET");

@@ -138,6 +138,33 @@ describe("APNs environment", () => {
   });
 });
 
+describe("Google OAuth configuration", () => {
+  it("forces the account chooser into the authorization round trip", async () => {
+    vi.stubEnv("GOOGLE_CLIENT_ID", "google-id");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "google-secret");
+    const [{ env }, { google }] = await Promise.all([
+      import("./env"),
+      import("better-auth/social-providers"),
+    ]);
+    const config = env.google;
+    expect(config).toEqual({
+      clientId: "google-id",
+      clientSecret: "google-secret",
+      prompt: "select_account",
+    });
+    if (!config) throw new Error("Google fixture was not configured");
+
+    const url = await google(config).createAuthorizationURL({
+      state: "signed-out-round-trip",
+      codeVerifier: "chooser-test-verifier",
+      redirectURI: "https://ball.nhyiramante.com/api/auth/callback/google",
+    });
+
+    expect(url.origin + url.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
+    expect(url.searchParams.get("prompt")).toBe("select_account");
+  });
+});
+
 describe("APP_STORE_RELEASE", () => {
   it("leaves the Apple requirements off when explicitly false", async () => {
     // `.env.example` ships `APP_STORE_RELEASE="false"`, so this literal is the value the
