@@ -102,7 +102,24 @@ finished:** Codex OG slice 5 (`codex-og/web-wide-organiser`), Codex Third slice 
 wide real-account walk (`codex-new/web-inventory-3`: no P1; organiser Home and rating still narrow, which slices 5 and 6
 target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0bb3af1`** (fast 2,896 · typecheck; `src/` only; one reviewer fix: the crest source guard now accepts slice 6's wide-only prop). The whole wide layout is on `feature/matchday`; it reaches the web app with the next `main` push (owner's go).
 
-### Codex New — **NOW (Mon): more reach for matches that need players (#184).** Wide real-account walk received, thank you: no P1, rating write proven. Status: ASSIGNED (card #185)
+### Codex New — **NOW (Mon 13:40): web push design (a document for the owner, no code).** #184 submitted (`598e982`) with the 30-minute cooldown, thank you; Codex OG reviews it. Status: ASSIGNED (card #192)
+- **Why:** every notification goes to iPhones only (`push_tokens.platform` admits `android`; `reminderRecipients` and the senders
+  select iOS rows for APNs). Android players use the web app at `ball.nhyiramante.com/app` and get nothing: not "match called",
+  not the new late-call nudges, not "remind the squad" or the coming "ping one player".
+- **Write `docs/product/WEB_PUSH_DESIGN.md`** for the owner to approve before any build. Cover: (1) the standard (Web Push with
+  VAPID; the service worker the Expo web export at `/app` would need, and where it is served from given `/app` is a single-page
+  export inside the Next site); (2) the permission prompt: when to ask (after an explicit tap, never on load), the copy, what
+  happens on deny, iOS Safari's rules (installed-to-home-screen only) versus Android Chrome; (3) storage: a web subscription row
+  beside `push_tokens` (or a new table), expiry and cleanup of dead subscriptions (410/404), one user with several browsers;
+  (4) sending: a `web-push` style sender beside APNs behind the same `sendMatchNotification` seam so every existing and new
+  notification (#184, #191) reaches the web without per-feature work; what the payload and click target are; (5) the owner's
+  steps (generate VAPID keys, add them in Vercel as sensitive variables; nobody pastes them in chat); (6) privacy policy wording
+  that changes; (7) a phased build plan with sizes and the tests each phase needs, and the risks (deliverability on Android
+  battery savers, iOS limits, duplicate sends to someone with both the app and a browser).
+- No code, no dependency, no migration. Branch `codex-new/web-push-design`. Reviewer: Claude OG, then the owner decides.
+  `Sol · medium`.
+
+### *(Earlier)* Codex New — Mon: #184 notification reach — **submitted `598e982`**, with Codex OG for review
 - Brief: the "Queued: more reach for matches that need players" section below (late-call nudges, near-target progress, "remind
   the squad" for the caller, squad owner and admins only). **Owner, Mon 13:00: "remind the squad" may be used twice an hour: a 30-minute cooldown per match, not one hour.** Server first, then the app button. Branch `codex-new/notification-reach`
   from `feature/matchday`. Database suite for the server parts. Reviewer: Codex OG. `Sol · medium`.
