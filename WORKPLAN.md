@@ -145,7 +145,7 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
 - Brief: the "Queued feature (owner, Mon 2026-10-12)" section below. Branch `codex-og/offapp-opponent-suggest` from
   `feature/matchday`. Then review Codex New's #184 when it lands. Reviewer for this one: Codex Third. `Sol · medium`.
 
-### Codex Third — **NOW (Mon): item (3) below, the Squad tab order (card #188); items (1)–(2) accepted and merged `efff8bf`, thank you (you read the yellow badge right: it is the own-squad star, not a hint).** Then review Codex OG's #183. Was: Slice 6 is with Claude OG for review. Status: ASSIGNED (card #187)
+### Codex Third — **NOW (Mon 14:20): review Codex OG's #183 `codex-og/offapp-opponent-suggest` @ `1fbf625` (one round; fix P2/P3 yourself; review branch `codex-third/review-offapp-opponent-suggest`). Item (3), the Squad tab order, accepted and merged `9d25237`: the owner chose the moved switch.** Was: item (3) below, the Squad tab order (card #188); items (1)–(2) accepted and merged `efff8bf`, thank you (you read the yellow badge right: it is the own-squad star, not a hint).** Then review Codex OG's #183. Was: Slice 6 is with Claude OG for review. Status: ASSIGNED (card #187)
 - From `docs/product/WEB_APP_INVENTORY.md` on `codex-new/web-inventory-3` (phase 3 section): (1) the Home context column's
   check-in card truncates a long venue ("Riverside Trainin…") although the column has room: let the title wrap to two lines;
   (2) on the match screen the first-visit hint's bulb badge sits between the crest and the squad name: move the hint off the
