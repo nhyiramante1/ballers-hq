@@ -140,10 +140,12 @@ const styles = StyleSheet.create({
   versus: { textTransform: 'uppercase', letterSpacing: 1, flexGrow: 0, flexShrink: 0, paddingTop: 8 },
   // Deliberately the pitch marker's geometry and colours — see the note on MatchupStrip.
   viewerMark: {
-    position: 'absolute', right: -4, top: -3, width: 15, height: 15,
+    // Keep the own-squad hint on the crest's outer edge, not in the identity seam between
+    // the crest and squad name. The latter made the marker read like part of the name.
+    position: 'absolute', left: -4, top: -3, width: 15, height: 15,
     alignItems: 'center', justifyContent: 'center', borderRadius: 8,
     backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400',
   },
-  viewerMarkCompact: { right: -3, top: -2, width: 11, height: 11, borderRadius: 6 },
+  viewerMarkCompact: { left: -3, top: -2, width: 11, height: 11, borderRadius: 6 },
   viewerStar: { color: '#765d00', fontSize: 9, lineHeight: 10, fontWeight: '900' },
 });

@@ -18,10 +18,21 @@ describe('the check-in call (owner, first real match)', () => {
     expect(checkInPrompt(match(), at('2026-09-29T20:29:59.000Z'))).toBeNull();
     expect(checkInPrompt(match(), at('2026-09-29T20:30:00.000Z'))).toEqual({
       phase: 'soon',
+      venueName: 'Phi Chi Field',
       title: 'Check in at Phi Chi Field',
       line: 'Kickoff in 30 min. Tap when you get to the pitch.',
     });
     expect(checkInPrompt(match(), at('2026-09-29T20:59:30.000Z'))?.line).toBe('Kickoff in 1 min. Tap when you get to the pitch.');
+  });
+
+  it('keeps the venue separate from the accessible action for two-line card titles', () => {
+    expect(checkInPrompt(
+      match({ venue: { name: 'Riverside Training Ground' } }),
+      at('2026-09-29T20:30:00.000Z'),
+    )).toMatchObject({
+      venueName: 'Riverside Training Ground',
+      title: 'Check in at Riverside Training Ground',
+    });
   });
 
   it('keeps asking after kickoff, because late still counts, until the scheduled end', () => {
