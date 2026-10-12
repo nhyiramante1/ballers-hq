@@ -39,7 +39,12 @@ export function OffAppOpponentSuggestions({
           </View>
         </Pressable>
       ))}
-      <Pressable accessibilityRole="button" onPress={onDifferentTeam} style={styles.dismiss}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="No, a different team"
+        onPress={onDifferentTeam}
+        style={styles.dismiss}
+      >
         <ThemedText type="caption" themeColor="textSecondary">No, a different team</ThemedText>
       </Pressable>
     </View>
