@@ -449,6 +449,19 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  /** Server-owned filling nudge capability; absent on older servers means unavailable. */
+  canRemindSquad: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  remindSquadId: z.preprocess(
+    (value) => value === undefined ? null : value,
+    id.nullable().optional(),
+  ),
+  remindSquadAvailableAt: z.preprocess(
+    (value) => value === undefined ? null : value,
+    isoDateTime.nullable().optional(),
+  ),
   /** Slice 1: a current home controller may file the first result before its deadline. */
   canReportResult: z.preprocess(
     (value) => value === undefined ? false : value,
@@ -1261,6 +1274,12 @@ export const rsvpInput = z.object({
 });
 export type RsvpInput = z.infer<typeof rsvpInput>;
 
+export const remindSquadInput = z.object({ squadId: id.optional() });
+export type RemindSquadInput = z.infer<typeof remindSquadInput>;
+
+export const squadReminderResultSchema = z.object({ nextAvailableAt: isoDateTime });
+export type SquadReminderResult = z.infer<typeof squadReminderResultSchema>;
+
 /** Drops the current host out and passes ownership atomically. Null auto-picks. */
 export const transferHostInput = z.object({
   nomineeId: id.nullable().default(null),
@@ -1639,6 +1658,7 @@ export const routes = {
   publish: (matchId: string) => `/api/matches/${matchId}/publish`,
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
+  remindSquad: (matchId: string) => `/api/matches/${matchId}/remind-squad`,
   transferHost: (matchId: string) => `/api/matches/${matchId}/host/transfer`,
   generateLineup: (matchId: string) => `/api/matches/${matchId}/lineup/generate`,
   lineup: (matchId: string) => `/api/matches/${matchId}/lineup`,

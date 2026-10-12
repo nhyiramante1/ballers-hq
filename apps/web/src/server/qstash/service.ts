@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { events, matches, type Db } from "@campus-ball/db";
 import { ApiError } from "../errors";
 import { recordEvent } from "../match/repository";
@@ -20,6 +20,51 @@ import {
 } from "./client";
 
 type Scheduled = { kind: ReminderKind; messageId: string; notBefore: string };
+
+const FIVE_HOURS_MS = 5 * 60 * 60_000;
+const TWO_HOURS_MS = 2 * 60 * 60_000;
+const ONE_HOUR_MS = 60 * 60_000;
+const FORTY_FIVE_MINUTES_MS = 45 * 60_000;
+const TWENTY_MINUTES_MS = 20 * 60_000;
+
+/**
+ * The unanswered asks that still make sense at the instant a match is called.
+ *
+ * A normal call keeps the settled five-hour and two-hour schedule. A late call reuses the
+ * otherwise-unscheduled `no_answer_5h` identity for one deterministic catch-up ask: 45 minutes
+ * after the call when that is still before the two-hour ask, or one hour before kickoff when the
+ * two-hour ask is already past. Candidates within twenty minutes of another ask are collapsed to
+ * the earlier one. This preserves one id per kind while avoiding a burst of near-identical pushes.
+ */
+export function unansweredReminderSchedule(
+  kickoffAt: Date,
+  calledAt: Date,
+): Array<{ kind: Extract<ReminderKind, "no_answer_5h" | "no_answer_short_2h">; at: Date }> {
+  const kickoff = kickoffAt.getTime();
+  const called = calledAt.getTime();
+  const fiveHours = kickoff - FIVE_HOURS_MS;
+  const twoHours = kickoff - TWO_HOURS_MS;
+  if (called <= fiveHours) {
+    return [
+      { kind: "no_answer_5h", at: new Date(fiveHours) },
+      { kind: "no_answer_short_2h", at: new Date(twoHours) },
+    ];
+  }
+
+  const standard = twoHours >= called
+    ? [{ kind: "no_answer_short_2h" as const, at: new Date(twoHours) }]
+    : [];
+  const lateCandidates = [called + FORTY_FIVE_MINUTES_MS, kickoff - ONE_HOUR_MS]
+    .filter((at) => at >= called && at <= kickoff - TWENTY_MINUTES_MS)
+    .filter((at) => standard.length === 0 || at < twoHours)
+    .sort((a, b) => a - b);
+  const chosen = lateCandidates.find((at) =>
+    standard.every((entry) => Math.abs(entry.at.getTime() - at) >= TWENTY_MINUTES_MS));
+  return [
+    ...(chosen === undefined ? [] : [{ kind: "no_answer_5h" as const, at: new Date(chosen) }]),
+    ...standard,
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
+}
 
 /**
  * The id QStash uses to refuse a duplicate of the same reminder.
@@ -49,27 +94,27 @@ export async function publishReminderPair(client: Pick<QStashClient, "publish" |
   destination: string;
   now?: Date;
 }): Promise<Scheduled[]> {
-  const times = reminderTimes(args.kickoffAt, args.durationMin);
   const now = args.now ?? new Date();
+  const times = reminderTimes(args.kickoffAt, args.durationMin);
+  const schedule: Array<{ kind: ReminderKind; at: Date }> = [
+    ...unansweredReminderSchedule(args.kickoffAt, now),
+    { kind: "reconfirm_2h", at: times.reconfirm_2h },
+    { kind: "final_20m", at: times.final_20m },
+    { kind: "checkin_nudge", at: times.checkin_nudge },
+    { kind: "attendance_close", at: times.attendance_close },
+  ];
   const scheduled: Scheduled[] = [];
   try {
-    for (const kind of [
-      "no_answer_5h", "no_answer_short_2h", "reconfirm_2h", "final_20m",
-      "checkin_nudge", "attendance_close",
-    ] as const) {
-      // QStash releases a past notBefore immediately. An unanswered nudge created after its
-      // promised moment is stale rather than urgent, so it is never registered.
-      if ((kind === "no_answer_5h" || kind === "no_answer_short_2h") &&
-          times[kind].getTime() < now.getTime()) continue;
-      const scheduledFor = times[kind].toISOString();
+    for (const { kind, at } of schedule) {
+      const scheduledFor = at.toISOString();
       const body = JSON.stringify({ matchId: args.matchId, kind, scheduledFor });
       const messageId = await client.publish({
         destination: args.destination,
         body,
-        notBefore: times[kind],
+        notBefore: at,
         deduplicationId: reminderDeduplicationId(args.matchId, kind),
       });
-      scheduled.push({ kind, messageId, notBefore: times[kind].toISOString() });
+      scheduled.push({ kind, messageId, notBefore: scheduledFor });
     }
     return scheduled;
   } catch (error) {
@@ -416,15 +461,35 @@ function isSameReminderSchedule(payload: unknown, scheduledFor: string | undefin
   return payloadScheduledFor(payload) === scheduledFor;
 }
 
+function scheduledEvent(payload: unknown): { kind?: string; notBefore?: string } {
+  if (!payload || typeof payload !== "object") return {};
+  const value = payload as { kind?: unknown; notBefore?: unknown };
+  return {
+    ...(typeof value.kind === "string" ? { kind: value.kind } : {}),
+    ...(typeof value.notBefore === "string" && !Number.isNaN(Date.parse(value.notBefore))
+      ? { notBefore: new Date(value.notBefore).toISOString() }
+      : {}),
+  };
+}
+
 export async function recordReminderDue(db: Db, reminder: ReminderDelivery): Promise<ReminderClaim> {
   return db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, reminder.matchId);
+    const sourceMatch = loaded.match;
+    if (!sourceMatch) throw new ApiError("not_found", "Match not found");
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date());
     const confirmed = confirmedCount(loaded.players);
-    const expectedFor = reminderTimes(
-      loaded.facts.kickoffAt,
-      loaded.facts.durationMin,
-    )[reminder.kind].toISOString();
+    const scheduledRows = reminder.kind === "no_answer_5h" || reminder.kind === "no_answer_short_2h"
+      ? await tx.select({ payload: events.payload }).from(events).where(and(
+          eq(events.matchId, reminder.matchId), eq(events.kind, "qstash.scheduled"),
+        )).orderBy(desc(events.createdAt), desc(events.id))
+      : [];
+    const persistedSchedule = scheduledRows.map((row) => scheduledEvent(row.payload))
+      .find((entry) => entry.kind === reminder.kind)?.notBefore;
+    const expectedFor = reminder.kind === "no_answer_5h" || reminder.kind === "no_answer_short_2h"
+      ? persistedSchedule ?? unansweredReminderSchedule(loaded.facts.kickoffAt, sourceMatch.createdAt)
+          .find((entry) => entry.kind === reminder.kind)?.at.toISOString()
+      : reminderTimes(loaded.facts.kickoffAt, loaded.facts.durationMin)[reminder.kind].toISOString();
     const staleSchedule = reminder.scheduledFor !== undefined && reminder.scheduledFor !== expectedFor;
     const disposition = staleSchedule ? "skipped" : reminderDisposition(reminder.kind, status);
     const dueKind = `reminder.${reminder.kind}.due`;

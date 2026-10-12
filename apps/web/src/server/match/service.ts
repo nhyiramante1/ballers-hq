@@ -74,6 +74,7 @@ import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { RESULT_WINDOW_MS } from "./result";
 import { canChallengeMatchResult, canReportMatchResult } from "@campus-ball/shared/match-result-authority";
 import { loadSquadMatchAuthority } from "./authority";
+import { squadReminderAvailability } from "./reach";
 import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
 import { suggestSquadOpponents as loadSquadOpponentSuggestions } from "./opponent-suggestions";
@@ -884,6 +885,12 @@ async function loadDetail(
     (event.payload as { revision?: unknown } | null)?.revision === base.match.lineupRevision);
 
   const context = await lineupContext(db, base.match, userId, "read", options.sideSquadId, now);
+  const reminderAvailability = await squadReminderAvailability(db, {
+    matchId,
+    userId,
+    preferredSquadId: context.viewerSquadId,
+    now,
+  });
   const participantSquadIds = base.match.awaySquadAcceptedAt === null
     ? []
     : await activeMembershipSquadIds(db, userId, base.match);
@@ -1033,6 +1040,9 @@ async function loadDetail(
       canRespondForHomeSquad: authority.canRespondForHomeSquad,
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
       canConvertToInSquad: authority.canConvertToInSquad,
+      canRemindSquad: reminderAvailability.canRemind,
+      remindSquadId: reminderAvailability.squadId,
+      remindSquadAvailableAt: reminderAvailability.nextAvailableAt?.toISOString() ?? null,
       canReportResult:
         canReportMatchResult({
           organizerUserId: base.match.organizerUserId,

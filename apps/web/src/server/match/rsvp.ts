@@ -5,6 +5,7 @@ import type { MatchStatus, Rsvp } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyHostTransferred, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { notifyNearTargetProgress } from "./reach";
 import { transferHostLocked } from "./host";
 import { canInitiateHostTransfer, loadSquadMatchAuthority } from "./authority";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
@@ -24,6 +25,8 @@ export type SetRsvpResult = {
   statusAfter: MatchStatus;
   /** What the RSVP actually became. Legacy waitlist rows are only read for absorption. */
   rsvp: Rsvp;
+  /** True only when this write added one confirmed place, not for a repeated `in`. */
+  becameConfirmed: boolean;
   /** Side effects to act on *after* the transaction commits: pushes, mostly. */
   effects: MatchEffect[];
   promotedPlayerIds: string[];
@@ -160,6 +163,8 @@ export async function setRsvp(
     if (!decision.allowed) {
       throw new ApiError(decision.reason, `Cannot RSVP: ${decision.reason}`);
     }
+    const becameConfirmed = (!existing || !countsAsConfirmed(existing)) &&
+      rsvpCountsAsConfirmed(decision.rsvp);
 
     if (existing) {
       await tx
@@ -255,6 +260,7 @@ export async function setRsvp(
       statusBefore,
       statusAfter,
       rsvp: decision.rsvp,
+      becameConfirmed,
       effects: effectsOfTransition(statusBefore, statusAfter),
       promotedPlayerIds,
       hostTransferredTo,
@@ -274,6 +280,13 @@ export async function setRsvp(
       result.hostTransferredTo,
       "the previous host dropped out",
     );
+  }
+  if (result.becameConfirmed) {
+    await notifyNearTargetProgress(db, bestEffortApnsSender(), {
+      matchId: args.matchId,
+      userId: args.userId,
+      now: requestedAt,
+    }).catch(() => undefined);
   }
   return result;
 }

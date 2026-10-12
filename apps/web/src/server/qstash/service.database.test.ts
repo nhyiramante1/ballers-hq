@@ -161,6 +161,20 @@ describe("recordReminderDue against a real database", () => {
     ]));
   });
 
+  it("uses the persisted late-call timestamp rather than reconstructing it from database time", async () => {
+    const matchId = await seedFillingMatch();
+    const scheduledFor = new Date(Date.now() + 45 * 60_000).toISOString();
+    await harness.db.insert(events).values({
+      kind: "qstash.scheduled",
+      matchId,
+      payload: { kind: "no_answer_5h", messageId: "late-call", notBefore: scheduledFor },
+    });
+
+    await expect(recordReminderDue(harness.db, {
+      matchId, kind: "no_answer_5h", scheduledFor,
+    })).resolves.toMatchObject({ disposition: "due" });
+  });
+
   it("records but never releases a cancelled match reminder", async () => {
     const matchId = await seedFillingMatch();
     await harness.db.update(matches)

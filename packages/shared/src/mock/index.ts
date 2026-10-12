@@ -51,6 +51,8 @@ import type {
   RegisterPushTokenInput,
   RenameSquadInput,
   RsvpInput,
+  RemindSquadInput,
+  SquadReminderResult,
   TransferHostInput,
   UpdateProfileInput,
   UpdateSquadVisibilityInput,
@@ -193,6 +195,7 @@ export interface MatchApi {
   acceptOrganizerOffer(matchId: string): Promise<MatchDetail>;
   stepDownOrganizer(matchId: string): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
+  remindSquad(matchId: string, input?: RemindSquadInput): Promise<SquadReminderResult>;
   transferHost(matchId: string, input: TransferHostInput): Promise<MatchDetail>;
   /** Generate the first deterministic two-team proposal from the locked roster. */
   generateLineup(matchId: string, input: GenerateLineupInput): Promise<MatchDetail>;
@@ -977,6 +980,7 @@ export function createMockApi(
    */
   const lazyCompetitionMatchIds = new Set<string>();
   const openedCompetitionMatches = new Map<string, MatchDetail>();
+  const squadReminderSentAt = new Map<string, Date>();
   function competitionMatch(
     fixture: {
       matchId: string; slug: string; homeSquadId: string; awaySquadId: string;
@@ -1414,6 +1418,26 @@ export function createMockApi(
     const windowOpen = match.status === "completed" &&
       settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
       viewer !== undefined && attended(viewer);
+    const remindSides = controlledSideIds(canonical);
+    const remindSquadId = context.viewerSquadId && remindSides.includes(context.viewerSquadId)
+      ? context.viewerSquadId
+      : remindSides.length === 1 ? remindSides[0]! : null;
+    const reminderKey = remindSquadId ? match.id : null;
+    const reminderSentAt = reminderKey ? squadReminderSentAt.get(reminderKey) : undefined;
+    const remindAvailableAt = reminderSentAt
+      ? new Date(reminderSentAt.getTime() + 30 * 60_000)
+      : null;
+    const reminderThreshold = remindSquadId === canonical.squad.id
+      ? canonical.squadMatchSettings?.homeMinPlayers ?? canonical.minPlayers
+      : canonical.squadMatchSettings?.awayMinPlayers ?? canonical.minPlayers;
+    const reminderConfirmed = remindSquadId
+      ? canonical.players.filter((player) => countsAsConfirmed(player) &&
+          (!canonical.awaySquad || player.squadId === remindSquadId)).length
+      : 0;
+    const canRemindSquad = remindSquadId !== null && canonical.status === "filling" && canonical.lockedAt === null &&
+      state.now.getTime() < new Date(canonical.kickoffAt).getTime() - 20 * 60_000 &&
+      reminderConfirmed < reminderThreshold &&
+      (remindAvailableAt === null || remindAvailableAt <= state.now);
     const players = visiblePlayers.map((player) => {
       const profile = state.players.find((candidate) => candidate.id === player.userId);
       const activeCandidate = hasActiveProfileAccount(player.userId)
@@ -1454,6 +1478,9 @@ export function createMockApi(
           (canonical.result?.revision ?? 0) === 0,
         hasRatingCandidates: players.some((player) =>
           player.showAsRatingCandidateToViewer === true),
+        canRemindSquad,
+        remindSquadId,
+        remindSquadAvailableAt: remindAvailableAt?.toISOString() ?? null,
         viewerSquadId: context.viewerSquadId,
         sideSelectionNeeded: context.selectionNeeded, lineupView: null, lineupPreferenceRevision: null },
       lineup: { ...match.lineup, preference: match.squadMatchSettings ? {
@@ -2850,6 +2877,35 @@ export function createMockApi(
       }
       if (input.rsvp === "out" && match.hostId === state.currentUserId) passHost(match, null);
       return updated(absorbLegacyWaitlist(match));
+    },
+
+    async remindSquad(matchId, input = {}): Promise<SquadReminderResult> {
+      const match = findMatch(matchId);
+      const controlled = controlledSideIds(match);
+      const squadId = input.squadId && controlled.includes(input.squadId)
+        ? input.squadId
+        : controlled.length === 1 ? controlled[0]! : null;
+      if (!squadId) {
+        throw new ApiClientError("forbidden", "Only the caller or a squad owner or admin can remind this squad");
+      }
+      if (match.status !== "filling" || match.lockedAt !== null ||
+          state.now.getTime() >= new Date(match.kickoffAt).getTime() - 20 * 60_000) {
+        throw new ApiClientError("rsvp_closed", "Squad reminders are closed");
+      }
+      const threshold = squadId === match.squad.id
+        ? match.squadMatchSettings?.homeMinPlayers ?? match.minPlayers
+        : match.squadMatchSettings?.awayMinPlayers ?? match.minPlayers;
+      const confirmed = match.players.filter((player) => countsAsConfirmed(player) &&
+        (!match.awaySquad || player.squadId === squadId)).length;
+      if (confirmed >= threshold) throw new ApiClientError("validation_failed", "This squad is no longer short");
+      const key = match.id;
+      const previous = squadReminderSentAt.get(key);
+      const nextAllowed = previous ? new Date(previous.getTime() + 30 * 60_000) : null;
+      if (nextAllowed && nextAllowed > state.now) {
+        throw new ApiClientError("rate_limited", `This squad can be reminded again at ${nextAllowed.toISOString()}`);
+      }
+      squadReminderSentAt.set(key, new Date(state.now));
+      return { nextAvailableAt: new Date(state.now.getTime() + 30 * 60_000).toISOString() };
     },
 
     async transferHost(matchId, input) {
