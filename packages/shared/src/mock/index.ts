@@ -1419,13 +1419,13 @@ export function createMockApi(
       settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
       viewer !== undefined && attended(viewer);
     const remindSides = controlledSideIds(canonical);
-    const remindSquadId = context.viewerSquadId && remindSides.includes(context.viewerSquadId)
-      ? context.viewerSquadId
+    const remindSquadId = context.viewerSquadId
+      ? remindSides.includes(context.viewerSquadId) ? context.viewerSquadId : null
       : remindSides.length === 1 ? remindSides[0]! : null;
     const reminderKey = remindSquadId ? `${match.id}:${remindSquadId}` : null;
     const reminderSentAt = reminderKey ? squadReminderSentAt.get(reminderKey) : undefined;
     const remindAvailableAt = reminderSentAt
-      ? new Date(reminderSentAt.getTime() + 60 * 60_000)
+      ? new Date(reminderSentAt.getTime() + 30 * 60_000)
       : null;
     const reminderThreshold = remindSquadId === canonical.squad.id
       ? canonical.squadMatchSettings?.homeMinPlayers ?? canonical.minPlayers
@@ -1434,7 +1434,7 @@ export function createMockApi(
       ? canonical.players.filter((player) => countsAsConfirmed(player) &&
           (!canonical.awaySquad || player.squadId === remindSquadId)).length
       : 0;
-    const canRemindSquad = remindSquadId !== null && canonical.lockedAt === null &&
+    const canRemindSquad = remindSquadId !== null && canonical.status === "filling" && canonical.lockedAt === null &&
       state.now.getTime() < new Date(canonical.kickoffAt).getTime() - 20 * 60_000 &&
       reminderConfirmed < reminderThreshold &&
       (remindAvailableAt === null || remindAvailableAt <= state.now);
@@ -2882,8 +2882,9 @@ export function createMockApi(
     async remindSquad(matchId, input = {}): Promise<SquadReminderResult> {
       const match = findMatch(matchId);
       const controlled = controlledSideIds(match);
-      const squadId = input.squadId && controlled.includes(input.squadId)
-        ? input.squadId
+      const hasRequestedSide = input.squadId !== undefined && input.squadId !== null;
+      const squadId = hasRequestedSide
+        ? controlled.includes(input.squadId!) ? input.squadId! : null
         : controlled.length === 1 ? controlled[0]! : null;
       if (!squadId) {
         throw new ApiClientError("forbidden", "Only the caller or a squad owner or admin can remind this squad");
@@ -2899,12 +2900,12 @@ export function createMockApi(
       if (confirmed >= threshold) throw new ApiClientError("validation_failed", "This squad is no longer short");
       const key = `${match.id}:${squadId}`;
       const previous = squadReminderSentAt.get(key);
-      const nextAllowed = previous ? new Date(previous.getTime() + 60 * 60_000) : null;
+      const nextAllowed = previous ? new Date(previous.getTime() + 30 * 60_000) : null;
       if (nextAllowed && nextAllowed > state.now) {
         throw new ApiClientError("rate_limited", `This squad can be reminded again at ${nextAllowed.toISOString()}`);
       }
       squadReminderSentAt.set(key, new Date(state.now));
-      return { nextAvailableAt: new Date(state.now.getTime() + 60 * 60_000).toISOString() };
+      return { nextAvailableAt: new Date(state.now.getTime() + 30 * 60_000).toISOString() };
     },
 
     async transferHost(matchId, input) {

@@ -386,8 +386,32 @@ describe("mock squad reminders", () => {
 
     const result = await api.remindSquad(match.id, { squadId: match.squad.id });
 
-    expect(new Date(result.nextAvailableAt).getTime()).toBe(state.now.getTime() + 60 * 60_000);
+    expect(new Date(result.nextAvailableAt).getTime()).toBe(state.now.getTime() + 30 * 60_000);
     await expectCode(api.remindSquad(match.id, { squadId: match.squad.id }), "rate_limited");
+  });
+
+  it("does not advertise the reminder after cancellation", async () => {
+    const state = createFixtureState();
+    const match = state.matches.find((candidate) => candidate.hostId === state.currentUserId);
+    if (!match) throw new Error("Missing hosted fixture");
+    match.status = "cancelled";
+    match.lockedAt = null;
+    match.kickoffAt = new Date(state.now.getTime() + 4 * 60 * 60_000).toISOString();
+    match.minPlayers = Math.max(match.counts.confirmed + 2, match.minPlayers);
+
+    expect((await createMockApi(state).getMatch(match.id)).viewer.canRemindSquad).toBe(false);
+  });
+
+  it("rejects an explicit side the viewer does not control instead of retargeting", async () => {
+    const state = createFixtureState();
+    const match = state.matches.find((candidate) => candidate.hostId === state.currentUserId);
+    if (!match) throw new Error("Missing hosted fixture");
+    match.status = "filling";
+    match.lockedAt = null;
+    match.kickoffAt = new Date(state.now.getTime() + 4 * 60 * 60_000).toISOString();
+    match.minPlayers = Math.max(match.counts.confirmed + 2, match.minPlayers);
+
+    await expectCode(createMockApi(state).remindSquad(match.id, { squadId: "uncontrolled-side" }), "forbidden");
   });
 });
 

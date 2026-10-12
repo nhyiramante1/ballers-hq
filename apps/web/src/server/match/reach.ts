@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import {
   events,
   matchPlayers,
+  matchRoles,
   matches,
   profiles,
   squadMembers,
@@ -184,6 +185,45 @@ export type SquadReminderAvailability = {
   nextAvailableAt: Date | null;
 };
 
+/** Read-only lifecycle input for button state. Writes use loadMatchForUpdate instead. */
+async function loadMatchForReminderAvailability(db: Db, matchId: string) {
+  const [match] = await db.select().from(matches).where(eq(matches.id, matchId));
+  if (!match) throw new ApiError("not_found", "Match not found");
+  const players = await db.select().from(matchPlayers)
+    .where(eq(matchPlayers.matchId, matchId))
+    .orderBy(asc(matchPlayers.rsvpAt));
+  const roles = await db.select().from(matchRoles).where(eq(matchRoles.matchId, matchId));
+  return {
+    match,
+    facts: {
+      publishedAt: match.status === "draft" ? null : match.createdAt,
+      cancelledAt: match.cancelledAt,
+      lockedAt: match.lockedAt,
+      kickoffAt: match.kickoffAt,
+      durationMin: match.durationMin,
+      minPlayers: match.minPlayers,
+      maxPlayers: match.maxPlayers,
+      ratingsRevealedAt: match.ratingsRevealedAt,
+      homeSquadId: match.squadId,
+      awaySquadId: match.awaySquadId,
+      opponentName: match.opponentName,
+      awaySquadAcceptedAt: match.awaySquadAcceptedAt,
+      homeMinPlayers: match.homeMinPlayers,
+      awayMinPlayers: match.awayMinPlayers,
+    },
+    players: players.map((player) => ({
+      rsvp: player.rsvp,
+      isVerified: player.isVerified,
+      squadId: player.squadId,
+    })),
+    roles: roles.map((role) => ({
+      kind: role.kind,
+      isRequired: role.isRequired,
+      claimedBy: role.claimedBy,
+    })),
+  };
+}
+
 async function controlledSideIds(
   db: Parameters<typeof loadSquadMatchAuthority>[0],
   match: Parameters<typeof loadSquadMatchAuthority>[1],
@@ -197,18 +237,18 @@ async function controlledSideIds(
   ];
 }
 
-/** Server-owned button state; the write repeats every check under the match lock. */
+/** Plain-read button state; the write repeats every check under the match lock. */
 export async function squadReminderAvailability(
   db: Db,
   args: { matchId: string; userId: string; preferredSquadId?: string | null; now?: Date },
 ): Promise<SquadReminderAvailability> {
   const now = args.now ?? new Date();
-  const loaded = await loadMatchForUpdate(db, args.matchId);
+  const loaded = await loadMatchForReminderAvailability(db, args.matchId);
   const match = loaded.match;
-  if (!match) throw new ApiError("not_found", "Match not found");
   const controlled = await controlledSideIds(db, match, args.userId, now);
-  const squadId = args.preferredSquadId && controlled.includes(args.preferredSquadId)
-    ? args.preferredSquadId
+  const hasPreferredSide = args.preferredSquadId !== undefined && args.preferredSquadId !== null;
+  const squadId = hasPreferredSide
+    ? controlled.includes(args.preferredSquadId!) ? args.preferredSquadId! : null
     : controlled.length === 1 ? controlled[0]! : null;
   if (!squadId || deriveStatus(loaded.facts, loaded.players, loaded.roles, now) !== "filling" ||
       now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
@@ -221,9 +261,9 @@ export async function squadReminderAvailability(
   const recent = await db.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
     .where(and(eq(events.matchId, args.matchId), eq(events.kind, MANUAL_EVENT)))
     .orderBy(desc(events.createdAt));
-  // The owner's limit is per match, not per actor or side: two privileged people
-  // (including controllers of opposite sides) cannot send back-to-back reminders.
-  const last = recent[0];
+  // Owners, managers and the caller share one cooldown for the side they control.
+  // The opposite side retains its independent opportunity to ask its own members.
+  const last = recent.find((row) => eventSquadAndRemaining(row.payload).squadId === squadId);
   const nextAvailableAt = last ? new Date(last.createdAt.getTime() + REMIND_COOLDOWN_MS) : null;
   return { canRemind: nextAvailableAt === null || nextAvailableAt <= now, squadId, nextAvailableAt };
 }
@@ -259,7 +299,7 @@ export async function remindSquad(
     const recent = await tx.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
       .where(and(eq(events.matchId, args.matchId), eq(events.kind, MANUAL_EVENT)))
       .orderBy(desc(events.createdAt));
-    const last = recent[0];
+    const last = recent.find((row) => eventSquadAndRemaining(row.payload).squadId === squadId);
     const nextAllowed = last ? new Date(last.createdAt.getTime() + REMIND_COOLDOWN_MS) : null;
     if (nextAllowed && nextAllowed > now) {
       throw new ApiError("rate_limited", `This squad can be reminded again at ${nextAllowed.toISOString()}`);
