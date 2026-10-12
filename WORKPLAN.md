@@ -117,6 +117,14 @@ target; two P3s). Claude OG reviews slices 5 and 6 and merges.
   (2) on the match screen the first-visit hint's bulb badge sits between the crest and the squad name: move the hint off the
   identity row. Both web ≥ 1024 and narrow (check the phone too). Small branch `codex-third/wide-polish` from `feature/matchday`;
   focused tests + typecheck; screenshots before/after. Then review Codex OG's #183. Reviewer for this: Claude OG. `Sol · medium`.
+- **(3) Squad tab, owner, Mon:** **the squad record card moves below Next match**, so the next match is the first thing on
+  Overview (phone and narrow web: Next match, then the record; wide web, where Next match is in the context column: the record
+  goes below the Upcoming list, not at the top of the main column). **And try** putting the Overview / Members switch in the empty
+  space to the left of the theme toggle on phones (the row `Screen` draws at the top), so Next match is less of a scroll away:
+  a small `Screen` slot for a leading control in that row, used only by the Squad tab, phones and narrow web only (wide web
+  keeps the switch where it is; the theme toggle lives in the top bar there). Show the owner both versions in the evidence
+  (switch moved vs. where it is today); the owner decides which ships. Installed builds: `src/` only, so it can go out as a live
+  update. Same branch.
 
 ## 🔔 Queued: more reach for matches that need players (owner, Mon 2026-10-12)
 
