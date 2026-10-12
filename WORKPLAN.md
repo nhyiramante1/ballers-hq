@@ -160,6 +160,20 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
   (switch moved vs. where it is today); the owner decides which ships. Installed builds: `src/` only, so it can go out as a live
   update. Same branch.
 
+## 🧾 Queued: squad owners and admins can approve and reject pending guests (owner, Mon 2026-10-12 14:30)
+
+**Owner:** "I believe I am a manager and should be able to approve." **Today:** the app shows Approve / Reject only when
+`viewer.isHost` (`app/match/[id].tsx` ~898, `view-models/match.ts` `canApproveGuest` / `canRejectGuest`); the server's
+`decideGuestApproval` (`server/match/guest.ts` ~126) allows only the host on single-squad matches and, on squad matches, any
+controller of the guest's side (`controlsRosterSide`), which the app never offers. **Build:** the caller, the squad owner and
+admins (the same organiser set as remind the squad and ping one player) can approve and reject pending guests on single-squad
+matches too (the off-app ones included), and on squad matches for their own side; one server-provided capability on the detail
+(e.g. `viewer.canManageGuests`, additive) drives the buttons on the app and the web app instead of `isHost`, so the client
+cannot drift from the server again (the CV-30 lesson in the comments). Installed builds keep working (old bundles still read
+`isHost`; the server simply also accepts managers). Events record who approved. Tests: the permission matrix (caller, owner,
+admin, member, other squad, squad match each side), the rejection path, mock parity, the screen. Database suite. Reviewer: a
+second seat. `Sol · medium`. Card #194.
+
 ## 📣 Queued: ping one player for an upcoming match (owner, Mon 2026-10-12 13:20)
 
 **Ask:** any of the squad's organisers (the match's caller, the squad owner, admins: the same set as "remind the squad") can ping
