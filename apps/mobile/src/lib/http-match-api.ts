@@ -11,6 +11,7 @@ import {
   publicMatchSchema,
   pushTokenRegistrationSchema,
   ratingSubmissionSchema,
+  squadReminderResultSchema,
   deleteAccountOutcomeSchema,
   deleteAccountInputSchema,
   leaveSquadOutcomeSchema,
@@ -43,6 +44,7 @@ import {
   type RatePlayerInput,
   type RenameSquadInput,
   type RsvpInput,
+  type RemindSquadInput,
   type SaveLineupInput,
   type TransferHostInput,
   type UpdateProfileInput,
@@ -302,6 +304,8 @@ export function createHttpMatchApi({
       post(routes.withdrawMatchResultDispute(encodeURIComponent(matchId)), input, matchDetailSchema),
     setRsvp: (matchId, input: RsvpInput) =>
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
+    remindSquad: (matchId, input: RemindSquadInput = {}) =>
+      post(routes.remindSquad(encodeURIComponent(matchId)), input, squadReminderResultSchema),
     transferHost: (matchId, input: TransferHostInput) =>
       post(routes.transferHost(encodeURIComponent(matchId)), input, matchDetailSchema),
     generateLineup: (matchId, input: GenerateLineupInput) =>

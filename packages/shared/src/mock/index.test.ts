@@ -373,6 +373,24 @@ describe("mock match API", () => {
   });
 });
 
+describe("mock squad reminders", () => {
+  it("matches the additive cooldown result used by the HTTP client", async () => {
+    const state = createFixtureState();
+    const match = state.matches.find((candidate) => candidate.hostId === state.currentUserId);
+    if (!match) throw new Error("Missing hosted fixture");
+    match.status = "filling";
+    match.lockedAt = null;
+    match.kickoffAt = new Date(state.now.getTime() + 4 * 60 * 60_000).toISOString();
+    match.minPlayers = Math.max(match.counts.confirmed + 2, match.minPlayers);
+    const api = createMockApi(state);
+
+    const result = await api.remindSquad(match.id, { squadId: match.squad.id });
+
+    expect(new Date(result.nextAvailableAt).getTime()).toBe(state.now.getTime() + 60 * 60_000);
+    await expectCode(api.remindSquad(match.id, { squadId: match.squad.id }), "rate_limited");
+  });
+});
+
 describe("venue catalogue", () => {
   it("lists every seeded venue against the frozen schema", async () => {
     const venues = await createMockApi().listVenues();

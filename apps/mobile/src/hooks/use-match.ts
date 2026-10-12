@@ -1,4 +1,4 @@
-import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, SaveSideLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
+import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RemindSquadInput, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, SaveSideLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -123,6 +123,21 @@ export function useMatch(matchId: string) {
     }
   }, []);
 
+  const remindSquad = useCallback(async (input: RemindSquadInput) => {
+    setPending(true);
+    setError(null);
+    try {
+      await api.remindSquad(matchId, input);
+      await refreshMatch('manual');
+      return true;
+    } catch (cause) {
+      setError(cause);
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }, [api, matchId, refreshMatch]);
+
   return {
     match,
     viewerId,
@@ -133,6 +148,7 @@ export function useMatch(matchId: string) {
     error,
     refresh,
     setRsvp: (input: RsvpInput) => mutate(() => api.setRsvp(matchId, input)),
+    remindSquad,
     updateDetails: (input: UpdateMatchDetailsInput) => mutate(() => api.updateMatchDetails(matchId, input)),
     transferHost: (input: TransferHostInput) => mutate(() => api.transferHost(matchId, input)),
     generateLineup: (input: GenerateLineupInput) => mutate(() => api.generateLineup(matchId, input)),

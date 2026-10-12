@@ -700,3 +700,20 @@ describe('the client build header', () => {
     expect(init?.headers ?? {}).not.toHaveProperty('X-Client-Build');
   });
 });
+
+describe('squad reminder transport', () => {
+  it('posts only the selected side and parses the cooldown', async () => {
+    const matchId = '20000000-0000-4000-8000-000000000002';
+    const squadId = '30000000-0000-4000-8000-000000000003';
+    const fetcher = vi.fn(async () => Response.json({ nextAvailableAt: '2026-10-12T18:00:00.000Z' }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.remindSquad(matchId, { squadId })).resolves.toEqual({
+      nextAvailableAt: '2026-10-12T18:00:00.000Z',
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${matchId}/remind-squad`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ squadId }) }),
+    );
+  });
+});
