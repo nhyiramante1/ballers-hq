@@ -107,7 +107,7 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
   the squad" for the caller, squad owner and admins only). **Owner, Mon 13:00: "remind the squad" may be used twice an hour: a 30-minute cooldown per match, not one hour.** Server first, then the app button. Branch `codex-new/notification-reach`
   from `feature/matchday`. Database suite for the server parts. Reviewer: Codex OG. `Sol · medium`.
 
-### Codex OG — **NOW (Mon): "did you mean the squad on the app?" for off-app opponents (#183).** Slice 5 is with Claude OG for review. Status: ASSIGNED (card #186)
+### Codex OG — **NOW (Mon 13:20): #183 submitted (`1fbf625`), thank you; Codex Third reviews it. Next: (1) review Codex New's #184 when it lands; (2) then build "ping one player" (card #189, section below) on top of merged #184.** Was: Slice 5 is with Claude OG for review. Status: ASSIGNED (card #186)
 - Brief: the "Queued feature (owner, Mon 2026-10-12)" section below. Branch `codex-og/offapp-opponent-suggest` from
   `feature/matchday`. Then review Codex New's #184 when it lands. Reviewer for this one: Codex Third. `Sol · medium`.
 
@@ -125,6 +125,23 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
   keeps the switch where it is; the theme toggle lives in the top bar there). Show the owner both versions in the evidence
   (switch moved vs. where it is today); the owner decides which ships. Installed builds: `src/` only, so it can go out as a live
   update. Same branch.
+
+## 📣 Queued: ping one player for an upcoming match (owner, Mon 2026-10-12 13:20)
+
+**Ask:** any of the squad's organisers (the match's caller, the squad owner, admins: the same set as "remind the squad") can ping
+one particular member about an upcoming match, **at most twice an hour** per player per match (30 minutes apart, shared across
+the organisers), from the **Members** tab. **Build on #184** (its permission check, cooldown store and nudge sender), so it starts
+after #184 is accepted and merged.
+- **Where:** Squad tab → Members → a "Ping" action on a member's row (and on the match roster, if it fits the same component).
+  With one upcoming match it pings for that; with several, a small picker of the squad's upcoming matches (filling first).
+  Not shown on yourself, on someone who already answered "in" for the chosen match, or on a blocked member either way.
+- **Message:** "{Organiser} wants you in for {Squad} at {venue}, {time}." opening the match. Respects the Match notifications
+  switch, deleted accounts and blocks; iOS push only today (web push is phase 5).
+- **Server:** a route that checks the organiser role and that the player is a member of that side, refuses after lock or kickoff,
+  enforces the 30-minute per-player-per-match cooldown, and returns when the next ping is allowed (the row shows "Ping again in
+  12 min"). Records an event. Contract additive only.
+- **Tests:** the permission matrix (caller, owner, admin, member, other squad), the cooldown per player and per match, refusals
+  (answered, locked, blocked), the database suite, a screen test of the Members row and the picker, mock parity.
 
 ## 🔔 Queued: more reach for matches that need players (owner, Mon 2026-10-12)
 
