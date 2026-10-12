@@ -5,7 +5,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { ApnsSender, DeviceResult, PushNotification } from "../push/apns";
-import { notifyNearTargetProgress, remindSquad } from "./reach";
+import { notifyNearTargetProgress, remindSquad, squadReminderAvailability } from "./reach";
 
 describe("match reach against a real database", () => {
   let harness: TestDatabase;
@@ -167,7 +167,7 @@ describe("match reach against a real database", () => {
     expect(fake.calls[0]?.tokens).toEqual(["silent-ios"]);
   });
 
-  it("enforces a match-wide thirty-minute limit from a durable event", async () => {
+  it("shares a side-specific thirty-minute limit across that side's controllers", async () => {
     const seeded = await world();
     const sentAt = new Date("2026-10-12T16:00:00.000Z");
     await harness.db.insert(events).values({
@@ -189,6 +189,35 @@ describe("match reach against a real database", () => {
       eq(events.matchId, seeded.match.id), eq(events.kind, "notification.squad_reminder.sent"),
     ));
     expect(rows).toHaveLength(2);
+  });
+
+  it("does not let one side's cooldown block the other side", async () => {
+    const seeded = await world(true);
+    const sentAt = new Date("2026-10-12T16:00:00.000Z");
+    await harness.db.insert(events).values({
+      kind: "notification.squad_reminder.sent",
+      matchId: seeded.match.id,
+      userId: seeded.host.id,
+      payload: { squadId: seeded.home.id, remaining: 3 },
+      createdAt: sentAt,
+    });
+    await expect(remindSquad(harness.db, sender().send, {
+      matchId: seeded.match.id,
+      userId: seeded.outsider.id,
+      squadId: seeded.other.id,
+      now: new Date(sentAt.getTime() + 1),
+    })).resolves.toEqual({ nextAvailableAt: new Date(sentAt.getTime() + 30 * 60_000 + 1) });
+  });
+
+  it("returns unavailable instead of throwing when the viewer's side is suspended", async () => {
+    const seeded = await world(true);
+    await harness.db.update(squads).set({ suspendedAt: new Date() }).where(eq(squads.id, seeded.other.id));
+
+    await expect(squadReminderAvailability(harness.db, {
+      matchId: seeded.match.id,
+      userId: seeded.outsider.id,
+      preferredSquadId: seeded.other.id,
+    })).resolves.toEqual({ canRemind: false, squadId: null, nextAvailableAt: null });
   });
 
   it("refuses reminders unless the match is currently filling", async () => {

@@ -34,8 +34,8 @@ Status: submitted
 
 - The caller, squad owner, or manager can remind a short side they control. An explicit request
   for another side is rejected instead of silently retargeted.
-- The cooldown is the owner's revised rule: 30 minutes across the whole match, so different
-  privileged actors or opposite-side controllers cannot send reminders back to back. The API
+- The cooldown is the owner's revised rule: 30 minutes per side. The caller, owner, and managers
+  of one side share that cooldown, while the opponent retains an independent opportunity. The API
   returns the next usable time and the app displays it while the button is disabled.
 - Draft, cancelled, historically locked/at-risk, live, completed, settled, full, and final-20-
   minute matches refuse the action. Delivery uses the actor, squad, remaining count, venue,
@@ -52,7 +52,8 @@ Status: submitted
   request reaches only the away unanswered token.
 - Recipient coverage proves `in`, `out`, `conditional`, and `waitlist` rows, notification opt-out,
   suspension, and a block are excluded while the eligible unanswered member is reached.
-- Exact durable cooldown boundaries: 29:59.999 refuses; 30:00.000 succeeds.
+- Exact durable cooldown boundaries: 29:59.999 refuses and 30:00.000 succeeds for the same side;
+  an event for one side does not block the opponent.
 - Draft/cancelled, full, locked, inside-20, near-target dedupe, and best-effort delivery paths are
   covered by focused real-database cases.
 
@@ -65,15 +66,28 @@ Status: submitted
 3. The new side-isolation test first exposed the explicit-target fallback: an away owner asking
    for home resolved successfully. The write now rejects an explicit uncontrolled squad and the
    same test passes.
+4. The merge gate exposed that button availability reused the write-only locked loader, causing
+   a suspended opponent to 404 the entire match detail. Availability now uses plain lifecycle
+   reads and returns unavailable for an explicitly selected suspended side; the write path keeps
+   the match lock and squad-availability assertion.
+5. The first whole-database rerun exposed two existing cancellation parity witnesses: the server
+   disabled the action after cancellation while the mock still advertised it. The mock now
+   requires filling status, matching the server, and has a direct cancellation regression test.
 
 ## Validation
 
 - Focused fast gate: 5 files, 129 tests passed (scheduler, route, shared mock, mobile HTTP,
   responsive match screen).
 - Focused database gate: 2 files, 22 tests passed (QStash persistence and reach behavior).
+- Merge-gate correction checks: 13 reach database tests, 56 shared mock tests, and all 76
+  mock/server parity tests passed.
+- Whole database project after the correction: 44 files, 671 tests passed. The preserved first
+  attempt ran all 44 files and exposed only the two cancellation-parity failures described above;
+  the corrected rerun is fully green.
 - Scoped shared, mobile, and web TypeScript checks passed; web route types generated first.
 - Diff hygiene passed.
-- No full release suite ran; the independent reviewer/integrator owns the batch gate.
+- No full release suite ran; the assignment required the whole database project, while the
+  independent reviewer/integrator owns the release gate.
 
 ## Review boundary
 

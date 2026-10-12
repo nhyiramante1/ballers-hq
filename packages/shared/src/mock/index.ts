@@ -1419,10 +1419,10 @@ export function createMockApi(
       settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
       viewer !== undefined && attended(viewer);
     const remindSides = controlledSideIds(canonical);
-    const remindSquadId = context.viewerSquadId && remindSides.includes(context.viewerSquadId)
-      ? context.viewerSquadId
+    const remindSquadId = context.viewerSquadId
+      ? remindSides.includes(context.viewerSquadId) ? context.viewerSquadId : null
       : remindSides.length === 1 ? remindSides[0]! : null;
-    const reminderKey = remindSquadId ? match.id : null;
+    const reminderKey = remindSquadId ? `${match.id}:${remindSquadId}` : null;
     const reminderSentAt = reminderKey ? squadReminderSentAt.get(reminderKey) : undefined;
     const remindAvailableAt = reminderSentAt
       ? new Date(reminderSentAt.getTime() + 30 * 60_000)
@@ -2882,8 +2882,9 @@ export function createMockApi(
     async remindSquad(matchId, input = {}): Promise<SquadReminderResult> {
       const match = findMatch(matchId);
       const controlled = controlledSideIds(match);
-      const squadId = input.squadId && controlled.includes(input.squadId)
-        ? input.squadId
+      const hasRequestedSide = input.squadId !== undefined && input.squadId !== null;
+      const squadId = hasRequestedSide
+        ? controlled.includes(input.squadId!) ? input.squadId! : null
         : controlled.length === 1 ? controlled[0]! : null;
       if (!squadId) {
         throw new ApiClientError("forbidden", "Only the caller or a squad owner or admin can remind this squad");
@@ -2898,7 +2899,8 @@ export function createMockApi(
       const confirmed = match.players.filter((player) => countsAsConfirmed(player) &&
         (!match.awaySquad || player.squadId === squadId)).length;
       if (confirmed >= threshold) throw new ApiClientError("validation_failed", "This squad is no longer short");
-      const key = match.id;
+      // One cooldown per side, as on the server: the opposite side keeps its own.
+      const key = `${match.id}:${squadId}`;
       const previous = squadReminderSentAt.get(key);
       const nextAllowed = previous ? new Date(previous.getTime() + 30 * 60_000) : null;
       if (nextAllowed && nextAllowed > state.now) {
