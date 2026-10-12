@@ -36,6 +36,7 @@ import { useMatch } from '@/hooks/use-match';
 import { useBlockedIds } from '@/hooks/use-blocked-ids';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { starsAsTenScale } from '@/view-models/rating';
@@ -47,6 +48,7 @@ export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
+  const wideWeb = useWideWebLayout();
   const api = useMatchApi();
   /**
    * **CV-165b.** The roster no longer renames blocked people, so the mark is what carries the
@@ -123,18 +125,36 @@ export default function MatchDetailScreen() {
    */
   const live = showsPreMatchSections(match.status);
   const cancellation = cancelledMatchPresentation(match.status);
+  const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
+  const statusPanel = (
+    <Section title="Match status">
+      <View style={styles.statusRow}>
+        <StatusPill status={match.status} />
+        <ThemedText type="small" themeColor="textSecondary">{whenLabel}</ThemedText>
+      </View>
+      {showsLockProgress(match) && <MatchLockProgress match={match} />}
+    </Section>
+  );
   const pinnedHeader = (
     <>
       <View style={styles.pinnedRow}>
         <BackButton />
-        <StatusPill status={match.status} />
+        {!wideWeb && <StatusPill status={match.status} />}
       </View>
-      {showsLockProgress(match) && <MatchLockProgress match={match} />}
+      {!wideWeb && showsLockProgress(match) && <MatchLockProgress match={match} />}
     </>
   );
   if (cancellation) {
     return (
-      <Screen pinnedHeader={pinnedHeader}>
+      <Screen
+        pinnedHeader={pinnedHeader}
+        wideLayout
+        wideContext={wideWeb ? (
+          <View style={styles.wideRail}>
+            {statusPanel}
+            {canShareMatch(match) && <Section title="Share"><ShareMatchButton match={match} /></Section>}
+          </View>
+        ) : undefined}>
         <View style={styles.heading}>
           <ThemedText type="caption" themeColor="warning">BALL CALLED OFF</ThemedText>
           <ThemedText type="title">{cancellation.title}</ThemedText>
@@ -263,7 +283,6 @@ export default function MatchDetailScreen() {
    */
   /** `awaySquad` is optional on the wire as well as nullable, so one narrowing serves both. */
   const awaySquad = match.awaySquad ?? null;
-  const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
   const invitation = match.opponentResponse ?? null;
   /** Which side the viewer is on, for the crest that carries the "you" mark. */
   const viewerSide = invitationSide(match, viewerId);
@@ -290,10 +309,60 @@ export default function MatchDetailScreen() {
 
   // Owner, 2026-09-29: check-in is what makes a match count, so it is asked first while it is open.
   const checkInCall = checkInPrompt(match, now);
+  const rsvpPanel = (
+    <Section title={live ? 'Your RSVP' : null}>
+      {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
+      {!open && <ThemedText themeColor="textSecondary">{closedCopy(match.status)}</ThemedText>}
+      {open && <FirstVisitHint id="match-rsvp" />}
+      {open && <RsvpControl
+        value={match.viewer.rsvp}
+        disabled={pending}
+        onChange={setRsvp}
+        host={match.viewer.isHost ? {
+          choosing: handingOff,
+          candidates: hostHandoffCandidates(match, viewerId),
+          onStart: () => setHandingOff(true),
+          onCancel: () => setHandingOff(false),
+          onHandOff: (nomineeId) => { setHandingOff(false); void transferHost({ nomineeId }); },
+        } : null}
+      />}
+    </Section>
+  );
+  const checkInPanel = !live || checkInCall ? null : (
+    <Section title="Check-in">
+      {match.viewer.hasCheckedIn ? (
+        <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
+      ) : match.viewer.canCheckIn ? (
+        <>
+          <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
+          <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
+        </>
+      ) : (
+        <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
+      )}
+    </Section>
+  );
+  const rolesPanel = (
+    <Section title="Match roles">
+      {match.roles.map((role) => <RoleRow key={role.kind} role={role} avatarUrl={roleClaimantAvatarUrl(role, match.players)} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
+    </Section>
+  );
+  const wideContext = wideWeb ? (
+    <View style={styles.wideRail}>
+      {statusPanel}
+      {checkInCall && (
+        <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
+      )}
+      {rsvpPanel}
+      {checkInPanel}
+      {rolesPanel}
+      {canShareMatch(match) && <Section title="Share"><ShareMatchButton match={match} /></Section>}
+    </View>
+  ) : undefined;
 
   return (
-    <Screen pinnedHeader={pinnedHeader}>
-      {checkInCall && (
+    <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {!wideWeb && checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
       {/*
@@ -477,7 +546,7 @@ export default function MatchDetailScreen() {
         Gated on `showsRejoinPrompt`, which shares `acceptsMatchActions` with the control so it
         cannot offer a tap the server would refuse.
       */}
-      {showsRejoinPrompt(match.status, match.viewer.rsvp) && (
+      {!wideWeb && showsRejoinPrompt(match.status, match.viewer.rsvp) && (
         <View style={styles.rejoin}>
           <ThemedText themeColor="textSecondary">You are out of this match.</ThemedText>
           <ActionButton
@@ -677,7 +746,7 @@ export default function MatchDetailScreen() {
           </View>
         )}
       </Section>
-      {canShareMatch(match) && <ShareMatchButton match={match} />}
+      {!wideWeb && canShareMatch(match) && <ShareMatchButton match={match} />}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
       {/*
         CV-72, moved to the top of the screen — owner's call, 2026-08-19. It sat below Recap,
@@ -805,52 +874,14 @@ export default function MatchDetailScreen() {
         them into one gate would change which of them appear on a finished match. `Section`
         accepts a null title for exactly this.
       */}
-      <Section title={live ? 'Your RSVP' : null}>
-      {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
-      {/* The controls below are hidden rather than disabled once the server stops
-          accepting them. A disabled button still says "this is a thing you could do";
-          a sentence saying what happened is the honest replacement, and it is the same
-          state the server would have answered with anyway. */}
-      {!open && <ThemedText themeColor="textSecondary">{closedCopy(match.status)}</ThemedText>}
-      {open && <FirstVisitHint id="match-rsvp" />}
-      {open && <RsvpControl
-        value={match.viewer.rsvp}
-        disabled={pending}
-        onChange={setRsvp}
-        host={match.viewer.isHost ? {
-          choosing: handingOff,
-          candidates: hostHandoffCandidates(match, viewerId),
-          onStart: () => setHandingOff(true),
-          onCancel: () => setHandingOff(false),
-          // One call, not two: the transfer endpoint writes the host's `out` RSVP and
-          // passes the ball in the same transaction, so there is no window in which the
-          // host has left a match they still own.
-          onHandOff: (nomineeId) => { setHandingOff(false); void transferHost({ nomineeId }); },
-        } : null}
-      />}
-      </Section>
+      {!wideWeb && rsvpPanel}
       {/* Check-in is the next decision after RSVP, not a roster-management action. While the check-in call
           leads the screen it is the one way in — a second "Open check-in" further down was a duplicate (owner). */}
-      {live && !checkInCall && (
-        <Section title="Check-in">
-          {match.viewer.hasCheckedIn ? (
-            <ThemedText themeColor="textSecondary">You are checked in.</ThemedText>
-          ) : match.viewer.canCheckIn ? (
-            <>
-              <ThemedText themeColor="textSecondary">Check-in is open.</ThemedText>
-              <ActionButton label="Open check-in" onPress={() => router.push(`/check-in/${match.id}` as never)} />
-            </>
-          ) : (
-            <ThemedText themeColor="textSecondary">Check-in opens 30 minutes before kickoff.</ThemedText>
-          )}
-        </Section>
-      )}
+      {!wideWeb && checkInPanel}
       {/* Roles stay *visible* when closed — who brought the ball is a fact about the
           match worth reading afterwards — but stop being claimable, which is the part
           the server refuses. */}
-      <Section title="Match roles">
-        {match.roles.map((role) => <RoleRow key={role.kind} role={role} avatarUrl={roleClaimantAvatarUrl(role, match.players)} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
-      </Section>
+      {!wideWeb && rolesPanel}
       {/*
         CV-84. **The same two people as Recap, tagged `IN`** — an RSVP state that stops
         meaning anything at kickoff. The record of who played is the one worth keeping.
@@ -991,4 +1022,6 @@ const styles = StyleSheet.create({
   // Only the extra breathing room above it; `Section` owns the gap and the padding now.
   cancelZone: { marginTop: Spacing.four },
   pinnedRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  wideRail: { gap: Spacing.three },
 });

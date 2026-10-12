@@ -73,7 +73,13 @@ export function CheckInCallout({ prompt, onCheckIn }: { prompt: CheckInPrompt; o
           <ThemedText type="caption" style={[styles.eyebrow, { color: theme.onPrimary }]}>
             {prompt.phase === 'started' ? 'BALL IS ROLLING' : 'AT THE PITCH?'}
           </ThemedText>
-          <ThemedText type="section" style={{ color: theme.onPrimary }} numberOfLines={2}>{prompt.title}</ThemedText>
+          {/*
+            The action is already said by the eyebrow and button. Repeating "Check in at" here
+            consumed the first line, then ellipsized venues such as Riverside Training Ground in
+            Home's wide context rail. The venue now owns both title lines; the complete action stays
+            in the accessible label through `prompt.title`.
+          */}
+          <ThemedText type="section" style={{ color: theme.onPrimary }} numberOfLines={2}>{prompt.venueName}</ThemedText>
           <ThemedText type="small" style={[styles.line, { color: theme.onPrimary }]}>{prompt.line}</ThemedText>
         </View>
       </View>

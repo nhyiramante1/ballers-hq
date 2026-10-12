@@ -55,6 +55,12 @@ type ScreenProps = PropsWithChildren<{
   wideContext?: ReactNode;
   /** Opts this screen into the desktop shell while preserving narrow web and native layouts. */
   wideLayout?: boolean;
+  /**
+   * Optional control at the leading edge of the narrow screen's theme row. Keep it compact: this
+   * row is shared chrome, not another content section. Wide callers should keep their control in
+   * the desktop body instead, where the tab bar already owns the theme control.
+   */
+  leadingControl?: ReactNode;
 }>;
 
 export function Screen({
@@ -69,6 +75,7 @@ export function Screen({
   scrollProps,
   wideContext,
   wideLayout = false,
+  leadingControl,
 }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -110,9 +117,10 @@ export function Screen({
   const showsThemeControl = themeReady && themePersists && !presentedAsModal && !placeholder && !tabBarOwnsTheme;
   const mainContent = (
     <View style={[styles.content, wideWeb && wideLayout && styles.wideMainContent, contentStyle]}>
-      {showsThemeControl && (
-        <View style={styles.themeControlRow}>
-          <ThemeToggle />
+      {(leadingControl || showsThemeControl) && (
+        <View style={styles.screenControlRow}>
+          {leadingControl ? <View style={styles.leadingControl}>{leadingControl}</View> : <View />}
+          {showsThemeControl && <ThemeToggle />}
         </View>
       )}
       {children}
@@ -174,7 +182,8 @@ export function Screen({
       )}
       {pinnedHeader && (
         <View style={[styles.pinned, { backgroundColor: theme.background, borderColor: theme.divider }]}>
-          <View style={styles.pinnedInner}>{pinnedHeader}</View>
+          {/* At wide widths the pinned header spans the same shell as the content below (review of slice 2). */}
+          <View style={[styles.pinnedInner, wideWeb && wideLayout && styles.widePinnedInner]}>{pinnedHeader}</View>
         </View>
       )}
       {/*
@@ -269,7 +278,14 @@ const styles = StyleSheet.create({
   // Underlined rather than boxed: it has to read as tappable inside a chip too small for a
   // second control to sit in without crowding the label it belongs to.
   demoExit: { textDecorationLine: 'underline' },
-  themeControlRow: { alignSelf: 'flex-end' },
+  screenControlRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  leadingControl: { flexShrink: 1 },
   pinned: { width: '100%', alignItems: 'center', borderBottomWidth: 1 },
   pinnedInner: {
     width: '100%',
@@ -300,6 +316,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   wideMain: { flex: 1, minWidth: 0 },
+  widePinnedInner: { maxWidth: WEB_WIDE_LAYOUT_MAX_WIDTH },
   wideMainContent: { maxWidth: WEB_WIDE_LAYOUT_MAX_WIDTH, paddingHorizontal: 0 },
   wideContext: { width: WEB_CONTEXT_COLUMN_WIDTH, paddingTop: Spacing.four },
 });

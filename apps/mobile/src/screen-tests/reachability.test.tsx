@@ -26,6 +26,7 @@ const actionSeams = vi.hoisted(() => ({
 }));
 
 const appModeSeams = vi.hoisted(() => ({ appMode: 'playing' as AppMode }));
+const layoutSeams = vi.hoisted(() => ({ wide: false }));
 
 type BlockedPlayersSectionProps = {
   blocks: readonly UserBlock[];
@@ -86,6 +87,7 @@ vi.mock('@/hooks/use-match-api', async () => {
   const { useStaticMatchApi } = await import('@/test-support/screen-render');
   return { useMatchApi: useStaticMatchApi };
 });
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => layoutSeams.wide }));
 vi.mock('@/providers/auth-session-provider', async () => {
   const { useStaticAuthClient } = await import('@/test-support/screen-render');
   return { useAuthClient: useStaticAuthClient };
@@ -381,6 +383,21 @@ describe('mobile screen composition', () => {
     for (const playerOnly of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
       expect(organising).not.toContain(playerOnly);
     }
+
+    layoutSeams.wide = true;
+    actionSeams.buttons = [];
+    const wideOrganising = renderStaticScreen(ProfileTab, {
+      api,
+      pathname: '/profile',
+      state,
+    });
+    layoutSeams.wide = false;
+    expect(wideOrganising).toContain('aria-label="Profile context"');
+    expect(wideOrganising).toContain('Send feedback');
+    expect(wideOrganising).not.toContain('Show me around');
+    expect(wideOrganising).not.toContain('Report a bug or ask for something');
+    expect(wideOrganising).not.toContain('APPEARANCE');
+    expect(actionSeams.buttons.filter((button) => button.label === 'Switch to playing')).toHaveLength(1);
 
     appModeSeams.appMode = 'playing';
     const playing = renderStaticScreen(AccountScreen, {
@@ -758,6 +775,7 @@ describe('mobile screen composition', () => {
   });
 
   it('renders player safety actions with the resolved block state', () => {
+    layoutSeams.wide = false;
     const markup = renderStaticScreen(PlayerProfileScreen, {
       api,
       params: { id: player.id },
@@ -766,5 +784,60 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('PLAYER_SAFETY_ACTIONS:blocked');
+  });
+
+  it('moves a player card record into one wide context rail and preserves the narrow card', () => {
+    const loaded = {
+      ...player,
+      snapHandle: 'ada.keeps',
+      socialPlatform: 'snapchat' as const,
+      matchesPlayed: 8,
+      showRate: 0.875,
+      punctualityMinutes: 4,
+    } as PlayerSummary;
+    const render = () => renderStaticScreen(PlayerProfileScreen, {
+      api,
+      params: { id: loaded.id },
+      pathname: `/player/${loaded.id}`,
+      state: [loaded, null, false, false, 'clear'],
+    });
+
+    layoutSeams.wide = false;
+    const narrow = render();
+    expect(narrow).not.toContain('aria-label="Player context"');
+    expect(narrow).toContain('Matches played');
+    expect(narrow).toContain('ada.keeps');
+
+    layoutSeams.wide = true;
+    const wide = render();
+    layoutSeams.wide = false;
+    expect(wide).toContain('aria-label="Player context"');
+    expect(wide.match(/Matches played/g)).toHaveLength(1);
+    expect(wide.match(/ada\.keeps/g)).toHaveLength(1);
+    expect(wide).toContain('PLAYER_SAFETY_ACTIONS:clear');
+  });
+
+  it('keeps rating controls in the main column and adds one wide match summary', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === 'review-squad-completed')!;
+    const detail = await reviewApi.getMatch(seeded.id);
+    const render = () => renderStaticScreen(RateMatchScreen, {
+      api: reviewApi,
+      params: { id: detail.id },
+      pathname: `/rate/${detail.id}`,
+      state: [detail, state.currentUserId, {}, null, {}, null, false],
+    });
+
+    layoutSeams.wide = false;
+    expect(render()).not.toContain('aria-label="Rating match context"');
+
+    layoutSeams.wide = true;
+    const wide = render();
+    layoutSeams.wide = false;
+    expect(wide).toContain('aria-label="Rating match context"');
+    expect(wide).toContain(detail.venue.name);
+    expect(wide).toContain('Today&#x27;s ratings');
+    expect(wide).toContain('aria-label="All ratings saved"');
   });
 });

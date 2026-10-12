@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FORMAT_ICONS, FormatCard, KnockoutArt, LeagueArt } from '@/components/organiser/format-card';
+import { CompetitionsWideContext } from '@/components/organiser/organiser-wide-context';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
@@ -14,6 +15,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { competitionStatusProgress, competitionSubtitle } from '@/view-models/competitions';
 
@@ -29,6 +31,7 @@ import { competitionStatusProgress, competitionSubtitle } from '@/view-models/co
  */
 export default function CompetitionsTab() {
   const api = useMatchApi();
+  const wideWeb = useWideWebLayout();
   const [competitions, setCompetitions] = useState<Competition[] | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -44,7 +47,9 @@ export default function CompetitionsTab() {
   const empty = competitions !== null && competitions.length === 0;
 
   return (
-    <Screen>
+    <Screen
+      wideLayout
+      wideContext={competitions !== null ? <CompetitionsWideContext competitions={competitions} /> : undefined}>
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>
       <ThemedText type="section" accessibilityRole="header">Competitions</ThemedText>
       <FirstVisitHint id="competitions" />
@@ -66,7 +71,7 @@ export default function CompetitionsTab() {
         </View>
       )}
 
-      {competitions !== null && (
+      {competitions !== null && !wideWeb && (
         <ActionButton label="New competition" onPress={() => router.push('/competition/new' as never)} />
       )}
 
@@ -82,7 +87,11 @@ export default function CompetitionsTab() {
             body="Win and go through. A drawn tie needs a winner, and you record it."
             art={<KnockoutArt />}
           />
-          <FormatCard title="Single match" body="One fixture, one result." onPress={() => router.push('/arrange' as never)} />
+          <FormatCard
+            title="Single match"
+            body="One fixture, one result."
+            onPress={wideWeb ? undefined : () => router.push('/arrange' as never)}
+          />
         </>
       )}
     </Screen>

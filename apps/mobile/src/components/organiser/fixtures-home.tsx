@@ -9,8 +9,10 @@ import { HowItWorks } from '@/components/ui/how-it-works';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { Screen } from '@/components/ui/screen';
+import { FixturesWideContext } from '@/components/organiser/organiser-wide-context';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { fixtureSections, hasAnyFixture, ORGANISER_STEPS } from '@/view-models/organiser-home';
 import { tabScreenState } from '@/view-models/tab-screen-state';
@@ -25,17 +27,18 @@ import { tabScreenState } from '@/view-models/tab-screen-state';
  */
 export function FixturesHome() {
   const { matches, loading, error, refresh } = useMatches();
+  const wideWeb = useWideWebLayout();
   const state = tabScreenState({ loading, signedOut: isSignedOutFailure(error), hasError: error !== null });
   const sections = fixtureSections(matches);
 
   if (state === 'loading') return <CenteredLoadingScreen label="Loading fixtures…" />;
 
   return (
-    <Screen>
+    <Screen wideLayout wideContext={state === 'ready' ? <FixturesWideContext sections={sections} /> : undefined}>
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>
       <View style={styles.titleRow}>
         <ThemedText type="section" accessibilityRole="header" style={styles.title}>Fixtures</ThemedText>
-        {hasAnyFixture(sections) && (
+        {hasAnyFixture(sections) && !wideWeb && (
           <CornerActionButton
             glyph="+"
             label="ARRANGE"
@@ -59,12 +62,16 @@ export function FixturesHome() {
             Put two squads on a pitch. You run it; you do not need to play in it.
           </ThemedText>
           <HowItWorks steps={ORGANISER_STEPS} />
-          <ActionButton label="Arrange a fixture" onPress={() => router.push('/arrange' as never)} />
-          <ActionButton
-            label="Start a league or knockout"
-            tone="secondary"
-            onPress={() => router.push('/competitions' as never)}
-          />
+          {!wideWeb && (
+            <>
+              <ActionButton label="Arrange a fixture" onPress={() => router.push('/arrange' as never)} />
+              <ActionButton
+                label="Start a league or knockout"
+                tone="secondary"
+                onPress={() => router.push('/competitions' as never)}
+              />
+            </>
+          )}
         </View>
       )}
 
