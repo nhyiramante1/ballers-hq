@@ -78,7 +78,7 @@ export const LEGACY_SQUAD_HANDLE = normalizeSquadHandle(LEGACY_SQUAD_NAME);
  * after filing the row about it.
  * ------------------------------------------------------------------ */
 
-import type { Squad, SquadOpponentSuggestion, SquadSearchResult } from "../contract";
+import type { OffAppOpponentMatch, Squad, SquadOpponentSuggestion, SquadSearchResult } from "../contract";
 
 export type SquadOpponentHistory = {
   opponentId: string;
@@ -142,6 +142,90 @@ export function rankSquadOpponentSuggestions(
     ranked.push({ ...squad, reason: "discover" });
   }
   return ranked;
+}
+
+function comparableSquadName(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase()
+    .replace(/\bf\.?\s*c\.?\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function editDistance(left: string, right: string): number {
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let leftIndex = 1; leftIndex <= left.length; leftIndex += 1) {
+    const current = [leftIndex];
+    for (let rightIndex = 1; rightIndex <= right.length; rightIndex += 1) {
+      current[rightIndex] = Math.min(
+        current[rightIndex - 1]! + 1,
+        previous[rightIndex]! + 1,
+        previous[rightIndex - 1]! + (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1),
+      );
+    }
+    previous.splice(0, previous.length, ...current);
+  }
+  return previous[right.length]!;
+}
+
+function trigrams(value: string): Set<string> {
+  const compact = value.replace(/\s/g, "");
+  const result = new Set<string>();
+  for (let index = 0; index <= compact.length - 3; index += 1) {
+    result.add(compact.slice(index, index + 3));
+  }
+  return result;
+}
+
+function trigramSimilarity(left: string, right: string): number {
+  const leftSet = trigrams(left);
+  const rightSet = trigrams(right);
+  if (leftSet.size === 0 || rightSet.size === 0) return 0;
+  let shared = 0;
+  for (const value of leftSet) if (rightSet.has(value)) shared += 1;
+  return (2 * shared) / (leftSet.size + rightSet.size);
+}
+
+/**
+ * Finds likely public-squad equivalents for a name entered through the off-app path.
+ * Short or generic input never receives fuzzy treatment; the off-app path is never blocked.
+ */
+export function matchOffAppOpponentName(
+  eligible: readonly SquadSearchResult[],
+  input: string,
+): OffAppOpponentMatch[] {
+  const query = comparableSquadName(input);
+  if (query.length < 3) return [];
+  const queryCompact = query.replace(/\s/g, "");
+
+  return eligible.flatMap((squad) => {
+    const name = comparableSquadName(squad.name);
+    const handle = comparableSquadName(squad.handle);
+    let reason: OffAppOpponentMatch["reason"] | null = null;
+    let score = Number.POSITIVE_INFINITY;
+    if (name === query) {
+      reason = "name";
+      score = 0;
+    } else if (handle === query) {
+      reason = "handle";
+      score = 1;
+    } else if (queryCompact.length >= 6) {
+      const distance = editDistance(queryCompact, name.replace(/\s/g, ""));
+      const threshold = queryCompact.length >= 10 ? 2 : 1;
+      const similarity = trigramSimilarity(query, name);
+      if (distance <= threshold || similarity >= 0.72) {
+        reason = "close";
+        score = 10 + distance - similarity;
+      }
+    }
+    return reason === null ? [] : [{ squad, reason, score }];
+  })
+    .sort((left, right) => left.score - right.score || left.squad.name.localeCompare(right.squad.name))
+    .slice(0, 3)
+    .map(({ squad, reason }) => ({ ...squad, reason }));
 }
 
 

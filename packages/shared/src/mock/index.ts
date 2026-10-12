@@ -15,6 +15,7 @@ import type {
   SquadMember,
   SquadSearchResult,
   SquadOpponentSuggestion,
+  OffAppOpponentMatch,
   CheckInInput,
   ClaimRoleInput,
   CreateMatchInput,
@@ -121,7 +122,7 @@ import {
 } from "../rating";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
   projectSquadMatchDetail, mergeAutomaticSquadAssignments, squadThresholdsSatisfied,
-  squadCreationFitsCapacity, squadAcceptanceFitsCapacity, rankSquadOpponentSuggestions, type SquadOpponentHistory } from "../squad";
+  squadCreationFitsCapacity, squadAcceptanceFitsCapacity, matchOffAppOpponentName, rankSquadOpponentSuggestions, type SquadOpponentHistory } from "../squad";
 import { resolveSquadTimeZone } from "../time";
 import { fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "../lineup";
 import { footballDisplayName } from "../player-name";
@@ -188,6 +189,8 @@ export interface MatchApi {
   searchSquadOpponents(homeSquadId: string, query: string): Promise<SquadSearchResult[]>;
   /** Bounded, deduplicated choices shown before an opponent search begins. */
   suggestSquadOpponents(homeSquadId: string): Promise<SquadOpponentSuggestion[]>;
+  /** Likely public squads matching a name typed through the off-app path. */
+  matchOffAppOpponentSuggestions(homeSquadId: string, opponentName: string): Promise<OffAppOpponentMatch[]>;
   acceptSquadMatch(matchId: string, input?: AcceptSquadMatchInput): Promise<MatchDetail>;
   declineSquadMatch(matchId: string, input?: DeclineSquadMatchInput): Promise<MatchDetail>;
   convertSquadMatch(matchId: string, input: ConvertSquadMatchInput): Promise<MatchDetail>;
@@ -2351,6 +2354,25 @@ export function createMockApi(
         });
       }
       return copy(rankSquadOpponentSuggestions(eligible, [...historyById.values()]));
+    },
+
+    async matchOffAppOpponentSuggestions(homeSquadId, opponentName) {
+      const home = state.squads.find((squad) => squad.id === homeSquadId);
+      if (!home?.memberIds.includes(state.currentUserId) || home.archivedAt !== null || home.suspendedAt != null) {
+        throw new ApiClientError("not_a_squad_member", "Join this squad before choosing an opponent");
+      }
+      const eligible = state.squads
+        .filter((squad) =>
+          squad.id !== homeSquadId && squad.visibility === "public" &&
+          squad.archivedAt === null && squad.suspendedAt == null)
+        .map((squad) => ({
+          id: squad.id,
+          name: squad.name,
+          handle: squad.handle,
+          crest: squad.crest ?? null,
+          memberCount: squad.memberIds.length,
+        }));
+      return copy(matchOffAppOpponentName(eligible, opponentName));
     },
 
     async acceptSquadMatch(matchId, input = {}) {

@@ -217,6 +217,15 @@ describe("squad opponent suggestions against a real database", () => {
       .rejects.toMatchObject({ code: "not_a_squad_member" });
   });
 
+  it("finds a close off-app name only in the eligible public opponent pool", async () => {
+    const likely = await opponent(501, "Unatletico Madrid");
+    await opponent(502, "Unathletico Madrid Juniors", "private");
+
+    await expect(createMatchService(harness.db)
+      .matchOffAppOpponentSuggestions(homeId, "Unathletico Madrid", hostId))
+      .resolves.toEqual([expect.objectContaining({ id: likely.id, reason: "close" })]);
+  });
+
   it.each(["archivedAt", "suspendedAt"] as const)(
     "requires the selected home squad to remain active when %s is set",
     async (field) => {

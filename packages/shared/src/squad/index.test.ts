@@ -4,6 +4,7 @@ import {
   LEGACY_SQUAD_NAME,
   normalizeSquadHandle,
   rankSquadOpponentSuggestions,
+  matchOffAppOpponentName,
   squadCrest,
 } from "./index";
 
@@ -44,6 +45,42 @@ describe("squad handle", () => {
   it("derives the legacy handle from the legacy name", () => {
     expect(LEGACY_SQUAD_HANDLE).toBe("calvin-ballers");
     expect(LEGACY_SQUAD_HANDLE).toBe(normalizeSquadHandle(LEGACY_SQUAD_NAME));
+  });
+});
+
+describe("matchOffAppOpponentName", () => {
+  const squad = (name: string) => ({
+    id: normalizeSquadHandle(name),
+    name,
+    handle: normalizeSquadHandle(name),
+    crest: null,
+    memberCount: 4,
+  });
+  const rows = [
+    squad("Unatletico Madrid"),
+    { ...squad("Café Athletic F.C."), handle: "cafe-club" },
+    squad("Northside United"),
+  ];
+
+  it.each([
+    ["UNATLETICO MADRID", "name"],
+    ["Unathletico Madrid", "close"],
+    ["Unatletico Madrd", "close"],
+    ["Cafe Athletic FC", "name"],
+    ["cafe-club", "handle"],
+  ] as const)("matches %s with reason %s", (input, reason) => {
+    expect(matchOffAppOpponentName(rows, input)).toEqual([
+      expect.objectContaining({ name: expect.any(String), reason }),
+    ]);
+  });
+
+  it.each(["FC", "united", "No relation at all"])("does not guess for %s", (input) => {
+    expect(matchOffAppOpponentName(rows, input)).toEqual([]);
+  });
+
+  it("returns no more than three deterministic candidates", () => {
+    const many = Array.from({ length: 5 }, (_, index) => squad(`Calvin Ballers ${index}`));
+    expect(matchOffAppOpponentName(many, "Calvin Ballers")).toHaveLength(3);
   });
 });
 

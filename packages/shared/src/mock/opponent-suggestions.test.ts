@@ -127,6 +127,17 @@ function clockBoundaryState(): MockState {
 }
 
 describe("mock opponent suggestions", () => {
+  it("matches an off-app typo against the same eligible public pool", async () => {
+    const state = suggestionState();
+    const home = state.squads[0]!;
+    const away = state.squads[1]!;
+    away.name = "Unatletico Madrid";
+    away.handle = "unatletico-madrid";
+
+    await expect(createMockApi(state).matchOffAppOpponentSuggestions(home.id, "Unathletico Madrid"))
+      .resolves.toEqual([expect.objectContaining({ id: away.id, reason: "close" })]);
+  });
+
   it("uses the fixture clock and labels verified history before discovery", async () => {
     const state = suggestionState();
     const home = state.squads[0]!;

@@ -247,6 +247,27 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('checks a typed off-app name against the authenticated squad suggestions resource', async () => {
+    const homeSquadId = crypto.randomUUID();
+    const candidate = {
+      id: crypto.randomUUID(),
+      name: 'Unatletico Madrid',
+      handle: 'unatletico-madrid',
+      crest: null,
+      memberCount: 4,
+      reason: 'close' as const,
+    };
+    const fetcher = vi.fn(async () => Response.json([candidate]));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.matchOffAppOpponentSuggestions(homeSquadId, 'Unathletico Madrid'))
+      .resolves.toEqual([candidate]);
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/squads/${homeSquadId}/opponents/suggestions?name=Unathletico%20Madrid`,
+      expect.objectContaining({ credentials: 'include' }),
+    );
+  });
+
   it('marks the current account-setup version through the private profile resource', async () => {
     const profile = await createMockApi().me();
     const fetcher = vi.fn(async () => Response.json({ ...profile, onboardingVersion: 1 }));
