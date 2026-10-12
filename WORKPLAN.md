@@ -106,7 +106,7 @@ show it above the off-app option: crest, name, member count, "Call against Unatl
 match path, which sends the invitation), with "No, a different team" keeping the off-app name. Never block the off-app path.
 Server: a small `GET` (or the existing suggestions response) returns at most 3 candidates with a reason; the app: Create's
 opponent step. Installed builds: additive only. Tests: the matcher (exact, accents, "FC", one/two-letter typos, no false match on
-short or generic names like "FC"), the screen, mock parity. Reviewer: a second seat. `Sol · medium`. Card #158.
+short or generic names like "FC"), the screen, mock parity. Reviewer: a second seat. `Sol · medium`. Card #183.
 
 ## ✅ LIVE Sat 2026-10-10 evening: `main` @ `8013cc9` (owner go)
 
