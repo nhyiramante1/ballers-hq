@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { KnockoutBracket } from '@/components/organiser/knockout-bracket';
 import { FixtureRoundList } from '@/components/organiser/fixture-list';
 import { LeagueTable } from '@/components/organiser/league-table';
+import { CompetitionWideContext } from '@/components/organiser/organiser-wide-context';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
@@ -16,6 +17,7 @@ import { Screen } from '@/components/ui/screen';
 import { Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { useAppMode } from '@/providers/app-mode-provider';
 import {
   canManageCompetition,
@@ -49,6 +51,7 @@ import { loadFailureMessage } from '@/view-models/load-failure';
  */
 export default function CompetitionScreen() {
   const api = useMatchApi();
+  const wideWeb = useWideWebLayout();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { appMode } = useAppMode();
   const [detail, setDetail] = useState<CompetitionDetail | null>(null);
@@ -79,7 +82,7 @@ export default function CompetitionScreen() {
 
   if (!detail) {
     return (
-      <Screen pinnedHeader={<BackButton />}>
+      <Screen pinnedHeader={<BackButton />} wideLayout>
         {error === null
           ? <LoadingBall label="Loading competition…" />
           : (
@@ -99,7 +102,16 @@ export default function CompetitionScreen() {
   const knockoutStep = knockoutNextStep(detail);
 
   return (
-    <Screen pinnedHeader={<BackButton />}>
+    <Screen
+      pinnedHeader={<BackButton />}
+      wideLayout
+      wideContext={canManage ? (
+        <CompetitionWideContext
+          competitionId={competition.id}
+          next={next}
+          knockoutStep={knockoutStep}
+        />
+      ) : undefined}>
       <View style={styles.header}>
         <ThemedText type="caption" themeColor="primary">
           {formatName(competition.format).toUpperCase()} · {competitionStatusLabel(competition.status).toUpperCase()}
@@ -127,7 +139,7 @@ export default function CompetitionScreen() {
 
       {canManage && next && <FirstVisitHint id="competition-schedule" />}
 
-      {canManage && competition.format === 'league' && next && (
+      {canManage && !wideWeb && competition.format === 'league' && next && (
         <NextRoundCard
           title={`Next: ${next.name} · ${next.pairings.length} fixture${next.pairings.length === 1 ? '' : 's'}`}
           lines={next.pairings.map((pairing) => `${pairing.homeName} v ${pairing.awayName}`)}
@@ -136,7 +148,7 @@ export default function CompetitionScreen() {
         />
       )}
 
-      {canManage && competition.format === 'knockout' && knockoutStep && (
+      {canManage && !wideWeb && competition.format === 'knockout' && knockoutStep && (
         <NextRoundCard
           title={knockoutStep}
           lines={next?.pairings.map((pairing) => `${pairing.homeName} v ${pairing.awayName}`) ?? []}

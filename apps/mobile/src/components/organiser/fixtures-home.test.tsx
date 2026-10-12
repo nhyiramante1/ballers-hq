@@ -42,6 +42,8 @@ vi.mock('@/components/ui/screen', async () => {
 vi.mock('@/hooks/use-matches', () => ({
   useMatches: () => ({ matches: [], loading: false, error: null, refresh: vi.fn() }),
 }));
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => false }));
+vi.mock('@/components/organiser/organiser-wide-context', () => ({ FixturesWideContext: () => null }));
 
 import { FixturesHome } from './fixtures-home';
 
