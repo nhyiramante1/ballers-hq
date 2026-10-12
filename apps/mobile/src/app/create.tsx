@@ -1,6 +1,6 @@
 import type { RoleKind, TeamMode } from '@campus-ball/shared';
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
-import type { Squad, Venue } from '@campus-ball/shared/contract';
+import type { OffAppOpponentMatch, Squad, Venue } from '@campus-ball/shared/contract';
 import { createMatchInput, createSquadMatchInput } from '@campus-ball/shared/contract';
 import type { SquadSearchResult } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
@@ -25,6 +25,7 @@ import { takeCreatedVenue } from '@/lib/created-venue';
 import { canAddPitch } from '@/view-models/venues';
 import { ResourceRetry } from '@/components/create/resource-retry';
 import { OpponentRows } from '@/components/create/opponent-rows';
+import { OffAppOpponentSuggestions } from '@/components/create/off-app-opponent-suggestions';
 import { resolveCreateSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
 import { opponentAfterSquadChange, opponentChoices, squadChangeClearedOpponent } from '@/view-models/opponent-choice';
@@ -94,6 +95,9 @@ export default function CreateMatchScreen() {
   const [againstSquad, setAgainstSquad] = useState(false);
   const [offApp, setOffApp] = useState(false);
   const [opponentName, setOpponentName] = useState('');
+  const [offAppMatches, setOffAppMatches] = useState<OffAppOpponentMatch[]>([]);
+  const [offAppMatchDismissed, setOffAppMatchDismissed] = useState(false);
+  const [offAppMatchLoading, setOffAppMatchLoading] = useState(false);
   const [opponentQuery, setOpponentQuery] = useState('');
   const [opponentResults, setOpponentResults] = useState<SquadSearchResult[]>([]);
   const [opponentSearching, setOpponentSearching] = useState(false);
@@ -110,6 +114,7 @@ export default function CreateMatchScreen() {
   const venueRequestGeneration = useRef(0);
   const squadRequestGeneration = useRef(0);
   const opponentRequestGeneration = useRef(0);
+  const offAppMatchGeneration = useRef(0);
 
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
   // Shown under the duration field. Check-in closes at kickoff + this, and CB-6 marks a
@@ -186,6 +191,7 @@ export default function CreateMatchScreen() {
       venueRequestGeneration.current += 1;
       squadRequestGeneration.current += 1;
       opponentRequestGeneration.current += 1;
+      offAppMatchGeneration.current += 1;
     };
   }, [loadSquads, loadVenues]);
 
@@ -237,6 +243,32 @@ export default function CreateMatchScreen() {
       void loadOpponentChoices('');
     }
   }, [againstSquad, loadOpponentChoices, opponent, opponentQuery]);
+
+  useEffect(() => {
+    const name = opponentName.trim();
+    const generation = ++offAppMatchGeneration.current;
+    if (!offApp || squadId === null || offAppMatchDismissed || name.length < 3) {
+      setOffAppMatches([]);
+      setOffAppMatchLoading(false);
+      return;
+    }
+    setOffAppMatchLoading(true);
+    const timeout = setTimeout(() => {
+      api.matchOffAppOpponentSuggestions(squadId, name).then(
+        (rows) => {
+          if (generation !== offAppMatchGeneration.current) return;
+          setOffAppMatches([...rows]);
+          setOffAppMatchLoading(false);
+        },
+        () => {
+          if (generation !== offAppMatchGeneration.current) return;
+          setOffAppMatches([]);
+          setOffAppMatchLoading(false);
+        },
+      );
+    }, 250);
+    return () => clearTimeout(timeout);
+  }, [api, offApp, offAppMatchDismissed, opponentName, squadId]);
 
   async function submit() {
     setServerError(null);
@@ -421,7 +453,35 @@ export default function CreateMatchScreen() {
 
       {offApp && (
         <Field label="Opponent name" error={issues.opponentName}>
-          <TextInput accessibilityLabel="Opponent name" style={fieldStyle} value={opponentName} onChangeText={setOpponentName} maxLength={60} placeholder="e.g. Northside FC" placeholderTextColor={theme.textSecondary} />
+          <TextInput
+            accessibilityLabel="Opponent name"
+            style={fieldStyle}
+            value={opponentName}
+            onChangeText={(value) => {
+              setOpponentName(value);
+              setOffAppMatchDismissed(false);
+            }}
+            maxLength={60}
+            placeholder="e.g. Northside FC"
+            placeholderTextColor={theme.textSecondary}
+          />
+          {offAppMatchLoading && (
+            <ThemedText type="caption" themeColor="textSecondary">Checking squads on the app…</ThemedText>
+          )}
+          <OffAppOpponentSuggestions
+            rows={offAppMatches}
+            onCallAgainst={(squad) => {
+              setOpponent(squad);
+              setAgainstSquad(true);
+              setOffApp(false);
+              setOffAppMatches([]);
+              setOpponentCleared(false);
+            }}
+            onDifferentTeam={() => {
+              setOffAppMatchDismissed(true);
+              setOffAppMatches([]);
+            }}
+          />
           <ThemedText type="caption" themeColor="textSecondary">
             No invitation or away roster. This match does not count toward squad records or strength.
           </ThemedText>

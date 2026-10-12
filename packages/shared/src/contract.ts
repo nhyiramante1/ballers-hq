@@ -924,6 +924,12 @@ export const squadOpponentSuggestionSchema = squadSearchResultSchema.extend({
 });
 export type SquadOpponentSuggestion = z.infer<typeof squadOpponentSuggestionSchema>;
 
+/** Why an off-app opponent name looks like a public squad already on the app. */
+export const offAppOpponentMatchSchema = squadSearchResultSchema.extend({
+  reason: z.enum(["name", "handle", "close"]),
+});
+export type OffAppOpponentMatch = z.infer<typeof offAppOpponentMatchSchema>;
+
 /**
  * An invitation waiting on an answer — CV-77.
  *
@@ -1724,8 +1730,10 @@ export const routes = {
   searchSquads: (query: string) => `/api/squads/search?q=${encodeURIComponent(query)}`,
   squadOpponents: (homeSquadId: string, query: string) =>
     `/api/squads/${homeSquadId}/opponents?q=${encodeURIComponent(query)}`,
-  squadOpponentSuggestions: (homeSquadId: string) =>
-    `/api/squads/${homeSquadId}/opponents/suggestions`,
+  squadOpponentSuggestions: (homeSquadId: string, opponentName?: string) =>
+    `/api/squads/${homeSquadId}/opponents/suggestions${opponentName === undefined
+      ? ""
+      : `?name=${encodeURIComponent(opponentName)}`}`,
   /**
    * CV-135, owner-authorized 2026-08-25. The `n` most popular public squads, so orientation
    * can offer them before someone creates a duplicate not knowing the real one exists. Same
