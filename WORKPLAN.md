@@ -160,6 +160,34 @@ target; two P3s). **Slices 5 and 6 accepted and merged: `feature/matchday` @ `0b
   (switch moved vs. where it is today); the owner decides which ships. Installed builds: `src/` only, so it can go out as a live
   update. Same branch.
 
+## 📍 Decision for the owner: automating check-in (raised Mon 2026-10-12 evening)
+
+**Problem (owner):** people forget to tap check-in at the pitch and ignore notifications; today only one person checked in, so
+everyone else reads as absent. The owner once vouched for everyone else and was marked absent himself. Check-in today: a tap,
+open T-30 to the end, location checked at the tap; reminders at T-20 and +10; vouching and attendance review exist.
+
+**Claude OG's recommendation, in layers (cheapest first):**
+1. **Auto check-in when the app is opened at the pitch** (no tap): inside the check-in window, for a match you are in, if the app
+   comes to the foreground and the location the app already may use says you are within the pitch radius, check in silently and
+   show "Checked in at Phi Chi Field". Uses the existing while-in-use permission; JavaScript only, so a **live update**, no build.
+   Catches everyone who opens the app at the pitch to see the lineup.
+2. **"I'm here" button on the notification itself** (T-20 and the +10 nudge): one tap on the lock screen opens straight into
+   check-in with `?start=1`. Notification categories are set from JavaScript (expo-notifications is in build 20): **live update**.
+3. **Fair attendance repair after the match:** a short window (for example until 2 h after the end) where people marked present can
+   confirm others in a "Who played?" list, **including the person who vouched for them** (fixes the owner's case), with limits so it
+   cannot become everyone vouching for everyone: it needs at least one location-verified check-in at that match, each vouch is
+   recorded with its author, and a person vouched for by one player but contested by another goes to the host. Server + app; live
+   update for the app side.
+4. **Opt-in background auto check-in (build 21):** iOS region monitoring (geofencing) on the pitch, armed only for matches you are in,
+   only from T-30 to the end, then removed. The phone itself watches the region at very low battery cost; the app wakes for a few
+   seconds on arrival and checks you in, even if it was closed. Needs "Always" location permission, which many people refuse and
+   Apple reviews closely, so it must be opt-in ("Auto check-in"), off by default, explained plainly, with a privacy-policy update.
+   This is a native change: build 21 and App Review.
+**On "always-on location":** not constant tracking. With region monitoring the app never sees a location trail, only "arrived at
+this pitch during this match window". It is the only fully automatic option, so it is worth offering as an opt-in, but layers 1–3
+fix most of the problem without it and ship as live updates.
+**Owner decides:** which layers, and whether layer 4 goes into build 21.
+
 ## ✅ LIVE Mon 2026-10-12 afternoon
 
 - **`main` @ `d2ac21a`** (owner go): the whole wide web layout (Home, match, Squad, Profile, organiser, player card, rating),
