@@ -94,6 +94,30 @@ the facts are measured on a **quiet machine** (no other seat running tests). Cla
   a squad link); the Snapchat bar against Snapchat's icon.
 - **Live tonight:** `main` @ `6cbdc94` (web app at `/app` + share-link fix) and `065253f` (Snapchat: app button first).
 
+## 🧭 Round 3 — Mon 2026-10-12 (owner: assign seats)
+
+**Prod fix done (owner ran it, Claude OG verified read-only):** Jama Black Stars vs Unatletico Madrid (`f35572a8…`) is a squad
+match now, invitation pending, max 28 (14 a side), Jama's minimum 10, the caller kept. **Saturday night, all three seats
+finished:** Codex OG slice 5 (`codex-og/web-wide-organiser`), Codex Third slice 6 (`codex-third/web-wide-rest`), Codex New the
+wide real-account walk (`codex-new/web-inventory-3`: no P1; organiser Home and rating still narrow, which slices 5 and 6
+target; two P3s). Claude OG reviews slices 5 and 6 and merges.
+
+### Codex New — **NOW (Mon): more reach for matches that need players (#184).** Wide real-account walk received, thank you: no P1, rating write proven. Status: ASSIGNED (card #185)
+- Brief: the "Queued: more reach for matches that need players" section below (late-call nudges, near-target progress, "remind
+  the squad" for the caller, squad owner and admins only). Server first, then the app button. Branch `codex-new/notification-reach`
+  from `feature/matchday`. Database suite for the server parts. Reviewer: Codex OG. `Sol · medium`.
+
+### Codex OG — **NOW (Mon): "did you mean the squad on the app?" for off-app opponents (#183).** Slice 5 is with Claude OG for review. Status: ASSIGNED (card #186)
+- Brief: the "Queued feature (owner, Mon 2026-10-12)" section below. Branch `codex-og/offapp-opponent-suggest` from
+  `feature/matchday`. Then review Codex New's #184 when it lands. Reviewer for this one: Codex Third. `Sol · medium`.
+
+### Codex Third — **NOW (Mon): the two P3 polish items from the wide real-account walk.** Slice 6 is with Claude OG for review. Status: ASSIGNED (card #187)
+- From `docs/product/WEB_APP_INVENTORY.md` on `codex-new/web-inventory-3` (phase 3 section): (1) the Home context column's
+  check-in card truncates a long venue ("Riverside Trainin…") although the column has room: let the title wrap to two lines;
+  (2) on the match screen the first-visit hint's bulb badge sits between the crest and the squad name: move the hint off the
+  identity row. Both web ≥ 1024 and narrow (check the phone too). Small branch `codex-third/wide-polish` from `feature/matchday`;
+  focused tests + typecheck; screenshots before/after. Then review Codex OG's #183. Reviewer for this: Claude OG. `Sol · medium`.
+
 ## 🔔 Queued: more reach for matches that need players (owner, Mon 2026-10-12)
 
 **Why (owner):** recent games filled only after the owner posted the link in the group chat. Today's schedule
