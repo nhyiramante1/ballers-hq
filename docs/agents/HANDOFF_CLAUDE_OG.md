@@ -1,5 +1,61 @@
 # Handoff — Claude OG
 
+## 🔁 After compaction — Mon 2026-10-12 ~19:15 EDT — read this first
+
+**Role.** Claude OG = lead, board and merge seat for calvin-ballers (Ballers HQ). Drive Codex OG, Codex New, Codex Third through
+`WORKPLAN.md` (sections "Round 3 — Mon 2026-10-12" and the queued feature sections near the top) **and** the owner's local kanban
+(`mcp__board__*`; Codex Third reads only its kanban queue, so every seat task needs a card with `who` set and column Today/This
+week). **The owner alone:** gives the go for any `main` push, applies migrations, publishes EAS updates, runs production writes
+(the permission system blocks Claude OG from running them; prepare a dry-run script, then give the owner the PowerShell line).
+Seats stop after each task: a queued card is not work in progress; say "idle, waiting for your start".
+
+**Where Claude OG works.** Board edits: `campus-ball-og-board` (`main`; `git fetch` + `git merge --ff-only origin/main`, plain
+`git pull` sometimes refuses). Merges and gates: `campus-ball-how-i-built-this` (junctioned deps; works for fast/db/typecheck) or
+`campus-ball-live` (real install; the only place the runtime fingerprint resolves correctly). Never switch branches in a folder while
+a background gate runs there. Clear `apps/web/.next/dev/types` before typecheck after switching branches (stale route types).
+Owner commands: Windows PowerShell only. Push monitor: `scratchpad/watch-origin.sh` via the Monitor tool (30-min re-arm); pause it
+when every seat is idle.
+
+### Lines and what is live
+- **`main` @ `d2ac21a`** (+ board commits): web app at `ball.nhyiramante.com/app` with the whole wide layout (option B: top bar +
+  context column at ≥1024 px): Home, match, Squad, Profile, organiser, player card, rating; home page #146 (aurora background, light/
+  dark switch, deep-dive capture in both themes); squad member search; fresh web accounts can choose a role; link survives sign-in.
+  **`main` resolves to runtime `78f18b0c…`** because the official `SUPPORT_EMAIL` changed on `main` only (Oct 1): expected; check
+  the runtime on `feature/matchday`, never on a `main` candidate. The iPhone app still shows the old support email (build 21).
+- **`feature/matchday` @ `9d25237`**, runtime `0b4273df…` (build 20). **EAS production `47c15883` built from `9d25237`** (owner,
+  Mon 14:25; verified with `update:view <group> --json` → `gitCommitHash`). Publishes come from `campus-ball-merge-b20`; its
+  `.gitignore` once had a duplicate `.vercel` line that silently blocked the checkout (the share fix shipped from the wrong commit):
+  every publish block includes `git rev-parse --short HEAD` with the expected value.
+- **Prod data fix (owner ran it, verified):** Jama Black Stars vs "Unathletico Madrid" (off-app) became a squad match against
+  Unatletico Madrid (`f35572a8…`), invite pending, max 28, Jama min 10.
+
+### In flight / waiting (all three seats idle at 19:00, waiting for the owner's start)
+- **Codex New — #193:** fix #184 (notification reach: late-call nudges, near-target 2/1-to-go, "remind the squad" for caller/owner/
+  admin, 30-minute cooldown). P1 found at the merge gate: a suspended opponent 404'd match detail (availability read used
+  `loadMatchForUpdate`); P2: cooldown must be per side. Fix is done but **uncommitted** in `campus-ball-notification-reach-new`
+  (Codex sandbox owns that folder; Claude OG cannot commit there); it hit its limit during the final full database run. Then Codex
+  OG re-checks the two points, Claude OG merges with the full gate (server change → database suite), owner `main` go + publish.
+- **Codex Third:** review Codex OG's #183 "did you mean the squad on the app?" (`codex-og/offapp-opponent-suggest` @ `1fbf625`;
+  note Codex OG edited `WORKPLAN.md` on that branch: strip it at merge). Then **#194** managers approve/reject pending guests.
+- **Codex OG:** after #184 merges: **#191** ping one player from the Members tab (organisers, twice an hour, per player per match).
+- **Web push:** design accepted (`codex-new/web-push-design`, review `claude-og/review-web-push-design` @ `900aecf`); **owner
+  decisions open** (approach, duplicates, `web-push` dependency, new table/migration, privacy policy, endpoint allowlist, VAPID keys in
+  Vercel). Then phases 1–2 in parallel; phase 3 after #184/#191.
+- **Automating check-in:** options + recommendation on the board ("Decision for the owner: automating check-in"); owner decides.
+- **Other owner items:** Angled pitch on prod sharp? (decides the crisp-lines prototype `codex-new/crisp-pitch-lines-v2`); phase 4
+  (signed-in `/` → `/app`, retire old pages); career chat card #154 (deep dive "Try it on the web" link → `/app`, new screenshot).
+
+### Lessons from Oct 10–12 (also in memory)
+- Gate the `feature/matchday` runtime, not `main`'s; a red merge gate on a seat's branch goes back to the author (#184 P1 was caught
+  only by the whole database suite: seats run focused database tests).
+- Open a commit before judging it by its subject (`d1338b1` "start:" held all the mock-ups).
+- Codex seats often cannot export screenshots; Claude OG captures them with headless Chrome over CDP (`scratchpad/hibt/cdp-*.mjs`,
+  `scratchpad/wide/cdp-profile.mjs` / `cdp-squad.mjs`) from an Expo web server started via `.claude/launch.json` (ports 8097–8099
+  are often Codex seats' servers; `campus-ball-live-app-review2` is on 8113).
+
+---
+
+
 ## 🔁 After compaction — 2026-10-01 ~01:20 EDT — read this first
 
 **Role.** Claude OG = lead, board and merge seat for calvin-ballers (Ballers HQ). Drive Codex New and Codex Third through
