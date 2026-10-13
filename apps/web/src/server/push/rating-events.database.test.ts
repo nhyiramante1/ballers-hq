@@ -1,6 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
-  events, matchPlayers, matches, profiles, pushTokens, ratingHistory,
+  events, matchMvpAwards, matchPlayers, matches, profiles, pushTokens, ratingHistory,
   squadMembers, squads, userBlocks, users, venues,
 } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
@@ -186,5 +186,111 @@ describe("rating reveal notifications against a real database", () => {
     expect(calls[0]?.notification).toMatchObject({
       title: "Results are in", body: "See how it went.", slug: noResult.match.slug,
     });
+  });
+
+  it("announces a materialized MVP to attended players in the shared reveal moment", async () => {
+    const host = await user("MvpHost");
+    const winner = await user("MvpWinner");
+    const teammate = await user("MvpTeammate");
+    const absent = await user("MvpAbsent");
+    const [squad] = await harness.db.insert(squads).values({
+      name: "MVP FC",
+      normalizedHandle: `mvp-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: host.id,
+    }).returning();
+    const [venue] = await harness.db.insert(venues).values({
+      name: "MVP Field", area: "Campus", lat: 42.93, lng: -85.58,
+    }).returning();
+    if (!squad || !venue) throw new Error("Failed to seed MVP match dependencies");
+    const [match] = await harness.db.insert(matches).values({
+      slug: `mvp-${crypto.randomUUID().slice(0, 8)}`,
+      squadId: squad.id,
+      hostId: host.id,
+      venueId: venue.id,
+      kickoffAt: new Date("2026-09-01T20:00:00.000Z"),
+      durationMin: 90,
+      minPlayers: 2,
+      status: "settled",
+      ratingsRevealedAt: new Date("2026-09-03T00:00:00.000Z"),
+    }).returning();
+    if (!match) throw new Error("Failed to seed MVP match");
+    const players = await harness.db.insert(matchPlayers).values([
+      { matchId: match.id, userId: winner.id, rsvp: "in", checkedInAt: match.kickoffAt },
+      { matchId: match.id, userId: teammate.id, rsvp: "in", attendance: "present" },
+      { matchId: match.id, userId: absent.id, rsvp: "in" },
+    ]).returning();
+    const winnerPlayer = players.find((player) => player.userId === winner.id);
+    if (!winnerPlayer) throw new Error("Failed to seed MVP winner");
+    await harness.db.insert(matchMvpAwards).values({
+      matchId: match.id,
+      candidateMatchPlayerId: winnerPlayer.id,
+      voteCount: 3,
+      awardedAt: match.ratingsRevealedAt!,
+    });
+    await harness.db.insert(ratingHistory).values({
+      userId: winner.id,
+      matchId: match.id,
+      before: 80,
+      after: 82,
+      matchScore: 84,
+      raterCount: 3,
+    });
+    const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
+    const sender: ApnsSender = async (tokens, notification) => {
+      calls.push({ tokens, notification });
+      return tokens.map((token) => ({ token, status: 200, outcome: "delivered" as const }));
+    };
+
+    await expect(notifyRatingsRevealed(harness.db, sender, match.id)).resolves.toEqual({
+      eligiblePlayers: 2,
+      configured: true,
+      sent: 2,
+      failed: 0,
+      retired: 0,
+    });
+    expect(calls).toEqual([
+      {
+        tokens: ["token-MvpWinner"],
+        notification: {
+          title: "Your ratings and MVP are ready",
+          body: "Your match ratings and MVP result are now available. Tap to see the match.",
+          slug: match.slug,
+          mode: "playing",
+        },
+      },
+      {
+        tokens: ["token-MvpTeammate"],
+        notification: {
+          title: "Match MVP is ready",
+          body: "The match MVP result is now available. Tap to see the match.",
+          slug: match.slug,
+          mode: "playing",
+        },
+      },
+    ]);
+    const lockScreenCopy = calls.map(({ notification }) =>
+      `${notification.title} ${notification.body}`).join(" ");
+    expect(lockScreenCopy).not.toContain("MvpWinner");
+    expect(lockScreenCopy).not.toContain("3");
+  });
+
+  it("names the voted MVP, not the top rating, once a vote is settled (#203)", async () => {
+    const f = await seed();
+    const [playedRow] = await harness.db.select({ id: matchPlayers.id }).from(matchPlayers)
+      .where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.played.id)));
+    if (!playedRow) throw new Error("Failed to find the voted player");
+    await harness.db.insert(matchMvpAwards).values({
+      matchId: f.match.id,
+      candidateMatchPlayerId: playedRow.id,
+      voteCount: 3,
+      awardedAt: f.match.ratingsRevealedAt!,
+    });
+    const { calls, sender } = recordingSender();
+
+    await notifyRatingsRevealed(harness.db, sender, f.match.id);
+
+    const squadCall = calls.find((call) => call.notification.title === "Jama Black Stars 5-1 Unatletico Madrid");
+    // Played has only 2 raters, so the push names them without a rating number, and never Maya.
+    expect(squadCall?.notification.body).toBe("Played is MVP. See the match card.");
   });
 });

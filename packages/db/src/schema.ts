@@ -757,6 +757,51 @@ export const ratings = pgTable(
   ],
 );
 
+/** One optional, changeable post-match MVP ballot per authenticated participant. */
+export const matchMvpVotes = pgTable(
+  "match_mvp_votes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    voterId: uuid("voter_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Match-player identity deliberately supports accountless guests as candidates. */
+    candidateMatchPlayerId: uuid("candidate_match_player_id")
+      .notNull()
+      .references(() => matchPlayers.id, { onDelete: "cascade" }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex("match_mvp_votes_match_voter_idx").on(t.matchId, t.voterId),
+    index("match_mvp_votes_match_candidate_idx").on(t.matchId, t.candidateMatchPlayerId),
+  ],
+);
+
+/** Immutable winners materialized when the shared ratings/MVP reveal settles. */
+export const matchMvpAwards = pgTable(
+  "match_mvp_awards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    candidateMatchPlayerId: uuid("candidate_match_player_id")
+      .notNull()
+      .references(() => matchPlayers.id, { onDelete: "cascade" }),
+    /** Internal settlement evidence. Client contracts never expose vote totals. */
+    voteCount: integer("vote_count").notNull(),
+    awardedAt: timestamp("awarded_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("match_mvp_awards_match_candidate_idx").on(t.matchId, t.candidateMatchPlayerId),
+    index("match_mvp_awards_candidate_idx").on(t.candidateMatchPlayerId),
+  ],
+);
+
 /** Audit trail of every rating movement, so a player can see why their number moved. */
 export const ratingHistory = pgTable(
   "rating_history",
@@ -970,6 +1015,44 @@ export const pushTokens = pgTable(
       .defaultNow(),
   },
   (t) => [index("push_tokens_user_idx").on(t.userId)],
+);
+
+/**
+ * Browser Push API destinations are not native device tokens. The endpoint and both key values
+ * form one credential, so they stay together in a separate table with browser-specific expiry
+ * and VAPID rotation state.
+ */
+export const webPushSubscriptions = pgTable(
+  "web_push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    expirationTime: timestamp("expiration_time", { withTimezone: true }),
+    vapidKeyId: text("vapid_key_id").notNull(),
+    userAgentFamily: text("user_agent_family")
+      .$type<"chrome" | "edge" | "firefox" | "safari" | "other">(),
+    createdAt,
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("web_push_subscriptions_user_idx").on(t.userId),
+    index("web_push_subscriptions_expiry_idx").on(t.expirationTime),
+    check("web_push_subscriptions_endpoint_length", sql`length(${t.endpoint}) between 1 and 2048`),
+    check("web_push_subscriptions_p256dh_length", sql`length(${t.p256dh}) between 40 and 256`),
+    check("web_push_subscriptions_auth_length", sql`length(${t.auth}) between 16 and 128`),
+    check("web_push_subscriptions_vapid_key_id_length", sql`length(${t.vapidKeyId}) between 1 and 128`),
+    check(
+      "web_push_subscriptions_user_agent_family",
+      sql`${t.userAgentFamily} is null or ${t.userAgentFamily} in ('chrome', 'edge', 'firefox', 'safari', 'other')`,
+    ),
+  ],
 );
 
 /**

@@ -21,6 +21,10 @@ import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { retryPostgresDeadlock } from "../account/delete";
 import { lockRatingInteraction, usersBlockEachOther } from "../moderation/service";
+import { settleMatchMvp } from "../mvp/service";
+import { ratingWindowIsOpen } from "./window";
+
+export { ratingWindowIsOpen } from "./window";
 
 /** The owner-approved double-blind window: 24 hours after the match ends. */
 export const RATING_WINDOW_MS = 24 * 60 * 60_000;
@@ -40,19 +44,6 @@ export function scheduledRatingRevealAt(
  */
 export function persistedRatingScore(stars: number): number {
   return Math.round(ratingStarsToEngineScore(stars));
-}
-
-export function ratingWindowIsOpen(args: {
-  status: MatchStatus;
-  ratingsRevealAt: Date | null;
-  checkedInAt: Date | null;
-  attendance: "unknown" | "present" | "late" | "no_show";
-  now: Date;
-}): boolean {
-  return args.status === "completed" &&
-    attended(args) &&
-    args.ratingsRevealAt !== null &&
-    args.now < args.ratingsRevealAt;
 }
 
 export function ratingRevealDecision(args: {
@@ -300,6 +291,10 @@ export async function revealRatings(
     const [match] = await tx.select({
       ratingsRevealAt: matches.ratingsRevealAt,
       ratingsRevealedAt: matches.ratingsRevealedAt,
+      homeSquadId: matches.squadId,
+      awaySquadId: matches.awaySquadId,
+      awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
+      awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
     }).from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
@@ -384,6 +379,15 @@ export async function revealRatings(
         .where(eq(profiles.userId, aggregate.rateeId));
     }
 
+    const mvp = await settleMatchMvp(tx, {
+      matchId: args.matchId,
+      homeSquadId: match.homeSquadId,
+      awaySquadId: match.awaySquadId && match.awaySquadAcceptedAt && !match.awaySquadDeclinedAt
+        ? match.awaySquadId
+        : null,
+      awardedAt: now,
+    });
+
     await tx.update(ratings).set({ revealedAt: now }).where(eq(ratings.matchId, args.matchId));
     await tx.update(matches).set({
       ratingsRevealedAt: now,
@@ -396,6 +400,8 @@ export async function revealRatings(
       payload: {
         ratedPlayers: aggregates.length,
         submittedRatings: rows.length,
+        mvpContests: mvp.contests,
+        mvpAwards: mvp.awards,
       },
     });
     return { status: "revealed", updatedPlayers: aggregates.length };

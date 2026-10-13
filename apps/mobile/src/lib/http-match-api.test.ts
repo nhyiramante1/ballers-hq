@@ -363,6 +363,34 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('puts and clears the single MVP ballot on the match resource', async () => {
+    const matchId = crypto.randomUUID();
+    const candidatePlayerId = crypto.randomUUID();
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(Response.json({ matchId, candidatePlayerId }))
+      .mockResolvedValueOnce(Response.json({ cleared: true }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.voteForMvp(matchId, candidatePlayerId)).resolves.toEqual({
+      matchId,
+      candidatePlayerId,
+    });
+    await expect(api.clearMvpVote(matchId)).resolves.toEqual({ cleared: true });
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      `https://ball.example/api/matches/${matchId}/mvp-vote`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ candidatePlayerId }),
+      }),
+    );
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      `https://ball.example/api/matches/${matchId}/mvp-vote`,
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
+
   it('posts an atomic host drop-and-transfer to the contract route', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');

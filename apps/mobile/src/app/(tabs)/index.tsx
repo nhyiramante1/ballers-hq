@@ -32,6 +32,9 @@ import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { HomeCheckInCall } from '@/components/match/home-check-in-call';
 import { HomeWideContext } from '@/components/home/home-wide-context';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
+import { HomeResultBanner } from '@/components/home/home-result-banner';
+import { YourRunCard } from '@/components/home/your-run-card';
+import { latestHomeResult, yourRun } from '@/view-models/home-result-banner';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -55,7 +58,30 @@ function HomeScreen() {
   const recent = recentMatches(matches);
   const awaitingRating = matchAwaitingRating(recent);
   const highlight = homeHighlight(viewer, matches, recent.length > 0);
+  const homeResult = latestHomeResult(matches, Boolean(next));
+  const run = yourRun(viewer, matches);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
+  /**
+   * **Near the top, not under Recent (owner, 2026-10-13: "rate players shouldn't be that low").**
+   * The rating window is only open for a day and it feeds the result card and the reveal, so the
+   * prompt sits under the check-in call (the one live action) and above everything else.
+   */
+  const ratePrompt = awaitingRating ? (
+    <View style={[styles.ratePrompt, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]}>
+      <ThemedText type="smallBold" themeColor="primary">RATE YOUR TEAMMATES</ThemedText>
+      <ThemedText numberOfLines={2}>
+        You have not rated {playedOnLabel(awaitingRating.kickoffAt, awaitingRating.squad.timezone)} at {awaitingRating.venue.name}.
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Ratings are anonymous and take a moment.
+      </ThemedText>
+      <ActionButton
+        label="Rate players"
+        accessibilityLabel={`Rate teammates from the match at ${awaitingRating.venue.name}`}
+        onPress={() => router.push(`/rate/${awaitingRating.id}` as never)}
+      />
+    </View>
+  ) : null;
 
   if (state === 'loading') {
     return <CenteredLoadingScreen label="Loading matches…" />;
@@ -65,7 +91,9 @@ function HomeScreen() {
     <Screen
       scrollProps={pull.scrollProps}
       wideLayout
-      wideContext={next ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} /> : undefined}>
+      wideContext={next
+        ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} />
+        : homeResult && run ? <YourRunCard run={run} /> : undefined}>
       <PullIndicator stage={pull.stage} />
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
@@ -130,9 +158,21 @@ function HomeScreen() {
             came to look for. The distinction matters on the one screen somebody opens to find
             out whether they are playing this week.
           */}
+          {ratePrompt}
           <ThemedText type="section">No matches upcoming</ThemedText>
-          <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
-          <ActionButton label="Call for a match" onPress={() => router.push('/create' as never)} />
+          <ThemedText themeColor="textSecondary">
+            {homeResult
+              ? 'One for the group chat while the next one comes together.'
+              : 'Set a venue, time, and threshold to get the squad moving.'}
+          </ThemedText>
+          {homeResult ? (
+            <>
+              <HomeResultBanner match={homeResult} compact={wideWeb} actions={wideWeb} posterWidth={wideWeb ? 300 : undefined} />
+              {!wideWeb && run && <YourRunCard run={run} />}
+            </>
+          ) : (
+            <>
+              <ActionButton label="Call for a match" onPress={() => router.push('/create' as never)} />
           {/*
             CV-124. The third way into `/squads`. **Deliberately secondary and deliberately real** —
             `page.tsx`'s docblock and QUESTIONS §5 both hold that a dead call-to-action is worse
@@ -170,12 +210,16 @@ function HomeScreen() {
               </View>
             </View>
           )}
+            </>
+          )}
         </View>
       )}
       {next && (
         <View style={styles.hero}>
           {!wideWeb && <HomeCheckInCall match={next} />}
+          {ratePrompt}
           <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
+          {homeResult && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}
         </View>
@@ -218,22 +262,6 @@ function HomeScreen() {
             line `rate/[id].tsx` already holds, which says a rating was *recorded* and never that
             something shifted.
           */}
-          {awaitingRating && (
-            <View style={[styles.ratePrompt, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]}>
-              <ThemedText type="smallBold" themeColor="primary">RATE YOUR TEAMMATES</ThemedText>
-              <ThemedText numberOfLines={2}>
-                You have not rated {playedOnLabel(awaitingRating.kickoffAt, awaitingRating.squad.timezone)} at {awaitingRating.venue.name}.
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Ratings are anonymous and take a moment.
-              </ThemedText>
-              <ActionButton
-                label="Rate players"
-                accessibilityLabel={`Rate teammates from the match at ${awaitingRating.venue.name}`}
-                onPress={() => router.push(`/rate/${awaitingRating.id}` as never)}
-              />
-            </View>
-          )}
           {recent.map((match) => (
             <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
           ))}

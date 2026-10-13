@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle
 import {
   accounts,
   getDb,
+  matchMvpAwards,
   matchPlayers,
   matches,
   profiles,
@@ -61,6 +62,7 @@ export function toPlayerSummary(
   view: PlayerProfileView,
   histories: ReadonlyMap<string, MatchOutcome[]>,
   supportsSocialPlatform = true,
+  mvpAwards = 0,
 ): PlayerSummary | null {
   const userId = view.userId;
   if (!userId) return null;
@@ -84,6 +86,7 @@ export function toPlayerSummary(
     rating: view.profile ? displayRating(view.profile.rating) : null,
     isProvisional: matchesPlayed < PROVISIONAL_MATCHES,
     matchesPlayed,
+    mvpAwards,
     badge: reliabilityBadge(rate ?? 0.8, matchesPlayed),
     showRate: rate,
     punctualityMinutes: punctualityMinutes(history),
@@ -113,10 +116,16 @@ export function toPlayerSummaries(
   views: readonly PlayerProfileView[],
   histories: ReadonlyMap<string, MatchOutcome[]>,
   supportsSocialPlatform = true,
+  mvpAwards: ReadonlyMap<string, number> = new Map(),
 ): PlayerSummary[] {
   return views.flatMap((view) => {
     if (isDemoHost(view.userId)) return [];
-    const summary = toPlayerSummary(view, histories, supportsSocialPlatform);
+    const summary = toPlayerSummary(
+      view,
+      histories,
+      supportsSocialPlatform,
+      view.userId ? mvpAwards.get(view.userId) ?? 0 : 0,
+    );
     return summary ? [summary] : [];
   });
 }
@@ -173,6 +182,21 @@ export async function loadHistories(
     .orderBy(desc(matches.kickoffAt));
 
   return historiesFromRows(rows, now);
+}
+
+export async function loadMvpAwardCounts(
+  db: Db,
+  userIds: string[],
+): Promise<Map<string, number>> {
+  if (userIds.length === 0) return new Map();
+  const rows = await db.select({
+    userId: matchPlayers.userId,
+    count: sql<number>`count(*)::int`,
+  }).from(matchMvpAwards)
+    .innerJoin(matchPlayers, eq(matchPlayers.id, matchMvpAwards.candidateMatchPlayerId))
+    .where(inArray(matchPlayers.userId, userIds))
+    .groupBy(matchPlayers.userId);
+  return new Map(rows.flatMap((row) => row.userId ? [[row.userId, row.count] as const] : []));
 }
 
 /**
@@ -284,8 +308,16 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         .where(and(eq(users.id, playerId), profileVisibleTo(db, viewerId)));
       if (!view) throw new ApiError("not_found", "Player not found");
 
-      const histories = await loadHistories(db, [playerId], new Date());
-      const summary = toPlayerSummary(view, histories, supportsSocialPlatform);
+      const [histories, awards] = await Promise.all([
+        loadHistories(db, [playerId], new Date()),
+        loadMvpAwardCounts(db, [playerId]),
+      ]);
+      const summary = toPlayerSummary(
+        view,
+        histories,
+        supportsSocialPlatform,
+        awards.get(playerId) ?? 0,
+      );
       if (!summary) throw new ApiError("not_found", "Player not found");
       return summary;
     },
@@ -485,8 +517,11 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         .orderBy(asc(profiles.displayName))
         .limit(query ? 20 : 10_000);
       const userIds = views.map((view) => view.userId);
-      const histories = await loadHistories(db, userIds, new Date());
-      return toPlayerSummaries(views, histories, supportsSocialPlatform);
+      const [histories, awards] = await Promise.all([
+        loadHistories(db, userIds, new Date()),
+        loadMvpAwardCounts(db, userIds),
+      ]);
+      return toPlayerSummaries(views, histories, supportsSocialPlatform, awards);
     },
   };
 

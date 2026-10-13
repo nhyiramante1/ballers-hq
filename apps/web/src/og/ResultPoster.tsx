@@ -266,10 +266,12 @@ export function ResultPoster({
                 <div style={{ display: "flex", color: primary, fontSize: 17, letterSpacing: 3 }}>MATCH MVP</div>
                 <div style={{ display: "flex", fontSize: story ? 37 : 31 }}>{card.mvp.name}</div>
                 <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>
-                  Top rating · {card.mvp.raterCount} raters
+                  {card.mvp.voted ? "Voted by the squad" : `Top rating · ${card.mvp.raterCount} raters`}
                 </div>
               </div>
-              <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{card.mvp.score}</div>
+              {card.mvp.score !== null ? (
+                <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{card.mvp.score}</div>
+              ) : null}
             </div>
           ) : null}
           <div style={{

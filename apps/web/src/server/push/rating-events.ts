@@ -1,6 +1,8 @@
-import { and, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import {
   events,
+  matchMvpAwards,
+  matchPlayers,
   matches,
   profiles,
   ratingHistory,
@@ -82,7 +84,9 @@ async function notifySquadsResultsOut(
     ? `${resultCard.home.name} ${resultCard.score.home}-${resultCard.score.away} ${resultCard.away.name}`
     : "Results are in";
   const body = resultCard.mvp
-    ? `${resultCard.mvp.name} is MVP with ${withRating(resultCard.mvp.score)}. See the match card.`
+    ? resultCard.mvp.score === null
+      ? `${resultCard.mvp.name} ${resultCard.mvp.name.includes(" & ") ? "share" : "is"} MVP. See the match card.`
+      : `${resultCard.mvp.name} is MVP with ${withRating(resultCard.mvp.score)}. See the match card.`
     : "See how it went.";
   const delivery = await sendMatchNotification(db, sender, recipients, { title, body, slug }, {
     matchId,
@@ -120,17 +124,50 @@ export async function notifyRatingsRevealed(
         eq(ratingHistory.matchId, matchId),
         gte(ratingHistory.raterCount, MIN_RATERS_TO_APPLY),
       ));
-    personalRecipientIds = rows.map((row) => row.userId);
+    // #203: when the reveal materialized an MVP award, every attended account player can see it.
+    const [award] = await db.select({ id: matchMvpAwards.id }).from(matchMvpAwards)
+      .where(eq(matchMvpAwards.matchId, matchId))
+      .limit(1);
+    const mvpRows = award
+      ? await db.select({ userId: matchPlayers.userId }).from(matchPlayers)
+          .where(and(
+            eq(matchPlayers.matchId, matchId),
+            isNotNull(matchPlayers.userId),
+            eq(matchPlayers.isVerified, true),
+            or(isNotNull(matchPlayers.checkedInAt), eq(matchPlayers.attendance, "present")),
+          ))
+      : [];
+    const ratingRecipients = new Set(rows.map((row) => row.userId));
+    const mvpRecipients = new Set(mvpRows.flatMap((row) => row.userId ? [row.userId] : []));
+    personalRecipientIds = [...new Set([...ratingRecipients, ...mvpRecipients])];
     slug = rows[0]?.slug ?? (await db.select({ slug: matches.slug })
       .from(matches).where(eq(matches.id, matchId)))[0]?.slug;
-    const delivery = slug
-      ? await sendMatchNotification(db, sender, personalRecipientIds, {
-          title: "Your ratings are ready",
-          body: "Your match ratings are now available. Tap to see your result.",
-          slug,
-        }, { matchId })
-      : { sent: 0, failed: 0, retired: 0 };
-    result = { eligiblePlayers: rows.length, configured, ...delivery };
+    let delivery: PushDeliveryResult = { sent: 0, failed: 0, retired: 0 };
+    const send = async (userIds: string[], title: string, body: string) => {
+      if (!slug || userIds.length === 0) return;
+      const next = await sendMatchNotification(db, sender, userIds, { title, body, slug }, { matchId });
+      delivery = {
+        sent: delivery.sent + next.sent,
+        failed: delivery.failed + next.failed,
+        retired: delivery.retired + next.retired,
+      };
+    };
+    await send(
+      [...ratingRecipients].filter((userId) => mvpRecipients.has(userId)),
+      "Your ratings and MVP are ready",
+      "Your match ratings and MVP result are now available. Tap to see the match.",
+    );
+    await send(
+      [...mvpRecipients].filter((userId) => !ratingRecipients.has(userId)),
+      "Match MVP is ready",
+      "The match MVP result is now available. Tap to see the match.",
+    );
+    await send(
+      [...ratingRecipients].filter((userId) => !mvpRecipients.has(userId)),
+      "Your ratings are ready",
+      "Your match ratings are now available. Tap to see your result.",
+    );
+    result = { eligiblePlayers: personalRecipientIds.length, configured, ...delivery };
   } catch {
     // Revealing ratings is the durable action. A notification failure cannot roll it back or
     // make a QStash retry safe: that retry sees `already_revealed` and must remain silent.
