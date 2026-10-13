@@ -118,7 +118,7 @@ describe('CV-187 result actions on the real match screen', () => {
     }
   });
 
-  it('gives the home chair the first report and correction using the rendered revision', async () => {
+  it('gives the home chair the first report, then collapses a saved correction behind Edit result', async () => {
     const base = await baseMatch();
     const unreported = { ...report('unreported', 0), outcome: null, homeScore: null, awayScore: null,
       reportedAt: null, challengeClosesAt: null };
@@ -130,10 +130,11 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(first.button('Dispute this result')).toBeUndefined();
 
     const corrected = render(withResult(base, report('pending', 4), { canCorrectResult: true }));
-    (corrected.button('Save corrected result')?.onPress as () => void)();
-    expect(seams.report).toHaveBeenCalledWith({
-      kind: 'score', expectedRevision: 4, homeScore: 2, awayScore: 1,
-    });
+    expect(corrected.markup).toContain('Saved · pending');
+    expect(corrected.markup).toContain(`${base.squad.name} 2-1 ${base.awaySquad?.name}`);
+    expect(corrected.markup).toContain('Edit result');
+    expect(corrected.button('Save corrected result')).toBeUndefined();
+    expect(corrected.markup).not.toContain('score 2');
     expect(corrected.button('Dispute this result')).toBeUndefined();
 
     const liveDispute = render(withResult(base, { ...report('disputed', 5), disputeWindowOpen: true },
@@ -143,13 +144,22 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(liveDispute.button('Withdraw result dispute')).toBeUndefined();
     const closedDispute = render(withResult(base, { ...report('disputed', 5), disputeWindowOpen: false }, {}));
     expect(closedDispute.markup).toContain('does not count in either record');
+
+    const closedUnreported = render(withResult(base, {
+      ...report('closed_unreported', 0), outcome: null, homeScore: null, awayScore: null,
+      reportedAt: null, challengeClosesAt: null,
+    }, {}));
+    expect(closedUnreported.markup).toContain('No result was reported before the deadline');
+    expect(closedUnreported.markup).not.toContain('Saved ·');
   });
 
   it('gives the away chair dispute then withdrawal, and states pending/disputed/final outcomes', async () => {
     const base = await baseMatch();
     const pending = render(withResult(base, report('pending', 2), { canDisputeResult: true }));
     expect(pending.markup).toContain(`${base.awaySquad?.name} can dispute until`);
-    expect(pending.markup).toContain('does not count yet');
+    expect(pending.markup).toContain('It counts after that');
+    expect(pending.markup).toContain('Saved · pending');
+    expect(pending.markup).not.toMatch(/12:00:00/);
     (pending.button('Dispute this result')?.onPress as () => void)();
     expect(seams.dispute).toHaveBeenCalledWith({ expectedRevision: 2,
       actingSquadId: base.viewer.viewerSquadId });

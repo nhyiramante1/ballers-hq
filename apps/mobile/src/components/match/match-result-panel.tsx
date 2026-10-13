@@ -6,30 +6,20 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { useTheme } from '@/hooks/use-theme';
 import { Radius, Spacing } from '@/constants/theme';
+import {
+  matchResultDraftChanged,
+  matchResultValue,
+  resultDeadlineLabel,
+  type MatchResultDraft,
+} from '@/view-models/match-result';
 
 type Props = {
   match: MatchDetail;
   disabled: boolean;
-  onReport(input: ReportMatchResultInput): void;
+  onReport(input: ReportMatchResultInput): void | Promise<unknown>;
   onDispute(input: ReviseMatchResultInput): void;
   onWithdraw(input: ReviseMatchResultInput): void;
 };
-
-function resultValue(match: MatchDetail): string {
-  const result = match.result;
-  if (!result) return 'No result';
-  if (result.forfeitedSide === 'both') return 'Both squads forfeited';
-  if (result.forfeitedSide === 'home') return `${match.awaySquad?.name ?? 'Away squad'} won by walkover`;
-  if (result.forfeitedSide === 'away') return `${match.squad.name} won by walkover`;
-  if (!result.outcome) return 'No result';
-  if (result.homeScore !== null && result.awayScore !== null) {
-    return `${match.squad.name} ${result.homeScore}–${result.awayScore} ${match.awaySquad?.name ?? 'Away'}`;
-  }
-  if (result.outcome === 'draw') return 'Draw';
-  return result.outcome === 'home_win'
-    ? `${match.squad.name} won`
-    : `${match.awaySquad?.name ?? 'Away squad'} won`;
-}
 
 export function matchResultCopy(match: MatchDetail): string {
   const result = match.result;
@@ -39,18 +29,16 @@ export function matchResultCopy(match: MatchDetail): string {
   if (result.status === 'closed_unreported') {
     return 'No result was reported before the deadline. This match does not count.';
   }
-  if (result.status === 'final') return `${resultValue(match)}. This result is final.`;
-  const challenge = result.challengeClosesAt
-    ? new Date(result.challengeClosesAt).toLocaleString()
-    : '';
+  if (result.status === 'final') return 'This result is final.';
+  const challenge = resultDeadlineLabel(result.challengeClosesAt);
   if (result.status === 'disputed') {
     const disputingSquad = result.disputedBySide === 'home' ? match.squad.name : awaySquad;
     return result.disputeWindowOpen === true
       ? `${disputingSquad} disputed this result. It will not count unless they withdraw by ${challenge}.`
       : `${disputingSquad} disputed this result. This match does not count in either record.`;
   }
-  const challengers = match.organizerId !== null ? 'Either squad' : awaySquad;
-  return `${resultValue(match)}. ${challengers} can dispute until ${challenge}. This does not count yet.`;
+  const challengers = (match.organizerId ?? null) !== null ? 'Either squad' : awaySquad;
+  return `${challengers} can dispute until ${challenge}. It counts after that.`;
 }
 
 /**
@@ -75,6 +63,9 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
     result?.forfeitedSide ?? result?.forfeitSuggestedFor?.[0] ?? 'away');
   const [homeScore, setHomeScore] = useState(() => result?.homeScore ?? 0);
   const [awayScore, setAwayScore] = useState(() => result?.awayScore ?? 0);
+  const initiallyReported = result?.outcome != null || result?.forfeitedSide != null;
+  const [editing, setEditing] = useState(() => !initiallyReported);
+  const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
     if (!result) return;
@@ -84,21 +75,33 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
     setForfeitedSide(result.forfeitedSide ?? result.forfeitSuggestedFor?.[0] ?? 'away');
     setHomeScore(result.homeScore ?? 0);
     setAwayScore(result.awayScore ?? 0);
+    setEditing(result.outcome === null && result.forfeitedSide == null);
   }, [result?.revision]);
+
+  useEffect(() => {
+    if (!savedNotice) return;
+    const timer = setTimeout(() => setSavedNotice(false), 2400);
+    return () => clearTimeout(timer);
+  }, [savedNotice]);
 
   if (!result) return null;
   const canWrite = match.viewer.canReportResult === true || match.viewer.canCorrectResult === true;
   const reported = result.outcome != null || result.forfeitedSide != null;
-  const submit = () => {
+  const draft = { kind, outcome, forfeitedSide, homeScore, awayScore } satisfies MatchResultDraft;
+  const hasUnsavedChanges = matchResultDraftChanged(result, draft);
+  const submit = async () => {
+    let saved: unknown;
     if (kind === 'score') {
-      onReport({ kind, expectedRevision: result.revision, homeScore, awayScore });
-      return;
+      saved = await onReport({ kind, expectedRevision: result.revision, homeScore, awayScore });
+    } else if (kind === 'forfeit') {
+      saved = await onReport({ kind, expectedRevision: result.revision, forfeitedSide });
+    } else {
+      saved = await onReport({ kind, expectedRevision: result.revision, outcome });
     }
-    if (kind === 'forfeit') {
-      onReport({ kind, expectedRevision: result.revision, forfeitedSide });
-      return;
-    }
-    onReport({ kind, expectedRevision: result.revision, outcome });
+    // useMatch returns null when the write fails. Void remains a successful component seam.
+    if (saved === null) return;
+    setEditing(false);
+    setSavedNotice(true);
   };
   const scoreReading = homeScore === awayScore
     ? `Draw, ${homeScore}–${awayScore}`
@@ -130,7 +133,7 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
 
   return (
     <View style={styles.stack}>
-      {canWrite && kind === 'score' && (
+      {editing && canWrite && kind === 'score' && (
         <View style={[styles.board, { borderColor: theme.border }]}>
           {row(homeName, homeScore, setHomeScore)}
           {row(awayName, awayScore, setAwayScore)}
@@ -143,7 +146,7 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
         tell what's going on". The chosen outcome is a green-outlined, green-tinted box; Report result is
         the only filled button, so the choice and the action never look alike.
       */}
-      {canWrite && kind === 'outcome' && (
+      {editing && canWrite && kind === 'outcome' && (
         <View style={[styles.board, { borderColor: theme.border }]}>
           <ThemedText type="smallBold">Who won?</ThemedText>
           <View accessibilityRole="radiogroup" style={styles.choices}>
@@ -170,7 +173,7 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
           </View>
         </View>
       )}
-      {canWrite && kind === 'forfeit' && (
+      {editing && canWrite && kind === 'forfeit' && (
         <View style={[styles.board, { borderColor: theme.border }]}>
           <ThemedText type="smallBold">Who could not field a team?</ThemedText>
           <View accessibilityRole="radiogroup" style={styles.choices}>
@@ -194,25 +197,35 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
           </View>
         </View>
       )}
-      {!canWrite && reported && result.homeScore !== null && (
-        <View style={[styles.board, { borderColor: theme.border }]}>
-          {row(homeName, result.homeScore)}
-          {row(awayName, result.awayScore)}
+      {reported && !editing && (
+        <View style={styles.savedResult}>
+          <View style={[styles.savedChip, { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}>
+            <ThemedText type="caption" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
+              {result.status === 'final' ? 'Final' : result.status === 'disputed' ? 'Saved · disputed' : 'Saved · pending'}
+            </ThemedText>
+          </View>
+          <ThemedText type="title">{matchResultValue(match)}</ThemedText>
         </View>
-      )}
-      {!canWrite && reported && result.homeScore === null && (
-        <ThemedText type="label">{resultValue(match)}</ThemedText>
       )}
       <ThemedText type="small" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
         {canWrite && !reported ? 'Report the result for both squads. The other squad can dispute it for 72 hours.' : matchResultCopy(match)}
       </ThemedText>
-      {canWrite && (
+      {savedNotice && !editing && <ThemedText type="smallBold" themeColor="primary">Saved</ThemedText>}
+      {reported && !editing && match.viewer.canCorrectResult === true && (
+        <Pressable accessibilityRole="button" disabled={disabled} onPress={() => {
+          setSavedNotice(false);
+          setEditing(true);
+        }} style={styles.editLink}>
+          <ThemedText type="small" themeColor="primary">Edit result</ThemedText>
+        </Pressable>
+      )}
+      {canWrite && editing && (
         <View style={styles.footer}>
-          <ActionButton
-            label={match.viewer.canCorrectResult === true ? 'Save corrected result' : 'Report result'}
+          {hasUnsavedChanges && <ActionButton
+            label={reported ? 'Save corrected result' : 'Report result'}
             disabled={disabled}
-            onPress={submit}
-          />
+            onPress={() => { void submit(); }}
+          />}
           {kind !== 'forfeit' && <Pressable
             accessibilityRole="button"
             disabled={disabled}
@@ -233,6 +246,17 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
               </ThemedText>
             </Pressable>
           )}
+          {reported && <Pressable accessibilityRole="button" disabled={disabled} onPress={() => {
+            setKind(result.forfeitedSide != null ? 'forfeit'
+              : result.outcome != null && result.homeScore === null ? 'outcome' : 'score');
+            setOutcome(result.outcome ?? 'draw');
+            setForfeitedSide(result.forfeitedSide ?? result.forfeitSuggestedFor?.[0] ?? 'away');
+            setHomeScore(result.homeScore ?? 0);
+            setAwayScore(result.awayScore ?? 0);
+            setEditing(false);
+          }} style={styles.switchLink}>
+            <ThemedText type="small" themeColor="textSecondary">Cancel edit</ThemedText>
+          </Pressable>}
         </View>
       )}
       {match.viewer.canDisputeResult === true && sideChoiceNeeded && match.awaySquad && (
@@ -267,6 +291,9 @@ const styles = StyleSheet.create({
   footer: { gap: Spacing.one, marginTop: Spacing.one },
   switchLink: { alignSelf: 'center', paddingVertical: Spacing.two },
   board: { borderWidth: 1, borderRadius: Radius.md, gap: Spacing.two, padding: Spacing.compact },
+  savedResult: { gap: Spacing.two },
+  savedChip: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.one },
+  editLink: { alignSelf: 'flex-start', paddingVertical: Spacing.one },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   rowName: { flex: 1 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
