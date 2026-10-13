@@ -1,6 +1,15 @@
-import { and, eq, gte } from "drizzle-orm";
-import { events, matches, ratingHistory, type Db } from "@campus-ball/db";
+import { and, eq, gte, inArray, isNull } from "drizzle-orm";
+import {
+  events,
+  matches,
+  profiles,
+  ratingHistory,
+  squadMembers,
+  squads,
+  type Db,
+} from "@campus-ball/db";
 import { MIN_RATERS_TO_APPLY } from "@campus-ball/shared";
+import { loadResultCardData } from "../match/result-card";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 
@@ -17,6 +26,73 @@ const failed = (configured: boolean): RatingRevealPushResult => ({
   retired: 0,
 });
 
+const RESULTS_OUT_EVENT = "notification.results_out.delivery";
+
+function resultsOutEventId(matchId: string): string {
+  // One deterministic claim per match makes concurrent or retried workers at-most-once without
+  // changing the production schema. The event table has its own UUID namespace, so using the
+  // match UUID as this event's key cannot collide with the match row.
+  return matchId;
+}
+
+async function notifySquadsResultsOut(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  slug: string,
+  personalRecipientIds: readonly string[],
+): Promise<void> {
+  const [match] = await db.select({
+    homeSquadId: matches.squadId,
+    awaySquadId: matches.awaySquadId,
+    awayAcceptedAt: matches.awaySquadAcceptedAt,
+  }).from(matches)
+    .innerJoin(squads, eq(squads.id, matches.squadId))
+    .where(and(eq(matches.id, matchId), isNull(squads.suspendedAt)));
+  if (!match) return;
+
+  const resultCard = await loadResultCardData(db, slug);
+  if (!resultCard) return;
+  const squadIds = [
+    match.homeSquadId,
+    ...(match.awaySquadId !== null && match.awayAcceptedAt !== null ? [match.awaySquadId] : []),
+  ];
+  const members = await db.select({ userId: squadMembers.userId })
+    .from(squadMembers)
+    .innerJoin(profiles, eq(profiles.userId, squadMembers.userId))
+    .innerJoin(squads, eq(squads.id, squadMembers.squadId))
+    .where(and(
+      inArray(squadMembers.squadId, squadIds),
+      isNull(profiles.suspendedAt),
+      isNull(squads.suspendedAt),
+    ));
+  const personalRecipients = new Set(personalRecipientIds);
+  const recipients = [...new Set(members.map((member) => member.userId))]
+    .filter((userId) => !personalRecipients.has(userId));
+
+  const claimed = await db.insert(events).values({
+    id: resultsOutEventId(matchId),
+    kind: RESULTS_OUT_EVENT,
+    matchId,
+    payload: { status: "sending", recipients: recipients.length },
+  }).onConflictDoNothing().returning({ id: events.id });
+  if (claimed.length === 0) return;
+
+  const title = resultCard.score && resultCard.away
+    ? `${resultCard.home.name} ${resultCard.score.home}-${resultCard.score.away} ${resultCard.away.name}`
+    : "Results are in";
+  const body = resultCard.mvp
+    ? `${resultCard.mvp.name} is MVP with an ${resultCard.mvp.score}. See the match card.`
+    : "See how it went.";
+  const delivery = await sendMatchNotification(db, sender, recipients, { title, body, slug }, {
+    matchId,
+    mode: "playing",
+  });
+  await db.update(events).set({
+    payload: { status: "complete", recipients: recipients.length, ...delivery },
+  }).where(eq(events.id, resultsOutEventId(matchId)));
+}
+
 /**
  * Tells only players who can open the match and see a rating figure.
  *
@@ -32,6 +108,8 @@ export async function notifyRatingsRevealed(
 ): Promise<RatingRevealPushResult> {
   const configured = sender !== null;
   let result: RatingRevealPushResult;
+  let slug: string | undefined;
+  let personalRecipientIds: string[] = [];
   try {
     const rows = await db.select({
       userId: ratingHistory.userId,
@@ -42,9 +120,11 @@ export async function notifyRatingsRevealed(
         eq(ratingHistory.matchId, matchId),
         gte(ratingHistory.raterCount, MIN_RATERS_TO_APPLY),
       ));
-    const slug = rows[0]?.slug;
+    personalRecipientIds = rows.map((row) => row.userId);
+    slug = rows[0]?.slug ?? (await db.select({ slug: matches.slug })
+      .from(matches).where(eq(matches.id, matchId)))[0]?.slug;
     const delivery = slug
-      ? await sendMatchNotification(db, sender, rows.map((row) => row.userId), {
+      ? await sendMatchNotification(db, sender, personalRecipientIds, {
           title: "Your ratings are ready",
           body: "Your match ratings are now available. Tap to see your result.",
           slug,
@@ -55,6 +135,14 @@ export async function notifyRatingsRevealed(
     // Revealing ratings is the durable action. A notification failure cannot roll it back or
     // make a QStash retry safe: that retry sees `already_revealed` and must remain silent.
     result = failed(configured);
+  }
+
+  if (slug) {
+    try {
+      await notifySquadsResultsOut(db, sender, matchId, slug, personalRecipientIds);
+    } catch (error) {
+      console.error("[push] Failed to deliver squad result notification", { matchId, error });
+    }
   }
 
   try {
