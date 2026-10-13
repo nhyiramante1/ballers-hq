@@ -34,7 +34,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const match = await getMatch(slug, null);
   const title = `${match.venueName} match`;
   const description = `${match.counts.confirmed} confirmed for football at ${match.venueName}.`;
-  return { title, description, openGraph: { title, description, images: [`/api/og/match/${slug}`] } };
+  const resultPoster = match.status === "completed" || match.status === "settled";
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      images: [{
+        url: `/api/og/match/${slug}`,
+        width: resultPoster ? 1080 : 1200,
+        height: resultPoster ? 1350 : 630,
+        alt: resultPoster ? `${match.venueName} match result` : `${match.venueName} match poster`,
+      }],
+    },
+  };
 }
 
 export default async function PublicMatchPage({ params }: Props) {
