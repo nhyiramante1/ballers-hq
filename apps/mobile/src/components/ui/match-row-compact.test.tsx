@@ -1,4 +1,4 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchDetail, MatchResult } from '@campus-ball/shared/contract';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -97,5 +97,26 @@ describe('MatchRowCompact', () => {
     // `walk`, not `expand`: this asks which component the row composes, not what it draws.
     const crests = walk(output).filter((element) => element.type === SquadCrestMark);
     expect(crests.map((crest) => crest.props.name)).toEqual(['Riverside FC', squadMatch.awaySquad!.name]);
+  });
+
+  it('shows a final scoreline but never a pending claim', () => {
+    const result: MatchResult = {
+      status: 'pending',
+      reportClosesAt: '2026-09-20T12:00:00.000Z', revision: 1,
+      outcome: 'home_win', forfeitedSide: null, homeScore: 5, awayScore: 1,
+      reportedAt: '2026-09-20T12:00:00.000Z', challengeClosesAt: '2026-09-23T12:00:00.000Z',
+      disputeWindowOpen: false, disputedBySide: null, forfeitSuggestedFor: [],
+    };
+    const final = MatchRowCompact({
+      match: { ...squadMatch, result: { ...result, status: 'final' } } as MatchDetail,
+      onPress: () => {},
+    });
+    expect(texts(final)).toContain('Riverside FC 5-1 Knollcrest United');
+
+    const pending = MatchRowCompact({
+      match: { ...squadMatch, result: { ...result, status: 'pending' } } as MatchDetail,
+      onPress: () => {},
+    });
+    expect(texts(pending)).not.toContain('Riverside FC 5-1 Knollcrest United');
   });
 });
