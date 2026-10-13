@@ -5,6 +5,7 @@ import {
   resultCardBlockedCandidateIds,
   resultCardHeadline,
   resultCardScore,
+  withRating,
   selectResultCardMvp,
   type ResultCardMvpCandidate,
 } from "./result-card";
@@ -111,5 +112,16 @@ describe("resultCardScore", () => {
     expect(resultCardScore({ ...base, resultHomeScore: null, resultAwayScore: null }, now)).toBeNull();
     expect(resultCardScore({ ...base, cancelledAt: now }, now)).toBeNull();
     expect(resultCardScore({ ...base, awaySquadAcceptedAt: null }, now)).toBeNull();
+  });
+});
+
+describe("withRating", () => {
+  it("uses the article the number is spoken with", () => {
+    expect(withRating(86)).toBe("an 86");
+    expect(withRating(80)).toBe("an 80");
+    expect(withRating(11)).toBe("an 11");
+    expect(withRating(18)).toBe("an 18");
+    expect(withRating(75)).toBe("a 75");
+    expect(withRating(91)).toBe("a 91");
   });
 });

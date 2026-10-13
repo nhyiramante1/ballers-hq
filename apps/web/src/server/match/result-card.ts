@@ -99,6 +99,13 @@ function stableIndex(seed: string, length: number): number {
   return (hash >>> 0) % length;
 }
 
+/** "an 86", "an 80", "an 11", "an 18", otherwise "a 75": the article follows how the number is said. */
+export function withRating(score: number): string {
+  const spoken = String(score);
+  const an = spoken.startsWith("8") || spoken === "11" || spoken === "18";
+  return `${an ? "an" : "a"} ${score}`;
+}
+
 export function resultCardHeadline(args: {
   matchId: string;
   venueName: string;
@@ -115,7 +122,7 @@ export function resultCardHeadline(args: {
   const options: string[] = [];
 
   if (args.mvp) {
-    return `${args.mvp.name} steals the show with an ${args.mvp.score}.`;
+    return `${args.mvp.name} steals the show with ${withRating(args.mvp.score)}.`;
   }
   if (totalGoals !== null && totalGoals >= 5) options.push(`A ${totalGoals}-goal night at ${args.venueName}.`);
   if (margin !== null && margin <= 1 && args.awayName) options.push(`${args.homeName} and ${args.awayName} go to the wire.`);
