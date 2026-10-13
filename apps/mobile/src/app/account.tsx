@@ -45,6 +45,8 @@ import { ClientUpdateGateScreen } from '@/components/client-update-gate';
 import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { ProfileWideContext } from '@/components/profile/profile-wide-context';
+import { BrowserAlertsSetting } from '@/components/account/browser-alerts-setting';
+import { webPushRegistrationEnabled } from '@/lib/web-push';
 
 /**
  * Account.
@@ -500,6 +502,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
               />
             )}
           />
+          {webPushRegistrationEnabled() && <BrowserAlertsSetting />}
         </SettingsGroup>
       )}
 
