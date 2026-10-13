@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ballers HQ result card concepts</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --bg: #0f1612;
+      --panel: #242e29;
+      --raised: #35403b;
+      --fg: #eef3f0;
+      --muted: #9ba8a1;
+      --divider: #2a312d;
+      --border: #404743;
+      --primary: #77d787;
+      --on-primary: #0f1612;
+      --warning: #f9b64f;
+      --on-warning: #0f1612;
+      --shadow: rgba(0, 0, 0, .34);
+      --soft-primary: rgba(119, 215, 135, .13);
+      --soft-warning: rgba(249, 182, 79, .13);
+    }
+    body.light {
+      --bg: #eaf0ed;
+      --panel: #ffffff;
+      --raised: #e1e8e4;
+      --fg: #16221d;
+      --muted: #596760;
+      --divider: #d9dedb;
+      --border: #a0a8a4;
+      --primary: #1d7635;
+      --on-primary: #fafdfb;
+      --warning: #975800;
+      --on-warning: #fefbf9;
+      --shadow: rgba(22, 34, 29, .14);
+      --soft-primary: rgba(29, 118, 53, .10);
+      --soft-warning: rgba(151, 88, 0, .10);
+    }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: Spline Sans, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .concept { display: none; width: 100vw; height: 100vh; position: relative; overflow: hidden; }
+    body[data-direction="scoreboard"] .scoreboard,
+    body[data-direction="poster"] .poster,
+    body[data-direction="clubhouse"] .clubhouse { display: flex; }
+    .caps { text-transform: uppercase; letter-spacing: .17em; font-weight: 800; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .brand { display: flex; align-items: center; gap: 18px; }
+    .brand img { width: 58px; height: 58px; border-radius: 15px; box-shadow: 0 9px 26px var(--shadow); }
+    .brand-name { font-size: 28px; font-weight: 850; letter-spacing: -.02em; }
+    .brand-link { color: var(--muted); font-size: 18px; margin-top: 2px; }
+    .crest {
+      width: 150px; height: 150px; position: relative; flex: none;
+      border-radius: 999px; background: #eef2f0; border: 3px solid var(--border);
+      box-shadow: 0 14px 34px var(--shadow); overflow: hidden;
+    }
+    .crest-layer { position: absolute; inset: 14%; background-repeat: no-repeat; }
+    .crest-home .primary { background: #e0102a; -webkit-mask: url("../../../apps/mobile/assets/images/crest/lion-primary.webp") center / contain no-repeat; }
+    .crest-home .secondary { background: #f5b312; -webkit-mask: url("../../../apps/mobile/assets/images/crest/lion-secondary.webp") center / contain no-repeat; }
+    .crest-away .primary { background: #1a56db; -webkit-mask: url("../../../apps/mobile/assets/images/crest/eagle-primary.webp") center / contain no-repeat; }
+    .crest-away .secondary { background: #ffffff; -webkit-mask: url("../../../apps/mobile/assets/images/crest/eagle-secondary.webp") center / contain no-repeat; }
+    .pill { border-radius: 999px; padding: 12px 20px; font-size: 16px; line-height: 1; }
+
+    /* Direction A: an app-native scoreboard with clear data cards. */
+    .scoreboard { flex-direction: column; padding: 64px 68px 54px; background: var(--bg); }
+    .scoreboard::before {
+      content: ""; position: absolute; width: 620px; height: 620px; right: -260px; top: -330px;
+      border: 110px solid var(--soft-primary); border-radius: 999px;
+    }
+    .scoreboard .top { display: flex; align-items: center; justify-content: space-between; z-index: 1; }
+    .scoreboard .final { background: var(--primary); color: var(--on-primary); }
+    .scoreboard .date { color: var(--muted); font-size: 20px; font-weight: 700; }
+    .scoreboard .matchup {
+      display: grid; grid-template-columns: 1fr 300px 1fr; align-items: center; gap: 24px;
+      margin: 96px 0 58px; z-index: 1;
+    }
+    .scoreboard .team { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 24px; min-width: 0; }
+    .scoreboard .team-name { font-size: 34px; line-height: 1.02; font-weight: 850; letter-spacing: -.035em; }
+    .scoreboard .score { display: flex; justify-content: center; gap: 22px; align-items: baseline; }
+    .scoreboard .score span { font-size: 138px; line-height: .82; font-weight: 900; letter-spacing: -.09em; }
+    .scoreboard .score i { color: var(--muted); font-style: normal; font-size: 54px; font-weight: 600; }
+    .scoreboard .venue { text-align: center; font-size: 21px; color: var(--muted); margin-top: -18px; }
+    .scoreboard .venue strong { color: var(--fg); font-weight: 750; }
+    .scoreboard .highlights { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 18px; margin-top: auto; }
+    .scoreboard .highlight { background: var(--panel); border: 2px solid var(--border); border-radius: 18px; padding: 28px; min-height: 176px; }
+    .scoreboard .highlight.mvp { border-color: var(--primary); background: var(--soft-primary); }
+    .eyebrow { color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+    .scoreboard .highlight.mvp .eyebrow { color: var(--primary); }
+    .highlight-title { font-size: 30px; line-height: 1.05; font-weight: 850; letter-spacing: -.025em; }
+    .highlight-detail { margin-top: 10px; color: var(--muted); font-size: 18px; }
+    .scoreboard .rating { font-size: 56px; font-weight: 900; line-height: .9; }
+    .scoreboard .rating small { font-size: 19px; color: var(--muted); }
+    .scoreboard .bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 38px; }
+    .scoreboard .attendance { color: var(--muted); font-size: 18px; font-weight: 700; }
+
+    /* Direction B: a graphic match poster with team colour fields. */
+    .poster { flex-direction: column; background: var(--bg); isolation: isolate; }
+    .poster::before, .poster::after { content: ""; position: absolute; z-index: -2; width: 68%; height: 71%; top: -6%; transform: skewY(-8deg); opacity: .92; }
+    .poster::before { left: -18%; background: #e0102a; }
+    .poster::after { right: -18%; background: #1a56db; }
+    .poster .shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(to bottom, rgba(15,22,18,.04) 20%, var(--bg) 70%); }
+    body.light .poster .shade { background: linear-gradient(to bottom, rgba(234,240,237,.08) 20%, var(--bg) 70%); }
+    .poster .top { padding: 56px 64px 0; display: flex; justify-content: space-between; align-items: center; }
+    .poster .topline { font-size: 16px; color: white; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
+    .poster .hero { flex: 1; display: grid; grid-template-columns: 1fr 250px 1fr; align-items: center; padding: 26px 54px 0; }
+    .poster .team { display: flex; flex-direction: column; align-items: center; text-align: center; color: white; gap: 22px; text-shadow: 0 3px 18px rgba(0,0,0,.3); }
+    .poster .crest { width: 176px; height: 176px; border-color: rgba(255,255,255,.65); }
+    .poster .team-name { font-size: 38px; line-height: 1; font-weight: 900; letter-spacing: -.045em; }
+    .poster .scorebox { color: white; text-align: center; align-self: center; }
+    .poster .scoreline { font-size: 126px; line-height: .82; font-weight: 950; letter-spacing: -.09em; text-shadow: 0 8px 26px rgba(0,0,0,.3); }
+    .poster .result-label { margin-top: 22px; font-size: 14px; }
+    .poster .summary { padding: 20px 64px 52px; }
+    .poster .headline { font-size: 43px; font-weight: 900; letter-spacing: -.045em; margin-bottom: 14px; }
+    .poster .meta { color: var(--muted); font-size: 19px; margin-bottom: 30px; }
+    .poster .people { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    .poster .person { border-top: 2px solid var(--border); padding: 22px 0 0; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; }
+    .poster .person:first-child { border-top-color: var(--primary); }
+    .number-medal { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 999px; background: var(--raised); color: var(--primary); font-size: 20px; font-weight: 900; }
+    .person-copy strong { font-size: 23px; display: block; }
+    .person-copy span { color: var(--muted); font-size: 16px; }
+    .person-value { font-size: 31px; font-weight: 900; }
+    .poster .bottom { margin-top: 34px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Direction C: clubhouse bulletin, warmer and more editorial. */
+    .clubhouse { flex-direction: column; padding: 58px 62px 48px; background: var(--bg); }
+    .clubhouse .frame { height: 100%; border: 3px solid var(--fg); border-radius: 28px; padding: 38px; display: flex; flex-direction: column; box-shadow: 12px 12px 0 var(--primary); }
+    .clubhouse .masthead { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid var(--fg); padding-bottom: 26px; }
+    .clubhouse .issue { text-align: right; color: var(--muted); font-size: 15px; line-height: 1.4; }
+    .clubhouse .kicker { color: var(--primary); font-size: 15px; margin-top: 42px; }
+    .clubhouse .headline { font-size: 67px; line-height: .91; font-weight: 900; letter-spacing: -.06em; margin-top: 14px; max-width: 840px; }
+    .clubhouse .score-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 26px; padding: 42px 0 34px; border-bottom: 2px solid var(--border); }
+    .clubhouse .side { display: flex; align-items: center; gap: 18px; font-size: 23px; font-weight: 800; }
+    .clubhouse .side:last-child { flex-direction: row-reverse; text-align: right; }
+    .clubhouse .crest { width: 92px; height: 92px; box-shadow: none; }
+    .clubhouse .big-score { font-size: 91px; font-weight: 950; letter-spacing: -.09em; }
+    .clubhouse .dek { color: var(--muted); font-size: 20px; line-height: 1.45; padding: 24px 0; border-bottom: 2px solid var(--border); }
+    .clubhouse .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; padding-top: 28px; }
+    .clubhouse .feature { background: var(--soft-primary); border: 2px solid var(--primary); border-radius: 18px; padding: 28px; }
+    .clubhouse .feature .name { font-size: 34px; font-weight: 900; margin-top: 16px; }
+    .clubhouse .feature p { color: var(--muted); font-size: 17px; line-height: 1.4; margin: 9px 0 0; }
+    .clubhouse .rankings { display: flex; flex-direction: column; }
+    .clubhouse .rank-row { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; padding: 15px 0; border-bottom: 1px solid var(--divider); }
+    .clubhouse .rank { color: var(--muted); font-weight: 800; }
+    .clubhouse .rank-name { font-size: 20px; font-weight: 750; }
+    .clubhouse .rank-score { font-size: 23px; font-weight: 900; }
+    .clubhouse .bottom { display: flex; align-items: flex-end; justify-content: space-between; margin-top: auto; }
+    .clubhouse .attendance strong { display: block; font-size: 32px; }
+    .clubhouse .attendance span { color: var(--muted); font-size: 15px; }
+
+    body.story .scoreboard { padding: 92px 76px 72px; }
+    body.story .scoreboard .matchup { grid-template-columns: 1fr 260px 1fr; margin: 200px 0 76px; }
+    body.story .scoreboard .score span { font-size: 130px; }
+    body.story .scoreboard .highlights { grid-template-columns: 1fr; margin-top: 70px; }
+    body.story .scoreboard .highlight { min-height: 190px; display: grid; grid-template-columns: 1fr auto; align-content: center; column-gap: 20px; }
+    body.story .scoreboard .highlight .eyebrow { grid-column: 1 / -1; }
+    body.story .scoreboard .bottom { margin-top: auto; padding-top: 52px; }
+    body.story .poster::before, body.story .poster::after { height: 58%; }
+    body.story .poster .top { padding-top: 82px; }
+    body.story .poster .hero { flex: none; height: 820px; padding-top: 90px; }
+    body.story .poster .summary { flex: 1; padding-top: 66px; display: flex; flex-direction: column; }
+    body.story .poster .headline { font-size: 58px; }
+    body.story .poster .people { grid-template-columns: 1fr; gap: 26px; }
+    body.story .poster .bottom { margin-top: auto; }
+    body.story .clubhouse { padding: 82px 58px 66px; }
+    body.story .clubhouse .frame { padding: 42px; box-shadow: 14px 14px 0 var(--primary); }
+    body.story .clubhouse .headline { font-size: 78px; margin-top: 28px; }
+    body.story .clubhouse .score-row { margin-top: 36px; padding: 56px 0; }
+    body.story .clubhouse .dek { font-size: 23px; padding: 36px 0; }
+    body.story .clubhouse .columns { grid-template-columns: 1fr; align-content: start; gap: 30px; padding-top: 38px; }
+    body.story .clubhouse .feature { padding: 34px; }
+    body.story .clubhouse .rank-row { padding: 19px 0; }
+    body.story .clubhouse .bottom { margin-top: auto; }
+  </style>
+</head>
+<body>
+  <section class="concept scoreboard" aria-label="Floodlit scoreboard concept">
+    <div class="top">
+      <div class="pill final caps">Full time</div>
+      <div class="date">Saturday, 10 October 2026</div>
+    </div>
+    <div class="matchup">
+      <div class="team">
+        <div class="crest crest-home"><div class="crest-layer secondary"></div><div class="crest-layer primary"></div></div>
+        <div class="team-name">Riverside FC</div>
+      </div>
+      <div class="score"><span class="mono">3</span><i>:</i><span class="mono">2</span></div>
+      <div class="team">
+        <div class="crest crest-away"><div class="crest-layer secondary"></div><div class="crest-layer primary"></div></div>
+        <div class="team-name">Eastside United</div>
+      </div>
+    </div>
+    <div class="venue"><strong>Huizenga Tennis &amp; Track</strong> · 7:00 PM</div>
+    <div class="highlights">
+      <div class="highlight mvp"><div class="eyebrow caps">Match MVP</div><div class="highlight-title">Maya Brooks</div><div class="highlight-detail">2 goals · 1 assist</div></div>
+      <div class="highlight"><div class="eyebrow caps">Top rated</div><div class="rating mono">9.1 <small>/ 10</small></div><div class="highlight-detail">Kwame Boateng</div></div>
+      <div class="highlight"><div class="eyebrow caps">Also stood out</div><div class="highlight-title">Riley Chen</div><div class="highlight-detail">8.7 rating</div></div>
+    </div>
+    <div class="bottom">
+      <div class="brand"><img src="../../../apps/mobile/assets/images/icon.png" alt=""><div><div class="brand-name">Ballers HQ</div><div class="brand-link">ball.nhyiramante.com</div></div></div>
+      <div class="attendance caps">18 played</div>
+    </div>
+  </section>
+
+  <section class="concept poster" aria-label="Matchday poster concept">
+    <div class="shade"></div>
+    <div class="top"><div class="topline caps">Saturday night football</div><div class="topline caps">10 Oct 2026</div></div>
+    <div class="hero">
+      <div class="team"><div class="crest crest-home"><div class="crest-layer secondary"></div><div class="crest-layer primary"></div></div><div class="team-name">Riverside<br>FC</div></div>
+      <div class="scorebox"><div class="scoreline mono">3:2</div><div class="result-label caps">Full time</div></div>
+      <div class="team"><div class="crest crest-away"><div class="crest-layer secondary"></div><div class="crest-layer primary"></div></div><div class="team-name">Eastside<br>United</div></div>
+    </div>
+    <div class="summary">
+      <div class="headline">A five-goal night at Huizenga.</div>
+      <div class="meta">Huizenga Tennis &amp; Track · 7:00 PM · 18 players</div>
+      <div class="people">
+        <div class="person"><div class="number-medal">★</div><div class="person-copy"><strong>Maya Brooks</strong><span>Match MVP · 2 goals · 1 assist</span></div><div class="person-value mono">MVP</div></div>
+        <div class="person"><div class="number-medal">1</div><div class="person-copy"><strong>Kwame Boateng</strong><span>Top revealed rating</span></div><div class="person-value mono">9.1</div></div>
+      </div>
+      <div class="bottom"><div class="brand"><img src="../../../apps/mobile/assets/images/icon.png" alt=""><div><div class="brand-name">Ballers HQ</div><div class="brand-link">ball.nhyiramante.com</div></div></div><div class="caps" style="color:var(--muted);font-size:14px">Made for the group chat</div></div>
+    </div>
+  </section>
+
+  <section class="concept clubhouse" aria-label="Clubhouse bulletin concept">
+    <div class="frame">
+      <div class="masthead"><div class="brand"><img src="../../../apps/mobile/assets/images/icon.png" alt=""><div><div class="brand-name">Ballers HQ</div><div class="brand-link">Match report</div></div></div><div class="issue caps">Saturday<br>10 Oct 2026</div></div>
+      <div class="kicker caps">Final whistle</div>
+      <div class="headline">Riverside edge a five-goal night.</div>
+      <div class="score-row">
+        <div class="side"><div class="crest crest-home"><div class="crest-layer secondary"></div><div class="crest-layer primary"></div></div><span>Riverside FC</span></div>
+        <div class="big-score mono">3:2</div>
+        <div class="side"><div class="crest crest-away"><div class="crest-layer secondary"></div><div class="crest-layer primary"></div></div><span>Eastside United</span></div>
+      </div>
+      <div class="dek">Huizenga Tennis &amp; Track · 7:00 PM · 18 players checked in</div>
+      <div class="columns">
+        <div class="feature"><div class="eyebrow caps" style="color:var(--primary)">Match MVP</div><div class="name">Maya Brooks</div><p>Two goals and one assist in the player vote.</p></div>
+        <div class="rankings"><div class="eyebrow caps">Top revealed ratings</div><div class="rank-row"><span class="rank">01</span><span class="rank-name">Kwame Boateng</span><span class="rank-score mono">9.1</span></div><div class="rank-row"><span class="rank">02</span><span class="rank-name">Riley Chen</span><span class="rank-score mono">8.7</span></div><div class="rank-row"><span class="rank">03</span><span class="rank-name">Maya Brooks</span><span class="rank-score mono">8.5</span></div></div>
+      </div>
+      <div class="bottom"><div class="attendance"><strong>18 played</strong><span>Ratings shown only after reveal</span></div><div class="brand-link">ball.nhyiramante.com</div></div>
+    </div>
+  </section>
+  <script>
+    const query = new URLSearchParams(location.search);
+    document.body.dataset.direction = query.get('direction') || 'scoreboard';
+    document.body.classList.add(query.get('theme') === 'light' ? 'light' : 'dark');
+    if (query.get('format') === 'story') document.body.classList.add('story');
+  </script>
+</body>
+</html>
