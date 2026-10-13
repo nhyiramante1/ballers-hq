@@ -15,6 +15,13 @@ import { showsFoundingBadge } from '@/view-models/founding-member';
 import { ratingCopy, showsReliabilityMark, squadShowRateCopy } from '@/view-models/player';
 
 /** A balanced squad tile: identity left, live stats through the middle, actions right. */
+/** The nickname the row shows beside the name, or null when it is unset or just repeats the name. */
+export function shownNickname(player: Pick<PlayerSummary, 'displayName' | 'nickname'>): string | null {
+  const nickname = player.nickname?.trim();
+  if (!nickname || nickname.toLowerCase() === player.displayName.trim().toLowerCase()) return null;
+  return nickname;
+}
+
 export function PlayerRow({
   player,
   squadRole,
@@ -71,7 +78,7 @@ export function PlayerRow({
       <View style={styles.copy}>
         <ThemedText style={styles.name}>{player.displayName}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {positions}{player.jerseyNo === null ? '' : ` · #${player.jerseyNo}`}
+          {shownNickname(player) === null ? '' : `“${shownNickname(player)}” · `}{positions}{player.jerseyNo === null ? '' : ` · #${player.jerseyNo}`}
         </ThemedText>
         <View style={styles.stats}>
           <View style={styles.stat}>

@@ -17,11 +17,13 @@ function sourceFiles(dir: string): string[] {
  * link; passing it again as `url` makes iOS give the share sheet two items, so Copy pasted the link twice.
  */
 describe('share sheets carry the link once', () => {
-  it('no Share.share call in the app passes a separate url', () => {
+  it('no Share.share call in the app passes the same share as both a message and url', () => {
     const calls = sourceFiles(MOBILE_SRC).flatMap((file) =>
       [...readFileSync(file, 'utf8').matchAll(/Share\.share\(\{[^}]*\}/g)].map((m) => `${file}: ${m[0]}`),
     );
     expect(calls.length).toBeGreaterThanOrEqual(2);
-    for (const call of calls) expect(call).not.toMatch(/\burl\s*:/);
+    for (const call of calls) {
+      expect(call.includes('message:') && call.includes('url:')).toBe(false);
+    }
   });
 });

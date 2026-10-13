@@ -1,7 +1,10 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import nextConfig from "../../next.config";
+import { assertWebPushExport, wireWebPushHtml } from "../../../mobile/scripts/export-web.mjs";
 
 /**
  * **Web app phase 1 (owner, 2026-10-05): the app's web build is served at /app, from the site's own
@@ -30,6 +33,36 @@ describe("the app at /app", () => {
     expect(script).toContain('"../web/public/app"');
     expect(script).toContain("EXPO_WEB_BASE_URL: WEB_BASE_URL");
     expect(script).toContain("EXPO_PUBLIC_WEB_BASE_URL: WEB_BASE_URL");
+  });
+
+  it("fails an export that loses the push-only /app substrate", () => {
+    const directory = mkdtempSync(join(tmpdir(), "ballers-web-export-"));
+    try {
+      writeFileSync(join(directory, "index.html"), '<html><head></head><body></body></html>');
+      writeFileSync(join(directory, "manifest.webmanifest"), JSON.stringify({
+        id: "/app/", scope: "/app/", start_url: "/app",
+        icons: [{ src: "/app/icon-192.png" }, { src: "/app/icon-512.png" }],
+      }));
+      writeFileSync(join(directory, "service-worker.js"), 'self.addEventListener("push", () => {});');
+      writeFileSync(join(directory, "icon-192.png"), "test");
+      writeFileSync(join(directory, "icon-512.png"), "test");
+      wireWebPushHtml(directory, { registrationEnabled: true });
+      assertWebPushExport(directory, { registrationEnabled: true });
+
+      writeFileSync(join(directory, "service-worker.js"), 'self.addEventListener("fetch", () => {});');
+      expect(() => assertWebPushExport(directory, { registrationEnabled: true })).toThrow(/must not intercept/);
+      rmSync(join(directory, "icon-512.png"));
+      expect(() => assertWebPushExport(directory, { registrationEnabled: true })).toThrow(/missing icon-512/);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("serves the push worker without a stale-cache lifetime", async () => {
+    await expect(nextConfig.headers?.()).resolves.toEqual([{
+      source: "/app/service-worker.js",
+      headers: [{ key: "Cache-Control", value: "no-cache, max-age=0, must-revalidate" }],
+    }]);
   });
 
   it("keeps the /app switches out of native builds and the live-update fingerprint", () => {

@@ -29,6 +29,7 @@ import { type PlayerBlockState, showsReportPlayer } from '@/view-models/player';
  * decides only what is on screen.
  */
 export function PlayerSafetyActions({
+  isSelf,
   blockState,
   busy,
   error,
@@ -36,6 +37,11 @@ export function PlayerSafetyActions({
   onBlock,
   onUnblock,
 }: {
+  /**
+   * Null while viewer identity is unavailable. Only a known self hides the actions: Report and Block
+   * must stay reachable on everyone else (App Review 1.2), and the server refuses a self-target anyway.
+   */
+  isSelf: boolean | null;
   blockState: PlayerBlockState;
   /** True while a block or unblock is in flight; disables the control and names the state. */
   busy: boolean;
@@ -45,6 +51,7 @@ export function PlayerSafetyActions({
   onBlock: () => void;
   onUnblock: () => void;
 }) {
+  if (isSelf === true) return null;
   return (
     <View style={styles.safetyActions}>
       {showsReportPlayer(blockState) && (

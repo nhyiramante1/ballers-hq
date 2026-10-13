@@ -48,6 +48,7 @@ export default function PlayerProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [blocking, setBlocking] = useState(false);
+  const [viewerId, setViewerId] = useState<string | null>(null);
   /**
    * **CV-156. Whether this person is already blocked, so the screen can say so.**
    *
@@ -73,10 +74,15 @@ export default function PlayerProfileScreen() {
          * already blocked — and `blockUser` is idempotent, so tapping it returns the existing block
          * and navigates away, leaving them exactly as unable to unblock as before.
          */
-        const [loaded, blocks] = await Promise.allSettled([api.getPlayer(id), api.listUserBlocks()]);
+        const [loaded, blocks, viewer] = await Promise.allSettled([
+          api.getPlayer(id),
+          api.listUserBlocks(),
+          api.me(),
+        ]);
         if (!cancelled) {
           if (loaded.status === 'fulfilled') setPlayer(loaded.value);
           else throw loaded.reason;
+          if (viewer.status === 'fulfilled') setViewerId(viewer.value.id);
           setBlockState(blocks.status === 'fulfilled'
             ? (blocks.value.some((block) => block.blockedUserId === id) ? 'blocked' : 'clear')
             : 'unknown');
@@ -145,6 +151,7 @@ export default function PlayerProfileScreen() {
         The confirmation and the requests stay on this screen, as `RosterRow`'s note prescribes.
       */}
       <PlayerSafetyActions
+        isSelf={viewerId === null ? null : viewerId === player.id}
         blockState={blockState}
         busy={blocking}
         error={error}

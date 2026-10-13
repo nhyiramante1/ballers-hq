@@ -10,10 +10,21 @@ describe("match link-preview metadata", () => {
       confirmedCount: 10,
     });
 
-    expect(metadata.openGraph).toMatchObject({ images: ["/api/og/match/sat-4pm"] });
-    expect(metadata.twitter).toMatchObject({
-      card: "summary_large_image",
-      images: ["/api/og/match/sat-4pm"],
+    const card = { url: "/api/og/match/sat-4pm", width: 1200, height: 630 };
+    expect(metadata.openGraph).toMatchObject({ images: [card] });
+    expect(metadata.twitter).toMatchObject({ card: "summary_large_image", images: [card] });
+  });
+
+  it("previews a finished match as the 1080x1350 result Poster", () => {
+    const metadata = matchMetadata({
+      slug: "sat-4pm",
+      venueName: "Phi Chi Field",
+      confirmedCount: 10,
+      resultPoster: true,
     });
+
+    const poster = { url: "/api/og/match/sat-4pm", width: 1080, height: 1350, alt: "Phi Chi Field match result" };
+    expect(metadata.openGraph).toMatchObject({ images: [poster] });
+    expect(metadata.twitter).toMatchObject({ images: [poster] });
   });
 });

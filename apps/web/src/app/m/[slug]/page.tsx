@@ -37,6 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     slug,
     venueName: match.venueName,
     confirmedCount: match.counts.confirmed,
+    resultPoster: match.status === "completed" || match.status === "settled",
   });
 }
 

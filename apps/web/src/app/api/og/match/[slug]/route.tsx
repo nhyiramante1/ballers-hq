@@ -9,14 +9,26 @@ import {
   type MatchCardRole,
   type MatchCardState,
 } from "@/og/MatchCard";
+import {
+  ResultPoster,
+  resultPosterSize,
+  type ResultPosterFormat,
+  type ResultPosterTheme,
+} from "@/og/ResultPoster";
+import {
+  loadResultPosterCrestSources,
+  resultPosterAppIcon,
+  resultPosterBoldFont,
+} from "@/og/result-poster-assets.server";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
+import { loadResultCardData } from "@/server/match/result-card";
 
 export const runtime = "nodejs";
 
 const cardRoles = ["ball", "cones", "bibs"] as const;
 
-function formatKickoff(kickoffAt: string, timeZone: string): Pick<MatchCardProps, "dayLabel" | "kickoffTime"> {
+export function formatKickoff(kickoffAt: string, timeZone: string): Pick<MatchCardProps, "dayLabel" | "kickoffTime"> {
   const date = new Date(kickoffAt);
   const dayLabel = new Intl.DateTimeFormat(LOCALE, {
     weekday: "short",
@@ -32,6 +44,17 @@ function formatKickoff(kickoffAt: string, timeZone: string): Pick<MatchCardProps
   }).format(date);
 
   return { dayLabel, kickoffTime };
+}
+
+export function resultPosterOptions(request: Request): {
+  format: ResultPosterFormat;
+  theme: ResultPosterTheme;
+} {
+  const query = new URL(request.url).searchParams;
+  return {
+    format: query.get("format") === "story" ? "story" : "feed",
+    theme: query.get("theme") === "light" ? "light" : "dark",
+  };
 }
 
 function cardState(match: PublicMatch): MatchCardState {
@@ -65,7 +88,7 @@ function cardProps(match: PublicMatch): MatchCardProps {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ): Promise<Response> {
   const { slug } = await params;
@@ -81,6 +104,37 @@ export async function GET(
       return new Response("Match not found", { status: 404 });
     }
     throw error;
+  }
+
+  const finished = match.status === "completed" || match.status === "settled";
+  if (finished) {
+    const card = await loadResultCardData(getDb(), slug);
+    if (card) {
+      const options = resultPosterOptions(request);
+      const size = resultPosterSize(options.format);
+      const [crestSources, appIconSrc, boldFont] = await Promise.all([
+        loadResultPosterCrestSources([card.home.crest, card.away?.crest]),
+        resultPosterAppIcon,
+        resultPosterBoldFont,
+      ]);
+      return new ImageResponse(
+        <ResultPoster
+          match={match}
+          card={{ ...card, result: match.result ?? null }}
+          crestSources={crestSources}
+          appIconSrc={appIconSrc}
+          {...formatKickoff(match.kickoffAt, match.timezone)}
+          {...options}
+        />,
+        {
+          ...size,
+          fonts: [{ name: "Inter", data: boldFont, weight: 700, style: "normal" }],
+          headers: {
+            "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+          },
+        },
+      );
+    }
   }
 
   return new ImageResponse(<MatchCard {...cardProps(match)} />, {
