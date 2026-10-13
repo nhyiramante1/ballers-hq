@@ -13,6 +13,11 @@ Branch: `codex-new/result-card`
 - A settled match shows the Poster above the existing personal rating result and offers **Share result**.
 - iOS downloads the PNG to the Expo cache and gives React Native Share a local `file://` URL.
 - Web shares an image `File` when supported, otherwise downloads the PNG.
+- The correction round renders the app's exact two-layer crest masks in each squad's saved colours,
+  explicitly supplies Inter Bold to `ImageResponse`, and carries the Ballers HQ app mark in the footer.
+- The score sits on its own dark chip, the revealed MVP owns the headline, and story cards expand
+  the result blocks instead of leaving an empty lower band.
+- On settled matches, the Poster and **Share result** section is the first block on the match page.
 
 ## Data and privacy boundaries
 
@@ -22,7 +27,7 @@ Branch: `codex-new/result-card`
 - Private or suspended profiles cannot become the public MVP.
 - A candidate who blocked another participant is excluded so the universal public image cannot restore their identity across that block.
 - Ties resolve by rater count, then public display name and user id for stable output.
-- No goals or assists are inferred. MVP copy says how many players voted.
+- No goals or assists are inferred. MVP copy identifies the value as a top rating and states its rater count.
 
 ## Runtime boundary
 
@@ -41,7 +46,7 @@ The local fixture's names, 3:2 score, attendance and MVP values are illustrative
 
 ## Validation
 
-- Focused Vitest: 11 tests across MVP/headline selection, revealed and unrevealed OG rendering, and native/web share behavior.
+- Focused Vitest: 12 tests across MVP/headline selection, revealed and unrevealed OG rendering, and native/web share behavior.
 - Mobile TypeScript: passed.
 - Next route type generation and web TypeScript: passed.
 - Real `ImageResponse` render: all four size/theme variants rendered and visually inspected.

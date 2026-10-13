@@ -86,10 +86,12 @@ export function resultCardHeadline(args: {
   const margin = scored ? Math.abs(args.result!.homeScore! - args.result!.awayScore!) : null;
   const options: string[] = [];
 
+  if (args.mvp) {
+    return `${args.mvp.name} steals the show with an ${args.mvp.score}.`;
+  }
   if (totalGoals !== null && totalGoals >= 5) options.push(`A ${totalGoals}-goal night at ${args.venueName}.`);
   if (margin !== null && margin <= 1 && args.awayName) options.push(`${args.homeName} and ${args.awayName} go to the wire.`);
   if (args.attendance >= 16) options.push(`${args.attendance} turned out at ${args.venueName}.`);
-  if (args.mvp) options.push(`${args.mvp.name} tops the player vote.`);
   if (args.awayName) options.push(`Full time: ${args.homeName} v ${args.awayName}.`);
   options.push(`Full time at ${args.venueName}.`);
 

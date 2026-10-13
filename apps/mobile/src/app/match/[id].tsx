@@ -380,6 +380,11 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {match.status === 'settled' && (
+        <Section title="Share the result">
+          <ResultCardShare match={match} />
+        </Section>
+      )}
       {!wideWeb && checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
@@ -766,11 +771,6 @@ export default function MatchDetailScreen() {
       </Section>
       {!wideWeb && canShareMatch(match) && <ShareMatchButton match={match} />}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
-      {match.status === 'settled' && (
-        <Section title="Share the result">
-          <ResultCardShare match={match} />
-        </Section>
-      )}
       {/*
         CV-72, moved to the top of the screen — owner's call, 2026-08-19. It sat below Recap,
         the closed RSVP copy, Match roles, the roster and Add player, which meant rating was

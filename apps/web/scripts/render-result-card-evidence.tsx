@@ -4,6 +4,11 @@ import { ImageResponse } from "next/og";
 import type { PublicMatch } from "@campus-ball/shared/contract";
 
 import { ResultPoster, resultPosterSize, type ResultPosterFormat, type ResultPosterTheme } from "../src/og/ResultPoster";
+import {
+  loadResultPosterCrestSources,
+  resultPosterAppIcon,
+  resultPosterBoldFont,
+} from "../src/og/result-poster-assets.server";
 import type { ResultCardData } from "../src/server/match/result-card";
 
 const output = resolve(process.cwd(), "../../docs/product/result-card-evidence");
@@ -38,6 +43,11 @@ const card: ResultCardData = {
 
 async function main() {
   await mkdir(output, { recursive: true });
+  const [crestSources, appIconSrc, boldFont] = await Promise.all([
+    loadResultPosterCrestSources([card.home.crest, card.away?.crest]),
+    resultPosterAppIcon,
+    resultPosterBoldFont,
+  ]);
   for (const format of ["feed", "story"] as const satisfies readonly ResultPosterFormat[]) {
     for (const theme of ["dark", "light"] as const satisfies readonly ResultPosterTheme[]) {
       const response = new ImageResponse(
@@ -46,10 +56,15 @@ async function main() {
           card={card}
           format={format}
           theme={theme}
+          crestSources={crestSources}
+          appIconSrc={appIconSrc}
           dayLabel="Tue, Oct 13"
           kickoffTime="7:00 PM"
         />,
-        resultPosterSize(format),
+        {
+          ...resultPosterSize(format),
+          fonts: [{ name: "Inter", data: boldFont, weight: 700, style: "normal" }],
+        },
       );
       await writeFile(resolve(output, `poster-${theme}-${format}.png`), Buffer.from(await response.arrayBuffer()));
     }

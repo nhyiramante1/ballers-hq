@@ -15,6 +15,11 @@ import {
   type ResultPosterFormat,
   type ResultPosterTheme,
 } from "@/og/ResultPoster";
+import {
+  loadResultPosterCrestSources,
+  resultPosterAppIcon,
+  resultPosterBoldFont,
+} from "@/og/result-poster-assets.server";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 import { loadResultCardData } from "@/server/match/result-card";
@@ -107,15 +112,23 @@ export async function GET(
     if (card) {
       const options = resultPosterOptions(request);
       const size = resultPosterSize(options.format);
+      const [crestSources, appIconSrc, boldFont] = await Promise.all([
+        loadResultPosterCrestSources([card.home.crest, card.away?.crest]),
+        resultPosterAppIcon,
+        resultPosterBoldFont,
+      ]);
       return new ImageResponse(
         <ResultPoster
           match={match}
           card={{ ...card, result: match.result ?? null }}
+          crestSources={crestSources}
+          appIconSrc={appIconSrc}
           {...formatKickoff(match.kickoffAt, match.timezone)}
           {...options}
         />,
         {
           ...size,
+          fonts: [{ name: "Inter", data: boldFont, weight: 700, style: "normal" }],
           headers: {
             "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
           },
