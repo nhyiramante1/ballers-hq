@@ -1539,6 +1539,42 @@ export const pushTokenRegistrationSchema = z.object({
 });
 export type PushTokenRegistration = z.infer<typeof pushTokenRegistrationSchema>;
 
+/** Browser Push API subscription sent only after an explicit permission grant. */
+export const webPushSubscriptionInputSchema = z.object({
+  endpoint: z.string().min(1).max(2048),
+  keys: z.object({
+    p256dh: z.string().min(40).max(256),
+    auth: z.string().min(16).max(128),
+  }).strict(),
+  expirationTime: z.number().int().nonnegative().nullable(),
+  vapidKeyId: z.string().min(1).max(128),
+}).strict();
+export type WebPushSubscriptionInput = z.infer<typeof webPushSubscriptionInputSchema>;
+
+/** Delete is session-bound; the browser identifies only its own opaque endpoint. */
+export const deleteWebPushSubscriptionInputSchema = z.object({
+  endpoint: z.string().min(1).max(2048),
+}).strict();
+export type DeleteWebPushSubscriptionInput = z.infer<typeof deleteWebPushSubscriptionInputSchema>;
+
+/** No endpoint or encryption credential is echoed back from an account API. */
+export const webPushSubscriptionRegistrationSchema = z.object({
+  vapidKeyId: z.string(),
+  expirationTime: z.string().nullable(),
+  lastSeenAt: z.string(),
+});
+export type WebPushSubscriptionRegistration = z.infer<typeof webPushSubscriptionRegistrationSchema>;
+
+export const deleteWebPushSubscriptionOutcomeSchema = z.object({ removed: z.boolean() });
+export type DeleteWebPushSubscriptionOutcome = z.infer<typeof deleteWebPushSubscriptionOutcomeSchema>;
+
+/** Public by design; the private VAPID key never crosses this contract. */
+export const webPushPublicKeySchema = z.object({
+  publicKey: z.string(),
+  keyId: z.string(),
+});
+export type WebPushPublicKey = z.infer<typeof webPushPublicKeySchema>;
+
 /* ------------------------------------------------------------------ *
  * Errors
  * ------------------------------------------------------------------ */
@@ -1726,6 +1762,8 @@ export const routes = {
   ogCard: (slug: string) => `/api/og/match/${slug}`,
 
   registerPushToken: "/api/push/register",
+  webPushPublicKey: "/api/push/web/key",
+  webPushSubscriptions: "/api/push/web/subscriptions",
 
   /* ---- Public-safety moderation (Gate 2) ---- */
 

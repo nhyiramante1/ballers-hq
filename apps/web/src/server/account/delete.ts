@@ -13,6 +13,7 @@ import {
   squads,
   users,
   venues,
+  webPushSubscriptions,
   type Db,
 } from "@campus-ball/db";
 import { acceptsMatchActions, countsAsConfirmed } from "@campus-ball/shared/match-rules";
@@ -367,14 +368,15 @@ async function deleteAccountOnce(
       .where(eq(profiles.userId, args.userId));
 
     /**
-     * **All three are explicit, and that is the correction to §5b.** `accounts` holds the
-     * Google `sub` and is what severs the identity. `sessions` and `pushTokens` cascade from a
-     * `users` delete that never happens here, so without these two lines the person stays
-     * signed in and keeps receiving notifications for a squad they have left.
+     * **All four are explicit, and that is the correction to §5b.** `accounts` holds the
+     * Google `sub` and is what severs the identity. Sessions and both push destination tables
+     * cascade from a `users` delete that never happens here, so explicit deletion is what stops
+     * the person staying signed in or receiving notifications for a squad they have left.
      */
     await tx.delete(accounts).where(eq(accounts.userId, args.userId));
     await tx.delete(sessions).where(eq(sessions.userId, args.userId));
     await tx.delete(pushTokens).where(eq(pushTokens.userId, args.userId));
+    await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.userId, args.userId));
 
     /**
      * A squad invitation addressed to an account cannot remain actionable after that account

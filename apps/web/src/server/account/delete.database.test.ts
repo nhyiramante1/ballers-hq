@@ -14,6 +14,7 @@ import {
   squads,
   users,
   venues,
+  webPushSubscriptions,
 } from "@campus-ball/db";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -77,6 +78,14 @@ describe("account deletion against a real database", () => {
       userId: user.id,
       token: crypto.randomUUID(),
       platform: "ios",
+      lastSeenAt: NOW,
+    });
+    await harness.db.insert(webPushSubscriptions).values({
+      userId: user.id,
+      endpoint: `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`,
+      p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 1)]).toString("base64url"),
+      auth: Buffer.alloc(16, 2).toString("base64url"),
+      vapidKeyId: "test-key",
       lastSeenAt: NOW,
     });
     return user;
@@ -440,11 +449,11 @@ describe("account deletion against a real database", () => {
 
   describe("what §5b believed would cascade", () => {
     /**
-     * **The correction, as an assertion.** `sessions`, `accounts` and `pushTokens` all cascade
-     * from `users.id` — a delete anonymise never performs. Without explicit deletes the person
-     * stays signed in and keeps receiving notifications, and every other test here still passes.
+     * **The correction, as an assertion.** Session and native/browser push rows all cascade from
+     * `users.id` - a delete anonymise never performs. Without explicit deletes the person stays
+     * signed in and keeps receiving notifications, and every other test here still passes.
      */
-    it("severs the session and the device, which no cascade reaches", async () => {
+    it("severs the session and every push destination, which no cascade reaches", async () => {
       const user = await seedUser("Ada");
 
       await deleteAccount(harness.db, { userId: user.id, now: NOW });
@@ -455,6 +464,8 @@ describe("account deletion against a real database", () => {
         .toHaveLength(0);
       expect(await harness.db.select().from(pushTokens).where(eq(pushTokens.userId, user.id)))
         .toHaveLength(0);
+      expect(await harness.db.select().from(webPushSubscriptions)
+        .where(eq(webPushSubscriptions.userId, user.id))).toHaveLength(0);
     });
   });
 
