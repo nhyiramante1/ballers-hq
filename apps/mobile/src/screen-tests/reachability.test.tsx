@@ -166,7 +166,8 @@ vi.mock('@/components/account/blocked-players-section', () => ({
   },
 }));
 vi.mock('@/components/player/player-safety-actions', () => ({
-  PlayerSafetyActions: ({ blockState }: { blockState: string }) => `PLAYER_SAFETY_ACTIONS:${blockState}`,
+  PlayerSafetyActions: ({ blockState, isSelf }: { blockState: string; isSelf: boolean | null }) =>
+    isSelf === true ? null : `PLAYER_SAFETY_ACTIONS:${blockState}`,
 }));
 /**
  * The ratings-entry assertion is above the lineup builder. Replacing this leaf removes pitch
@@ -780,10 +781,25 @@ describe('mobile screen composition', () => {
       api,
       params: { id: player.id },
       pathname: `/player/${player.id}`,
-      state: [player, null, false, false, 'blocked'],
+      state: [player, null, false, false, 'viewer-other', 'blocked'],
     });
 
     expect(markup).toContain('PLAYER_SAFETY_ACTIONS:blocked');
+  });
+
+  it('hides player safety actions from the signed-in player on narrow and wide layouts', () => {
+    const render = () => renderStaticScreen(PlayerProfileScreen, {
+      api,
+      params: { id: player.id },
+      pathname: `/player/${player.id}`,
+      state: [player, null, false, false, player.id, 'clear'],
+    });
+
+    layoutSeams.wide = false;
+    expect(render()).not.toContain('PLAYER_SAFETY_ACTIONS');
+    layoutSeams.wide = true;
+    expect(render()).not.toContain('PLAYER_SAFETY_ACTIONS');
+    layoutSeams.wide = false;
   });
 
   it('moves a player card record into one wide context rail and preserves the narrow card', () => {
@@ -799,7 +815,7 @@ describe('mobile screen composition', () => {
       api,
       params: { id: loaded.id },
       pathname: `/player/${loaded.id}`,
-      state: [loaded, null, false, false, 'clear'],
+      state: [loaded, null, false, false, 'viewer-other', 'clear'],
     });
 
     layoutSeams.wide = false;
