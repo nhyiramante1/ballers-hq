@@ -37,6 +37,9 @@ const card: ResultCardData = {
   away: { name: "Eastside United", crest: { id: "eagle", primary: "royal", secondary: "white" } },
   opponentName: null,
   result: match.result ?? null,
+  // Today's real shape: a reported 5-1 still inside its dispute window, seven who took part.
+  score: { home: 5, away: 1, pending: true },
+  playedCount: 7,
   ratingsRevealed: true,
   mvp: { name: "Maya Brooks", score: 86, raterCount: 4 },
 };

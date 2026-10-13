@@ -36,9 +36,37 @@ export type ResultCardData = {
   away: ResultCardSquad | null;
   opponentName: string | null;
   result: PublicMatchResult | null;
+  /** The reported score, final or still inside its dispute window; null when none or disputed. */
+  score: ResultCardScore | null;
+  /** Players who took part: checked in, or marked present or late (including vouches). */
+  playedCount: number;
   ratingsRevealed: boolean;
   mvp: ResultCardMvp | null;
 };
+
+export type ResultCardScore = { home: number; away: number; pending: boolean };
+
+/**
+ * Owner's call, 2026-10-13: a reported score shows while its dispute window is open, marked
+ * pending, because the score is the best line on the card. A disputed result shows nothing; a
+ * walkover has no score to show. Mirrors `projectMatchResult`'s pending/final split.
+ */
+export function resultCardScore(row: {
+  awaySquadId: string | null;
+  awaySquadAcceptedAt: Date | null;
+  cancelledAt: Date | null;
+  resultRevision: number;
+  resultDisputedAt: Date | null;
+  resultChallengeClosesAt: Date | null;
+  resultHomeScore: number | null;
+  resultAwayScore: number | null;
+}, now: Date): ResultCardScore | null {
+  if (row.awaySquadId === null || row.awaySquadAcceptedAt === null || row.cancelledAt !== null) return null;
+  if (row.resultRevision === 0 || row.resultDisputedAt !== null) return null;
+  if (row.resultHomeScore === null || row.resultAwayScore === null) return null;
+  const final = row.resultChallengeClosesAt !== null && now >= row.resultChallengeClosesAt;
+  return { home: row.resultHomeScore, away: row.resultAwayScore, pending: !final };
+}
 
 export function selectResultCardMvp(
   ratingsRevealed: boolean,
@@ -119,13 +147,20 @@ export function resultCardBlockedCandidateIds(
   return blockedCandidates;
 }
 
-export async function loadResultCardData(db: Db, slug: string): Promise<ResultCardData | null> {
+export async function loadResultCardData(db: Db, slug: string, now = new Date()): Promise<ResultCardData | null> {
   const [row] = await db.select({
     id: matches.id,
     status: matches.status,
     opponentName: matches.opponentName,
     awaySquadId: matches.awaySquadId,
     ratingsRevealedAt: matches.ratingsRevealedAt,
+    awaySquadAcceptedAt: matches.awaySquadAcceptedAt,
+    cancelledAt: matches.cancelledAt,
+    resultRevision: matches.resultRevision,
+    resultDisputedAt: matches.resultDisputedAt,
+    resultChallengeClosesAt: matches.resultChallengeClosesAt,
+    resultHomeScore: matches.resultHomeScore,
+    resultAwayScore: matches.resultAwayScore,
     homeName: squads.name,
     homeCrest: squads.crest,
     homeCrestPrimary: squads.crestPrimary,
@@ -145,6 +180,13 @@ export async function loadResultCardData(db: Db, slug: string): Promise<ResultCa
       }).from(squads).where(and(eq(squads.id, row.awaySquadId), isNull(squads.suspendedAt)));
 
   const ratingsRevealed = row.ratingsRevealedAt !== null;
+  const attendanceRows = await db.select({
+    userId: matchPlayers.userId,
+    checkedInAt: matchPlayers.checkedInAt,
+    attendance: matchPlayers.attendance,
+  }).from(matchPlayers).where(eq(matchPlayers.matchId, row.id));
+  const playedCount = attendanceRows.filter((player) =>
+    player.checkedInAt !== null || player.attendance === "present" || player.attendance === "late").length;
   let mvp: ResultCardMvp | null = null;
   if (ratingsRevealed) {
     const participantRows = await db.select({ userId: matchPlayers.userId })
@@ -208,6 +250,8 @@ export async function loadResultCardData(db: Db, slug: string): Promise<ResultCa
     } : null,
     opponentName: row.opponentName,
     result: null,
+    score: resultCardScore(row, now),
+    playedCount,
     ratingsRevealed,
     mvp,
   };

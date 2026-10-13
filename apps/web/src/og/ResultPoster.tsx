@@ -104,15 +104,15 @@ export function ResultPoster({
   const away: ResultCardSquad | null = awayName
     ? card.away ?? { name: awayName, crest: null }
     : null;
-  const scored = match.result?.homeScore !== null && match.result?.homeScore !== undefined &&
-    match.result.awayScore !== null && match.result.awayScore !== undefined;
+  const score = card.score;
+  const scored = score !== null;
   const headline = resultCardHeadline({
     matchId: card.id,
     venueName: match.venueName,
     homeName: card.home.name,
     awayName,
     result: match.result ?? null,
-    attendance: match.counts.checkedIn,
+    attendance: card.playedCount,
     mvp: card.mvp,
   });
   const background = dark ? "#0f1612" : "#eaf0ed";
@@ -196,9 +196,14 @@ export function ResultPoster({
               boxShadow: "0 12px 30px rgba(0,0,0,.24)",
               transform: `translateY(${story ? -34 : -30}px)`,
             }}>
-              {scored ? (
-                <div style={{ display: "flex", fontSize: story ? 118 : 94, lineHeight: 0.9, letterSpacing: -6 }}>
-                  {match.result!.homeScore}:{match.result!.awayScore}
+              {score ? (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                  <div style={{ display: "flex", fontSize: story ? 118 : 94, lineHeight: 0.9, letterSpacing: -6 }}>
+                    {score.home}:{score.away}
+                  </div>
+                  <div style={{ display: "flex", fontSize: story ? 20 : 17, letterSpacing: 3, color: score.pending ? "#f6c453" : "#cfd8d3" }}>
+                    {score.pending ? "PENDING" : "FULL TIME"}
+                  </div>
                 </div>
               ) : (
                 <div style={{ display: "flex", fontSize: 31, letterSpacing: 3 }}>FULL TIME</div>
@@ -211,7 +216,8 @@ export function ResultPoster({
               </div>
             ) : null}
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 21 }}>
+          {/* The band has faded into the base by this row, so the light theme needs dark text here. */}
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 21, color: dark ? "#ffffff" : foreground }}>
             <div style={{ display: "flex" }}>{dayLabel.toUpperCase()} · {kickoffTime.toUpperCase()}</div>
             <div style={{ display: "flex" }}>{match.venueName.toUpperCase()}</div>
           </div>
@@ -236,7 +242,9 @@ export function ResultPoster({
         }}>
           {card.mvp ? (
             <div style={{
-              width: "58%",
+              flexGrow: 1.35,
+              flexBasis: 0,
+              minWidth: 0,
               display: "flex",
               alignItems: "center",
               borderTop: `2px solid ${primary}`,
@@ -265,7 +273,9 @@ export function ResultPoster({
             </div>
           ) : null}
           <div style={{
-            width: card.mvp ? "42%" : "100%",
+            flexGrow: 1,
+            flexBasis: 0,
+            minWidth: 0,
             display: "flex",
             alignItems: "center",
             borderTop: `2px solid ${divider}`,
@@ -281,15 +291,15 @@ export function ResultPoster({
               justifyContent: "center",
               backgroundColor: dark ? "#202a25" : "#ffffff",
               color: muted,
-              fontSize: story ? 25 : 21,
-            }}>XI</div>
+              fontSize: story ? 30 : 25,
+            }}>✓</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
               <div style={{ display: "flex", color: muted, fontSize: 17, letterSpacing: 3 }}>PLAYED</div>
               <div style={{ display: "flex", fontSize: story ? 29 : 25 }}>Players took part</div>
-              <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>Checked in</div>
+              <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>Checked in or vouched for</div>
             </div>
             <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>
-              {match.counts.checkedIn > 0 ? match.counts.checkedIn : "—"}
+              {card.playedCount > 0 ? card.playedCount : "-"}
             </div>
           </div>
         </div>

@@ -59,6 +59,8 @@ describe("match OG route", () => {
       away: { name: "Eastside", crest: null },
       opponentName: null,
       result: null,
+      score: { home: 5, away: 1, pending: true },
+      playedCount: 7,
       ratingsRevealed: true,
       mvp: { name: "Maya", score: 86, raterCount: 4 },
     });
@@ -82,6 +84,8 @@ describe("match OG route", () => {
       away: null,
       opponentName: "Visitors",
       result: null,
+      score: null,
+      playedCount: 0,
       ratingsRevealed: false,
       mvp: null,
     });

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   resultCardBlockedCandidateIds,
   resultCardHeadline,
+  resultCardScore,
   selectResultCardMvp,
   type ResultCardMvpCandidate,
 } from "./result-card";
@@ -80,5 +81,35 @@ describe("result-card headlines", () => {
     const headline = resultCardHeadline({ ...facts, result: null, attendance: 8, mvp: null });
     expect(["Full time: Riverside v Eastside.", "Full time at Huizenga."]).toContain(headline);
     expect(headline).not.toContain("goal");
+  });
+});
+
+describe("resultCardScore", () => {
+  const base = {
+    awaySquadId: "away",
+    awaySquadAcceptedAt: new Date("2026-10-10T00:00:00Z"),
+    cancelledAt: null,
+    resultRevision: 1,
+    resultDisputedAt: null,
+    resultChallengeClosesAt: new Date("2026-10-15T23:21:23Z"),
+    resultHomeScore: 5,
+    resultAwayScore: 1,
+  };
+  const now = new Date("2026-10-13T20:40:00Z");
+
+  it("shows a reported score inside its dispute window as pending (owner, 2026-10-13)", () => {
+    expect(resultCardScore(base, now)).toEqual({ home: 5, away: 1, pending: true });
+  });
+
+  it("shows the same score as final once the window has closed", () => {
+    expect(resultCardScore(base, new Date("2026-10-16T00:00:00Z"))).toEqual({ home: 5, away: 1, pending: false });
+  });
+
+  it("shows nothing for a disputed, unreported, walkover, cancelled or unaccepted match", () => {
+    expect(resultCardScore({ ...base, resultDisputedAt: now }, now)).toBeNull();
+    expect(resultCardScore({ ...base, resultRevision: 0 }, now)).toBeNull();
+    expect(resultCardScore({ ...base, resultHomeScore: null, resultAwayScore: null }, now)).toBeNull();
+    expect(resultCardScore({ ...base, cancelledAt: now }, now)).toBeNull();
+    expect(resultCardScore({ ...base, awaySquadAcceptedAt: null }, now)).toBeNull();
   });
 });
