@@ -23,10 +23,16 @@ export function PlayerRow({
    * block set is one request per screen, and a row that fetched it would issue one per player.
    */
   blocked = false,
+  onPing,
+  pinging = false,
+  pingDisabled = false,
 }: {
   player: PlayerSummary;
   squadRole?: SquadMember['role'];
   blocked?: boolean;
+  onPing?: () => void;
+  pinging?: boolean;
+  pingDisabled?: boolean;
 }) {
   const theme = useTheme();
   const positions = player.positions.length > 0 ? player.positions.join(' · ').toUpperCase() : 'No position set';
@@ -108,6 +114,14 @@ export function PlayerRow({
           <SquadRoleMark role={squadRole} />
           {showsReliabilityMark(player.badge) && <ReliabilityBadge badge={player.badge} />}
         </View>
+        {onPing && (
+          <ActionButton
+            label={pinging ? 'Pinging…' : pingDisabled ? 'Pinged' : 'Ping'}
+            disabled={pinging || pingDisabled}
+            style={styles.profileButton}
+            onPress={onPing}
+          />
+        )}
         <ActionButton
           label="View profile"
           tone="secondary"

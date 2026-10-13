@@ -17,13 +17,14 @@ import type { ApnsSender } from "../push/apns";
 import { sendAppNotification } from "../push/transactional";
 import { loadSquadMatchAuthority } from "./authority";
 import { ApiError } from "../errors";
-import { loadMatchForUpdate, matchFactsFromRow, recordEvent } from "./repository";
+import { loadMatchForUpdate, matchFactsFromRow, recordEvent, type DbLike } from "./repository";
 import { deriveStatus } from "./state";
 
 const FINAL_GAP_MS = 20 * 60_000;
 const REMIND_COOLDOWN_MS = 30 * 60_000;
 const PROGRESS_EVENT = "notification.filling_progress.sent";
 const MANUAL_EVENT = "notification.squad_reminder.sent";
+const PLAYER_PING_EVENT = "notification.player_ping.sent";
 
 type SideProgress = {
   squadId: string;
@@ -43,6 +44,12 @@ function eventSquadAndRemaining(payload: unknown): { squadId?: string; remaining
       ? { remaining: (payload as { remaining: number }).remaining }
       : {}),
   };
+}
+
+function eventTargetUserId(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  const value = (payload as { targetUserId?: unknown }).targetUserId;
+  return typeof value === "string" ? value : null;
 }
 
 function sideProgress(
@@ -72,7 +79,7 @@ function sideProgress(
 }
 
 async function eligibleUnansweredUserIds(
-  db: Db,
+  db: DbLike,
   args: { matchId: string; squadId: string; sourceUserId: string },
 ): Promise<string[]> {
   const roster = await db.select({ userId: matchPlayers.userId })
@@ -181,6 +188,7 @@ export async function notifyNearTargetProgress(
 
 export type SquadReminderAvailability = {
   canRemind: boolean;
+  canPingMember: boolean;
   squadId: string | null;
   nextAvailableAt: Date | null;
 };
@@ -237,12 +245,14 @@ export async function squadReminderAvailability(
     : controlled.length === 1 ? controlled[0]! : null;
   if (!squadId || deriveStatus(loaded.facts, loaded.players, loaded.roles, now) !== "filling" ||
       now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
-    return { canRemind: false, squadId, nextAvailableAt: null };
+    return { canRemind: false, canPingMember: false, squadId, nextAvailableAt: null };
   }
   const sides = await db.select({ id: squads.id, name: squads.name }).from(squads)
     .where(inArray(squads.id, [match.squadId, ...(match.awaySquadId ? [match.awaySquadId] : [])]));
   const progress = sideProgress(match, loaded.players, new Map(sides.map((side) => [side.id, side.name])), squadId);
-  if (progress.remaining === 0) return { canRemind: false, squadId, nextAvailableAt: null };
+  if (progress.remaining === 0) {
+    return { canRemind: false, canPingMember: false, squadId, nextAvailableAt: null };
+  }
   const recent = await db.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
     .where(and(eq(events.matchId, args.matchId), eq(events.kind, MANUAL_EVENT)))
     .orderBy(desc(events.createdAt));
@@ -250,7 +260,12 @@ export async function squadReminderAvailability(
   // The opposite side retains its independent opportunity to ask its own members.
   const last = recent.find((row) => eventSquadAndRemaining(row.payload).squadId === squadId);
   const nextAvailableAt = last ? new Date(last.createdAt.getTime() + REMIND_COOLDOWN_MS) : null;
-  return { canRemind: nextAvailableAt === null || nextAvailableAt <= now, squadId, nextAvailableAt };
+  return {
+    canRemind: nextAvailableAt === null || nextAvailableAt <= now,
+    canPingMember: true,
+    squadId,
+    nextAvailableAt,
+  };
 }
 
 /** One owner/admin/host ask, claimed transactionally before best-effort APNs delivery. */
@@ -298,6 +313,7 @@ export async function remindSquad(
       matchId: args.matchId,
       userId: args.userId,
       payload: { squadId, remaining: progress.remaining },
+      createdAt: now,
     });
     return {
       progress,
@@ -319,6 +335,85 @@ export async function remindSquad(
     progress: notice.progress,
     title: `${notice.actorName} is asking: ${notice.progress.squadName} needs ${notice.progress.remaining} more`,
     body: `${notice.venueName}, ${time}. Are you in?`,
+  }).catch(() => undefined);
+  return { nextAvailableAt: new Date(now.getTime() + REMIND_COOLDOWN_MS) };
+}
+
+/** One organiser asks one unanswered member; all organisers share that target's 30-minute clock. */
+export async function pingSquadMember(
+  db: Db,
+  sender: ApnsSender | null,
+  args: { matchId: string; userId: string; squadId: string; targetUserId: string; now?: Date },
+): Promise<{ nextAvailableAt: Date }> {
+  const now = args.now ?? new Date();
+  const notice = await db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const match = loaded.match;
+    if (!match) throw new ApiError("not_found", "Match not found");
+    const controlled = await controlledSideIds(tx, match, args.userId, now);
+    if (!controlled.includes(args.squadId)) {
+      throw new ApiError("forbidden", "Only the caller or a squad owner or admin can ping this squad");
+    }
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    if (match.lockedAt !== null || status !== "filling") {
+      throw new ApiError("rsvp_closed", "Player pings are only available while the match is filling");
+    }
+    if (now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
+      throw new ApiError("rsvp_closed", "Player pings close 20 minutes before kickoff");
+    }
+    const sideRows = await tx.select({ id: squads.id, name: squads.name, timezone: squads.timezone })
+      .from(squads).where(inArray(squads.id, [match.squadId, ...(match.awaySquadId ? [match.awaySquadId] : [])]));
+    const progress = sideProgress(
+      match,
+      loaded.players,
+      new Map(sideRows.map((side) => [side.id, side.name])),
+      args.squadId,
+    );
+    if (progress.remaining === 0) throw new ApiError("validation_failed", "This squad is no longer short");
+    const eligible = await eligibleUnansweredUserIds(tx, {
+      matchId: args.matchId,
+      squadId: args.squadId,
+      sourceUserId: args.userId,
+    });
+    if (!eligible.includes(args.targetUserId)) {
+      throw new ApiError("validation_failed", "This player cannot be pinged for this match");
+    }
+    const recent = await tx.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
+      .where(and(eq(events.matchId, args.matchId), eq(events.kind, PLAYER_PING_EVENT)))
+      .orderBy(desc(events.createdAt));
+    const last = recent.find((row) => eventTargetUserId(row.payload) === args.targetUserId);
+    const nextAllowed = last ? new Date(last.createdAt.getTime() + REMIND_COOLDOWN_MS) : null;
+    if (nextAllowed && nextAllowed > now) {
+      throw new ApiError("rate_limited", `This player can be pinged again at ${nextAllowed.toISOString()}`);
+    }
+    const [actor] = await tx.select({ displayName: profiles.displayName }).from(profiles)
+      .where(eq(profiles.userId, args.userId));
+    const [venue] = await tx.select({ name: venues.name }).from(venues).where(eq(venues.id, match.venueId));
+    await recordEvent(tx, {
+      kind: PLAYER_PING_EVENT,
+      matchId: args.matchId,
+      userId: args.userId,
+      payload: { squadId: args.squadId, targetUserId: args.targetUserId },
+      createdAt: now,
+    });
+    return {
+      slug: match.slug,
+      targetUserId: args.targetUserId,
+      actorName: actor?.displayName ?? "A squad organiser",
+      squadName: progress.squadName,
+      venueName: venue?.name ?? "the pitch",
+      timezone: sideRows.find((side) => side.id === args.squadId)?.timezone ?? "UTC",
+      kickoffAt: match.kickoffAt,
+    };
+  });
+  const time = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric", minute: "2-digit", hour12: true, timeZone: notice.timezone,
+  }).format(notice.kickoffAt);
+  await sendAppNotification(db, sender, [notice.targetUserId], {
+    title: `${notice.actorName} is asking if you're in for ${notice.squadName}`,
+    body: `${notice.venueName}, ${time}. Tap to answer.`,
+    slug: notice.slug,
+    mode: "playing",
   }).catch(() => undefined);
   return { nextAvailableAt: new Date(now.getTime() + REMIND_COOLDOWN_MS) };
 }

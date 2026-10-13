@@ -46,6 +46,7 @@ import {
   type RenameSquadInput,
   type RsvpInput,
   type RemindSquadInput,
+  type PingSquadMemberInput,
   type SaveLineupInput,
   type TransferHostInput,
   type UpdateProfileInput,
@@ -312,6 +313,8 @@ export function createHttpMatchApi({
       post(routes.rsvp(encodeURIComponent(matchId)), input, matchDetailSchema),
     remindSquad: (matchId, input: RemindSquadInput = {}) =>
       post(routes.remindSquad(encodeURIComponent(matchId)), input, squadReminderResultSchema),
+    pingSquadMember: (matchId, input: PingSquadMemberInput) =>
+      post(routes.pingSquadMember(encodeURIComponent(matchId)), input, squadReminderResultSchema),
     transferHost: (matchId, input: TransferHostInput) =>
       post(routes.transferHost(encodeURIComponent(matchId)), input, matchDetailSchema),
     generateLineup: (matchId, input: GenerateLineupInput) =>

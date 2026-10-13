@@ -454,6 +454,11 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  /** May ask one unanswered member about this match; each target has an independent cooldown. */
+  canPingSquadMember: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   remindSquadId: z.preprocess(
     (value) => value === undefined ? null : value,
     id.nullable().optional(),
@@ -1283,6 +1288,12 @@ export type RsvpInput = z.infer<typeof rsvpInput>;
 export const remindSquadInput = z.object({ squadId: id.optional() });
 export type RemindSquadInput = z.infer<typeof remindSquadInput>;
 
+export const pingSquadMemberInput = z.object({
+  squadId: id,
+  userId: id,
+});
+export type PingSquadMemberInput = z.infer<typeof pingSquadMemberInput>;
+
 export const squadReminderResultSchema = z.object({ nextAvailableAt: isoDateTime });
 export type SquadReminderResult = z.infer<typeof squadReminderResultSchema>;
 
@@ -1665,6 +1676,7 @@ export const routes = {
   cancel: (matchId: string) => `/api/matches/${matchId}/cancel`,
   rsvp: (matchId: string) => `/api/matches/${matchId}/rsvp`,
   remindSquad: (matchId: string) => `/api/matches/${matchId}/remind-squad`,
+  pingSquadMember: (matchId: string) => `/api/matches/${matchId}/ping-player`,
   transferHost: (matchId: string) => `/api/matches/${matchId}/host/transfer`,
   generateLineup: (matchId: string) => `/api/matches/${matchId}/lineup/generate`,
   lineup: (matchId: string) => `/api/matches/${matchId}/lineup`,

@@ -738,3 +738,21 @@ describe('squad reminder transport', () => {
     );
   });
 });
+
+describe('targeted player ping transport', () => {
+  it('posts the selected squad and member and parses the cooldown', async () => {
+    const matchId = '20000000-0000-4000-8000-000000000002';
+    const squadId = '30000000-0000-4000-8000-000000000003';
+    const userId = '40000000-0000-4000-8000-000000000004';
+    const fetcher = vi.fn(async () => Response.json({ nextAvailableAt: '2026-10-12T18:00:00.000Z' }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+
+    await expect(api.pingSquadMember(matchId, { squadId, userId })).resolves.toEqual({
+      nextAvailableAt: '2026-10-12T18:00:00.000Z',
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      `https://ball.example/api/matches/${matchId}/ping-player`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ squadId, userId }) }),
+    );
+  });
+});
