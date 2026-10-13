@@ -1,0 +1,82 @@
+import type { MatchDetail } from '@campus-ball/shared/contract';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ResultCardPoster, ShareResultButton } from '@/components/match/result-card-share';
+import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { canCallNextFromResult, resultHeadline, resultScore } from '@/view-models/home-result-banner';
+
+export function HomeResultBanner({
+  match,
+  compact = false,
+  actions = false,
+}: {
+  match: MatchDetail;
+  compact?: boolean;
+  actions?: boolean;
+}) {
+  const theme = useTheme();
+  const open = () => router.push(`/match/${match.id}` as never);
+
+  if (compact) {
+    return (
+      <View style={styles.full}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open last result, ${resultHeadline(match)}, ${resultScore(match)}`}
+          onPress={open}
+          style={({ pressed }) => [
+            styles.strip,
+            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+            pressed && styles.pressed,
+          ]}>
+          <ResultCardPoster slug={match.slug} style={styles.stripPoster} />
+          <View style={styles.stripCopy}>
+            <ThemedText type="caption" themeColor="primary">LAST TIME</ThemedText>
+            <ThemedText type="smallBold">{resultHeadline(match)}</ThemedText>
+            <ThemedText type="section">{resultScore(match)}</ThemedText>
+          </View>
+        </Pressable>
+        {actions && <ResultActions match={match} />}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.full}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open last match" onPress={open}>
+        <ResultCardPoster slug={match.slug} />
+      </Pressable>
+      <ResultActions match={match} />
+    </View>
+  );
+}
+
+function ResultActions({ match }: { match: MatchDetail }) {
+  return (
+    <>
+      <ShareResultButton slug={match.slug} />
+      {canCallNextFromResult(match) && (
+        <ActionButton label="Call next one" tone="secondary" onPress={() => router.push('/create' as never)} />
+      )}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  full: { gap: Spacing.two },
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.lg,
+    padding: Spacing.two,
+  },
+  stripPoster: { width: 92, flexShrink: 0, borderRadius: Radius.md },
+  stripCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  pressed: { opacity: 0.82 },
+});

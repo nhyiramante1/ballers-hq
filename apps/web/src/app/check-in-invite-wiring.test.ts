@@ -22,7 +22,7 @@ describe('the check-in call is wired into the screens', () => {
     expect(match).toContain('{!wideWeb && checkInPanel}');
     const home = read('app', '(tabs)', 'index.tsx');
     expect(home).toMatch(/\{!wideWeb && <HomeCheckInCall match=\{next\} \/>\}\s*<SquadNextMatch/);
-    expect(home).toMatch(/wideContext=\{next \? <HomeWideContext match=\{next\}/);
+    expect(home).toMatch(/wideContext=\{next\s*\?\s*<HomeWideContext match=\{next\}/);
     expect(read('components', 'home', 'home-wide-context.tsx')).toContain('<HomeCheckInCall match={match} />');
     expect(read('components', 'match', 'home-check-in-call.tsx')).toContain('?start=1');
     const checkIn = read('app', 'check-in', '[id].tsx');

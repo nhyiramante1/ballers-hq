@@ -32,6 +32,9 @@ import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { HomeCheckInCall } from '@/components/match/home-check-in-call';
 import { HomeWideContext } from '@/components/home/home-wide-context';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
+import { HomeResultBanner } from '@/components/home/home-result-banner';
+import { YourRunCard } from '@/components/home/your-run-card';
+import { latestHomeResult, yourRun } from '@/view-models/home-result-banner';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -55,6 +58,8 @@ function HomeScreen() {
   const recent = recentMatches(matches);
   const awaitingRating = matchAwaitingRating(recent);
   const highlight = homeHighlight(viewer, matches, recent.length > 0);
+  const homeResult = latestHomeResult(matches, Boolean(next));
+  const run = yourRun(viewer, matches);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
 
   if (state === 'loading') {
@@ -65,7 +70,9 @@ function HomeScreen() {
     <Screen
       scrollProps={pull.scrollProps}
       wideLayout
-      wideContext={next ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} /> : undefined}>
+      wideContext={next
+        ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} />
+        : homeResult && run ? <YourRunCard run={run} /> : undefined}>
       <PullIndicator stage={pull.stage} />
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
@@ -132,7 +139,14 @@ function HomeScreen() {
           */}
           <ThemedText type="section">No matches upcoming</ThemedText>
           <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
-          <ActionButton label="Call for a match" onPress={() => router.push('/create' as never)} />
+          {homeResult ? (
+            <>
+              <HomeResultBanner match={homeResult} compact={wideWeb} actions={wideWeb} />
+              {!wideWeb && run && <YourRunCard run={run} />}
+            </>
+          ) : (
+            <>
+              <ActionButton label="Call for a match" onPress={() => router.push('/create' as never)} />
           {/*
             CV-124. The third way into `/squads`. **Deliberately secondary and deliberately real** —
             `page.tsx`'s docblock and QUESTIONS §5 both hold that a dead call-to-action is worse
@@ -170,12 +184,15 @@ function HomeScreen() {
               </View>
             </View>
           )}
+            </>
+          )}
         </View>
       )}
       {next && (
         <View style={styles.hero}>
           {!wideWeb && <HomeCheckInCall match={next} />}
           <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
+          {homeResult && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}
         </View>
