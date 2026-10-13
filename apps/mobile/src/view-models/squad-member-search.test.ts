@@ -49,6 +49,12 @@ describe('squad member search', () => {
     expect(filterSquadMembers(roster, '@ZOBOAT', { includeSocialHandle: true })).toEqual([roster[1]]);
   });
 
+  it('matches a football nickname as well as the name', () => {
+    const withNickname = [...roster, { ...player('Kwame Asante'), nickname: 'Speedy' }];
+    expect(filterSquadMembers(withNickname, 'speedy').map((p) => p.displayName)).toEqual(['Kwame Asante']);
+    expect(filterSquadMembers(withNickname, 'kwame').map((p) => p.displayName)).toEqual(['Kwame Asante']);
+  });
+
   it('preserves roster order when several members match', () => {
     expect(filterSquadMembers(roster, 'o')).toEqual([roster[1], roster[2]]);
   });

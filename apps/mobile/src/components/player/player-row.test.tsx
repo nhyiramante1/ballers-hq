@@ -23,7 +23,7 @@ vi.mock('@/hooks/use-theme', () => ({
 }));
 
 import { BlockedMark } from './blocked-mark';
-import { PlayerRow } from './player-row';
+import { PlayerRow, shownNickname } from './player-row';
 
 function flatten(node: ReactNode): ReactElement[] {
   if (Array.isArray(node)) return node.flatMap(flatten);
@@ -91,5 +91,13 @@ describe('PlayerRow marks a player the viewer has blocked', () => {
     const row = flatten(PlayerRow({ player: player() }));
 
     expect(row.some((element) => element.type === BlockedMark)).toBe(false);
+  });
+});
+
+describe('shownNickname', () => {
+  it('shows a nickname that differs from the name and hides one that repeats it', () => {
+    expect(shownNickname({ displayName: 'Kwame Asante', nickname: 'Speedy' })).toBe('Speedy');
+    expect(shownNickname({ displayName: 'Kwame Asante', nickname: ' kwame asante ' })).toBeNull();
+    expect(shownNickname({ displayName: 'Kwame Asante', nickname: null })).toBeNull();
   });
 });

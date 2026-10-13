@@ -6,7 +6,9 @@ type MemberSearchOptions = {
 };
 
 /**
- * The Members view searches only identity text that the matching row exposes.
+ * The Members view searches only identity text that the matching row exposes: the name, the
+ * football nickname (shown on the row since the owner asked for nickname search, 2026-10-12) and,
+ * when the row shows it, the social handle.
  *
  * NFKD plus removal of combining marks makes `zoe` find `Zoë`; the fixed locale keeps casing
  * stable across native and web. A handle can be searched with or without its visible `@` prefix.
@@ -21,6 +23,7 @@ export function filterSquadMembers(
 
   return players.filter((player) => {
     const fields = [player.displayName];
+    if (player.nickname) fields.push(player.nickname);
     if (includeSocialHandle && player.snapHandle) {
       fields.push(player.snapHandle, `@${player.snapHandle}`);
     }
