@@ -5,7 +5,7 @@
  * the Members view supplies the query to that model, keeps the authoritative full-squad summary,
  * keeps a matching blocked member marked, and explains a miss instead of drawing a blank list.
  */
-import type { Squad, SquadMember } from '@campus-ball/shared/contract';
+import type { MatchDetail, Squad, SquadMember } from '@campus-ball/shared/contract';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -65,13 +65,20 @@ async function squadAndMembers(): Promise<{ squad: Squad; members: SquadMember[]
   return { squad: { ...squad, memberCount: 7 }, members };
 }
 
-function render(squad: Squad, members: SquadMember[], query: string, blockedIds: ReadonlySet<string> = new Set()) {
+function render(
+  squad: Squad,
+  members: SquadMember[],
+  query: string,
+  blockedIds: ReadonlySet<string> = new Set(),
+  matches: MatchDetail[] = [],
+  viewerId: string | null = null,
+) {
   return renderStaticScreen(SquadScreen, {
     api,
     pathname: '/squad',
     state: [
       { state: 'ready', ids: blockedIds },
-      members, [], [squad], squad.id, initial,
+      members, matches, [squad], squad.id, viewerId,
       'members', initial, initial,
       false, initial, initial, initial,
       initial,
@@ -101,5 +108,28 @@ describe('the Squad tab member search', () => {
     expect(markup).toContain('No members match “nobody”.');
     expect(markup).toContain(`${squad.memberCount} members`);
     for (const member of members) expect(markup).not.toContain(member.player.displayName);
+  });
+
+  it('offers Ping only for unanswered members when the viewer controls the next match side', async () => {
+    const { squad, members } = await squadAndMembers();
+    const summary = (await api.listMatches()).find((match) => match.squad.id === squad.id);
+    if (!summary) throw new Error('the mock squad needs an upcoming match');
+    const source = await api.getMatch(summary.id);
+    const rosterEntry = source.players[0];
+    if (!rosterEntry) throw new Error('the mock match needs one roster row');
+    const match: MatchDetail = {
+      ...source,
+      status: 'filling',
+      players: [{ ...rosterEntry, userId: members[0]!.player.id }],
+      viewer: {
+        ...source.viewer,
+        canPingSquadMember: true,
+        remindSquadId: squad.id,
+      },
+    };
+
+    const markup = render(squad, members, '', new Set(), [match], 'viewer-id');
+
+    expect(markup.match(/aria-label="Ping"/g)).toHaveLength(2);
   });
 });

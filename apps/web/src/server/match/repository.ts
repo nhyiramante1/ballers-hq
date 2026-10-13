@@ -137,6 +137,7 @@ export async function recordEvent(
     matchId: string;
     userId?: string | null;
     payload?: unknown;
+    createdAt?: Date;
   },
 ): Promise<void> {
   await tx.insert(events).values({
@@ -144,5 +145,6 @@ export async function recordEvent(
     matchId: event.matchId,
     userId: event.userId ?? null,
     payload: event.payload ?? null,
+    ...(event.createdAt ? { createdAt: event.createdAt } : {}),
   });
 }

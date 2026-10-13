@@ -5,7 +5,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { ApnsSender, DeviceResult, PushNotification } from "../push/apns";
-import { notifyNearTargetProgress, remindSquad, squadReminderAvailability } from "./reach";
+import { notifyNearTargetProgress, pingSquadMember, remindSquad, squadReminderAvailability } from "./reach";
 
 describe("match reach against a real database", () => {
   let harness: TestDatabase;
@@ -217,7 +217,71 @@ describe("match reach against a real database", () => {
       matchId: seeded.match.id,
       userId: seeded.outsider.id,
       preferredSquadId: seeded.other.id,
-    })).resolves.toEqual({ canRemind: false, squadId: null, nextAvailableAt: null });
+    })).resolves.toEqual({ canRemind: false, canPingMember: false, squadId: null, nextAvailableAt: null });
+  });
+
+  it("lets organisers ping one unanswered member twice an hour on a shared per-player clock", async () => {
+    const seeded = await world();
+    const sentAt = new Date("2026-10-12T16:00:00.000Z");
+    const fake = sender();
+    await expect(pingSquadMember(harness.db, fake.send, {
+      matchId: seeded.match.id,
+      userId: seeded.host.id,
+      squadId: seeded.home.id,
+      targetUserId: seeded.silent.id,
+      now: sentAt,
+    })).resolves.toEqual({ nextAvailableAt: new Date(sentAt.getTime() + 30 * 60_000) });
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({
+      tokens: ["silent-ios"],
+      notification: { title: expect.stringContaining("Host is asking") },
+    });
+    await expect(pingSquadMember(harness.db, fake.send, {
+      matchId: seeded.match.id,
+      userId: seeded.owner.id,
+      squadId: seeded.home.id,
+      targetUserId: seeded.member.id,
+      now: sentAt,
+    })).resolves.toEqual({ nextAvailableAt: new Date(sentAt.getTime() + 30 * 60_000) });
+
+    await expect(pingSquadMember(harness.db, fake.send, {
+      matchId: seeded.match.id,
+      userId: seeded.owner.id,
+      squadId: seeded.home.id,
+      targetUserId: seeded.silent.id,
+      now: new Date(sentAt.getTime() + 30 * 60_000 - 1),
+    })).rejects.toMatchObject({ code: "rate_limited" });
+    await expect(pingSquadMember(harness.db, fake.send, {
+      matchId: seeded.match.id,
+      userId: seeded.manager.id,
+      squadId: seeded.home.id,
+      targetUserId: seeded.silent.id,
+      now: new Date(sentAt.getTime() + 30 * 60_000),
+    })).resolves.toEqual({ nextAvailableAt: new Date(sentAt.getTime() + 60 * 60_000) });
+  });
+
+  it("refuses a targeted ping for a member who answered, is blocked, or is outside the side", async () => {
+    const seeded = await world();
+    await harness.db.insert(matchPlayers).values({
+      matchId: seeded.match.id, userId: seeded.member.id, rsvp: "out", source: "app", isVerified: true,
+    });
+    await expect(pingSquadMember(harness.db, sender().send, {
+      matchId: seeded.match.id, userId: seeded.host.id, squadId: seeded.home.id,
+      targetUserId: seeded.member.id,
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    await harness.db.insert(userBlocks).values({ blockerId: seeded.silent.id, blockedUserId: seeded.host.id });
+    await expect(pingSquadMember(harness.db, sender().send, {
+      matchId: seeded.match.id, userId: seeded.host.id, squadId: seeded.home.id,
+      targetUserId: seeded.silent.id,
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(pingSquadMember(harness.db, sender().send, {
+      matchId: seeded.match.id, userId: seeded.host.id, squadId: seeded.home.id,
+      targetUserId: seeded.outsider.id,
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    await expect(pingSquadMember(harness.db, sender().send, {
+      matchId: seeded.match.id, userId: seeded.outsider.id, squadId: seeded.home.id,
+      targetUserId: seeded.silent.id,
+    })).rejects.toMatchObject({ code: "forbidden" });
   });
 
   it("refuses reminders unless the match is currently filling", async () => {

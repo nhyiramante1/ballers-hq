@@ -424,6 +424,33 @@ describe("mock squad reminders", () => {
   });
 });
 
+describe("mock targeted player pings", () => {
+  it("keeps an independent thirty-minute clock for each unanswered member", async () => {
+    const state = createFixtureState();
+    const match = state.matches.find((candidate) => candidate.hostId === state.currentUserId);
+    if (!match) throw new Error("Missing hosted fixture");
+    match.status = "filling";
+    match.lockedAt = null;
+    match.kickoffAt = new Date(state.now.getTime() + 4 * 60 * 60_000).toISOString();
+    match.minPlayers = Math.max(match.counts.confirmed + 2, match.minPlayers);
+    const target = state.players.find((player) =>
+      player.id !== state.currentUserId &&
+      state.squads.some((squad) => squad.id === match.squad.id && squad.memberIds.includes(player.id)) &&
+      !match.players.some((entry) => entry.userId === player.id));
+    if (!target) throw new Error("Missing unanswered squad member");
+    const api = createMockApi(state);
+
+    expect((await api.getMatch(match.id)).viewer.canPingSquadMember).toBe(true);
+    const result = await api.pingSquadMember(match.id, { squadId: match.squad.id, userId: target.id });
+    expect(new Date(result.nextAvailableAt).getTime()).toBe(state.now.getTime() + 30 * 60_000);
+    await expectCode(api.pingSquadMember(match.id, { squadId: match.squad.id, userId: target.id }), "rate_limited");
+    api.advanceTo(new Date(state.now.getTime() + 30 * 60_000));
+    await expect(api.pingSquadMember(match.id, { squadId: match.squad.id, userId: target.id })).resolves.toEqual({
+      nextAvailableAt: new Date(state.now.getTime() + 60 * 60_000).toISOString(),
+    });
+  });
+});
+
 describe("venue catalogue", () => {
   it("lists every seeded venue against the frozen schema", async () => {
     const venues = await createMockApi().listVenues();

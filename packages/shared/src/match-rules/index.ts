@@ -594,7 +594,7 @@ export function rsvpBadge(rsvp: Rsvp | null): RsvpBadge {
     case "out":
       return { label: "You're out", tone: "out", nudge: false };
     case null:
-      return { label: "Not answered yet", tone: "unanswered", nudge: true };
+      return { label: "You haven't answered", tone: "unanswered", nudge: true };
   }
 }
 

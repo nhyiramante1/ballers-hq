@@ -54,6 +54,7 @@ import type {
   RsvpInput,
   RemindSquadInput,
   SquadReminderResult,
+  PingSquadMemberInput,
   TransferHostInput,
   UpdateProfileInput,
   UpdateSquadVisibilityInput,
@@ -199,6 +200,7 @@ export interface MatchApi {
   stepDownOrganizer(matchId: string): Promise<MatchDetail>;
   setRsvp(matchId: string, input: RsvpInput): Promise<MatchDetail>;
   remindSquad(matchId: string, input?: RemindSquadInput): Promise<SquadReminderResult>;
+  pingSquadMember(matchId: string, input: PingSquadMemberInput): Promise<SquadReminderResult>;
   transferHost(matchId: string, input: TransferHostInput): Promise<MatchDetail>;
   /** Generate the first deterministic two-team proposal from the locked roster. */
   generateLineup(matchId: string, input: GenerateLineupInput): Promise<MatchDetail>;
@@ -985,6 +987,7 @@ export function createMockApi(
   const lazyCompetitionMatchIds = new Set<string>();
   const openedCompetitionMatches = new Map<string, MatchDetail>();
   const squadReminderSentAt = new Map<string, Date>();
+  const playerPingSentAt = new Map<string, Date>();
   function competitionMatch(
     fixture: {
       matchId: string; slug: string; homeSquadId: string; awaySquadId: string;
@@ -1442,6 +1445,10 @@ export function createMockApi(
       state.now.getTime() < new Date(canonical.kickoffAt).getTime() - 20 * 60_000 &&
       reminderConfirmed < reminderThreshold &&
       (remindAvailableAt === null || remindAvailableAt <= state.now);
+    const canPingSquadMember = remindSquadId !== null && canonical.status === "filling" &&
+      canonical.lockedAt === null &&
+      state.now.getTime() < new Date(canonical.kickoffAt).getTime() - 20 * 60_000 &&
+      reminderConfirmed < reminderThreshold;
     const players = visiblePlayers.map((player) => {
       const profile = state.players.find((candidate) => candidate.id === player.userId);
       const activeCandidate = hasActiveProfileAccount(player.userId)
@@ -1483,6 +1490,7 @@ export function createMockApi(
         hasRatingCandidates: players.some((player) =>
           player.showAsRatingCandidateToViewer === true),
         canRemindSquad,
+        canPingSquadMember,
         remindSquadId,
         remindSquadAvailableAt: remindAvailableAt?.toISOString() ?? null,
         viewerSquadId: context.viewerSquadId,
@@ -2930,6 +2938,42 @@ export function createMockApi(
         throw new ApiClientError("rate_limited", `This squad can be reminded again at ${nextAllowed.toISOString()}`);
       }
       squadReminderSentAt.set(key, new Date(state.now));
+      return { nextAvailableAt: new Date(state.now.getTime() + 30 * 60_000).toISOString() };
+    },
+
+    async pingSquadMember(matchId, input): Promise<SquadReminderResult> {
+      const match = findMatch(matchId);
+      const controlled = controlledSideIds(match);
+      if (!controlled.includes(input.squadId)) {
+        throw new ApiClientError("forbidden", "Only the caller or a squad owner or admin can ping this squad");
+      }
+      if (match.status !== "filling" || match.lockedAt !== null ||
+          state.now.getTime() >= new Date(match.kickoffAt).getTime() - 20 * 60_000) {
+        throw new ApiClientError("rsvp_closed", "Player pings are closed");
+      }
+      const threshold = input.squadId === match.squad.id
+        ? match.squadMatchSettings?.homeMinPlayers ?? match.minPlayers
+        : match.squadMatchSettings?.awayMinPlayers ?? match.minPlayers;
+      const confirmed = match.players.filter((player) => countsAsConfirmed(player) &&
+        (!match.awaySquad || player.squadId === input.squadId)).length;
+      if (confirmed >= threshold) throw new ApiClientError("validation_failed", "This squad is no longer short");
+      const target = state.players.find((player) => player.id === input.userId);
+      const answered = match.players.some((player) => player.userId === input.userId);
+      const blocked = blockedUsers.some((block) => block.blockedUserId === input.userId) ||
+        blockedByUsers.has(input.userId);
+      if (input.userId === state.currentUserId || !target ||
+          !memberSideIds(match, input.userId).includes(input.squadId) || answered || blocked ||
+          target.matchNotificationsEnabled === false || target.appMode === "organizing" ||
+          target.suspendedAt != null || state.deletedUserIds.includes(input.userId)) {
+        throw new ApiClientError("validation_failed", "This player cannot be pinged for this match");
+      }
+      const key = `${match.id}:${input.userId}`;
+      const previous = playerPingSentAt.get(key);
+      const nextAllowed = previous ? new Date(previous.getTime() + 30 * 60_000) : null;
+      if (nextAllowed && nextAllowed > state.now) {
+        throw new ApiClientError("rate_limited", `This player can be pinged again at ${nextAllowed.toISOString()}`);
+      }
+      playerPingSentAt.set(key, new Date(state.now));
       return { nextAvailableAt: new Date(state.now.getTime() + 30 * 60_000).toISOString() };
     },
 

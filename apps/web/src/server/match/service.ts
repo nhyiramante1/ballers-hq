@@ -1047,6 +1047,7 @@ async function loadDetail(
       canRespondForAwaySquad: authority.canRespondForAwaySquad,
       canConvertToInSquad: authority.canConvertToInSquad,
       canRemindSquad: reminderAvailability.canRemind,
+      canPingSquadMember: reminderAvailability.canPingMember,
       remindSquadId: reminderAvailability.squadId,
       remindSquadAvailableAt: reminderAvailability.nextAvailableAt?.toISOString() ?? null,
       canReportResult:
