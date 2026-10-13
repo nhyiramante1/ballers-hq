@@ -219,6 +219,7 @@ function ProfileScreen() {
           <View style={styles.stats}>
             <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
             <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
+            <StatTile label="MVP awards" value={String(player.mvpAwards ?? 0)} />
           </View>
 
           {/* Below the card, not beside it. This tab's subject is how you are doing;

@@ -72,6 +72,7 @@ export function ProfileWideContext({
             detail={showRateCopy(profile.showRate, profile.matchesPlayed)}
             trailing={<ReliabilityBadge badge={profile.badge} />}
           />
+          <SettingsRow title="MVP awards" detail={String(profile.mvpAwards ?? 0)} />
         </SettingsGroup>
       )}
     </View>

@@ -9,10 +9,13 @@ import {
   showAsRatingCandidateToViewer,
 } from "@campus-ball/shared/rating";
 import { lineupRosterIsStale } from "@campus-ball/shared/lineup";
+import { canVoteForMvp } from "@campus-ball/shared/mvp";
 import {
   getDb,
   accounts,
   events,
+  matchMvpAwards,
+  matchMvpVotes,
   matchPlayers,
   ratings,
   matchRoles,
@@ -648,6 +651,10 @@ async function loadDetail(
     .select({ rateeId: ratings.rateeId, overall: ratings.overall })
     .from(ratings)
     .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, userId)));
+  const [viewerMvpVote] = await db
+    .select({ candidatePlayerId: matchMvpVotes.candidateMatchPlayerId })
+    .from(matchMvpVotes)
+    .where(and(eq(matchMvpVotes.matchId, matchId), eq(matchMvpVotes.voterId, userId)));
 
   const rawPlayerRows = await db
     .select({ matchPlayer: matchPlayers, userName: users.name, userImage: users.image, profile: profiles })
@@ -825,6 +832,8 @@ async function loadDetail(
         ));
   const blockedCandidateIds = new Set(blockRows.map((block) =>
     block.blockerId === userId ? block.blockedUserId : block.blockerId));
+  const outgoingBlockedCandidateIds = new Set(blockRows.flatMap((block) =>
+    block.blockerId === userId ? [block.blockedUserId] : []));
   const playerViewById = new Map(playerRows.map((view) => [view.matchPlayer.id, view]));
   const ratingViewer = viewerPlayer && activeAccountIds.has(userId) && profileBackedUserIds.has(userId)
     ? viewerPlayer
@@ -847,6 +856,20 @@ async function loadDetail(
           homeSquadId: base.match.squadId,
           awaySquadId: base.match.awaySquadId,
           rateeAllowsCrossSquadRatings: preference,
+        },
+      ),
+      showAsMvpCandidateToViewer: canVoteForMvp(
+        viewerPlayer,
+        player.userId && !summaries.has(player.userId) ? null : player,
+        {
+          windowOpen: viewerRatingWindowOpen,
+          // The viewer already knows whom they blocked, so omit that dead control. Keep an
+          // incoming block private: the authoritative symmetric check remains on the write.
+          blocked: player.userId ? outgoingBlockedCandidateIds.has(player.userId) : false,
+          homeSquadId: base.match.squadId,
+          awaySquadId: base.match.awaySquadAcceptedAt && !base.match.awaySquadDeclinedAt
+            ? base.match.awaySquadId
+            : null,
         },
       ),
     };
@@ -939,6 +962,41 @@ async function loadDetail(
     id: awaySquad.id, name: awaySquad.name, timezone: awaySquad.timezone,
     crest: squadCrest(awaySquad.crest, awaySquad.crestPrimary, awaySquad.crestSecondary),
   } : null;
+  const awardRows = base.match.ratingsRevealedAt === null
+    ? []
+    : await db.select({ candidatePlayerId: matchMvpAwards.candidateMatchPlayerId })
+        .from(matchMvpAwards)
+        .where(eq(matchMvpAwards.matchId, matchId));
+  const awardedIds = new Set(awardRows.map((award) => award.candidatePlayerId));
+  const acceptedSquadContest = base.match.awaySquadAcceptedAt !== null &&
+    base.match.awaySquadDeclinedAt === null && awayRef !== null;
+  const mvpContests = acceptedSquadContest
+    ? [homeRef, awayRef]
+    : [null];
+  const mvpResult = status !== "completed" && status !== "settled"
+    ? null
+    : base.match.ratingsRevealedAt === null
+      ? { status: "pending" as const }
+      : {
+          status: "revealed" as const,
+          contests: mvpContests.map((squad) => {
+            const winners = projectedPlayers
+              .filter((player) => awardedIds.has(player.id) &&
+                (squad === null || player.squadId === squad.id))
+              .map((player) => ({
+                playerId: player.id,
+                userId: player.userId,
+                displayName: player.displayName,
+                avatarUrl: player.avatarUrl,
+              }));
+            return {
+              squad,
+              outcome: winners.length === 0
+                ? { status: "not_enough" as const }
+                : { status: "awarded" as const, winners },
+            };
+          }),
+        };
   const [offerController] = await db.select({ id: squadMembers.id }).from(squadMembers)
     .where(and(eq(squadMembers.squadId, base.match.squadId), eq(squadMembers.userId, userId),
       inArray(squadMembers.role, ["owner", "manager"])));
@@ -1012,6 +1070,7 @@ async function loadDetail(
     players: projectedPlayers,
     roles,
     ratingReceived,
+    mvpResult,
     lineup: {
       preference: base.match.homeMinPlayers === null ? null : {
         accountMode: account?.mode ?? "both", overrideMode: override?.mode ?? null, revision: account?.revision ?? 0,
@@ -1113,6 +1172,10 @@ async function loadDetail(
       hasRatingCandidates: projectedPlayers.some((player) =>
         player.showAsRatingCandidateToViewer === true),
       canRate: viewerRatingWindowOpen,
+      canVoteMvp: viewerRatingWindowOpen && projectedPlayers.some((player) =>
+        player.showAsMvpCandidateToViewer === true),
+      hasVotedMvp: viewerMvpVote !== undefined,
+      mvpVotePlayerId: viewerMvpVote?.candidatePlayerId ?? null,
     },
   };
   return projectSquadMatchDetail(detail, {

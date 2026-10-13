@@ -62,7 +62,7 @@ describe("match OG route", () => {
       score: { home: 5, away: 1, pending: true },
       playedCount: 7,
       ratingsRevealed: true,
-      mvp: { name: "Maya", score: 86, raterCount: 4 },
+      mvp: { name: "Maya", score: 86, raterCount: 4, voted: false },
     });
     const response = await GET(new Request(
       "https://ball.example/api/og/match/five-goal-night?format=story&theme=light",

@@ -17,6 +17,7 @@ import { useTheme } from '@/hooks/use-theme';
 import {
   STAR_CHOICES,
   canRateMatch,
+  mvpCandidates,
   opponentRatingConsentNotice,
   rateableSquadGroups,
   rateableTeammates,
@@ -62,6 +63,8 @@ export default function RateMatchScreen() {
   const [viewerUserId, setViewerUserId] = useState<string | null>(null);
   const [saved, setSaved] = useState<Record<string, number>>({});
   const [pending, setPending] = useState<string | null>(null);
+  const [mvpSelection, setMvpSelection] = useState<string | null>(null);
+  const [mvpPending, setMvpPending] = useState(false);
   /** What is currently typed per player, before it is accepted or refused. */
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +83,7 @@ export default function RateMatchScreen() {
          * a rating had been lost. It had saved; nothing could ask what it was.
          */
         setSaved(ratingsAlreadyGiven(loaded));
+        setMvpSelection(loaded.viewer.mvpVotePlayerId ?? null);
         setViewerUserId(me.id);
       } catch (caught) {
         if (!cancelled) {
@@ -90,6 +94,32 @@ export default function RateMatchScreen() {
       }
     })();
     return () => { cancelled = true; };
+  }, [api, id]);
+
+  const voteMvp = useCallback(async (playerId: string) => {
+    setMvpPending(true);
+    setError(null);
+    try {
+      await api.voteForMvp(id, playerId);
+      setMvpSelection(playerId);
+    } catch (caught) {
+      setError(caught instanceof ApiClientError ? caught.message : 'Could not save that MVP pick.');
+    } finally {
+      setMvpPending(false);
+    }
+  }, [api, id]);
+
+  const clearMvp = useCallback(async () => {
+    setMvpPending(true);
+    setError(null);
+    try {
+      await api.clearMvpVote(id);
+      setMvpSelection(null);
+    } catch (caught) {
+      setError(caught instanceof ApiClientError ? caught.message : 'Could not clear that MVP pick.');
+    } finally {
+      setMvpPending(false);
+    }
   }, [api, id]);
 
   /**
@@ -184,6 +214,11 @@ export default function RateMatchScreen() {
   }
 
   const teammates = rateableTeammates(detail, viewerUserId);
+  const mvpPlayers = mvpCandidates(detail);
+  const viewerSquadId = detail.players.find((player) => player.userId === viewerUserId)?.squadId ?? null;
+  const mvpSquad = viewerSquadId === detail.squad.id
+    ? detail.squad
+    : viewerSquadId === detail.awaySquad?.id ? detail.awaySquad : null;
   /**
    * Owner review 3: a squad match is rated squad by squad, the viewer's own side first. The flat
    * list stays exactly as it was for matches that were never two squads — `rateableSquadGroups`
@@ -203,6 +238,48 @@ export default function RateMatchScreen() {
       <ThemedText themeColor="textSecondary">
         {Object.keys(saved).length > 0 ? ratingStoredNotice() : 'Ratings stay hidden until everyone has had their say.'}
       </ThemedText>
+
+      {detail.viewer.canVoteMvp && (
+        <View style={[styles.mvpCard, { borderColor: theme.divider, backgroundColor: theme.backgroundElement }]}>
+          <ThemedText type="caption" themeColor="primary">MVP</ThemedText>
+          <ThemedText type="section">
+            {detail.awaySquad ? `Pick your ${mvpSquad?.name ?? 'squad'} MVP` : 'Pick the match MVP'}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            One optional vote. You can change it until ratings close; totals stay hidden.
+          </ThemedText>
+          {mvpPlayers.length === 0 ? (
+            <ThemedText themeColor="textSecondary">No teammate is available for an MVP vote.</ThemedText>
+          ) : mvpPlayers.map((player) => {
+            const selected = mvpSelection === player.id;
+            return (
+              <Pressable
+                key={`mvp:${player.id}`}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, disabled: mvpPending }}
+                accessibilityLabel={`Vote ${player.displayName} MVP`}
+                disabled={mvpPending}
+                onPress={() => { void voteMvp(player.id); }}
+                style={[styles.mvpChoice, { borderColor: selected ? theme.primary : theme.divider }]}
+              >
+                <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
+                <ThemedText style={styles.mvpName}>{player.displayName}</ThemedText>
+                <ThemedText type="small" themeColor={selected ? 'primary' : 'textSecondary'}>
+                  {selected ? 'MVP pick · Saved' : 'Choose'}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+          {mvpSelection !== null && (
+            <ActionButton
+              label="Clear vote"
+              tone="secondary"
+              disabled={mvpPending}
+              onPress={() => { void clearMvp(); }}
+            />
+          )}
+        </View>
+      )}
 
       {error && <ThemedText themeColor="warning">{error}</ThemedText>}
 
@@ -382,6 +459,9 @@ export default function RateMatchScreen() {
 }
 
 const styles = StyleSheet.create({
+  mvpCard: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three, gap: Spacing.two },
+  mvpChoice: { minHeight: MinTouchTarget, borderWidth: 1, borderRadius: Radius.sm, padding: Spacing.two, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  mvpName: { flex: 1 },
   /* The pill that says whose half of the list this is. Spaced above, not around, so the first
      group sits tight under the screen's own heading. */
   squadHeading: { paddingTop: Spacing.two, paddingBottom: Spacing.one },

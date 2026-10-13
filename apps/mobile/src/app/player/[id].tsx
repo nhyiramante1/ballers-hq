@@ -126,6 +126,7 @@ export default function PlayerProfileScreen() {
             <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
             <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
             <StatTile label="Matches played" value={String(player.matchesPlayed)} />
+            <StatTile label="MVP awards" value={String(player.mvpAwards ?? 0)} />
           </View>
         </>
       )}

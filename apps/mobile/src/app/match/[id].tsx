@@ -841,6 +841,31 @@ export default function MatchDetailScreen() {
           )}
         </Section>
       )}
+      {match.mvpResult && (
+        <Section title="Match MVP">
+          {match.mvpResult.status === 'pending' ? (
+            <ThemedText themeColor="textSecondary">
+              MVP voting closes with ratings. Picks and totals stay hidden until then.
+            </ThemedText>
+          ) : match.mvpResult.contests.map((contest, index) => (
+            <View key={contest.squad?.id ?? `overall:${index}`} style={styles.mvpResult}>
+              {contest.squad && <ThemedText type="label">{contest.squad.name}</ThemedText>}
+              {contest.outcome.status === 'not_enough' ? (
+                <ThemedText themeColor="textSecondary">Not enough votes to name an MVP.</ThemedText>
+              ) : (
+                <>
+                  <ThemedText type="section">
+                    {contest.outcome.winners.length > 1 ? 'Joint MVPs' : 'MVP'}
+                  </ThemedText>
+                  <ThemedText>
+                    {contest.outcome.winners.map((winner) => winner.displayName).join(' & ')}
+                  </ThemedText>
+                </>
+              )}
+            </View>
+          ))}
+        </Section>
+      )}
       {/* Above the RSVP section on purpose — the record of what happened belongs before
           the now-closed controls that used to decide it, not after them. */}
       {review && (
@@ -1018,6 +1043,7 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  mvpResult: { gap: Spacing.one },
   mapsLink: { alignSelf: 'flex-start', paddingVertical: Spacing.one },
   bench: { gap: Spacing.one },
   viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },

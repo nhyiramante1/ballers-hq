@@ -31,7 +31,7 @@ describe("result-card MVP selection", () => {
       candidate({ score: 99, publiclyVisible: false }),
       candidate({ userId: "player-2", score: 98, hasParticipantBlock: true }),
       candidate({ userId: "player-3", name: "Riley Chen", score: 86 }),
-    ])).toEqual({ name: "Riley Chen", score: 86, raterCount: MIN_RATERS_TO_APPLY });
+    ])).toEqual({ name: "Riley Chen", score: 86, raterCount: MIN_RATERS_TO_APPLY, voted: false });
   });
 
   it("breaks score ties by rater count, then name, so the image is stable", () => {
@@ -67,7 +67,7 @@ describe("result-card headlines", () => {
     awayName: "Eastside",
     result: { status: "final", outcome: "home_win", forfeitedSide: null, homeScore: 3, awayScore: 2 } as const,
     attendance: 18,
-    mvp: { name: "Maya", score: 86, raterCount: 4 },
+    mvp: { name: "Maya", score: 86, raterCount: 4, voted: false },
   };
 
   it("is deterministic for the same match", () => {

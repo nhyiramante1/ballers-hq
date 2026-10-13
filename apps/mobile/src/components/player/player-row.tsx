@@ -46,6 +46,9 @@ export function PlayerRow({
   const showRate = squadShowRateCopy(player);
   const showRateValue = showRate.replace(/ show rate$/i, '');
   const roleLabel = squadRoleLabel(squadRole);
+  const mvpCopy = (player.mvpAwards ?? 0) > 0
+    ? `${player.mvpAwards} ${player.mvpAwards === 1 ? 'MVP' : 'MVPs'}`
+    : null;
   /**
    * **The block state is spoken here rather than left to `BlockedMark`'s own label — CV-165.**
    * This row sets an `accessibilityLabel` on its container, which collapses the card into one
@@ -53,7 +56,7 @@ export function PlayerRow({
    * silent. It reads directly after the name for the same reason it is drawn first: it changes
    * how the rest of the card should be understood.
    */
-  const label = `${player.displayName}${blocked ? ', blocked' : ''}${roleLabel ? `, ${roleLabel}` : ''}, ${positions}, ${ratingCopy(player)}, ${showRate}`;
+  const label = `${player.displayName}${blocked ? ', blocked' : ''}${roleLabel ? `, ${roleLabel}` : ''}, ${positions}, ${ratingCopy(player)}, ${showRate}${mvpCopy ? `, ${mvpCopy}` : ''}`;
   return (
     <View
       style={[styles.row, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
@@ -89,6 +92,12 @@ export function PlayerRow({
             <ThemedText type="caption" themeColor="textSecondary">Show rate</ThemedText>
             <ThemedText type="smallBold">{showRateValue}</ThemedText>
           </View>
+          {mvpCopy && (
+            <View style={styles.stat}>
+              <ThemedText type="caption" themeColor="textSecondary">MVPs</ThemedText>
+              <ThemedText type="smallBold">{player.mvpAwards}</ThemedText>
+            </View>
+          )}
         </View>
       </View>
       <View style={styles.actions}>

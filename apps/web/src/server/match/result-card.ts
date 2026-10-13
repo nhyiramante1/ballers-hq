@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import {
+  matchMvpAwards,
   matchPlayers,
   matches,
   profiles,
@@ -22,7 +23,17 @@ export type ResultCardMvpCandidate = {
   hasParticipantBlock: boolean;
 };
 
-export type ResultCardMvp = Pick<ResultCardMvpCandidate, "name" | "score" | "raterCount">;
+/**
+ * The card's MVP. **A settled vote wins over the top rating** (#203, owner-approved design): once a
+ * squad has voted, two different people must never both be called MVP. `score` is the winner's
+ * revealed match rating when they have one (null for joint winners or an unrated winner).
+ */
+export type ResultCardMvp = {
+  name: string;
+  score: number | null;
+  raterCount: number;
+  voted: boolean;
+};
 
 export type ResultCardSquad = {
   name: string;
@@ -86,7 +97,7 @@ export function selectResultCardMvp(
       left.userId.localeCompare(right.userId))[0];
 
   return winner
-    ? { name: winner.name, score: Math.round(winner.score), raterCount: winner.raterCount }
+    ? { name: winner.name, score: Math.round(winner.score), raterCount: winner.raterCount, voted: false }
     : null;
 }
 
@@ -122,7 +133,10 @@ export function resultCardHeadline(args: {
   const options: string[] = [];
 
   if (args.mvp) {
-    return `${args.mvp.name} steals the show with ${withRating(args.mvp.score)}.`;
+    if (args.mvp.name.includes(" & ")) return `${args.mvp.name} share MVP.`;
+    return args.mvp.score === null
+      ? `${args.mvp.name} is the squad's MVP.`
+      : `${args.mvp.name} steals the show with ${withRating(args.mvp.score)}.`;
   }
   if (totalGoals !== null && totalGoals >= 5) options.push(`A ${totalGoals}-goal night at ${args.venueName}.`);
   if (margin !== null && margin <= 1 && args.awayName) options.push(`${args.homeName} and ${args.awayName} go to the wire.`);
@@ -242,6 +256,46 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       publiclyVisible: candidate.visibility === "public",
       hasParticipantBlock: blockedCandidates.has(candidate.userId),
     })));
+
+    const awardRows = await db.select({
+      userId: matchPlayers.userId,
+      guestName: matchPlayers.guestName,
+      displayName: profiles.displayName,
+      nickname: profiles.nickname,
+      visibility: profiles.visibility,
+      suspendedAt: profiles.suspendedAt,
+    }).from(matchMvpAwards)
+      .innerJoin(matchPlayers, eq(matchPlayers.id, matchMvpAwards.candidateMatchPlayerId))
+      .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId))
+      .where(eq(matchMvpAwards.matchId, row.id));
+    if (awardRows.length > 0) {
+      const awardUserIds = awardRows.flatMap((award) => award.userId ? [award.userId] : []);
+      const awardBlocks = awardUserIds.length === 0 || participantIds.length === 0
+        ? []
+        : await db.select({ blockerId: userBlocks.blockerId, blockedUserId: userBlocks.blockedUserId })
+            .from(userBlocks)
+            .where(or(
+              and(inArray(userBlocks.blockerId, awardUserIds), inArray(userBlocks.blockedUserId, participantIds)),
+              and(inArray(userBlocks.blockerId, participantIds), inArray(userBlocks.blockedUserId, awardUserIds)),
+            ));
+      const blockedWinners = resultCardBlockedCandidateIds(awardUserIds, participantIds, awardBlocks);
+      // The same public-card rules as the rating MVP: public, unsuspended, no block with a participant.
+      // A guest has no profile to hide and is named as the roster names them.
+      const shown = awardRows.flatMap((award): { userId: string | null; name: string }[] => {
+        if (award.userId === null) return award.guestName ? [{ userId: null, name: award.guestName }] : [];
+        if (award.visibility !== "public" || award.suspendedAt !== null || blockedWinners.has(award.userId)) return [];
+        return [{ userId: award.userId, name: footballDisplayName({ displayName: award.displayName ?? "", nickname: award.nickname }) }];
+      });
+      // A vote happened, so the top rating must not stand in for it: no shown winner means no MVP line.
+      const only = shown.length === 1 ? shown[0] : undefined;
+      const rated = only?.userId ? candidateRows.find((candidate) => candidate.userId === only.userId) : undefined;
+      mvp = shown.length === 0 ? null : {
+        name: shown.map((winner) => winner.name).join(" & "),
+        score: rated ? Math.round(rated.score) : null,
+        raterCount: rated?.raterCount ?? 0,
+        voted: true,
+      };
+    }
   }
 
   return {

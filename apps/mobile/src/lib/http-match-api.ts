@@ -11,6 +11,8 @@ import {
   publicMatchSchema,
   pushTokenRegistrationSchema,
   ratingSubmissionSchema,
+  mvpVoteClearSchema,
+  mvpVoteSubmissionSchema,
   squadReminderResultSchema,
   deleteAccountOutcomeSchema,
   deleteAccountInputSchema,
@@ -376,6 +378,22 @@ export function createHttpMatchApi({
         routes.ratePlayer(encodeURIComponent(matchId), encodeURIComponent(playerId)),
         input,
         ratingSubmissionSchema,
+      ),
+    voteForMvp: (matchId, candidatePlayerId) =>
+      request(
+        routes.mvpVote(encodeURIComponent(matchId)),
+        mvpVoteSubmissionSchema,
+        {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ candidatePlayerId }),
+        },
+      ),
+    clearMvpVote: (matchId) =>
+      request(
+        routes.mvpVote(encodeURIComponent(matchId)),
+        mvpVoteClearSchema,
+        { method: 'DELETE' },
       ),
     claimRole: (matchId, input: ClaimRoleInput) =>
       post(routes.claimRole(encodeURIComponent(matchId)), input, matchDetailSchema),
