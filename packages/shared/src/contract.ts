@@ -17,6 +17,7 @@ import {
   CREST_COLOUR,
   MATCH_RESULT_OUTCOME,
   MATCH_STATUS,
+  MIN_MVP_BALLOTS,
   MIN_RATERS_TO_APPLY,
   PLAYER_SOURCE,
   POSITION,
@@ -96,6 +97,11 @@ export const playerSummarySchema = z.object({
   rating: z.number().int().nullable(),
   isProvisional: z.boolean(),
   matchesPlayed: z.number().int().nonnegative(),
+  /** Revealed match MVP awards. Optional/default-zero keeps old-server payloads compatible. */
+  mvpAwards: z.preprocess(
+    (value) => value === undefined ? 0 : value,
+    z.number().int().nonnegative().optional(),
+  ),
   badge: z.enum(RELIABILITY_BADGE),
   /** 0–1. Null for players with no completed matches yet. */
   showRate: z.number().nullable(),
@@ -206,6 +212,11 @@ export const matchPlayerSchema = z.object({
   preferredPositions: z.array(z.enum(POSITION)).max(2).optional(),
   /** Viewer-relative presentation capability; absence from an older payload means unavailable. */
   showAsRatingCandidateToViewer: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
+  /** Viewer-safe MVP ballot candidate. The write service remains authoritative. */
+  showAsMvpCandidateToViewer: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
@@ -524,6 +535,10 @@ export const matchViewerSchema = z.object({
    * cannot hide a valid prompt.
    */
   hasRatingCandidates: z.boolean().optional(),
+  /** Additive post-match ballot capabilities; absence means an older server. */
+  canVoteMvp: z.boolean().optional(),
+  hasVotedMvp: z.boolean().optional(),
+  mvpVotePlayerId: id.nullable().optional(),
   /**
    * What the record says you did — CV-78, and the owner's second amendment.
    *
@@ -609,6 +624,35 @@ export const squadRefSchema = z.object({
   timezone: z.string(),
 });
 export type SquadRef = z.infer<typeof squadRefSchema>;
+
+export const mvpWinnerSchema = z.object({
+  playerId: id,
+  userId: id.nullable(),
+  displayName: z.string(),
+  avatarUrl: z.string().nullable(),
+});
+export type MvpWinner = z.infer<typeof mvpWinnerSchema>;
+
+export const mvpContestResultSchema = z.object({
+  squad: squadRefSchema.nullable(),
+  outcome: z.discriminatedUnion("status", [
+    z.object({ status: z.literal("not_enough") }),
+    z.object({
+      status: z.literal("awarded"),
+      winners: z.array(mvpWinnerSchema).min(1),
+    }),
+  ]),
+});
+export type MvpContestResult = z.infer<typeof mvpContestResultSchema>;
+
+export const matchMvpResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("pending") }),
+  z.object({
+    status: z.literal("revealed"),
+    contests: z.array(mvpContestResultSchema).min(1),
+  }),
+]);
+export type MatchMvpResult = z.infer<typeof matchMvpResultSchema>;
 
 export const squadResultRecordSchema = z.object({
   wins: z.number().int().nonnegative(),
@@ -759,6 +803,11 @@ export const matchDetailSchema = matchSummarySchema.extend({
   roles: z.array(matchRoleSchema),
   /** Null when this viewer did not check in and therefore could not receive a rating. */
   ratingReceived: receivedRatingResultSchema.nullable(),
+  /** Hidden tallies before reveal; after reveal only awards or an insufficient outcome escape. */
+  mvpResult: z.preprocess(
+    (value) => value === undefined ? null : value,
+    matchMvpResultSchema.nullable().optional(),
+  ),
   lineup: z.object({
     preference: z.object({
       accountMode: z.enum(["both", "ours"]),
@@ -1485,6 +1534,21 @@ export const ratingSubmissionSchema = z.object({
 });
 export type RatingSubmission = z.infer<typeof ratingSubmissionSchema>;
 
+export const mvpVoteInputSchema = z.object({ candidatePlayerId: id });
+export type MvpVoteInput = z.infer<typeof mvpVoteInputSchema>;
+
+export const mvpVoteSubmissionSchema = z.object({
+  matchId: id,
+  candidatePlayerId: id,
+});
+export type MvpVoteSubmission = z.infer<typeof mvpVoteSubmissionSchema>;
+
+export const mvpVoteClearSchema = z.object({ cleared: z.literal(true) });
+export type MvpVoteClear = z.infer<typeof mvpVoteClearSchema>;
+
+/** Quorum is exported with the wire contract so copy/tests cannot silently choose another floor. */
+export const MVP_BALLOT_QUORUM = MIN_MVP_BALLOTS;
+
 /**
  * CB-31. **This schema is older than its route** — it was cited a few hundred lines below as
  * an example of a shape with nothing behind it, and the field it got wrong survived because
@@ -1723,6 +1787,7 @@ export const routes = {
     `/api/matches/${matchId}/players/${playerId}/vouch`,
   ratePlayer: (matchId: string, playerId: string) =>
     `/api/matches/${matchId}/players/${playerId}/rating`,
+  mvpVote: (matchId: string) => `/api/matches/${matchId}/mvp-vote`,
 
   /**
    * CB-32. The authenticated match, addressed by the slug a shared link carries.

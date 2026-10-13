@@ -20,6 +20,7 @@ export function PlayerWideContext({ player }: { player: PlayerSummary }) {
         <SettingsRow title="Turning up" detail={showRateCopy(player.showRate, player.matchesPlayed)} />
         <SettingsRow title="Timing" detail={punctualityCopy(player.punctualityMinutes)} />
         <SettingsRow title="Matches played" detail={String(player.matchesPlayed)} />
+        <SettingsRow title="MVP awards" detail={String(player.mvpAwards ?? 0)} />
       </SettingsGroup>
 
       {player.snapHandle !== null && (

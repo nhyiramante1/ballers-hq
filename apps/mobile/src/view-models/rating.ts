@@ -93,6 +93,11 @@ export function rateableTeammates(
     player.userId !== viewerUserId);
 }
 
+/** MVP permits attended accountless guests, unlike skill ratings, and trusts server projection. */
+export function mvpCandidates(detail: MatchDetail): MatchPlayer[] {
+  return detail.players.filter((player) => player.showAsMvpCandidateToViewer === true);
+}
+
 /** Empty copy without disclosing whether an opponent opted out or a block exists. */
 export function ratingEmptyNotice(
   detail: MatchDetail,
@@ -226,12 +231,18 @@ export function ratingStoredNotice(): string {
  * already ordered and already bounded to the recent window; a list of nags is not a prompt.
  */
 export function matchAwaitingRating<T extends {
-  viewer: { canRate: boolean; hasRatedTeammates?: boolean; hasRatingCandidates?: boolean };
+  viewer: {
+    canRate: boolean;
+    hasRatedTeammates?: boolean;
+    hasRatingCandidates?: boolean;
+    hasVotedMvp?: boolean;
+  };
 }>(recent: readonly T[]): T | null {
   return recent.find((match) =>
     match.viewer.canRate &&
     match.viewer.hasRatingCandidates !== false &&
-    !match.viewer.hasRatedTeammates) ?? null;
+    !match.viewer.hasRatedTeammates &&
+    !match.viewer.hasVotedMvp) ?? null;
 }
 
 /**

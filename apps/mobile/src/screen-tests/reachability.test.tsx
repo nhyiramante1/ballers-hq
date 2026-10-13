@@ -590,7 +590,7 @@ describe('mobile screen composition', () => {
       api: reviewApi,
       params: { id: loaded.id },
       pathname: `/rate/${loaded.id}`,
-      state: [loaded, state.currentUserId, {}, null, {}, null, false],
+      state: [loaded, state.currentUserId, {}, null, null, false, {}, null, false],
     });
 
     const offered = render(detail);
@@ -842,7 +842,7 @@ describe('mobile screen composition', () => {
       api: reviewApi,
       params: { id: detail.id },
       pathname: `/rate/${detail.id}`,
-      state: [detail, state.currentUserId, {}, null, {}, null, false],
+      state: [detail, state.currentUserId, {}, null, null, false, {}, null, false],
     });
 
     layoutSeams.wide = false;

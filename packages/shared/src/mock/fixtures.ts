@@ -119,6 +119,8 @@ export type MockCompetition = {
 };
 
 export type MockState = {
+  /** MVP ballot candidate match-player id, keyed by `${matchId}:${voterUserId}`. */
+  mvpVotes?: Record<string, string>;
   /** Pending organiser offers are private workflow state, not part of the match wire shape. */
   organizerOffers?: Record<string, string>;
   /** Mock-only storage mirror of matches.result_reported_by, keyed by match id. */

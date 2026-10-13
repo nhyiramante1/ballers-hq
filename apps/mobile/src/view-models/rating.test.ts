@@ -5,6 +5,7 @@ import {
   canRateMatch,
   canStepStars,
   matchAwaitingRating,
+  mvpCandidates,
   opponentRatingConsentNotice,
   rateableTeammates,
   ratingEmptyNotice,
@@ -111,6 +112,17 @@ describe('rateableTeammates', () => {
   });
 });
 
+describe('mvpCandidates', () => {
+  it('trusts the server projection and keeps an eligible accountless guest', () => {
+    const candidates = mvpCandidates(detail([
+      player({ id: 'member', showAsMvpCandidateToViewer: true }),
+      player({ id: 'guest', userId: null, showAsMvpCandidateToViewer: true }),
+      player({ id: 'hidden', showAsMvpCandidateToViewer: false }),
+    ]));
+    expect(candidates.map((candidate) => candidate.id)).toEqual(['member', 'guest']);
+  });
+});
+
 describe('ratingEmptyNotice', () => {
   it('distinguishes nobody checked in from a generic unavailable result without naming why', () => {
     expect(ratingEmptyNotice(detail([player({ id: 'me' })]), 'user-me'))
@@ -208,7 +220,8 @@ describe('matchAwaitingRating', () => {
     canRate: boolean,
     hasRatedTeammates?: boolean,
     hasRatingCandidates?: boolean,
-  ) => ({ id, viewer: { canRate, hasRatedTeammates, hasRatingCandidates } });
+    hasVotedMvp?: boolean,
+  ) => ({ id, viewer: { canRate, hasRatedTeammates, hasRatingCandidates, hasVotedMvp } });
 
   it('offers the most recent match the viewer can still rate', () => {
     expect(matchAwaitingRating([match('a', true), match('b', true)])?.id).toBe('a');
@@ -218,6 +231,10 @@ describe('matchAwaitingRating', () => {
   it('stops asking once the viewer has rated that match', () => {
     expect(matchAwaitingRating([match('a', true, true)])).toBeNull();
     expect(matchAwaitingRating([match('a', true, true), match('b', true, false)])?.id).toBe('b');
+  });
+
+  it('stops asking once the viewer has completed the MVP ballot', () => {
+    expect(matchAwaitingRating([match('a', true, false, true, true)])).toBeNull();
   });
 
   it('says nothing when the rating window is shut', () => {

@@ -37,6 +37,7 @@ import type {
   MatchResult,
   MatchPlayer,
   MatchSummary,
+  MvpVoteSubmission,
   PitchClash,
   PitchClashInput,
   ModerationReport,
@@ -121,6 +122,7 @@ import {
   receivedRatingResult,
   showAsRatingCandidateToViewer,
 } from "../rating";
+import { canVoteForMvp, mvpContestKey, settleMvpContest } from "../mvp";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
   projectSquadMatchDetail, mergeAutomaticSquadAssignments, squadThresholdsSatisfied,
   squadCreationFitsCapacity, squadAcceptanceFitsCapacity, matchOffAppOpponentName, rankSquadOpponentSuggestions, type SquadOpponentHistory } from "../squad";
@@ -259,6 +261,8 @@ export interface MatchApi {
     playerId: string,
     input: RatePlayerInput,
   ): Promise<RatingSubmission>;
+  voteForMvp(matchId: string, candidatePlayerId: string): Promise<MvpVoteSubmission>;
+  clearMvpVote(matchId: string): Promise<{ cleared: true }>;
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
@@ -1471,8 +1475,60 @@ export function createMockApi(
             rateeAllowsCrossSquadRatings: profile?.allowCrossSquadRatings ?? false,
           },
         ),
+        showAsMvpCandidateToViewer: canVoteForMvp(activeViewer, player, {
+          windowOpen,
+          // Mirror production projection: do not disclose an incoming block before submission.
+          blocked: false,
+          homeSquadId: match.squad.id,
+          awaySquadId: match.opponentResponse?.status === "accepted"
+            ? match.awaySquad?.id ?? null
+            : null,
+        }),
       };
     });
+    const voteKey = `${match.id}:${state.currentUserId}`;
+    const selectedMvpPlayerId = state.mvpVotes?.[voteKey] ?? null;
+    const acceptedAway = match.opponentResponse?.status === "accepted" ? match.awaySquad : null;
+    const mvpResult = match.status !== "completed" && match.status !== "settled"
+      ? null
+      : state.ratingsRevealedAt[match.id] === undefined
+        ? { status: "pending" as const }
+        : {
+          status: "revealed" as const,
+          contests: (acceptedAway ? [match.squad, acceptedAway] : [null]).map((squad) => {
+            const ballots = Object.entries(state.mvpVotes ?? {}).flatMap(([key, candidatePlayerId]) => {
+              if (!key.startsWith(`${match.id}:`)) return [];
+              const voterUserId = key.slice(match.id.length + 1);
+              const voter = match.players.find((player) => player.userId === voterUserId);
+              const candidate = match.players.find((player) => player.id === candidatePlayerId);
+              const context = {
+                homeSquadId: match.squad.id,
+                awaySquadId: acceptedAway?.id ?? null,
+              };
+              if (!voter || !candidate || mvpContestKey(voter, context) !== mvpContestKey(candidate, context)) return [];
+              if (squad !== null && mvpContestKey(voter, context) !== squad.id) return [];
+              return [{ candidatePlayerId }];
+            });
+            const outcome = settleMvpContest(ballots);
+            return {
+              squad,
+              outcome: outcome.status === "not_enough"
+                ? outcome
+                : {
+                    status: "awarded" as const,
+                    winners: outcome.winnerPlayerIds.flatMap((playerId) => {
+                      const player = players.find((candidate) => candidate.id === playerId);
+                      return player ? [{
+                        playerId: player.id,
+                        userId: player.userId,
+                        displayName: player.displayName,
+                        avatarUrl: player.avatarUrl,
+                      }] : [];
+                    }),
+                  },
+            };
+          }),
+          };
     const detail = copy({
       ...match,
       organizerTrail: organizerTrail(canonical),
@@ -1489,6 +1545,10 @@ export function createMockApi(
           (canonical.result?.revision ?? 0) === 0,
         hasRatingCandidates: players.some((player) =>
           player.showAsRatingCandidateToViewer === true),
+        canVoteMvp: windowOpen && players.some((player) =>
+          player.showAsMvpCandidateToViewer === true),
+        hasVotedMvp: selectedMvpPlayerId !== null,
+        mvpVotePlayerId: selectedMvpPlayerId,
         canRemindSquad,
         canPingSquadMember,
         remindSquadId,
@@ -1500,6 +1560,7 @@ export function createMockApi(
         revision: account?.lineupViewRevision ?? 0,
       } : null },
       players,
+      mvpResult,
       counts: {
         ...match.counts,
         guestsPending: players.filter((player) =>
@@ -3555,6 +3616,44 @@ export function createMockApi(
       else state.ratings[existingIndex] = stored;
 
       return copy({ matchId, playerId, stars: input.stars });
+    },
+
+    async voteForMvp(matchId, candidatePlayerId) {
+      const match = findMatch(matchId);
+      const voter = currentRosterPlayer(match);
+      const candidate = match.players.find((player) => player.id === candidatePlayerId);
+      if (!candidate) throw new ApiClientError("not_found", "Player not found");
+      const windowOpen = match.status === "completed" &&
+        settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt);
+      const blocked = candidate.userId !== null && (
+        blockedUsers.some((block) => block.blockedUserId === candidate.userId) ||
+        blockedByUsers.has(candidate.userId)
+      );
+      if (!canVoteForMvp(voter, candidate, {
+        windowOpen,
+        blocked,
+        homeSquadId: match.squad.id,
+        awaySquadId: match.opponentResponse?.status === "accepted" ? match.awaySquad?.id ?? null : null,
+      })) {
+        if (voter?.id === candidate.id || candidate.userId === state.currentUserId) {
+          throw new ApiClientError("forbidden", "You cannot vote for yourself");
+        }
+        throw new ApiClientError("forbidden", "This interaction is not available");
+      }
+      state.mvpVotes ??= {};
+      state.mvpVotes[`${matchId}:${state.currentUserId}`] = candidate.id;
+      return copy({ matchId, candidatePlayerId: candidate.id });
+    },
+
+    async clearMvpVote(matchId) {
+      const match = findMatch(matchId);
+      const voter = currentRosterPlayer(match);
+      const windowOpen = match.status === "completed" &&
+        settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
+        voter !== undefined && attended(voter);
+      if (!windowOpen) throw new ApiClientError("rsvp_closed", "The MVP voting window is not open");
+      if (state.mvpVotes) delete state.mvpVotes[`${matchId}:${state.currentUserId}`];
+      return { cleared: true };
     },
 
     async tapInAsGuest(slug, input) {
