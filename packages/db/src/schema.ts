@@ -973,6 +973,44 @@ export const pushTokens = pgTable(
 );
 
 /**
+ * Browser Push API destinations are not native device tokens. The endpoint and both key values
+ * form one credential, so they stay together in a separate table with browser-specific expiry
+ * and VAPID rotation state.
+ */
+export const webPushSubscriptions = pgTable(
+  "web_push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull().unique(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    expirationTime: timestamp("expiration_time", { withTimezone: true }),
+    vapidKeyId: text("vapid_key_id").notNull(),
+    userAgentFamily: text("user_agent_family")
+      .$type<"chrome" | "edge" | "firefox" | "safari" | "other">(),
+    createdAt,
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("web_push_subscriptions_user_idx").on(t.userId),
+    index("web_push_subscriptions_expiry_idx").on(t.expirationTime),
+    check("web_push_subscriptions_endpoint_length", sql`length(${t.endpoint}) between 1 and 2048`),
+    check("web_push_subscriptions_p256dh_length", sql`length(${t.p256dh}) between 40 and 256`),
+    check("web_push_subscriptions_auth_length", sql`length(${t.auth}) between 16 and 128`),
+    check("web_push_subscriptions_vapid_key_id_length", sql`length(${t.vapidKeyId}) between 1 and 128`),
+    check(
+      "web_push_subscriptions_user_agent_family",
+      sql`${t.userAgentFamily} is null or ${t.userAgentFamily} in ('chrome', 'edge', 'firefox', 'safari', 'other')`,
+    ),
+  ],
+);
+
+/**
  * Notifications withheld only because the account is in its other product mode.
  * Rows leave this queue only after APNs accepts a delivery in that mode.
  */
