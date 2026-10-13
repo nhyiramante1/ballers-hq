@@ -118,7 +118,6 @@ export function ResultPoster({
   const background = dark ? "#0f1612" : "#eaf0ed";
   const foreground = dark ? "#eef3f0" : "#16221d";
   const muted = dark ? "#aeb9b3" : "#596760";
-  const panel = dark ? "#202a25" : "#ffffff";
   const divider = dark ? "#46504a" : "#a0a8a4";
   const primary = dark ? "#77d787" : "#1d7635";
   const homeColour = squadColour(card.home.crest, "#1d7635");
@@ -136,14 +135,32 @@ export function ResultPoster({
       fontWeight: 700,
     }}>
       <div style={{
-        height: story ? 790 : 570,
+        height: story ? 940 : 650,
         display: "flex",
         position: "relative",
         overflow: "hidden",
-        backgroundColor: homeColour,
+        backgroundColor: background,
       }}>
-        <div style={{ width: away ? "52%" : "100%", height: "100%", display: "flex", backgroundColor: homeColour }} />
-        {away ? <div style={{ width: "48%", height: "100%", display: "flex", backgroundColor: awayColour }} /> : null}
+        <div style={{
+          position: "absolute",
+          left: away ? "-12%" : "-8%",
+          top: story ? -150 : -110,
+          width: away ? "64%" : "116%",
+          height: story ? 980 : 700,
+          display: "flex",
+          transform: "skewY(-7deg)",
+          background: `linear-gradient(180deg, ${homeColour} 0%, ${homeColour} 61%, ${background} 100%)`,
+        }} />
+        {away ? <div style={{
+          position: "absolute",
+          right: "-12%",
+          top: story ? -150 : -110,
+          width: "64%",
+          height: story ? 980 : 700,
+          display: "flex",
+          transform: "skewY(-7deg)",
+          background: `linear-gradient(180deg, ${awayColour} 0%, ${awayColour} 61%, ${background} 100%)`,
+        }} /> : null}
         <div style={{
           position: "absolute",
           left: 0,
@@ -153,9 +170,9 @@ export function ResultPoster({
           boxSizing: "border-box",
           display: "flex",
           flexDirection: "column",
-          padding: story ? "72px 70px 52px" : "50px 62px 38px",
+          padding: story ? "78px 70px 80px" : "50px 62px 66px",
           color: "#ffffff",
-          background: "linear-gradient(180deg, rgba(0,0,0,.08), rgba(0,0,0,.38))",
+          background: `linear-gradient(180deg, rgba(0,0,0,.08) 0%, rgba(0,0,0,.18) 58%, ${background} 100%)`,
         }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <div style={{ display: "flex", fontSize: 26, letterSpacing: 3 }}>BALLERS HQ</div>
@@ -177,6 +194,7 @@ export function ResultPoster({
               borderRadius: 999,
               padding: scored ? "18px 30px 22px" : "22px 30px",
               boxShadow: "0 12px 30px rgba(0,0,0,.24)",
+              transform: `translateY(${story ? -34 : -30}px)`,
             }}>
               {scored ? (
                 <div style={{ display: "flex", fontSize: story ? 118 : 94, lineHeight: 0.9, letterSpacing: -6 }}>
@@ -204,58 +222,78 @@ export function ResultPoster({
         display: "flex",
         flexDirection: "column",
         flexGrow: 1,
-        padding: story ? "64px 72px 60px" : "44px 62px 38px",
+        padding: story ? "58px 72px 60px" : "34px 62px 38px",
       }}>
         <div style={{ display: "flex", color: primary, fontSize: 21, letterSpacing: 4 }}>MATCH REPORT</div>
-        <div style={{ display: "flex", fontSize: story ? 86 : 66, lineHeight: 0.96, letterSpacing: -3, marginTop: 20, maxWidth: 940 }}>
+        <div style={{ display: "flex", fontSize: story ? 94 : 66, lineHeight: 0.96, letterSpacing: -3, marginTop: 20, maxWidth: 940 }}>
           {headline}
         </div>
         <div style={{
           display: "flex",
-          gap: 22,
-          marginTop: story ? 58 : 38,
-          minHeight: story ? 0 : 176,
-          flexGrow: story ? 1 : 0,
-          marginBottom: story ? 48 : 0,
+          gap: story ? 46 : 34,
+          marginTop: story ? 66 : 42,
+          marginBottom: story ? 52 : 0,
         }}>
-          <div style={{
-            width: card.mvp ? "31%" : "100%",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            backgroundColor: panel,
-            border: `2px solid ${divider}`,
-            borderRadius: 22,
-            padding: story ? "34px 34px" : "27px 30px",
-          }}>
-            <div style={{ display: "flex", color: muted, fontSize: 18, letterSpacing: 3 }}>PLAYED</div>
-            <div style={{ display: "flex", fontSize: story ? 44 : 36, marginTop: 10 }}>
-              {match.counts.checkedIn > 0 ? `${match.counts.checkedIn} players` : "Not recorded"}
-            </div>
-          </div>
           {card.mvp ? (
             <div style={{
+              width: "58%",
               display: "flex",
-              flexDirection: "column",
-              flexGrow: 1,
-              justifyContent: "center",
-              backgroundColor: panel,
-              border: `3px solid ${primary}`,
-              borderRadius: 22,
-              padding: story ? "34px 40px" : "27px 32px",
+              alignItems: "center",
+              borderTop: `2px solid ${primary}`,
+              paddingTop: story ? 30 : 24,
+              gap: story ? 22 : 17,
             }}>
-              <div style={{ display: "flex", color: primary, fontSize: 18, letterSpacing: 3 }}>MATCH MVP</div>
-              <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginTop: 10 }}>
-                <div style={{ display: "flex", fontSize: story ? 48 : 38 }}>{card.mvp.name}</div>
-                <div style={{ display: "flex", fontSize: story ? 70 : 54, lineHeight: 0.9 }}>{card.mvp.score}</div>
+              <div style={{
+                width: story ? 64 : 54,
+                height: story ? 64 : 54,
+                borderRadius: 999,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: dark ? "#24342b" : "#ffffff",
+                color: primary,
+                fontSize: story ? 30 : 25,
+              }}>★</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                <div style={{ display: "flex", color: primary, fontSize: 17, letterSpacing: 3 }}>MATCH MVP</div>
+                <div style={{ display: "flex", fontSize: story ? 37 : 31 }}>{card.mvp.name}</div>
+                <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>
+                  Top rating · {card.mvp.raterCount} raters
+                </div>
               </div>
-              <div style={{ display: "flex", color: muted, fontSize: story ? 22 : 18, marginTop: 12 }}>
-                Top rating · {card.mvp.raterCount} raters
-              </div>
+              <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{card.mvp.score}</div>
             </div>
           ) : null}
+          <div style={{
+            width: card.mvp ? "42%" : "100%",
+            display: "flex",
+            alignItems: "center",
+            borderTop: `2px solid ${divider}`,
+            paddingTop: story ? 30 : 24,
+            gap: story ? 22 : 17,
+          }}>
+            <div style={{
+              width: story ? 64 : 54,
+              height: story ? 64 : 54,
+              borderRadius: 999,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: dark ? "#202a25" : "#ffffff",
+              color: muted,
+              fontSize: story ? 25 : 21,
+            }}>XI</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+              <div style={{ display: "flex", color: muted, fontSize: 17, letterSpacing: 3 }}>PLAYED</div>
+              <div style={{ display: "flex", fontSize: story ? 29 : 25 }}>Players took part</div>
+              <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>Checked in</div>
+            </div>
+            <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>
+              {match.counts.checkedIn > 0 ? match.counts.checkedIn : "—"}
+            </div>
+          </div>
         </div>
-        <div style={{ display: "flex", flexGrow: story ? 0 : 1 }} />
+        <div style={{ display: "flex", flexGrow: 1 }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: `2px solid ${divider}`, paddingTop: story ? 34 : 26 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
             {appIconSrc ? <img src={appIconSrc} width={story ? 66 : 54} height={story ? 66 : 54} style={{ borderRadius: 14 }} alt="" /> : null}

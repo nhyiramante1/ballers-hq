@@ -15,8 +15,10 @@ Branch: `codex-new/result-card`
 - Web shares an image `File` when supported, otherwise downloads the PNG.
 - The correction round renders the app's exact two-layer crest masks in each squad's saved colours,
   explicitly supplies Inter Bold to `ImageResponse`, and carries the Ballers HQ app mark in the footer.
-- The score sits on its own dark chip, the revealed MVP owns the headline, and story cards expand
-  the result blocks instead of leaving an empty lower band.
+- The score sits on its own dark chip, the revealed MVP owns the headline, and the final polish
+  ports the concept's fading slanted colour fields and natural-height two-column result strip.
+- Story cards spend their extra height on the crest/score hero and larger headline rather than
+  stretching the MVP and attendance rows.
 - On settled matches, the Poster and **Share result** section is the first block on the match page.
 
 ## Data and privacy boundaries
