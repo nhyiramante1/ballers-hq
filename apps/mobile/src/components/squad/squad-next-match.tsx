@@ -90,7 +90,7 @@ export function SquadNextMatch({
           </>
         )}
       </View>
-      <FormationTurnout counts={match.counts} />
+      <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
       {/*
         The same one-side drawing the match screen gives, for the same matches: a squad match whose opponent
         is private, **and one against a squad that is not on the app** (owner, 2026-09-30: Home drew the flat
@@ -116,9 +116,10 @@ export function SquadNextMatch({
   );
 }
 
-function FormationTurnout({ counts }: { counts: MatchCounts }) {
+function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts; minPlayers: number; filling: boolean }) {
   const theme = useTheme();
   const likely = counts.expectedTurnout === null ? null : Math.round(counts.expectedTurnout);
+  const needed = Math.max(0, minPlayers - counts.confirmed);
   return (
     <View
       accessibilityLabel={`${counts.confirmed} confirmed${likely === null ? '' : `, around ${likely} likely`}`}
@@ -135,6 +136,9 @@ function FormationTurnout({ counts }: { counts: MatchCounts }) {
       )}
       {counts.guestsPending > 0 && (
         <ThemedText type="small" themeColor="warning">{counts.guestsPending} pending</ThemedText>
+      )}
+      {filling && needed > 0 && (
+        <ThemedText type="smallBold" themeColor="primary">{needed} more needed</ThemedText>
       )}
     </View>
   );

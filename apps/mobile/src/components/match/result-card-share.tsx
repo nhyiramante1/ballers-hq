@@ -18,18 +18,36 @@ function saveWebFile(file: File): void {
   URL.revokeObjectURL(href);
 }
 
-export function ResultCardShare({ match }: { match: MatchDetail }) {
+export function ResultCardPoster({
+  slug,
+  style,
+}: {
+  slug: string;
+  style?: object;
+}) {
+  const { mode } = useThemePreference();
+  return (
+    <Image
+      accessibilityLabel="Shareable match result poster"
+      source={{ uri: resultCardUrl(slug, 'feed', mode) }}
+      contentFit="contain"
+      style={[styles.poster, style]}
+    />
+  );
+}
+
+export function ShareResultButton({ slug }: { slug: string }) {
   const { mode } = useThemePreference();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const imageUrl = resultCardUrl(match.slug, 'feed', mode);
+  const imageUrl = resultCardUrl(slug, 'feed', mode);
 
   async function share() {
     setPending(true);
     setError(null);
     try {
       if (Platform.OS === 'web') {
-        await executeResultCardShare(match.slug, {
+        await executeResultCardShare(slug, {
           kind: 'web',
           loadWebFile: async (url, filename) => {
             const response = await fetch(url);
@@ -44,7 +62,7 @@ export function ResultCardShare({ match }: { match: MatchDetail }) {
           downloadWebFile: saveWebFile,
         }, mode);
       } else if (Platform.OS === 'ios') {
-        await executeResultCardShare(match.slug, {
+        await executeResultCardShare(slug, {
           kind: 'ios',
           downloadNative: async (url, filename) => {
             const { File: ExpoFile, Paths } = await import('expo-file-system');
@@ -67,12 +85,6 @@ export function ResultCardShare({ match }: { match: MatchDetail }) {
 
   return (
     <View style={styles.stack}>
-      <Image
-        accessibilityLabel="Shareable match result poster"
-        source={{ uri: imageUrl }}
-        contentFit="cover"
-        style={styles.poster}
-      />
       <ActionButton
         label={pending ? 'Preparing image…' : 'Share result'}
         icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
@@ -80,6 +92,15 @@ export function ResultCardShare({ match }: { match: MatchDetail }) {
         onPress={() => { void share(); }}
       />
       {error ? <ThemedText type="small" themeColor="warning">{error}</ThemedText> : null}
+    </View>
+  );
+}
+
+export function ResultCardShare({ match }: { match: MatchDetail }) {
+  return (
+    <View style={styles.stack}>
+      <ResultCardPoster slug={match.slug} />
+      <ShareResultButton slug={match.slug} />
     </View>
   );
 }
