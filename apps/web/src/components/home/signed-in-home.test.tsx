@@ -180,7 +180,7 @@ describe("SignedInHome", () => {
     // The match the old screen deleted.
     expect(html).toContain("You&#x27;re out");
     // And the unanswered one is the only row carrying the invitation.
-    expect(html).toContain("Not answered yet");
+    expect(html).toContain("You haven&#x27;t answered");
     expect(html.match(/Answer this/g) ?? []).toHaveLength(1);
   });
 
