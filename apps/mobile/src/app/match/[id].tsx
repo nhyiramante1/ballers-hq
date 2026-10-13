@@ -434,7 +434,7 @@ export default function MatchDetailScreen() {
           <MatchResultPanel
             match={match}
             disabled={pending}
-            onReport={(input) => { void reportMatchResult(input); }}
+            onReport={reportMatchResult}
             onDispute={(input) => { void disputeMatchResult(input); }}
             onWithdraw={(input) => { void withdrawMatchResultDispute(input); }}
           />

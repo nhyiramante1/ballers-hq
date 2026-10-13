@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { ratingMark } from '@/view-models/rating';
 import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
+import { finalMatchResultValue } from '@/view-models/match-result';
 
 /**
  * The demoted sibling of MatchCard for a dominant-hero home screen: one line of
@@ -24,12 +25,13 @@ import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPress: () => void }) {
   const theme = useTheme();
   const mark = ratingMark(match.viewer);
+  const finalResult = finalMatchResultValue(match);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Open ${matchTitle(match)} match at ${match.venue.name}${
         mark === 'rated' ? ', rated' : mark === 'unrated' ? ', not rated yet' : ''
-      }`}
+      }${finalResult === null ? '' : `, final result ${finalResult}`}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -75,6 +77,9 @@ export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPres
         <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
           {venueNeedsSaying(match) ? match.venue.name : match.squad.name} · {kickoffLabel(match.kickoffAt, match.squad.timezone)} · {match.counts.confirmed} confirmed
         </ThemedText>
+        {finalResult !== null && (
+          <ThemedText type="smallBold" numberOfLines={1}>{finalResult}</ThemedText>
+        )}
       </View>
       <View style={styles.marks}>
         <StatusPill status={match.status} />
