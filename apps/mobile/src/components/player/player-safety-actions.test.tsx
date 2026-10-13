@@ -27,7 +27,7 @@ function labels(node: ReactNode): string[] {
     .map((element) => String((element.props as { label?: unknown }).label));
 }
 
-const handlers = { onReport: () => {}, onBlock: () => {}, onUnblock: () => {} };
+const handlers = { isSelf: false, onReport: () => {}, onBlock: () => {}, onUnblock: () => {} };
 
 /**
  * **CV-182.** This replaces `apps/web/src/app/player-report-gating.test.ts`, which read this
@@ -40,6 +40,15 @@ const handlers = { onReport: () => {}, onBlock: () => {}, onUnblock: () => {} };
  * point.
  */
 describe('PlayerSafetyActions gates Report on the resolved block state', () => {
+  it('renders no Report, Block, or Unblock controls for the signed-in player', () => {
+    expect(PlayerSafetyActions({ blockState: 'clear', busy: false, ...handlers, isSelf: true })).toBeNull();
+    expect(PlayerSafetyActions({ blockState: 'blocked', busy: false, ...handlers, isSelf: true })).toBeNull();
+  });
+
+  it('fails closed while viewer identity is unavailable', () => {
+    expect(PlayerSafetyActions({ blockState: 'clear', busy: false, ...handlers, isSelf: null })).toBeNull();
+  });
+
   /**
    * **The behaviour the old guard protected**, stated directly: Report is reachable only once the
    * safety-state read has proved the viewer has not already blocked this player. CV-164's owner
