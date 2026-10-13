@@ -61,6 +61,27 @@ function HomeScreen() {
   const homeResult = latestHomeResult(matches, Boolean(next));
   const run = yourRun(viewer, matches);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
+  /**
+   * **Near the top, not under Recent (owner, 2026-10-13: "rate players shouldn't be that low").**
+   * The rating window is only open for a day and it feeds the result card and the reveal, so the
+   * prompt sits under the check-in call (the one live action) and above everything else.
+   */
+  const ratePrompt = awaitingRating ? (
+    <View style={[styles.ratePrompt, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]}>
+      <ThemedText type="smallBold" themeColor="primary">RATE YOUR TEAMMATES</ThemedText>
+      <ThemedText numberOfLines={2}>
+        You have not rated {playedOnLabel(awaitingRating.kickoffAt, awaitingRating.squad.timezone)} at {awaitingRating.venue.name}.
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        Ratings are anonymous and take a moment.
+      </ThemedText>
+      <ActionButton
+        label="Rate players"
+        accessibilityLabel={`Rate teammates from the match at ${awaitingRating.venue.name}`}
+        onPress={() => router.push(`/rate/${awaitingRating.id}` as never)}
+      />
+    </View>
+  ) : null;
 
   if (state === 'loading') {
     return <CenteredLoadingScreen label="Loading matches…" />;
@@ -137,11 +158,16 @@ function HomeScreen() {
             came to look for. The distinction matters on the one screen somebody opens to find
             out whether they are playing this week.
           */}
+          {ratePrompt}
           <ThemedText type="section">No matches upcoming</ThemedText>
-          <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
+          <ThemedText themeColor="textSecondary">
+            {homeResult
+              ? 'One for the group chat while the next one comes together.'
+              : 'Set a venue, time, and threshold to get the squad moving.'}
+          </ThemedText>
           {homeResult ? (
             <>
-              <HomeResultBanner match={homeResult} compact={wideWeb} actions={wideWeb} />
+              <HomeResultBanner match={homeResult} compact={wideWeb} actions={wideWeb} posterWidth={wideWeb ? 300 : undefined} />
               {!wideWeb && run && <YourRunCard run={run} />}
             </>
           ) : (
@@ -191,6 +217,7 @@ function HomeScreen() {
       {next && (
         <View style={styles.hero}>
           {!wideWeb && <HomeCheckInCall match={next} />}
+          {ratePrompt}
           <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
           {homeResult && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
@@ -235,22 +262,6 @@ function HomeScreen() {
             line `rate/[id].tsx` already holds, which says a rating was *recorded* and never that
             something shifted.
           */}
-          {awaitingRating && (
-            <View style={[styles.ratePrompt, { borderColor: theme.primary, backgroundColor: theme.backgroundSelected }]}>
-              <ThemedText type="smallBold" themeColor="primary">RATE YOUR TEAMMATES</ThemedText>
-              <ThemedText numberOfLines={2}>
-                You have not rated {playedOnLabel(awaitingRating.kickoffAt, awaitingRating.squad.timezone)} at {awaitingRating.venue.name}.
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                Ratings are anonymous and take a moment.
-              </ThemedText>
-              <ActionButton
-                label="Rate players"
-                accessibilityLabel={`Rate teammates from the match at ${awaitingRating.venue.name}`}
-                onPress={() => router.push(`/rate/${awaitingRating.id}` as never)}
-              />
-            </View>
-          )}
           {recent.map((match) => (
             <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />
           ))}

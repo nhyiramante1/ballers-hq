@@ -23,7 +23,7 @@ export function ResultCardPoster({
   style,
 }: {
   slug: string;
-  style?: object;
+  style?: object | object[];
 }) {
   const { mode } = useThemePreference();
   return (

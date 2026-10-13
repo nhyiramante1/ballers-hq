@@ -13,10 +13,13 @@ export function HomeResultBanner({
   match,
   compact = false,
   actions = false,
+  posterWidth = 92,
 }: {
   match: MatchDetail;
   compact?: boolean;
   actions?: boolean;
+  /** The thumbnail's width in the strip; wide web's empty Home has room for a readable card. */
+  posterWidth?: number;
 }) {
   const theme = useTheme();
   const open = () => router.push(`/match/${match.id}` as never);
@@ -33,11 +36,11 @@ export function HomeResultBanner({
             { backgroundColor: theme.backgroundElement, borderColor: theme.border },
             pressed && styles.pressed,
           ]}>
-          <ResultCardPoster slug={match.slug} style={styles.stripPoster} />
+          <ResultCardPoster slug={match.slug} style={[styles.stripPoster, { width: posterWidth }]} />
           <View style={styles.stripCopy}>
             <ThemedText type="caption" themeColor="primary">LAST TIME</ThemedText>
-            <ThemedText type="smallBold">{resultHeadline(match)}</ThemedText>
-            <ThemedText type="section">{resultScore(match)}</ThemedText>
+            <ThemedText type={posterWidth > 160 ? 'section' : 'smallBold'}>{resultHeadline(match)}</ThemedText>
+            <ThemedText type={posterWidth > 160 ? 'title' : 'section'}>{resultScore(match)}</ThemedText>
           </View>
         </Pressable>
         {actions && <ResultActions match={match} />}
