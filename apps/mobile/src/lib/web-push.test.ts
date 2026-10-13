@@ -24,6 +24,7 @@ describe('browser push capability and permission state', () => {
     expect(webPushRegistrationEnabled('false')).toBe(false);
     expect(webPushRegistrationEnabled('true')).toBe(true);
     expect(browserPushState(supported({ registrationEnabled: false }))).toBe('hidden');
+    expect(browserPushState(supported({ isWeb: false, registrationEnabled: true }))).toBe('hidden');
   });
 
   it('maps granted, denied and available permission without prompting', () => {

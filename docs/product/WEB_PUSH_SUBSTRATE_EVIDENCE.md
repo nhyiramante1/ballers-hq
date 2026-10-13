@@ -31,7 +31,10 @@ Status: submitted
 - Real Expo single-page export with registration flag unset: passed; manifest/assets present and registration absent.
 - Real Expo single-page export with registration flag exactly `true`: passed; manifest/assets and scoped registration present.
 - Icon dimensions: 192×192 and 512×512 verified from decoded PNGs.
-- iOS fingerprint: clean settled base and authored tree both resolved to `924e6d660660603e9a834e5102e1043ea4544720`. The historical build fingerprint named in the design predates the current feature-line base; equality was therefore checked against a detached clean copy of the actual base rather than asserted from an obsolete value.
+- iOS fingerprint: `0b4273df76854eac2dc3fe993d7ef03aaaf4836d`, the required live-update
+  runtime, resolved at the submitted branch tip with a worktree-local locked install. The author's
+  first evidence value came from a non-canonical dependency/worktree setup and was not the branch's
+  runtime; independent review corrected the evidence rather than changing product code.
 - Diff hygiene: passed.
 
 The first real export caught that Expo's `single` output did not consume a custom `+html` shell. The final implementation wires and verifies the generated `index.html` in the existing export script instead, and both flag states were then exported successfully. This avoids retaining dead configuration that tests could mistake for deployed behavior.
