@@ -2,6 +2,12 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@campus-ball/shared", "@campus-ball/db"],
+  async headers() {
+    return [{
+      source: "/app/service-worker.js",
+      headers: [{ key: "Cache-Control", value: "no-cache, max-age=0, must-revalidate" }],
+    }];
+  },
   /**
    * **The app's web build lives at /app (owner, 2026-10-05, web app phase 1).** The build step exports it
    * into `public/app`, whose hashed scripts and assets are served as plain files. Every other `/app/...`
