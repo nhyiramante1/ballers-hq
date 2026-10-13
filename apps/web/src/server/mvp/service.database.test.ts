@@ -17,6 +17,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
 import { blockUser } from "../moderation/service";
+import { createPlayerService } from "../player/service";
 import { clearMvpVote, settleMatchMvp, submitMvpVote } from "./service";
 
 const NOW = new Date("2026-08-17T18:00:00.000Z");
@@ -252,6 +253,47 @@ describe("MVP voting and settlement against a real database", () => {
     })).rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiError>);
   });
 
+  it("omits an outgoing block from candidates without disclosing an incoming block", async () => {
+    const world = await seedWorld();
+    const activeNow = new Date();
+    await harness.db.update(matches).set({
+      ratingsRevealAt: new Date(activeNow.getTime() + 60 * 60_000),
+    }).where(eq(matches.id, world.match.id));
+    const service = createMatchService(harness.db);
+    await blockUser(harness.db, {
+      blockerId: world.voters[0]!.id,
+      blockedUserId: world.candidate.id,
+      now: activeNow,
+    });
+    const outgoing = await service.get(world.match.id, world.voters[0]!.id);
+    expect(outgoing.players.find((player) => player.id === world.candidatePlayer.id)
+      ?.showAsMvpCandidateToViewer).toBe(false);
+
+    await harness.reset();
+    const incomingWorld = await seedWorld();
+    await harness.db.update(matches).set({
+      ratingsRevealAt: new Date(activeNow.getTime() + 60 * 60_000),
+    }).where(eq(matches.id, incomingWorld.match.id));
+    await blockUser(harness.db, {
+      blockerId: incomingWorld.candidate.id,
+      blockedUserId: incomingWorld.voters[0]!.id,
+      now: activeNow,
+    });
+    const incoming = await createMatchService(harness.db)
+      .get(incomingWorld.match.id, incomingWorld.voters[0]!.id);
+    expect(incoming.players.find((player) => player.id === incomingWorld.candidatePlayer.id)
+      ?.showAsMvpCandidateToViewer).toBe(true);
+    await expect(submitMvpVote(harness.db, {
+      matchId: incomingWorld.match.id,
+      voterId: incomingWorld.voters[0]!.id,
+      candidatePlayerId: incomingWorld.candidatePlayer.id,
+      now: activeNow,
+    })).rejects.toMatchObject({
+      code: "forbidden",
+      message: "This interaction is not available",
+    } satisfies Partial<ApiError>);
+  });
+
   it("requires quorum, awards joint winners including a guest, and settles idempotently", async () => {
     const world = await seedWorld();
     await harness.db.insert(matchMvpVotes).values([
@@ -314,5 +356,11 @@ describe("MVP voting and settlement against a real database", () => {
       [world.candidatePlayer.id, world.guest.id].sort(),
     );
     expect(awards.map((award) => award.voteCount)).toEqual([2, 2]);
+    const playerService = createPlayerService(harness.db);
+    await expect(playerService.get(world.candidate.id, world.voters[0]!.id))
+      .resolves.toMatchObject({ mvpAwards: 1 });
+    expect((await playerService.list(world.squad.id, world.voters[0]!.id))
+      .find((player) => player.id === world.candidate.id))
+      .toMatchObject({ mvpAwards: 1 });
   });
 });

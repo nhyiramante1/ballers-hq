@@ -418,15 +418,23 @@ function mockSquadRole(squad: MockSquad, userId: string): "owner" | "manager" | 
   return squad.memberRoles?.[userId] ?? (squad.createdBy === userId ? "owner" : "member");
 }
 
-function mockSquadMembers(state: MockState, squad: MockSquad): SquadMember[] {
+function mockSquadMembers(
+  state: MockState,
+  squad: MockSquad,
+  mvpAwards: ReadonlyMap<string, number> = new Map(),
+): SquadMember[] {
   return squad.memberIds.flatMap((userId) => {
     const player = state.players.find((candidate) => candidate.id === userId);
-    return player ? [{ player: copy(player), role: mockSquadRole(squad, userId) }] : [];
+    return player ? [{
+      player: copy({ ...player, mvpAwards: mvpAwards.get(userId) ?? 0 }),
+      role: mockSquadRole(squad, userId),
+    }] : [];
   });
 }
 
 function cloneState(seed: MockState): MockState {
   return {
+    mvpVotes: { ...(seed.mvpVotes ?? {}) },
     organizerOffers: { ...(seed.organizerOffers ?? {}) },
     resultReportedBy: { ...(seed.resultReportedBy ?? {}) },
     lineupNotifications: copy(seed.lineupNotifications ?? []),
@@ -980,6 +988,46 @@ export function createMockApi(
   }>();
   let idCounter = 0;
 
+  /** Mock equivalent of the server's materialized award aggregation on profile/squad reads. */
+  function mvpAwardCounts(): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const match of state.matches) {
+      if (state.ratingsRevealedAt[match.id] === undefined) continue;
+      const awaySquadId = match.opponentResponse?.status === "accepted"
+        ? match.awaySquad?.id ?? null
+        : null;
+      const context = { homeSquadId: match.squad.id, awaySquadId };
+      const playerById = new Map(match.players.map((player) => [player.id, player]));
+      const voterByUserId = new Map(match.players.flatMap((player) =>
+        player.userId ? [[player.userId, player] as const] : []));
+      const ballotsByContest = new Map<string, { candidatePlayerId: string }[]>();
+      for (const [key, candidatePlayerId] of Object.entries(state.mvpVotes ?? {})) {
+        if (!key.startsWith(`${match.id}:`)) continue;
+        const voter = voterByUserId.get(key.slice(match.id.length + 1));
+        const candidate = playerById.get(candidatePlayerId);
+        if (!voter || !candidate) continue;
+        const contest = mvpContestKey(voter, context);
+        if (contest === null || contest !== mvpContestKey(candidate, context)) continue;
+        const ballots = ballotsByContest.get(contest) ?? [];
+        ballots.push({ candidatePlayerId });
+        ballotsByContest.set(contest, ballots);
+      }
+      for (const ballots of ballotsByContest.values()) {
+        const outcome = settleMvpContest(ballots);
+        if (outcome.status !== "awarded") continue;
+        for (const playerId of outcome.winnerPlayerIds) {
+          const userId = playerById.get(playerId)?.userId;
+          if (userId) counts.set(userId, (counts.get(userId) ?? 0) + 1);
+        }
+      }
+    }
+    return counts;
+  }
+
+  function withMvpAwards(player: MockPlayerFixture): MockPlayerFixture {
+    return { ...player, mvpAwards: mvpAwardCounts().get(player.id) ?? 0 };
+  }
+
   /**
    * **A competition fixture as a real match the demo can open.** The server creates every competition
    * fixture as an organiser match; the demo kept most of them only inside the competition row, so
@@ -1477,8 +1525,10 @@ export function createMockApi(
         ),
         showAsMvpCandidateToViewer: canVoteForMvp(activeViewer, player, {
           windowOpen,
-          // Mirror production projection: do not disclose an incoming block before submission.
-          blocked: false,
+          // A viewer-safe read may omit a block the viewer created, but never disclose that the
+          // candidate blocked them. The write below still checks both directions.
+          blocked: player.userId !== null &&
+            blockedUsers.some((block) => block.blockedUserId === player.userId),
           homeSquadId: match.squad.id,
           awaySquadId: match.opponentResponse?.status === "accepted"
             ? match.awaySquad?.id ?? null
@@ -1590,7 +1640,8 @@ export function createMockApi(
   function privateProfileForCurrentViewer(): MyProfile {
     const player = state.players.find(candidate => candidate.id === state.currentUserId);
     if (!player) throw new ApiClientError("unauthorized", "No signed-in player");
-    const { history: _history, appModeChosenAt: _appModeChosenAt, ...summaryPlayer } = player;
+    const { history: _history, appModeChosenAt: _appModeChosenAt, ...summaryPlayer } =
+      withMvpAwards(player);
     return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
       lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0,
       allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
@@ -3853,7 +3904,7 @@ export function createMockApi(
         appMode: _appMode,
         appModeChosenAt: _appModeChosenAt,
         ...summary
-      } = player;
+      } = withMvpAwards(player);
       return copy(summary);
     },
 
@@ -3876,6 +3927,7 @@ export function createMockApi(
         const members = new Set(squad?.memberIds ?? []);
         return copy(state.players
           .filter((player) => members.has(player.id))
+          .map(withMvpAwards)
           .map(({
             history: _history,
             matchNotificationsEnabled: _preference,
@@ -3893,6 +3945,7 @@ export function createMockApi(
         state.players.filter((player) => (player.visibility === "public" ||
           player.id === state.currentUserId || state.squads.some((squad) =>
             squad.archivedAt === null && squad.memberIds.includes(state.currentUserId) && squad.memberIds.includes(player.id))))
+        .map(withMvpAwards)
         .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
@@ -4205,7 +4258,7 @@ export function createMockApi(
        * it: **a squad's member list is its membership**, and hiding a row you blocked is what made
        * the count disagree with CV-157's authoritative total.
        */
-      return mockSquadMembers(state, squad);
+      return mockSquadMembers(state, squad, mvpAwardCounts());
     },
 
     async updateSquadMemberRole(squadId, userId, role) {
@@ -4222,7 +4275,7 @@ export function createMockApi(
       }
       squad.memberRoles ??= { [squad.createdBy]: "owner" };
       squad.memberRoles[userId] = role;
-      return mockSquadMembers(state, squad);
+      return mockSquadMembers(state, squad, mvpAwardCounts());
     },
 
     async removeSquadMember(squadId, userId) {
@@ -4249,7 +4302,7 @@ export function createMockApi(
         if (removed.team !== null || removed.lineupSlot !== null) match.lineup.isStale = true;
         updated(match);
       }
-      return mockSquadMembers(state, squad);
+      return mockSquadMembers(state, squad, mvpAwardCounts());
     },
 
     async listMyInvitations() {

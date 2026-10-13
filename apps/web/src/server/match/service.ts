@@ -832,6 +832,8 @@ async function loadDetail(
         ));
   const blockedCandidateIds = new Set(blockRows.map((block) =>
     block.blockerId === userId ? block.blockedUserId : block.blockerId));
+  const outgoingBlockedCandidateIds = new Set(blockRows.flatMap((block) =>
+    block.blockerId === userId ? [block.blockedUserId] : []));
   const playerViewById = new Map(playerRows.map((view) => [view.matchPlayer.id, view]));
   const ratingViewer = viewerPlayer && activeAccountIds.has(userId) && profileBackedUserIds.has(userId)
     ? viewerPlayer
@@ -861,8 +863,9 @@ async function loadDetail(
         player.userId && !summaries.has(player.userId) ? null : player,
         {
           windowOpen: viewerRatingWindowOpen,
-          // Candidate projection must not disclose an incoming block. The write checks it.
-          blocked: false,
+          // The viewer already knows whom they blocked, so omit that dead control. Keep an
+          // incoming block private: the authoritative symmetric check remains on the write.
+          blocked: player.userId ? outgoingBlockedCandidateIds.has(player.userId) : false,
           homeSquadId: base.match.squadId,
           awaySquadId: base.match.awaySquadAcceptedAt && !base.match.awaySquadDeclinedAt
             ? base.match.awaySquadId
