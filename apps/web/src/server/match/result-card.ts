@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import {
   matchPlayers,
   matches,
@@ -19,7 +19,7 @@ export type ResultCardMvpCandidate = {
   score: number;
   raterCount: number;
   publiclyVisible: boolean;
-  blockedAnotherParticipant: boolean;
+  hasParticipantBlock: boolean;
 };
 
 export type ResultCardMvp = Pick<ResultCardMvpCandidate, "name" | "score" | "raterCount">;
@@ -50,7 +50,7 @@ export function selectResultCardMvp(
     .filter((candidate) =>
       candidate.raterCount >= MIN_RATERS_TO_APPLY &&
       candidate.publiclyVisible &&
-      !candidate.blockedAnotherParticipant)
+      !candidate.hasParticipantBlock)
     .toSorted((left, right) =>
       right.score - left.score ||
       right.raterCount - left.raterCount ||
@@ -96,6 +96,27 @@ export function resultCardHeadline(args: {
   options.push(`Full time at ${args.venueName}.`);
 
   return options[stableIndex(args.matchId, options.length)]!;
+}
+
+export function resultCardBlockedCandidateIds(
+  candidateIds: readonly string[],
+  participantIds: readonly string[],
+  blockRows: readonly { blockerId: string; blockedUserId: string }[],
+): Set<string> {
+  const candidates = new Set(candidateIds);
+  const participants = new Set(participantIds);
+  const blockedCandidates = new Set<string>();
+
+  for (const block of blockRows) {
+    if (candidates.has(block.blockerId) && participants.has(block.blockedUserId)) {
+      blockedCandidates.add(block.blockerId);
+    }
+    if (candidates.has(block.blockedUserId) && participants.has(block.blockerId)) {
+      blockedCandidates.add(block.blockedUserId);
+    }
+  }
+
+  return blockedCandidates;
 }
 
 export async function loadResultCardData(db: Db, slug: string): Promise<ResultCardData | null> {
@@ -148,20 +169,29 @@ export async function loadResultCardData(db: Db, slug: string): Promise<ResultCa
     const candidateIds = candidateRows.map((candidate) => candidate.userId);
     const blockRows = candidateIds.length === 0 || participantIds.length === 0
       ? []
-      : await db.select({ blockerId: userBlocks.blockerId })
+      : await db.select({
+          blockerId: userBlocks.blockerId,
+          blockedUserId: userBlocks.blockedUserId,
+        })
           .from(userBlocks)
-          .where(and(
-            inArray(userBlocks.blockerId, candidateIds),
-            inArray(userBlocks.blockedUserId, participantIds),
+          .where(or(
+            and(
+              inArray(userBlocks.blockerId, candidateIds),
+              inArray(userBlocks.blockedUserId, participantIds),
+            ),
+            and(
+              inArray(userBlocks.blockerId, participantIds),
+              inArray(userBlocks.blockedUserId, candidateIds),
+            ),
           ));
-    const blockers = new Set(blockRows.map((block) => block.blockerId));
+    const blockedCandidates = resultCardBlockedCandidateIds(candidateIds, participantIds, blockRows);
     mvp = selectResultCardMvp(true, candidateRows.map((candidate) => ({
       userId: candidate.userId,
       name: footballDisplayName({ displayName: candidate.displayName, nickname: candidate.nickname }),
       score: candidate.score,
       raterCount: candidate.raterCount,
       publiclyVisible: candidate.visibility === "public",
-      blockedAnotherParticipant: blockers.has(candidate.userId),
+      hasParticipantBlock: blockedCandidates.has(candidate.userId),
     })));
   }
 

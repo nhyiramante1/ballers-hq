@@ -1,7 +1,12 @@
 import { MIN_RATERS_TO_APPLY } from "@campus-ball/shared";
 import { describe, expect, it } from "vitest";
 
-import { resultCardHeadline, selectResultCardMvp, type ResultCardMvpCandidate } from "./result-card";
+import {
+  resultCardBlockedCandidateIds,
+  resultCardHeadline,
+  selectResultCardMvp,
+  type ResultCardMvpCandidate,
+} from "./result-card";
 
 const candidate = (overrides: Partial<ResultCardMvpCandidate> = {}): ResultCardMvpCandidate => ({
   userId: "player-1",
@@ -9,7 +14,7 @@ const candidate = (overrides: Partial<ResultCardMvpCandidate> = {}): ResultCardM
   score: 84,
   raterCount: MIN_RATERS_TO_APPLY,
   publiclyVisible: true,
-  blockedAnotherParticipant: false,
+  hasParticipantBlock: false,
   ...overrides,
 });
 
@@ -22,7 +27,7 @@ describe("result-card MVP selection", () => {
   it("excludes private profiles and blockers from the public card", () => {
     expect(selectResultCardMvp(true, [
       candidate({ score: 99, publiclyVisible: false }),
-      candidate({ userId: "player-2", score: 98, blockedAnotherParticipant: true }),
+      candidate({ userId: "player-2", score: 98, hasParticipantBlock: true }),
       candidate({ userId: "player-3", name: "Riley Chen", score: 86 }),
     ])).toEqual({ name: "Riley Chen", score: 86, raterCount: MIN_RATERS_TO_APPLY });
   });
@@ -33,6 +38,22 @@ describe("result-card MVP selection", () => {
       candidate({ userId: "c", name: "Ama", score: 88, raterCount: 4 }),
       candidate({ userId: "a", name: "Maya", score: 88, raterCount: 3 }),
     ])?.name).toBe("Ama");
+  });
+});
+
+describe("result-card block privacy", () => {
+  it("excludes a candidate when either side of a participant relationship blocked the other", () => {
+    const blocked = resultCardBlockedCandidateIds(
+      ["candidate-blocker", "candidate-blocked", "candidate-clear"],
+      ["participant-1", "participant-2"],
+      [
+        { blockerId: "candidate-blocker", blockedUserId: "participant-1" },
+        { blockerId: "participant-2", blockedUserId: "candidate-blocked" },
+        { blockerId: "outsider", blockedUserId: "candidate-clear" },
+      ],
+    );
+
+    expect(blocked).toEqual(new Set(["candidate-blocker", "candidate-blocked"]));
   });
 });
 
