@@ -40,6 +40,20 @@ This can stay app/shared JavaScript only. `MatchSummary` already supplies `slug`
 `kickoffAt`, `durationMin`, result state, counts, threshold, and viewer permissions. A small shared
 predicate can mirror the existing reveal schedule without a database or API expansion.
 
+## Rendered mockups
+
+These captures use the real result-card renderer evidence image rather than a redrawn placeholder.
+Phone captures are exactly 390×844; wide captures are exactly 1440×900.
+
+| Home state | Phone, light | Phone, dark | Wide, light | Wide, dark |
+| --- | --- | --- | --- | --- |
+| Nothing upcoming | [view](home-banner-mockups/phone-empty-light.png) | [view](home-banner-mockups/phone-empty-dark.png) | [view](home-banner-mockups/wide-empty-light.png) | [view](home-banner-mockups/wide-empty-dark.png) |
+| Match upcoming | [view](home-banner-mockups/phone-upcoming-light.png) | [view](home-banner-mockups/phone-upcoming-dark.png) | [view](home-banner-mockups/wide-upcoming-light.png) | [view](home-banner-mockups/wide-upcoming-dark.png) |
+| Match is on | [view](home-banner-mockups/phone-on-light.png) | [view](home-banner-mockups/phone-on-dark.png) | — | — |
+
+The source artwork is `result-card-evidence/poster-light-feed.png` (and its dark counterpart), so
+the score, squads, match facts, pending label, and report crop match the current endpoint output.
+
 ## Two later reasons to reopen Home
 
 ### Your run
