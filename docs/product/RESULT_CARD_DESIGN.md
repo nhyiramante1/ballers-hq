@@ -1,4 +1,4 @@
-Status: awaiting owner choice
+Status: owner selected B, Matchday poster
 
 # Shareable match result card: design directions
 

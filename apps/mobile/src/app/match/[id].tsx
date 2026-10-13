@@ -16,6 +16,7 @@ import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
+import { ResultCardShare } from '@/components/match/result-card-share';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
@@ -765,6 +766,11 @@ export default function MatchDetailScreen() {
       </Section>
       {!wideWeb && canShareMatch(match) && <ShareMatchButton match={match} />}
       {error !== null && <View style={styles.error}><ThemedText>{loadFailureMessage(error, 'Could not load this match.')}</ThemedText><ActionButton label="Reload" tone="secondary" onPress={refresh} /></View>}
+      {match.status === 'settled' && (
+        <Section title="Share the result">
+          <ResultCardShare match={match} />
+        </Section>
+      )}
       {/*
         CV-72, moved to the top of the screen — owner's call, 2026-08-19. It sat below Recap,
         the closed RSVP copy, Match roles, the roster and Add player, which meant rating was

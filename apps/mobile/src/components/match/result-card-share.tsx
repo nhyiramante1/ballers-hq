@@ -1,0 +1,90 @@
+import type { MatchDetail } from '@campus-ball/shared/contract';
+import { File as ExpoFile, Paths } from 'expo-file-system';
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { Platform, Share, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { Radius, Spacing } from '@/constants/theme';
+import { useThemePreference } from '@/providers/theme-preference-provider';
+import { executeResultCardShare, resultCardUrl } from '@/lib/share-result-card';
+
+function saveWebFile(file: File): void {
+  const href = URL.createObjectURL(file);
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = file.name;
+  anchor.click();
+  URL.revokeObjectURL(href);
+}
+
+export function ResultCardShare({ match }: { match: MatchDetail }) {
+  const { mode } = useThemePreference();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const imageUrl = resultCardUrl(match.slug, 'feed', mode);
+
+  async function share() {
+    setPending(true);
+    setError(null);
+    try {
+      if (Platform.OS === 'web') {
+        await executeResultCardShare(match.slug, {
+          kind: 'web',
+          loadWebFile: async (url, filename) => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error('Could not download the result card');
+            return new File([await response.blob()], filename, { type: 'image/png' });
+          },
+          shareWebFile: async (file) => {
+            if (!navigator.canShare?.({ files: [file] })) return false;
+            await navigator.share({ files: [file], title: 'Ballers HQ match result' });
+            return true;
+          },
+          downloadWebFile: saveWebFile,
+        }, mode);
+      } else if (Platform.OS === 'ios') {
+        await executeResultCardShare(match.slug, {
+          kind: 'ios',
+          downloadNative: async (url, filename) => {
+            const destination = new ExpoFile(Paths.cache, filename);
+            return (await ExpoFile.downloadFileAsync(url, destination, { idempotent: true })).uri;
+          },
+          shareNativeFile: async (uri) => {
+            await Share.share({ title: 'Ballers HQ match result', url: uri });
+          },
+        }, mode);
+      } else {
+        await Share.share({ title: 'Ballers HQ match result', message: imageUrl });
+      }
+    } catch {
+      setError('Could not share the result card. Try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <View style={styles.stack}>
+      <Image
+        accessibilityLabel="Shareable match result poster"
+        source={{ uri: imageUrl }}
+        contentFit="cover"
+        style={styles.poster}
+      />
+      <ActionButton
+        label={pending ? 'Preparing image…' : 'Share result'}
+        icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
+        disabled={pending}
+        onPress={() => { void share(); }}
+      />
+      {error ? <ThemedText type="small" themeColor="warning">{error}</ThemedText> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: Spacing.two },
+  poster: { width: '100%', aspectRatio: 1080 / 1350, borderRadius: Radius.lg },
+});
