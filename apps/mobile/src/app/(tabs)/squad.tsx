@@ -72,6 +72,9 @@ export default function SquadScreen() {
    */
   const [membersFor, setMembersFor] = useState<string | null>(null);
   const [memberQuery, setMemberQuery] = useState('');
+  const [pingingPlayerId, setPingingPlayerId] = useState<string | null>(null);
+  const [pingedUntil, setPingedUntil] = useState<Record<string, number>>({});
+  const [pingNotice, setPingNotice] = useState<string | null>(null);
   const refreshTracker = useRef(createRefreshTracker());
 
   const load = useCallback(async () => {
@@ -138,6 +141,8 @@ export default function SquadScreen() {
     setShowAllUpcoming(false);
     setShowAllRecent(false);
     setMemberQuery('');
+    setPingedUntil({});
+    setPingNotice(null);
     setSelectedId(squadId);
   }, [requestedSquadId]);
 
@@ -153,7 +158,8 @@ export default function SquadScreen() {
   const switching = selected !== null && membersFor !== null && membersFor !== selected.id;
   const players = switching ? [] : members.map((member) => member.player);
   const roles = new Map(members.map((member) => [member.player.id, member.role]));
-  const squadMatches = matches.filter((match) => match.squad.id === selectedId);
+  const squadMatches = matches.filter((match) =>
+    match.squad.id === selectedId || match.awaySquad?.id === selectedId);
   const ordered = orderMatches(squadMatches);
   const next = ordered[0] ?? null;
   const upcoming = ordered.slice(1);
@@ -169,6 +175,31 @@ export default function SquadScreen() {
   // length is who you can see, not how many are in the squad. See `squadSummary`.
   const memberCount = selected?.memberCount ?? players.length;
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
+
+  const pingPlayer = useCallback(async (player: SquadMember['player']) => {
+    if (!next || !selected) return;
+    setPingingPlayerId(player.id);
+    setPingNotice(null);
+    try {
+      const result = await api.pingSquadMember(next.id, { squadId: selected.id, userId: player.id });
+      const until = new Date(result.nextAvailableAt).getTime();
+      setPingedUntil((current) => ({ ...current, [player.id]: until }));
+      setPingNotice(`${player.displayName} was pinged about ${next.title ?? next.venue.name}.`);
+      const delay = Math.max(0, until - Date.now());
+      setTimeout(() => {
+        setPingedUntil((current) => {
+          if (current[player.id] !== until) return current;
+          const updated = { ...current };
+          delete updated[player.id];
+          return updated;
+        });
+      }, delay);
+    } catch (cause) {
+      setPingNotice(cause instanceof ApiClientError ? cause.message : `Could not ping ${player.displayName}.`);
+    } finally {
+      setPingingPlayerId(null);
+    }
+  }, [api, next, selected]);
 
   const viewTabs = state === 'ready' && selected ? (
     <SquadViewTabs view={view} onChange={setView} compact={!wideWeb} />
@@ -392,6 +423,7 @@ export default function SquadScreen() {
               {!switching && <ThemedText themeColor="textSecondary">{squadSummary(players, memberCount)}</ThemedText>}
             </View>
           </View>
+          {pingNotice && <ThemedText type="small" themeColor="textSecondary">{pingNotice}</ThemedText>}
           {!switching && roster.length > 0 && (
             <View style={styles.memberSearchRow}>
               <TextInput
@@ -433,9 +465,23 @@ export default function SquadScreen() {
             <EmptyPanel copy={`No members match “${memberQuery.trim()}”.`} />
           ) : (
             <View style={styles.list}>
-              {filteredRoster.map((player) => (
-                <PlayerRow key={player.id} player={player} squadRole={roles.get(player.id)} blocked={blocked.ids.has(player.id)} />
-              ))}
+              {filteredRoster.map((player) => {
+                const hasAnswered = next?.players.some((entry) => entry.userId === player.id) ?? false;
+                const canPing = next?.viewer.canPingSquadMember === true &&
+                  next.viewer.remindSquadId === selected.id && player.id !== viewerId &&
+                  !hasAnswered && !blocked.ids.has(player.id);
+                return (
+                  <PlayerRow
+                    key={player.id}
+                    player={player}
+                    squadRole={roles.get(player.id)}
+                    blocked={blocked.ids.has(player.id)}
+                    onPing={canPing ? () => { void pingPlayer(player); } : undefined}
+                    pinging={pingingPlayerId === player.id}
+                    pingDisabled={(pingedUntil[player.id] ?? 0) > Date.now()}
+                  />
+                );
+              })}
             </View>
           )}
         </>
