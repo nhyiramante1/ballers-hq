@@ -1,5 +1,4 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
-import { File as ExpoFile, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
@@ -48,6 +47,7 @@ export function ResultCardShare({ match }: { match: MatchDetail }) {
         await executeResultCardShare(match.slug, {
           kind: 'ios',
           downloadNative: async (url, filename) => {
+            const { File: ExpoFile, Paths } = await import('expo-file-system');
             const destination = new ExpoFile(Paths.cache, filename);
             return (await ExpoFile.downloadFileAsync(url, destination, { idempotent: true })).uri;
           },
