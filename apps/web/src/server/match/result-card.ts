@@ -123,13 +123,16 @@ export function resultCardHeadline(args: {
   homeName: string;
   awayName: string | null;
   result: PublicMatchResult | null;
+  /** The card's score, which includes a pending one; preferred over the final-only `result`. */
+  score?: ResultCardScore | null;
   attendance: number;
   mvp: ResultCardMvp | null;
 }): string {
-  const scored = args.result?.homeScore !== null && args.result?.homeScore !== undefined &&
-    args.result.awayScore !== null && args.result.awayScore !== undefined;
-  const totalGoals = scored ? args.result!.homeScore! + args.result!.awayScore! : null;
-  const margin = scored ? Math.abs(args.result!.homeScore! - args.result!.awayScore!) : null;
+  const home = args.score?.home ?? args.result?.homeScore ?? null;
+  const away = args.score?.away ?? args.result?.awayScore ?? null;
+  const scored = home !== null && away !== null;
+  const totalGoals = scored ? home + away : null;
+  const margin = scored ? Math.abs(home - away) : null;
   const options: string[] = [];
 
   if (args.mvp) {
@@ -138,8 +141,17 @@ export function resultCardHeadline(args: {
       ? `${args.mvp.name} is the squad's MVP.`
       : `${args.mvp.name} steals the show with ${withRating(args.mvp.score)}.`;
   }
-  if (totalGoals !== null && totalGoals >= 5) options.push(`A ${totalGoals}-goal night at ${args.venueName}.`);
-  if (margin !== null && margin <= 1 && args.awayName) options.push(`${args.homeName} and ${args.awayName} go to the wire.`);
+  // A known score always leads: "Full time" lines are only for matches without one (owner, 2026-10-14).
+  if (scored && args.awayName) {
+    const winner = home > away ? args.homeName : args.awayName;
+    const big = Math.max(home, away);
+    const small = Math.min(home, away);
+    if (home === away) options.push(`${args.homeName} and ${args.awayName} share it ${home}-${away}.`);
+    else options.push(`${winner} win ${big}-${small}.`);
+    if (totalGoals !== null && totalGoals >= 5) options.push(`A ${totalGoals}-goal night at ${args.venueName}.`);
+    if (margin !== null && margin === 1) options.push(`${args.homeName} and ${args.awayName} go to the wire.`);
+    return options[stableIndex(args.matchId, options.length)]!;
+  }
   if (args.attendance >= 16) options.push(`${args.attendance} turned out at ${args.venueName}.`);
   if (args.awayName) options.push(`Full time: ${args.homeName} v ${args.awayName}.`);
   options.push(`Full time at ${args.venueName}.`);

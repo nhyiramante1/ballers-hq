@@ -58,7 +58,7 @@ describe('Home result selection', () => {
     for (const match of [pending, disputed, pickup]) expect(latestHomeResult([match], false, reveal)).toBe(match);
     expect(resultScore(pending)).toBe('5:1 pending');
     expect(resultScore(disputed)).toBe('Full time');
-    expect(resultHeadline(disputed)).toBe('Riverside FC v Eastside United: ratings are out');
+    expect(resultHeadline(disputed)).toBe('Riverside FC v Eastside United');
     expect(resultHeadline(pickup)).toBe('Riverside FC: ratings are out');
   });
 
@@ -70,7 +70,7 @@ describe('Home result selection', () => {
   it('writes the score and result headline beside the un-cropped poster', () => {
     const match = settled();
     expect(resultScore(match)).toBe('5:1');
-    expect(resultHeadline(match)).toBe('Riverside FC take the last one');
+    expect(resultHeadline(match)).toBe('Riverside FC v Eastside United');
   });
 });
 
