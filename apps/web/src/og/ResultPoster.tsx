@@ -33,6 +33,18 @@ function squadColour(crest: SquadCrestChoice | null, fallback: string): string {
   return crest ? CREST_COLOUR_HEX[crest.primary] : fallback;
 }
 
+/**
+ * The colour a squad's half of the poster is painted. **Black and white kits need a stand-in**
+ * (owner, 2026-10-14: Jama Black Stars' half vanished into the dark base): pure black is the base,
+ * and pure white cannot carry the white names and score. A charcoal and a mid grey keep the kit's
+ * character while the band stays visible and legible in both themes.
+ */
+function bandColour(crest: SquadCrestChoice | null, fallback: string): string {
+  if (crest?.primary === "black") return "#4a5058";
+  if (crest?.primary === "white") return "#7c8784";
+  return squadColour(crest, fallback);
+}
+
 function CrestArt({ crest, sources, size }: {
   crest: SquadCrestChoice;
   sources: ResultPosterCrestSources;
@@ -112,6 +124,7 @@ export function ResultPoster({
     homeName: card.home.name,
     awayName,
     result: match.result ?? null,
+    score: card.score,
     attendance: card.playedCount,
     mvp: card.mvp,
   });
@@ -120,8 +133,8 @@ export function ResultPoster({
   const muted = dark ? "#aeb9b3" : "#596760";
   const divider = dark ? "#46504a" : "#a0a8a4";
   const primary = dark ? "#77d787" : "#1d7635";
-  const homeColour = squadColour(card.home.crest, "#1d7635");
-  const awayColour = away ? squadColour(away.crest, "#1a56db") : homeColour;
+  const homeColour = bandColour(card.home.crest, "#1d7635");
+  const awayColour = away ? bandColour(away.crest, "#1a56db") : homeColour;
 
   return (
     <div style={{
@@ -240,6 +253,23 @@ export function ResultPoster({
           marginTop: story ? 66 : 42,
           marginBottom: story ? 52 : 0,
         }}>
+          {card.ratingsRevealed && !card.mvp ? (
+            <div style={{
+              flexGrow: 1.35,
+              flexBasis: 0,
+              minWidth: 0,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              borderTop: `2px solid ${divider}`,
+              paddingTop: story ? 30 : 24,
+              gap: 7,
+            }}>
+              <div style={{ display: "flex", color: muted, fontSize: 17, letterSpacing: 3 }}>MATCH MVP</div>
+              <div style={{ display: "flex", fontSize: story ? 31 : 26 }}>Not enough ratings yet</div>
+              <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>Rate your teammates to name one next time</div>
+            </div>
+          ) : null}
           {card.mvp ? (
             <div style={{
               flexGrow: 1.35,

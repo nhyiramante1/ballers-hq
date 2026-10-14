@@ -51,14 +51,10 @@ export function resultScore(match: Pick<MatchSummary, 'result'>): string {
   return 'Walkover';
 }
 
+/** The strip's title: who played. The score sits under it, so the title never repeats it. */
 export function resultHeadline(match: Pick<MatchSummary, 'result' | 'squad' | 'awaySquad' | 'opponentName'>): string {
   const away = match.awaySquad?.name ?? match.opponentName ?? null;
-  if (away === null) return `${match.squad.name}: ratings are out`;
-  const result = shownResult(match);
-  if (!result) return `${match.squad.name} v ${away}: ratings are out`;
-  if (result.outcome === 'home_win') return `${match.squad.name} take the last one`;
-  if (result.outcome === 'away_win') return `${away} take the last one`;
-  return `${match.squad.name} and ${away} finish level`;
+  return away === null ? `${match.squad.name}: ratings are out` : `${match.squad.name} v ${away}`;
 }
 
 export type YourRun = { streak: number; headline: string; showRate: string };
