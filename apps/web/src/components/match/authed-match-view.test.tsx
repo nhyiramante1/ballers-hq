@@ -23,8 +23,12 @@ vi.mock("./rsvp-controls", () => ({
  * reports a failure is tested where that behaviour lives.
  */
 vi.mock("./vouch-button", () => ({
-  VouchButton: ({ displayName }: { displayName: string }) => (
-    <button type="button" aria-label={`Vouch that ${displayName} was there`}>They were there</button>
+  VouchButton: ({ displayName, undo = false }: { displayName: string; undo?: boolean }) => (
+    <button type="button" aria-label={undo
+      ? `Undo the vouch for ${displayName}`
+      : `Vouch that ${displayName} was there`}>
+      {undo ? "Undo vouch" : "They were there"}
+    </button>
   ),
 }));
 
@@ -211,6 +215,24 @@ describe("AuthedMatchView — attendance", () => {
       />,
     );
 
+    expect(html).not.toContain("Vouch that Kofi was there");
+  });
+
+  it("names the voucher and offers the server-authorized undo on the same row", () => {
+    const vouched = player({
+      id: "vouched",
+      displayName: "Kofi",
+      attendance: "present",
+      attendanceVouchedBy: { userId: "user-ama", displayName: "Ama" },
+      canUndoAttendanceVouch: true,
+      canVouchAttendance: false,
+    });
+    const html = renderToStaticMarkup(
+      <AuthedMatchView viewerId="user-host" match={finished({ players: [vouched] })} />,
+    );
+
+    expect(html).toContain("Vouched by Ama");
+    expect(html).toContain("Undo the vouch for Kofi");
     expect(html).not.toContain("Vouch that Kofi was there");
   });
 

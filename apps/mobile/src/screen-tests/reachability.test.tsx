@@ -193,6 +193,7 @@ vi.mock('@/components/player/jersey-card', () => ({ JerseyCard: () => null }));
 vi.mock('@/components/player/rating-crest', () => ({ RatingCrest: () => null }));
 
 import AccountScreen from '@/app/account';
+import NotificationsScreen from '@/app/notifications';
 import ProfileTab from '@/app/(tabs)/profile';
 import CheckInScreen from '@/app/check-in/[id]';
 import MatchDetailScreen from '@/app/match/[id]';
@@ -222,6 +223,11 @@ const player = {
   positions: [],
   shirtNumber: null,
   matchNotificationsEnabled: true,
+  matchCallsNotificationsEnabled: true,
+  checkInNotificationsEnabled: true,
+  squadReachNotificationsEnabled: true,
+  resultsNotificationsEnabled: true,
+  squadAdminNotificationsEnabled: true,
   allowCrossSquadRatings: false,
   supportsSquadMatchSettings: true,
   lineupViewMode: 'both',
@@ -378,8 +384,8 @@ describe('mobile screen composition', () => {
       state,
     });
 
-    expect(organising).toContain('Fixture updates');
-    expect(organising).toContain('The fixtures and competitions you run are in view.');
+    expect(organising).toContain('Notifications');
+    expect(organising).toContain('All on');
     expect(organising).not.toContain('aria-label="Back"');
     for (const playerOnly of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
       expect(organising).not.toContain(playerOnly);
@@ -406,11 +412,25 @@ describe('mobile screen composition', () => {
       pathname: '/account',
       state: [{ ...organisingPlayer, appMode: 'playing' }, false, false, null, form],
     });
-    expect(playing).toContain('Match updates');
-    expect(playing).toContain('Your squads, matches and player profile are in view.');
+    expect(playing).toContain('Notifications');
+    expect(playing).toContain('All on');
     for (const restored of ['NICKNAME / DISPLAY NAME', 'SHIRT NUMBER', 'POSITIONS', 'PRIVACY', 'MATCHES']) {
       expect(playing).toContain(restored);
     }
+  });
+
+  it('renders notification delivery, categories, and required service alerts on the detail screen', () => {
+    const markup = renderStaticScreen(NotificationsScreen, {
+      api,
+      pathname: '/notifications',
+      state: [player, false, null, null],
+    });
+
+    for (const text of [
+      'DELIVERY', 'Match calls &amp; reminders', 'Check-in', 'Squad asks &amp; pings',
+      'Results &amp; ratings', 'Squad admin', 'ALWAYS ON', 'Cancellations',
+      'Host handovers', 'Account &amp; safety', 'Required',
+    ]) expect(markup).toContain(text);
   });
 
   it('renders the ratings-screen entry for a revealed match result', async () => {

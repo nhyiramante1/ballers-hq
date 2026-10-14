@@ -20,7 +20,7 @@ export async function notifySquadVisibilityChanged(
       ? "New members now need an invitation. Existing members stay in the squad."
       : "The squad can now be found in search and joined immediately.",
     url: "/squads",
-  }, { requiresMatchOptIn: false });
+  }, { category: "squad_admin" });
 }
 
 /**
@@ -41,5 +41,5 @@ export async function notifySquadMemberJoined(
     title: notice.squadName,
     body: `${notice.joinerName} joined the squad.`,
     url: "/squads",
-  });
+  }, { category: "squad_admin" });
 }

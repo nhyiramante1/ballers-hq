@@ -49,6 +49,8 @@ type PushNotificationCopy = {
   body: string;
   /** Lets a newer client enter the notification's owning mode before opening its route. */
   mode?: "playing" | "organizing";
+  /** iOS interactive category. Older installed clients harmlessly ignore this APS key. */
+  categoryIdentifier?: string;
 };
 
 export type PushNotification = PushNotificationCopy & (
@@ -77,6 +79,7 @@ export function notificationBody(notification: PushNotification): string {
     aps: {
       alert: { title: notification.title, body: notification.body },
       sound: "default",
+      ...(notification.categoryIdentifier ? { category: notification.categoryIdentifier } : {}),
     },
     // Expo Router reads this when a notification is tapped. Keep `slug` beside it so an
     // older installed build can still understand notifications created during the rollout.

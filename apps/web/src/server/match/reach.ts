@@ -90,7 +90,6 @@ async function eligibleUnansweredUserIds(
     .innerJoin(profiles, eq(profiles.userId, squadMembers.userId))
     .where(and(
       eq(squadMembers.squadId, args.squadId),
-      eq(profiles.matchNotificationsEnabled, true),
       eq(profiles.appMode, "playing"),
       isNull(profiles.suspendedAt),
     ));
@@ -131,7 +130,7 @@ async function deliver(
     body: args.body,
     slug: args.slug,
     mode: "playing",
-  });
+  }, { category: "squad_reach" });
 }
 
 /** Claims and sends the two-to-go / one-to-go milestone caused by one confirmation. */
@@ -414,6 +413,6 @@ export async function pingSquadMember(
     body: `${notice.venueName}, ${time}. Tap to answer.`,
     slug: notice.slug,
     mode: "playing",
-  }).catch(() => undefined);
+  }, { category: "squad_reach" }).catch(() => undefined);
   return { nextAvailableAt: new Date(now.getTime() + REMIND_COOLDOWN_MS) };
 }

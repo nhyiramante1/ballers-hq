@@ -57,7 +57,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -894,6 +894,7 @@ export default function MatchDetailScreen() {
                   row={row}
                   disabled={pending}
                   onVouch={row.canVouch ? () => { void vouchForPlayer(row.player.id); } : undefined}
+                  onUndoVouch={row.canUndoVouch ? () => { void undoVouchForPlayer(row.player.id); } : undefined}
                 />
               ))}
               {review.unrecorded > 0 && (

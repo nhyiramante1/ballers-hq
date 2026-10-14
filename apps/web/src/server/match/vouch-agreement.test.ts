@@ -1,7 +1,7 @@
-import { ALL_MATCH_STATUSES, canVouchForPlayer } from "@campus-ball/shared/match-rules";
+import { ALL_MATCH_STATUSES } from "@campus-ball/shared/match-rules";
 import { describe, expect, it } from "vitest";
 
-import { decideVouch } from "./attendance";
+import { canVouchAttendance, decideVouch } from "./attendance";
 
 /**
  * The control and the server, asked the same question about the same player.
@@ -14,7 +14,7 @@ import { decideVouch } from "./attendance";
  * So this is an agreement. `canVouchForPlayer` lives in `packages/shared` precisely so it can
  * exist: mobile cannot import `apps/web/src/server`, but `apps/web` can import both sides.
  */
-const serverAllows = (args: Parameters<typeof canVouchForPlayer>[0]): boolean => {
+const serverAllows = (args: Parameters<typeof canVouchAttendance>[0]): boolean => {
   try {
     return decideVouch(args) === "vouch";
   } catch {
@@ -23,17 +23,19 @@ const serverAllows = (args: Parameters<typeof canVouchForPlayer>[0]): boolean =>
 };
 
 const base = {
-  isHost: true,
+  isHost: false,
   isSelf: false,
-  reporterCheckedIn: true,
+  isTeammate: true,
+  reporterAttended: true,
+  hasVerifiedCheckIn: true,
   subjectAttendance: "no_show" as const,
 };
 
-describe("canVouchForPlayer agrees with decideVouch", () => {
+describe("server-stated vouch capability agrees with decideVouch", () => {
   it.each(ALL_MATCH_STATUSES)("agrees on a %s match", (status) => {
     const args = { ...base, status };
 
-    expect(canVouchForPlayer(args)).toBe(serverAllows(args));
+    expect(canVouchAttendance(args)).toBe(serverAllows(args));
   });
 
   it.each(["unknown", "present", "late", "no_show"] as const)(
@@ -41,7 +43,7 @@ describe("canVouchForPlayer agrees with decideVouch", () => {
     (subjectAttendance) => {
       const args = { ...base, status: "completed" as const, subjectAttendance };
 
-      expect(canVouchForPlayer(args)).toBe(serverAllows(args));
+      expect(canVouchAttendance(args)).toBe(serverAllows(args));
     },
   );
 
@@ -52,11 +54,17 @@ describe("canVouchForPlayer agrees with decideVouch", () => {
    */
   it.each([
     { label: "for yourself", over: { isSelf: true } },
-    { label: "as a non-host who did not check in", over: { isHost: false, reporterCheckedIn: false } },
-    { label: "as a non-host who did check in", over: { isHost: false, reporterCheckedIn: true } },
+    { label: "for an opponent", over: { isTeammate: false } },
+    { label: "without taking part", over: { reporterAttended: false } },
+    { label: "after taking part", over: { reporterAttended: true } },
+    { label: "without a verified root check-in", over: { hasVerifiedCheckIn: false } },
+    { label: "as a host who did not play", over: { isHost: true, reporterAttended: false } },
+    { label: "as a host with no verified check-in", over: { isHost: true, hasVerifiedCheckIn: false } },
+    { label: "as a host for the other side", over: { isHost: true, isTeammate: false } },
+    { label: "as a host for themselves", over: { isHost: true, isSelf: true } },
   ])("agrees about standing $label", ({ over }) => {
     const args = { ...base, status: "completed" as const, ...over };
 
-    expect(canVouchForPlayer(args)).toBe(serverAllows(args));
+    expect(canVouchAttendance(args)).toBe(serverAllows(args));
   });
 });

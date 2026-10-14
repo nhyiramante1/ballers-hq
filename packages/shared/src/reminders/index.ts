@@ -27,6 +27,10 @@ export type ReminderKind =
   | "checkin_nudge"
   | "attendance_close";
 
+/** Kept colon/dash-free because Expo documents those characters as unreliable category ids. */
+export const MATCH_CHECK_IN_NOTIFICATION_CATEGORY = "match_checkin";
+export const MATCH_CHECK_IN_NOTIFICATION_ACTION = "match_checkin_here";
+
 const NO_ANSWER_LEAD_MS = 5 * 60 * 60_000;
 const RECONFIRM_LEAD_MS = 2 * 60 * 60_000;
 const FINAL_LEAD_MS = 20 * 60_000;

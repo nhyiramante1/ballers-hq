@@ -121,11 +121,24 @@ export function AuthedMatchView({ match, viewerId }: {
                       >
                         {row.label}
                       </span>
+                      {row.vouchedBy && (
+                        <span className="text-xs text-foreground-muted">
+                          Vouched by {row.vouchedBy.displayName}
+                        </span>
+                      )}
                       {row.canVouch && (
                         <VouchButton
                           matchId={match.id}
                           playerId={row.player.id}
                           displayName={row.player.displayName}
+                        />
+                      )}
+                      {row.canUndoVouch && (
+                        <VouchButton
+                          matchId={match.id}
+                          playerId={row.player.id}
+                          displayName={row.player.displayName}
+                          undo
                         />
                       )}
                     </span>

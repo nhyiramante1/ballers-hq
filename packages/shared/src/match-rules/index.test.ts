@@ -218,7 +218,14 @@ describe("rsvpBadge", () => {
 describe("attendanceReview", () => {
   const VIEWER = "user-me";
 
-  type TestPlayer = { id: string; userId: string | null; attendance: Attendance };
+  type TestPlayer = {
+    id: string;
+    userId: string | null;
+    attendance: Attendance;
+    canVouchAttendance?: boolean;
+    canUndoAttendanceVouch?: boolean;
+    attendanceVouchedBy?: { userId: string; displayName: string } | null;
+  };
   const player = (overrides: Partial<TestPlayer> = {}): TestPlayer =>
     ({ id: "row-1", userId: "user-1", attendance: "unknown", ...overrides });
 
@@ -291,6 +298,23 @@ describe("attendanceReview", () => {
     // Host *and* checked in, so both standing tests pass and only `isSelf` can refuse it.
     const self = player({ id: "row-self", userId: VIEWER, attendance: "no_show" });
     expect(review("completed", [self], { isHost: true, hasCheckedIn: true })?.rows[0]?.canVouch).toBe(false);
+  });
+
+  it("mirrors the server-stated repair action and vouch author", () => {
+    const serverProjected = player({
+      id: "row-vouched",
+      attendance: "present",
+      canVouchAttendance: false,
+      canUndoAttendanceVouch: true,
+      attendanceVouchedBy: { userId: "voucher", displayName: "Ama" },
+    });
+    const row = review("completed", [serverProjected])?.rows[0];
+
+    expect(row).toMatchObject({
+      canVouch: false,
+      canUndoVouch: true,
+      vouchedBy: { userId: "voucher", displayName: "Ama" },
+    });
   });
 
   it("does not mistake an accountless player for the viewer", () => {

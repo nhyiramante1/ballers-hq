@@ -43,7 +43,7 @@ export async function notifyAccountDeletion(
    */
   async function deliver(userIds: readonly string[], build: () => PushNotification) {
     try {
-      const result = await sendMatchNotification(db, send, userIds, build());
+      const result = await sendMatchNotification(db, send, userIds, build(), { category: "required_service" });
       sent += result.sent;
       failed += result.failed;
     } catch {

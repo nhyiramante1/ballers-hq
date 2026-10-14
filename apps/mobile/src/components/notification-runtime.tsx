@@ -1,10 +1,17 @@
 import * as Notifications from 'expo-notifications';
+import {
+  MATCH_CHECK_IN_NOTIFICATION_ACTION,
+  MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
+} from '@campus-ball/shared/reminders';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { notifyFocusedMatch } from '@/lib/match-notification-events';
-import { notificationDestination, notificationRoute } from '@/view-models/notification-navigation';
+import {
+  notificationResponseDestination,
+  notificationRoute,
+} from '@/view-models/notification-navigation';
 
 if (Platform.OS !== 'web') {
   // A remote alert received while the app is open should still be visible. Without a handler,
@@ -36,10 +43,14 @@ function receiveNotification(notification: Notifications.Notification): void {
 }
 
 function openNotification(
-  notification: Notifications.Notification,
+  response: Notifications.NotificationResponse,
   source: 'response' | 'cold_start',
 ): void {
-  const route = notificationDestination(notification.request.content.data, notifyFocusedMatch);
+  const route = notificationResponseDestination(
+    response.notification.request.content.data,
+    response.actionIdentifier,
+    notifyFocusedMatch,
+  );
   console.info('[notifications] match event', {
     source,
     action: route ? 'navigate' : 'refreshed_or_ignored',
@@ -53,9 +64,21 @@ export function NotificationRuntime() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
+    void Notifications.setNotificationCategoryAsync(MATCH_CHECK_IN_NOTIFICATION_CATEGORY, [{
+      identifier: MATCH_CHECK_IN_NOTIFICATION_ACTION,
+      buttonTitle: "I'm here",
+      options: {
+        opensAppToForeground: true,
+        isAuthenticationRequired: false,
+        isDestructive: false,
+      },
+    }]).catch((cause: unknown) => {
+      console.info('[notifications] could not register check-in action', { cause });
+    });
+
     const initial = Notifications.getLastNotificationResponse();
     if (initial?.notification) {
-      openNotification(initial.notification, 'cold_start');
+      openNotification(initial, 'cold_start');
       // Do not replay the same tap if the root layout remounts after an account transition.
       void Notifications.clearLastNotificationResponseAsync();
     }
@@ -64,7 +87,7 @@ export function NotificationRuntime() {
       receiveNotification(notification);
     });
     const responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      openNotification(response.notification, 'response');
+      openNotification(response, 'response');
     });
     return () => {
       receivedSubscription.remove();

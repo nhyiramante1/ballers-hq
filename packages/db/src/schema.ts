@@ -142,6 +142,11 @@ export const profiles = pgTable("profiles", {
   jerseyNo: integer("jersey_no"),
   /** One owner-facing switch for every match notification. New accounts opt in by default. */
   matchNotificationsEnabled: boolean("match_notifications_enabled").notNull().default(true),
+  matchCallsNotificationsEnabled: boolean("match_calls_notifications_enabled").notNull().default(true),
+  checkInNotificationsEnabled: boolean("check_in_notifications_enabled").notNull().default(true),
+  squadReachNotificationsEnabled: boolean("squad_reach_notifications_enabled").notNull().default(true),
+  resultsNotificationsEnabled: boolean("results_notifications_enabled").notNull().default(true),
+  squadAdminNotificationsEnabled: boolean("squad_admin_notifications_enabled").notNull().default(true),
   /** Global, private opt-in before an opposing match side may submit a peer rating. */
   allowCrossSquadRatings: boolean("allow_cross_squad_ratings").notNull().default(false),
   /** Zero until the account completes or deliberately skips the current setup flow. */
@@ -1069,6 +1074,7 @@ export const pendingModeNotifications = pgTable(
     title: text("title").notNull(),
     body: text("body").notNull(),
     slug: text("slug").notNull(),
+    category: text("category").$type<"match_calls" | "check_in" | "squad_reach" | "results" | "squad_admin">().notNull().default("match_calls"),
     createdAt,
   },
   (t) => [

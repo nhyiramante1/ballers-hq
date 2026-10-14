@@ -173,7 +173,7 @@ describe("reminder push against a real database", () => {
 
       const devices = await noAnswerReminderRecipients(harness.db, match.id, "filling");
 
-      expect(tokensOf(devices)).toEqual(["device-no-answer"]);
+      expect(tokensOf(devices).sort()).toEqual(["device-no-answer", "device-quiet-no-answer"]);
       expect(devices[0]).toMatchObject({ squadName: "Squad", needed: 2 });
       expect(eligible.id).not.toBe(host.id);
     });
@@ -212,14 +212,14 @@ describe("reminder push against a real database", () => {
       expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual(["device-in"]);
     });
 
-    it("does not reach a player who turned match notifications off", async () => {
+    it("leaves preference filtering to the shared delivery gate", async () => {
       const { match } = await seedMatch();
       const player = await addPlayer(match.id, "Quiet", "in", { token: "device-quiet" });
       await harness.db.update(profiles)
         .set({ matchNotificationsEnabled: false })
         .where(eq(profiles.userId, player.id));
 
-      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual([]);
+      expect(tokensOf(await reminderRecipients(harness.db, match.id))).toEqual(["device-quiet"]);
     });
 
     it("reaches a conditional pledge, which counts toward the threshold", async () => {
@@ -299,6 +299,21 @@ describe("reminder push against a real database", () => {
   });
 
   describe("sending", () => {
+    it("passes reminder recipients through the shared preference gate", async () => {
+      const { match } = await seedMatch();
+      const player = await addPlayer(match.id, "Quiet", "in", { token: "device-quiet" });
+      await harness.db.update(profiles).set({ matchCallsNotificationsEnabled: false })
+        .where(eq(profiles.userId, player.id));
+      const sender = fakeSender(delivered);
+
+      const result = await sendReminderPush(harness.db, {
+        matchId: match.id, kind: "reconfirm_2h", status: "locked", sender,
+      });
+
+      expect(result.outcome).toBe("zero_recipients");
+      expect(sender.calls).toHaveLength(0);
+    });
+
     it("uses below-lock, short, and locked unanswered copy and opens the match", async () => {
       const { squad, match } = await seedMatch();
       await addSquadMember(squad.id, "Silent", { token: "device-silent" });

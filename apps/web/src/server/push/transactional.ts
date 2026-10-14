@@ -7,7 +7,7 @@ import {
   type Db,
 } from "@campus-ball/db";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
-import type { AppMode } from "@campus-ball/shared";
+import type { AppMode, NotificationCategory } from "@campus-ball/shared";
 import type { ApnsSender, PushNotification } from "./apns";
 
 export type PushDeliveryResult = { sent: number; failed: number; retired: number };
@@ -21,25 +21,41 @@ export type ModeDevice = {
   lastSeenAt: Date;
 };
 
-/** The shared recipient gate: live profile and Apple's transport, plus match opt-in when asked. */
+/** Transport-neutral preference gate. Every notification sender must pass its audience here. */
+export async function eligibleNotificationUserIds(
+  db: Db,
+  userIds: readonly string[],
+  category: NotificationCategory,
+): Promise<string[]> {
+  const uniqueUserIds = [...new Set(userIds)];
+  if (uniqueUserIds.length === 0) return [];
+  if (category === "required_service") return uniqueUserIds;
+  const categoryColumn = {
+    match_calls: profiles.matchCallsNotificationsEnabled,
+    check_in: profiles.checkInNotificationsEnabled,
+    squad_reach: profiles.squadReachNotificationsEnabled,
+    results: profiles.resultsNotificationsEnabled,
+    squad_admin: profiles.squadAdminNotificationsEnabled,
+  }[category];
+  const rows = await db.select({ userId: profiles.userId }).from(profiles).where(and(
+    inArray(profiles.userId, uniqueUserIds),
+    eq(profiles.matchNotificationsEnabled, true),
+    eq(categoryColumn, true),
+  ));
+  return rows.map((row) => row.userId);
+}
+
+/** The shared recipient gate followed by Apple's transport selection. */
 export async function enabledIosDevices(
   db: Db,
   userIds: readonly string[],
-  options: { requiresMatchOptIn?: boolean } = {},
+  category: NotificationCategory,
 ): Promise<{ token: string; lastSeenAt: Date }[]> {
-  const uniqueUserIds = [...new Set(userIds)];
-  if (uniqueUserIds.length === 0) return [];
-  const eligibility = [
-    inArray(pushTokens.userId, uniqueUserIds),
-    eq(pushTokens.platform, "ios"),
-    ...(options.requiresMatchOptIn === false
-      ? []
-      : [eq(profiles.matchNotificationsEnabled, true)]),
-  ];
+  const eligibleUserIds = await eligibleNotificationUserIds(db, userIds, category);
+  if (eligibleUserIds.length === 0) return [];
   return db.select({ token: pushTokens.token, lastSeenAt: pushTokens.lastSeenAt })
     .from(pushTokens)
-    .innerJoin(profiles, eq(profiles.userId, pushTokens.userId))
-    .where(and(...eligibility));
+    .where(and(inArray(pushTokens.userId, eligibleUserIds), eq(pushTokens.platform, "ios")));
 }
 
 async function retireRejectedTokens(
@@ -82,11 +98,11 @@ export async function sendAppNotification(
   sender: ApnsSender | null,
   userIds: readonly string[],
   notification: PushNotification,
-  options: { requiresMatchOptIn?: boolean } = {},
+  options: { category: NotificationCategory },
 ): Promise<PushDeliveryResult> {
   if (!sender) return { sent: 0, failed: 0, retired: 0 };
   try {
-    const devices = await enabledIosDevices(db, userIds, options);
+    const devices = await enabledIosDevices(db, userIds, options.category);
     return await deliverToDevices(db, sender, devices, notification);
   } catch {
     return { sent: 0, failed: 1, retired: 0 };
@@ -107,7 +123,6 @@ async function modeDevices(db: Db, userIds: readonly string[]): Promise<ModeDevi
     .innerJoin(profiles, eq(profiles.userId, pushTokens.userId))
     .where(and(
       inArray(pushTokens.userId, uniqueUserIds),
-      eq(profiles.matchNotificationsEnabled, true),
     ));
 }
 
@@ -145,6 +160,7 @@ async function queueSuppressed(
   mode: AppMode,
   matchId: string | undefined,
   notification: PushNotification,
+  category: Exclude<NotificationCategory, "required_service">,
 ): Promise<void> {
   if (userIds.length === 0 || notification.slug === undefined) return;
   await db.insert(pendingModeNotifications).values([...new Set(userIds)].map((userId) => ({
@@ -154,6 +170,7 @@ async function queueSuppressed(
     title: notification.title,
     body: notification.body,
     slug: notification.slug,
+    category,
   })));
 }
 
@@ -167,21 +184,21 @@ export async function sendMatchNotification(
   sender: ApnsSender | null,
   userIds: readonly string[],
   notification: PushNotification,
-  options: { mode?: AppMode; matchId?: string } = {},
+  options: { category: NotificationCategory; mode?: AppMode; matchId?: string },
 ): Promise<PushDeliveryResult> {
   const mode = options.mode ?? "playing";
   try {
     const uniqueUserIds = [...new Set(userIds)];
     if (uniqueUserIds.length === 0) return { sent: 0, failed: 0, retired: 0 };
-    const [devices, players, optedInRows] = await Promise.all([
-      modeDevices(db, uniqueUserIds),
-      confirmedUsers(db, options.matchId, uniqueUserIds),
-      db.select({ userId: profiles.userId }).from(profiles).where(and(
-        inArray(profiles.userId, uniqueUserIds),
-        eq(profiles.matchNotificationsEnabled, true),
-      )),
+    const allowedUserIds = await eligibleNotificationUserIds(db, uniqueUserIds, options.category);
+    const [devices, players] = await Promise.all([
+      modeDevices(db, allowedUserIds),
+      confirmedUsers(db, options.matchId, allowedUserIds),
     ]);
-    const optedIn = new Set(optedInRows.map((row) => row.userId));
+    if (options.category === "required_service") {
+      return await deliverToDevices(db, sender, devices.filter((device) => device.platform === "ios"), notification);
+    }
+    const optedIn = new Set(allowedUserIds);
     const eligible = devices.filter((device) =>
       device.platform === "ios" && deviceReceivesMode(device, mode, players));
     const usersWithEligibleDevice = new Set(eligible.map((device) => device.userId));
@@ -192,6 +209,7 @@ export async function sendMatchNotification(
       mode,
       options.matchId,
       notification,
+      options.category,
     );
     return await deliverToDevices(db, sender, eligible, { ...notification, mode });
   } catch {
@@ -220,6 +238,11 @@ export async function flushPendingModeNotifications(
     if (eligible.length === 0) return { sent: 0, failed: 0, retired: 0 };
     const total = { sent: 0, failed: 0, retired: 0 };
     for (const row of pending) {
+      const allowed = await eligibleNotificationUserIds(db, [userId], row.category);
+      if (allowed.length === 0) {
+        await db.delete(pendingModeNotifications).where(eq(pendingModeNotifications.id, row.id));
+        continue;
+      }
       const result = await deliverToDevices(db, sender, eligible, {
         title: row.title, body: row.body, slug: row.slug, mode,
       });

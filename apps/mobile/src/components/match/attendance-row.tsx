@@ -28,7 +28,7 @@ import { useTheme } from '@/hooks/use-theme';
  * ambiguity a status/action pair must not have. A chip reads as a fact; a full-width button
  * underneath it reads as the one thing left to do about that fact.
  */
-export function AttendanceRow({ row, disabled = false, onVouch }: {
+export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
   row: AttendanceRowModel<MatchPlayer>;
   disabled?: boolean;
   /**
@@ -37,6 +37,7 @@ export function AttendanceRow({ row, disabled = false, onVouch }: {
    * use it, on the row where being marked absent is the thing they would want to fix.
    */
   onVouch?: (() => void) | undefined;
+  onUndoVouch?: (() => void) | undefined;
 }) {
   const theme = useTheme();
   const chipColor = row.tone === 'warning' ? theme.warning : theme.textSecondary;
@@ -51,12 +52,26 @@ export function AttendanceRow({ row, disabled = false, onVouch }: {
           </ThemedText>
         </View>
       </View>
+      {row.vouchedBy && (
+        <ThemedText type="caption" style={styles.vouchNote}>
+          Vouched by {row.vouchedBy.displayName}
+        </ThemedText>
+      )}
       {onVouch && (
         <ActionButton
           label="I saw them there"
           tone="secondary"
           disabled={disabled}
           onPress={onVouch}
+          style={styles.vouch}
+        />
+      )}
+      {onUndoVouch && (
+        <ActionButton
+          label="Undo vouch"
+          tone="secondary"
+          disabled={disabled}
+          onPress={onUndoVouch}
           style={styles.vouch}
         />
       )}
@@ -77,4 +92,5 @@ const styles = StyleSheet.create({
   // Indented roughly past the avatar, so the button reads as belonging to this person's
   // row rather than to the list as a whole.
   vouch: { marginLeft: Spacing.five, alignSelf: 'flex-start' },
+  vouchNote: { marginLeft: Spacing.five },
 });

@@ -371,6 +371,12 @@ export function createHttpMatchApi({
         {},
         matchDetailSchema,
       ),
+    undoVouchForPlayer: (matchId, playerId) =>
+      request(
+        routes.vouch(encodeURIComponent(matchId), encodeURIComponent(playerId)),
+        matchDetailSchema,
+        { method: 'DELETE' },
+      ),
     // CV-37. Cross-lane, declared: `MatchApi` gained the rating seam that unblocks the
     // screen. The server route lands in the next piece; until then HTTP mode receives 404.
     ratePlayer: (matchId, playerId, input: RatePlayerInput) =>

@@ -39,14 +39,13 @@ import { useThemePreference } from '@/providers/theme-preference-provider';
 import type { AppMode } from '@campus-ball/shared/contract';
 import { isSignedOut } from '@/view-models/sign-in';
 import { modeName, modeSwitchCopy, modeSwitchRefusal, showsModeSwitch } from '@/view-models/app-mode-switch';
-import { notificationsCopy, showsPlayerSettings } from '@/view-models/organiser-account';
+import { showsPlayerSettings } from '@/view-models/organiser-account';
+import { notificationSettingsSummary } from '@/view-models/notification-settings';
 import { tourAppliesTo } from '@/view-models/tour';
 import { ClientUpdateGateScreen } from '@/components/client-update-gate';
 import { useAppMode } from '@/providers/app-mode-provider';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { ProfileWideContext } from '@/components/profile/profile-wide-context';
-import { BrowserAlertsSetting } from '@/components/account/browser-alerts-setting';
-import { webPushRegistrationEnabled } from '@/lib/web-push';
 
 /**
  * Account.
@@ -90,7 +89,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
   // and put back.
   const [form, setForm] = useState<ProfileForm | null>(null);
   const [saving, setSaving] = useState(false);
-  const [notificationSaving, setNotificationSaving] = useState(false);
+  const [notificationSaving] = useState(false);
   const [crossSquadRatingSaving, setCrossSquadRatingSaving] = useState(false);
   const [lineupViewSaving, setLineupViewSaving] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
@@ -202,25 +201,6 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
       return;
     }
     leaveToChoices();
-  }
-
-  async function setMatchNotifications(enabled: boolean) {
-    if (!player || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving || saving || player.matchNotificationsEnabled === enabled) return;
-    setNotificationSaving(true);
-    setError(null);
-    // Optimistic, and reverted with a message if the server refuses. The earlier version waited
-    // in the old state, which on a device reads as the switch flipping back and then forward.
-    const previous = player;
-    setPlayer({ ...player, matchNotificationsEnabled: enabled });
-    try {
-      setPlayer(await api.updateProfile({ matchNotificationsEnabled: enabled }));
-    } catch (cause) {
-      if (isSignedOut(cause)) { leaveToChoices(); return; }
-      setPlayer(previous);
-      setError(cause instanceof ApiClientError ? cause.message : 'Could not update notifications.');
-    } finally {
-      setNotificationSaving(false);
-    }
   }
 
   /**
@@ -489,20 +469,10 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
       {player && (
         <SettingsGroup title="NOTIFICATIONS">
           <SettingsRow
-            title={notificationsCopy(appMode).title}
-            detail={notificationsCopy(appMode).detail}
-            trailing={(
-              <Switch
-                accessibilityLabel="Match notifications"
-                accessibilityHint="Receive important match updates and kickoff reminders"
-                value={player.matchNotificationsEnabled}
-                disabled={saving || pending}
-                onValueChange={(value) => void setMatchNotifications(value)}
-                {...switchColours(player.matchNotificationsEnabled)}
-              />
-            )}
+            title="Notifications"
+            detail={notificationSettingsSummary(player)}
+            onPress={() => router.push('/notifications' as never)}
           />
-          {webPushRegistrationEnabled() && <BrowserAlertsSetting />}
         </SettingsGroup>
       )}
 

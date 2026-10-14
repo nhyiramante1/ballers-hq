@@ -21,6 +21,9 @@ function completedWithNoShow() {
   const seed = createFixtureState();
   const match = seed.matches.find((entry) => entry.hostId === seed.currentUserId)!;
   match.status = "completed";
+  const viewer = match.players.find((player) => player.userId === seed.currentUserId)!;
+  viewer.checkedInAt = viewer.checkedInAt ?? new Date().toISOString();
+  viewer.attendance = "present";
   const subject = match.players.find((player) => player.userId !== seed.currentUserId)!;
   subject.attendance = "no_show";
   return { seed, matchId: match.id, subjectId: subject.id };
@@ -93,7 +96,10 @@ describe("vouchForPlayer", () => {
     const match = seed.matches.find((entry) => entry.id === matchId)!;
     match.hostId = "10000000-0000-4000-8000-000000000009";
     const viewer = match.players.find((player) => player.userId === seed.currentUserId);
-    if (viewer) viewer.checkedInAt = null;
+    if (viewer) {
+      viewer.checkedInAt = null;
+      viewer.attendance = "unknown";
+    }
     const api = createMockApi(seed);
 
     await expectCode(api.vouchForPlayer(matchId, subjectId), "forbidden");

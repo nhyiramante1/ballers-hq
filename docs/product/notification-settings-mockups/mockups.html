@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notification settings mockups</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color-scheme: light dark;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      background: var(--background);
+      color: var(--foreground);
+    }
+    body[data-theme="light"] {
+      --background: #eaf0ed;
+      --panel: #ffffff;
+      --raised: #e1e8e4;
+      --foreground: #16221d;
+      --muted: #596760;
+      --divider: #d9dedb;
+      --border: #a0a8a4;
+      --primary: #1d7635;
+      --on-primary: #fafdfb;
+    }
+    body[data-theme="dark"] {
+      --background: #0f1612;
+      --panel: #242e29;
+      --raised: #35403b;
+      --foreground: #eef3f0;
+      --muted: #9ba8a1;
+      --divider: #2a312d;
+      --border: #404743;
+      --primary: #77d787;
+      --on-primary: #0f1612;
+    }
+    .screen {
+      min-height: 844px;
+      padding: 18px 16px 32px;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 24px;
+      padding: 0 4px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .1px;
+    }
+    .status-icons { letter-spacing: 2px; }
+    .nav {
+      display: grid;
+      grid-template-columns: 52px 1fr 52px;
+      align-items: center;
+      min-height: 60px;
+    }
+    .back {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      color: var(--primary);
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .back-mark { font-size: 25px; font-weight: 300; line-height: 1; }
+    h1 {
+      margin: 0;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -.2px;
+    }
+    .page-title {
+      margin: 10px 4px 22px;
+      font-size: 30px;
+      line-height: 1.08;
+      letter-spacing: -1px;
+    }
+    .identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 4px 22px;
+    }
+    .avatar {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .identity-copy { flex: 1; }
+    .identity-name { font-size: 21px; font-weight: 700; }
+    .identity-detail { margin-top: 2px; color: var(--muted); font-size: 13px; }
+    .group { margin-bottom: 16px; }
+    .group-title {
+      margin: 0 10px 6px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .9px;
+    }
+    .group-note {
+      margin: 7px 10px 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .card {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 62px;
+      padding: 10px 12px;
+    }
+    .row + .row { border-top: 1px solid var(--divider); }
+    .row-copy { flex: 1; min-width: 0; }
+    .row-title { font-size: 16px; font-weight: 500; line-height: 1.2; }
+    .row-detail { margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.28; }
+    .summary { color: var(--muted); font-size: 14px; white-space: nowrap; }
+    .chevron { color: var(--muted); font-size: 20px; font-weight: 300; }
+    .switch {
+      position: relative;
+      flex: 0 0 auto;
+      width: 48px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--primary);
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--on-primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,.28);
+    }
+    .required {
+      align-self: flex-start;
+      margin-top: 3px;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .notifications .row { min-height: 67px; }
+    .notifications .master { min-height: 74px; }
+    .notifications .master .row-title { font-weight: 700; }
+    .account .group { margin-bottom: 18px; }
+    .account .row { min-height: 66px; }
+    .account .notification-row { min-height: 72px; }
+    .mock-label {
+      position: absolute;
+      right: 16px;
+      bottom: 12px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <main id="root"></main>
+  <div class="mock-label">Design checkpoint · not implementation</div>
+  <script>
+    const query = new URLSearchParams(location.search);
+    const theme = query.get('theme') === 'dark' ? 'dark' : 'light';
+    const screen = query.get('screen') === 'account' ? 'account' : 'notifications';
+    document.body.dataset.theme = theme;
+
+    const status = `
+      <div class="status">
+        <span>9:41</span>
+        <span class="status-icons" aria-label="Full signal, Wi-Fi and battery">▮▮▮ ◉ ▰</span>
+      </div>`;
+
+    const group = (title, rows, note = '') => `
+      <section class="group">
+        <div class="group-title">${title}</div>
+        <div class="card">${rows}</div>
+        ${note ? `<div class="group-note">${note}</div>` : ''}
+      </section>`;
+
+    const switchRow = (title, detail, master = false) => `
+      <div class="row${master ? ' master' : ''}">
+        <div class="row-copy">
+          <div class="row-title">${title}</div>
+          <div class="row-detail">${detail}</div>
+        </div>
+        <div class="switch" role="img" aria-label="On"></div>
+      </div>`;
+
+    const notifications = `
+      <div class="screen notifications">
+        ${status}
+        <div class="nav">
+          <div class="back"><span class="back-mark">‹</span><span>Account</span></div>
+          <h1>Notifications</h1>
+          <span></span>
+        </div>
+        ${group('ALL NOTIFICATIONS', switchRow(
+          'Match notifications',
+          'Turn off every optional match and squad alert.',
+          true,
+        ), 'Everything is on by default, matching today.')}
+        ${group('CHOOSE WHAT REACHES YOU', [
+          switchRow('Match calls & reminders', 'New balls, lock status, lineups and kickoff reminders.'),
+          switchRow('Check-in', 'Prompts to check in when you arrive.'),
+          switchRow('Squad asks & pings', 'Near-target updates and asks from organisers.'),
+          switchRow('Results & ratings', 'Scores, MVP and ratings when they’re ready.'),
+          switchRow('Squad admin', 'Invitations, guest requests and squad changes.'),
+        ].join(''))}
+        ${group('ALWAYS ON', `
+          <div class="row">
+            <div class="row-copy">
+              <div class="row-title">Cancellations & handovers</div>
+              <div class="row-detail">When a ball is called off or you become its host.</div>
+            </div>
+            <div class="required">Required</div>
+          </div>
+          <div class="row">
+            <div class="row-copy">
+              <div class="row-title">Account & safety</div>
+              <div class="row-detail">Security, account and service notices.</div>
+            </div>
+            <div class="required">Required</div>
+          </div>`, 'Required notices are rare and cannot be switched off.')}
+      </div>`;
+
+    const account = `
+      <div class="screen account">
+        ${status}
+        <div class="page-title">Account</div>
+        <div class="identity">
+          <div class="avatar">KM</div>
+          <div class="identity-copy">
+            <div class="identity-name">Kwame Mensah</div>
+            <div class="identity-detail">Player mode</div>
+          </div>
+          <span class="summary">Sign out</span>
+        </div>
+        ${group('YOUR DETAILS', `
+          <div class="row"><div class="row-copy"><div class="row-title">Profile details</div><div class="row-detail">Name, nickname, shirt and positions</div></div><div class="chevron">›</div></div>`)}
+        ${group('NOTIFICATIONS', `
+          <div class="row notification-row">
+            <div class="row-copy"><div class="row-title">Notifications</div><div class="row-detail">Choose match, check-in, squad and result alerts.</div></div>
+            <div class="summary">All on</div><div class="chevron">›</div>
+          </div>
+          <div class="row"><div class="row-copy"><div class="row-title">Browser alerts</div><div class="row-detail">On for this browser</div></div><div class="switch" role="img" aria-label="On"></div></div>`)}
+        ${group('PRIVACY', `
+          <div class="row"><div class="row-copy"><div class="row-title">Public profile</div><div class="row-detail">Let players outside your squads find you.</div></div><div class="switch" role="img" aria-label="On"></div></div>
+          <div class="row"><div class="row-copy"><div class="row-title">Let opponents rate me</div><div class="row-detail">Include opponents in your player rating.</div></div><div class="switch" role="img" aria-label="On"></div></div>`)}
+        ${group('MATCHES', `
+          <div class="row"><div class="row-copy"><div class="row-title">Default lineup view</div><div class="row-detail">See both teams</div></div><div class="chevron">›</div></div>`)}
+      </div>`;
+
+    document.getElementById('root').innerHTML = screen === 'account' ? account : notifications;
+  </script>
+</body>
+</html>

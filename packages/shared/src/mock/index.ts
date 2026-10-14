@@ -255,6 +255,7 @@ export interface MatchApi {
    * this the highest-impact of the missing surfaces.
    */
   vouchForPlayer(matchId: string, playerId: string): Promise<MatchDetail>;
+  undoVouchForPlayer(matchId: string, playerId: string): Promise<MatchDetail>;
   /** Stores one optional peer rating during the completed-match window. */
   ratePlayer(
     matchId: string,
@@ -574,6 +575,11 @@ function recompute(
   }
   const confirmedPlayers = match.players.filter(countsAsConfirmed);
   const currentPlayer = match.players.find((player) => player.userId === currentUserId);
+  const hasVerifiedCheckIn = match.players.some((player) => player.checkedInAt !== null);
+  const currentPlayerAttended = currentPlayer !== undefined && (
+    currentPlayer.checkedInAt !== null ||
+    currentPlayer.attendance === "present" || currentPlayer.attendance === "late"
+  );
   const kickoff = new Date(match.kickoffAt);
   const checkInOpens = new Date(kickoff.getTime() - 30 * 60_000);
   const checkInCloses = new Date(kickoff.getTime() + match.durationMin * 60_000);
@@ -715,6 +721,20 @@ function recompute(
       return {
         ...player,
         squadId: player.squadId ?? null,
+        canVouchAttendance:
+          match.status === "completed" &&
+          player.attendance === "no_show" &&
+          player.userId !== currentUserId &&
+          (player.squadId ?? match.squad.id) === (currentPlayer?.squadId ?? match.squad.id) &&
+          (match.hostId === currentUserId || (currentPlayerAttended && hasVerifiedCheckIn)),
+        canUndoAttendanceVouch:
+          match.status === "completed" &&
+          player.attendance === "present" &&
+          player.attendanceVouchedBy !== null && player.attendanceVouchedBy !== undefined &&
+          (match.hostId === currentUserId || player.attendanceVouchedBy.userId === currentUserId),
+        attendanceVouchedBy: player.attendance === "present"
+          ? player.attendanceVouchedBy ?? null
+          : null,
         displayName: profile ? footballDisplayName(profile) : player.displayName,
         rating: profile?.rating ?? null,
         jerseyNo: profile ? profile.jerseyNo : (player.jerseyNo ?? null),
@@ -3075,7 +3095,8 @@ export function createMockApi(
         blockedByUsers.has(input.userId);
       if (input.userId === state.currentUserId || !target ||
           !memberSideIds(match, input.userId).includes(input.squadId) || answered || blocked ||
-          target.matchNotificationsEnabled === false || target.appMode === "organizing" ||
+          target.matchNotificationsEnabled === false || target.squadReachNotificationsEnabled === false ||
+          target.appMode === "organizing" ||
           target.suspendedAt != null || state.deletedUserIds.includes(input.userId)) {
         throw new ApiClientError("validation_failed", "This player cannot be pinged for this match");
       }
@@ -3586,16 +3607,50 @@ export function createMockApi(
       if (!subject) throw new ApiClientError("not_found", "Player not found");
 
       const viewer = match.players.find((player) => player.userId === state.currentUserId);
-      const isHost = match.hostId === state.currentUserId;
       const isSelf = subject.userId === state.currentUserId;
-      if (isSelf || (!isHost && viewer?.checkedInAt == null)) {
-        throw new ApiClientError("forbidden", "Only the host or a checked-in player may vouch");
+      const isTeammate = (subject.squadId ?? match.squad.id) === (viewer?.squadId ?? match.squad.id);
+      const viewerAttended = viewer !== undefined && (
+        viewer.checkedInAt !== null || viewer.attendance === "present" || viewer.attendance === "late"
+      );
+      const isHost = match.hostId === state.currentUserId;
+      if (isSelf || !isTeammate || (!isHost && !viewerAttended)) {
+        throw new ApiClientError("forbidden", "Only someone who took part may vouch for a teammate");
+      }
+      if (!isHost && !match.players.some((player) => player.checkedInAt !== null)) {
+        throw new ApiClientError("forbidden", "Attendance repair requires a location-verified check-in");
       }
 
       // Already resolved: nothing to correct, and no error either.
       if (subject.attendance !== "no_show") return copy(updated(match));
 
       subject.attendance = "present";
+      subject.attendanceVouchedBy = {
+        userId: state.currentUserId,
+        displayName: viewer?.displayName ?? "The host",
+      };
+      subject.canVouchAttendance = false;
+      subject.canUndoAttendanceVouch = true;
+      return copy(updated(match));
+    },
+
+    async undoVouchForPlayer(matchId, playerId) {
+      const match = findMatch(matchId);
+      const status = recompute(match, state.players, state.squads, state.currentUserId,
+        state.now, state.ratings, state.ratingsRevealedAt).status;
+      if (status !== "completed") {
+        throw new ApiClientError("rsvp_closed", "Attendance review is not open");
+      }
+      const subject = match.players.find((player) => player.id === playerId);
+      if (!subject) throw new ApiClientError("not_found", "Player not found");
+      const originalReporterId = subject.attendanceVouchedBy?.userId;
+      if (match.hostId !== state.currentUserId && originalReporterId !== state.currentUserId) {
+        throw new ApiClientError("forbidden", "Only the host or the person who vouched may undo it");
+      }
+      if (subject.attendance !== "present" || !originalReporterId) return copy(updated(match));
+      subject.attendance = "no_show";
+      subject.attendanceVouchedBy = null;
+      subject.canUndoAttendanceVouch = false;
+      subject.canVouchAttendance = match.hostId !== state.currentUserId;
       return copy(updated(match));
     },
 
@@ -3778,6 +3833,11 @@ export function createMockApi(
       if (update.matchNotificationsEnabled !== undefined) {
         player.matchNotificationsEnabled = update.matchNotificationsEnabled;
       }
+      if (update.matchCallsNotificationsEnabled !== undefined) player.matchCallsNotificationsEnabled = update.matchCallsNotificationsEnabled;
+      if (update.checkInNotificationsEnabled !== undefined) player.checkInNotificationsEnabled = update.checkInNotificationsEnabled;
+      if (update.squadReachNotificationsEnabled !== undefined) player.squadReachNotificationsEnabled = update.squadReachNotificationsEnabled;
+      if (update.resultsNotificationsEnabled !== undefined) player.resultsNotificationsEnabled = update.resultsNotificationsEnabled;
+      if (update.squadAdminNotificationsEnabled !== undefined) player.squadAdminNotificationsEnabled = update.squadAdminNotificationsEnabled;
       if (update.allowCrossSquadRatings !== undefined) {
         player.allowCrossSquadRatings = update.allowCrossSquadRatings;
       }
@@ -3896,6 +3956,11 @@ export function createMockApi(
       const {
         history: _history,
         matchNotificationsEnabled: _matchNotificationsEnabled,
+        matchCallsNotificationsEnabled: _matchCallsNotificationsEnabled,
+        checkInNotificationsEnabled: _checkInNotificationsEnabled,
+        squadReachNotificationsEnabled: _squadReachNotificationsEnabled,
+        resultsNotificationsEnabled: _resultsNotificationsEnabled,
+        squadAdminNotificationsEnabled: _squadAdminNotificationsEnabled,
         allowCrossSquadRatings: _allowCrossSquadRatings,
         visibility: _visibility,
         onboardingVersion: _onboardingVersion,
@@ -3931,6 +3996,11 @@ export function createMockApi(
           .map(({
             history: _history,
             matchNotificationsEnabled: _preference,
+            matchCallsNotificationsEnabled: _matchCallsPreference,
+            checkInNotificationsEnabled: _checkInPreference,
+            squadReachNotificationsEnabled: _squadReachPreference,
+            resultsNotificationsEnabled: _resultsPreference,
+            squadAdminNotificationsEnabled: _squadAdminPreference,
             allowCrossSquadRatings: _ratingPreference,
             visibility: _visibility,
             onboardingVersion: _onboardingVersion,
@@ -3949,6 +4019,11 @@ export function createMockApi(
         .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
+          matchCallsNotificationsEnabled: _matchCallsPreference,
+          checkInNotificationsEnabled: _checkInPreference,
+          squadReachNotificationsEnabled: _squadReachPreference,
+          resultsNotificationsEnabled: _resultsPreference,
+          squadAdminNotificationsEnabled: _squadAdminPreference,
           allowCrossSquadRatings: _ratingPreference,
           visibility: _visibility,
           onboardingVersion: _onboardingVersion,

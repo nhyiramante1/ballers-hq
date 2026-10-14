@@ -6,6 +6,10 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { subscribeToFocusedMatchRefresh } from '@/hooks/match-notification-refresh';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import {
+  requestAutomaticCheckInScan,
+  subscribeToAutomaticCheckInCompleted,
+} from '@/lib/automatic-check-in-events';
+import {
   createLiveLineupRevisionTracker,
   liveRefreshMs,
   type LiveLineupRevisionSource,
@@ -54,6 +58,7 @@ export function useMatch(matchId: string) {
       }
       setMatch(loadedMatch);
       setViewerId(viewer.id);
+      if (source === 'focus') requestAutomaticCheckInScan();
       console.info('[match-refresh] applied', { matchId, source, generation: token.generation });
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
@@ -88,6 +93,11 @@ export function useMatch(matchId: string) {
     void refreshMatch('focus');
     return () => refreshTracker.current.invalidate();
   }, [refreshMatch]));
+
+  useFocusEffect(useCallback(
+    () => subscribeToAutomaticCheckInCompleted(() => { void refreshMatch('notification'); }),
+    [refreshMatch],
+  ));
 
   useFocusEffect(useCallback(() => {
     const slug = match?.slug;
@@ -194,5 +204,6 @@ export function useMatch(matchId: string) {
      * than an error — so the reader would get silence twice.
      */
     vouchForPlayer: (playerId: string) => mutate(() => api.vouchForPlayer(matchId, playerId)),
+    undoVouchForPlayer: (playerId: string) => mutate(() => api.undoVouchForPlayer(matchId, playerId)),
   };
 }
