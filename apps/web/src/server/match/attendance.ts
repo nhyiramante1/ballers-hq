@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { attendanceReports, events, matchPlayers, matches, type Db } from "@campus-ball/db";
 import type { Attendance, MatchStatus, PlayerSource, Rsvp } from "@campus-ball/shared";
 import { dropOutCountsAsNoShow } from "@campus-ball/shared/reminders";
@@ -7,7 +7,7 @@ import { demoAttendanceExclusionReason } from "../demo-match/config";
 import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
 import { notifyHostTransferred } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
-import { loadMatchForUpdate, recordEvent } from "./repository";
+import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { countsAsConfirmed, deriveStatus, matchEndsAt } from "./state";
 
 type AttendancePlayer = {
@@ -100,20 +100,56 @@ function shadowClaim(payload: unknown): { shadowPlayerId: string; resolvedPlayer
 
 export type VouchDecision = "vouch" | "already_resolved";
 
+export function canVouchAttendance(args: {
+  status: MatchStatus;
+  isSelf: boolean;
+  isTeammate: boolean;
+  reporterAttended: boolean;
+  hasVerifiedCheckIn: boolean;
+  subjectAttendance: Attendance;
+}): boolean {
+  return args.status === "completed" && !args.isSelf && args.isTeammate && args.reporterAttended &&
+    args.hasVerifiedCheckIn && args.subjectAttendance === "no_show";
+}
+
 export function decideVouch(args: {
   status: MatchStatus;
-  isHost: boolean;
   isSelf: boolean;
-  reporterCheckedIn: boolean;
+  isTeammate: boolean;
+  reporterAttended: boolean;
+  hasVerifiedCheckIn: boolean;
   subjectAttendance: Attendance;
 }): VouchDecision {
   if (args.status === "settled") throw new ApiError("rsvp_closed", "Attendance review has closed");
   if (args.status !== "completed") throw new ApiError("rsvp_closed", "Attendance review is not open");
-  if (args.isSelf || (!args.isHost && !args.reporterCheckedIn)) {
-    throw new ApiError("forbidden", "Only the host or a checked-in player may vouch");
+  if (args.isSelf || !args.isTeammate || !args.reporterAttended) {
+    throw new ApiError("forbidden", "Only someone who took part may vouch for a teammate");
+  }
+  if (!args.hasVerifiedCheckIn) {
+    throw new ApiError("forbidden", "Attendance repair requires a location-verified check-in");
   }
   if (args.subjectAttendance !== "no_show") return "already_resolved";
   return "vouch";
+}
+
+function wasLocationVerified(payload: unknown): boolean {
+  return payload !== null && typeof payload === "object" &&
+    "verificationSkipped" in payload && payload.verificationSkipped === false;
+}
+
+export function attendanceVouchUndo(payload: unknown): { playerId: string; byHost: boolean } | null {
+  if (payload === null || typeof payload !== "object" ||
+      !("playerId" in payload) || typeof payload.playerId !== "string" ||
+      !("byHost" in payload) || typeof payload.byHost !== "boolean") return null;
+  return { playerId: payload.playerId, byHost: payload.byHost };
+}
+
+export async function hasLocationVerifiedCheckIn(db: DbLike, matchId: string): Promise<boolean> {
+  const checkIns = await db.select({ payload: events.payload }).from(events).where(and(
+    eq(events.matchId, matchId),
+    inArray(events.kind, ["attendance.present", "attendance.late"]),
+  ));
+  return checkIns.some((event) => wasLocationVerified(event.payload));
 }
 
 export async function adjudicateNoShows(
@@ -320,10 +356,11 @@ export async function vouchAttendance(
   return db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
+    const [match] = await tx.select({ hostId: matches.hostId, squadId: matches.squadId }).from(matches)
       .where(eq(matches.id, args.matchId));
     const [subject] = await tx.select({
       userId: matchPlayers.userId,
+      squadId: matchPlayers.squadId,
       attendance: matchPlayers.attendance,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
@@ -332,16 +369,33 @@ export async function vouchAttendance(
     if (!match || !subject) {
       throw new ApiError("not_found", "Player not found");
     }
-    const [reporter] = await tx.select({ checkedInAt: matchPlayers.checkedInAt })
+    const undoRows = await tx.select({ payload: events.payload }).from(events).where(and(
+      eq(events.matchId, args.matchId),
+      eq(events.kind, "attendance.vouch_undone"),
+    ));
+    if (undoRows.some((event) => {
+      const undo = attendanceVouchUndo(event.payload);
+      return undo?.playerId === args.playerId && undo.byHost;
+    })) {
+      throw new ApiError("forbidden", "The host finalized this attendance decision");
+    }
+    const [reporter] = await tx.select({
+      checkedInAt: matchPlayers.checkedInAt,
+      attendance: matchPlayers.attendance,
+      squadId: matchPlayers.squadId,
+    })
       .from(matchPlayers).where(and(
         eq(matchPlayers.matchId, args.matchId),
         eq(matchPlayers.userId, args.reporterId),
       ));
     const decision = decideVouch({
       status,
-      isHost: match.hostId === args.reporterId,
       isSelf: subject.userId === args.reporterId,
-      reporterCheckedIn: reporter?.checkedInAt !== null && reporter !== undefined,
+      isTeammate: (subject.squadId ?? match.squadId) === (reporter?.squadId ?? match.squadId),
+      reporterAttended: reporter !== undefined && (
+        reporter.checkedInAt !== null || reporter.attendance === "present" || reporter.attendance === "late"
+      ),
+      hasVerifiedCheckIn: await hasLocationVerifiedCheckIn(tx, args.matchId),
       subjectAttendance: subject.attendance,
     });
     if (decision === "already_resolved") return decision;
@@ -351,7 +405,11 @@ export async function vouchAttendance(
       subjectId: subject.userId,
       reporterId: args.reporterId,
       kind: "vouch",
-    }).onConflictDoNothing().returning({ id: attendanceReports.id }) : [{ id: args.playerId }];
+      createdAt: now,
+    }).onConflictDoUpdate({
+      target: [attendanceReports.matchId, attendanceReports.subjectId, attendanceReports.reporterId],
+      set: { kind: "vouch", createdAt: now },
+    }).returning({ id: attendanceReports.id }) : [{ id: args.playerId }];
     await tx.update(matchPlayers).set({ attendance: "present", updatedAt: now }).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
@@ -366,5 +424,58 @@ export async function vouchAttendance(
       });
     }
     return decision;
+  });
+}
+
+export async function undoAttendanceVouch(
+  db: Db,
+  args: { matchId: string; playerId: string; reporterId: string; now?: Date },
+): Promise<"undone" | "already_resolved"> {
+  const now = args.now ?? new Date();
+  return db.transaction(async (tx) => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    if (status === "settled") throw new ApiError("rsvp_closed", "Attendance review has closed");
+    if (status !== "completed") throw new ApiError("rsvp_closed", "Attendance review is not open");
+
+    const [match] = await tx.select({ hostId: matches.hostId }).from(matches)
+      .where(eq(matches.id, args.matchId));
+    const [subject] = await tx.select({
+      userId: matchPlayers.userId,
+      attendance: matchPlayers.attendance,
+    }).from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, args.matchId),
+      eq(matchPlayers.id, args.playerId),
+    ));
+    if (!match || !subject?.userId) throw new ApiError("not_found", "Player not found");
+
+    const [vouch] = await tx.select({ reporterId: attendanceReports.reporterId })
+      .from(attendanceReports).where(and(
+        eq(attendanceReports.matchId, args.matchId),
+        eq(attendanceReports.subjectId, subject.userId),
+        eq(attendanceReports.kind, "vouch"),
+      )).orderBy(desc(attendanceReports.createdAt));
+    if (!vouch || (match.hostId !== args.reporterId && vouch.reporterId !== args.reporterId)) {
+      throw new ApiError("forbidden", "Only the host or the person who vouched may undo it");
+    }
+    if (subject.attendance !== "present") return "already_resolved";
+
+    await tx.update(matchPlayers).set({ attendance: "no_show", updatedAt: now }).where(and(
+      eq(matchPlayers.matchId, args.matchId),
+      eq(matchPlayers.id, args.playerId),
+      eq(matchPlayers.attendance, "present"),
+    ));
+    await recordEvent(tx, {
+      kind: "attendance.vouch_undone",
+      matchId: args.matchId,
+      userId: subject.userId,
+      payload: {
+        playerId: args.playerId,
+        reporterId: args.reporterId,
+        originalReporterId: vouch.reporterId,
+        byHost: match.hostId === args.reporterId,
+      },
+    });
+    return "undone";
   });
 }

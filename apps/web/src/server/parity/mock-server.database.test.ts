@@ -242,6 +242,15 @@ describe("mock/server parity probe for historically divergent operations", () =>
       checkedInAt: player.checkedInAt ? new Date(player.checkedInAt) : null,
       attendance: player.attendance,
     })));
+    const checkedInPlayers = match.players.filter((player) => player.checkedInAt !== null && player.userId !== null);
+    if (checkedInPlayers.length > 0) {
+      await harness.db.insert(events).values(checkedInPlayers.map((player) => ({
+        kind: player.attendance === "late" ? "attendance.late" : "attendance.present",
+        matchId: match.id,
+        userId: player.userId,
+        payload: { verificationSkipped: false },
+      })));
+    }
     const matchRatings = state.ratings.filter((rating) => rating.matchId === match.id);
     if (matchRatings.length > 0) {
       await harness.db.insert(ratings).values(matchRatings.map((rating) => ({

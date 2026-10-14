@@ -380,32 +380,28 @@ describe("no-show adjudication transaction", () => {
 });
 
 describe("attendance vouch guard", () => {
-  it("allows the host or a checked-in player to forgive a no-show", () => {
+  it("allows anyone who took part to forgive a teammate's no-show", () => {
     expect(decideVouch({
-      status: "completed", isHost: true, isSelf: false,
-      reporterCheckedIn: false, subjectAttendance: "no_show",
-    })).toBe("vouch");
-    expect(decideVouch({
-      status: "completed", isHost: false, isSelf: false,
-      reporterCheckedIn: true, subjectAttendance: "no_show",
+      status: "completed", isSelf: false, isTeammate: true, reporterAttended: true,
+      hasVerifiedCheckIn: true, subjectAttendance: "no_show",
     })).toBe("vouch");
   });
 
   it("never allows self-vouching", () => {
     expect(() => decideVouch({
-      status: "completed", isHost: true, isSelf: true,
-      reporterCheckedIn: true, subjectAttendance: "no_show",
+      status: "completed", isSelf: true, isTeammate: true, reporterAttended: true,
+      hasVerifiedCheckIn: true, subjectAttendance: "no_show",
     })).toThrowError(expect.objectContaining({ code: "forbidden" }));
   });
 
   it("rejects spectators and closes when ratings settle", () => {
     expect(() => decideVouch({
-      status: "completed", isHost: false, isSelf: false,
-      reporterCheckedIn: false, subjectAttendance: "no_show",
+      status: "completed", isSelf: false, isTeammate: true, reporterAttended: false,
+      hasVerifiedCheckIn: true, subjectAttendance: "no_show",
     })).toThrowError(expect.objectContaining({ code: "forbidden" }));
     expect(() => decideVouch({
-      status: "settled", isHost: true, isSelf: false,
-      reporterCheckedIn: false, subjectAttendance: "no_show",
+      status: "settled", isSelf: false, isTeammate: true, reporterAttended: true,
+      hasVerifiedCheckIn: true, subjectAttendance: "no_show",
     })).toThrowError(expect.objectContaining({ code: "rsvp_closed" }));
   });
 
@@ -413,16 +409,23 @@ describe("attendance vouch guard", () => {
     "does not open review while the match is %s",
     (status) => {
       expect(() => decideVouch({
-        status, isHost: true, isSelf: false,
-        reporterCheckedIn: true, subjectAttendance: "no_show",
+        status, isSelf: false, isTeammate: true, reporterAttended: true,
+        hasVerifiedCheckIn: true, subjectAttendance: "no_show",
       })).toThrowError(expect.objectContaining({ code: "rsvp_closed" }));
     },
   );
 
   it("is harmless once someone else already resolved the outcome", () => {
     expect(decideVouch({
-      status: "completed", isHost: true, isSelf: false,
-      reporterCheckedIn: false, subjectAttendance: "present",
+      status: "completed", isSelf: false, isTeammate: true, reporterAttended: true,
+      hasVerifiedCheckIn: true, subjectAttendance: "present",
     })).toBe("already_resolved");
+  });
+
+  it("does not let a bypassed-only match bootstrap attendance repair", () => {
+    expect(() => decideVouch({
+      status: "completed", isSelf: false, isTeammate: true, reporterAttended: true,
+      hasVerifiedCheckIn: false, subjectAttendance: "no_show",
+    })).toThrowError(expect.objectContaining({ code: "forbidden" }));
   });
 });

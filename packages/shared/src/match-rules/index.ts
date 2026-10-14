@@ -373,6 +373,9 @@ export type AttendanceRow<P> = {
   tone: AttendanceTone;
   /** `canVouchForPlayer` for this row, so no caller re-derives the permission. */
   canVouch: boolean;
+  /** Server-stated reversal of an active vouch for its author or the host. */
+  canUndoVouch: boolean;
+  vouchedBy: { userId: string; displayName: string } | null;
 };
 
 export type AttendanceReview<P> = {
@@ -430,7 +433,13 @@ const ATTENDANCE_LABEL: Record<Exclude<Attendance, "unknown">, string> = {
  * Returns null before `completed`, where there is nothing to review, and on `cancelled`,
  * where nothing happened to review.
  */
-export function attendanceReview<P extends { userId: string | null; attendance: Attendance }>(args: {
+export function attendanceReview<P extends {
+  userId: string | null;
+  attendance: Attendance;
+  canVouchAttendance?: boolean;
+  canUndoAttendanceVouch?: boolean;
+  attendanceVouchedBy?: { userId: string; displayName: string } | null;
+}>(args: {
   status: MatchStatus;
   players: readonly P[];
   isHost: boolean;
@@ -457,7 +466,7 @@ export function attendanceReview<P extends { userId: string | null; attendance: 
       player,
       label: ATTENDANCE_LABEL[player.attendance],
       tone: player.attendance === "no_show" ? "warning" : "default",
-      canVouch: canVouchForPlayer({
+      canVouch: player.canVouchAttendance ?? canVouchForPlayer({
         status: args.status,
         isHost: args.isHost,
         /**
@@ -472,6 +481,8 @@ export function attendanceReview<P extends { userId: string | null; attendance: 
         reporterCheckedIn: args.hasCheckedIn,
         subjectAttendance: player.attendance,
       }),
+      canUndoVouch: player.canUndoAttendanceVouch === true,
+      vouchedBy: player.attendanceVouchedBy ?? null,
     });
   }
 
