@@ -4,7 +4,7 @@ import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSi
 import { mergeAutomaticSquadAssignments } from "@campus-ball/shared/squad";
 import { lineupContext } from "./context";
 import { fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "@campus-ball/shared/lineup";
-import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
+import { countsAsConfirmed, isPastLineupClose, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
 import { assertMatchSquadsAvailable, recordEvent, type DbLike } from "../match/repository";
@@ -38,11 +38,11 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
    * kickoff, which is wrong about football: teams get rearranged after the whistle, and the
    * person doing the rearranging is exactly the host this guard is protecting the lineup for.
    *
-   * It closes at the *scheduled end* instead, which is already the instant check-in closes at, so
-   * the product now has one boundary rather than three. See `matchScheduledEnd`.
+   * Games can run long: the lineup alone stays open for twenty minutes after scheduled end.
+   * Attendance and check-in still close at scheduled end.
    */
-  if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin)) {
-    throw new ApiError("rsvp_closed", "The lineup closes when the match ends");
+  if (isPastLineupClose(now, match.kickoffAt, match.durationMin)) {
+    throw new ApiError("rsvp_closed", "The lineup closes 20 minutes after the scheduled end");
   }
 }
 

@@ -112,6 +112,7 @@ import {
   confirmedCount,
   countsAsConfirmed,
   isPastScheduledEnd,
+  isPastLineupClose,
   rsvpCountsAsConfirmed,
 } from "../match-rules";
 import {
@@ -1790,8 +1791,8 @@ export function createMockApi(
     if (match.awaySquad && match.opponentResponse?.status !== "accepted" && sideSquadId !== match.squad.id) {
       throw new ApiClientError("rsvp_closed", "The opponent must accept before setting a squad lineup");
     }
-    if (isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin)) {
-      throw new ApiClientError("rsvp_closed", "The lineup closes when the match ends");
+    if (isPastLineupClose(state.now, new Date(match.kickoffAt), match.durationMin)) {
+      throw new ApiClientError("rsvp_closed", "The lineup closes 20 minutes after the scheduled end");
     }
   }
 

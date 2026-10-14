@@ -5,6 +5,8 @@ import {
   createLiveLineupRevisionTracker,
   liveRefreshMs,
   liveUpdateNotice,
+  lineupEditingOpen,
+  lineupGraceNotice,
 } from './live-match';
 
 const KICKOFF = '2026-09-22T18:00:00.000Z';
@@ -22,8 +24,19 @@ describe('liveRefreshMs', () => {
     expect(liveRefreshMs(match(), new Date('2026-09-22T19:29:00.000Z'))).toBe(LIVE_REFRESH_MS);
   });
 
-  it('stops at the scheduled end, where the lineup closes to writes', () => {
-    expect(liveRefreshMs(match(), new Date('2026-09-22T19:30:00.000Z'))).toBeNull();
+  it('keeps the completed lineup current through grace and stops exactly at its close', () => {
+    expect(liveRefreshMs(match({ status: 'completed' }), new Date('2026-09-22T19:49:00.000Z'))).toBe(LIVE_REFRESH_MS);
+    expect(lineupEditingOpen(match({ status: 'completed' }), new Date('2026-09-22T19:49:00.000Z'))).toBe(true);
+    expect(liveRefreshMs(match(), new Date('2026-09-22T19:50:00.000Z'))).toBeNull();
+    expect(lineupEditingOpen(match(), new Date('2026-09-22T19:50:00.000Z'))).toBe(false);
+  });
+
+  it('shows a quiet pitch-local deadline only inside the grace window', () => {
+    const subject = { ...match(), squad: { timezone: 'America/Detroit' } };
+    expect(lineupGraceNotice(subject, new Date('2026-09-22T19:29:59Z'))).toBeNull();
+    expect(lineupGraceNotice(subject, new Date('2026-09-22T19:30:00Z')))
+      .toBe('Running over? Lineup stays open until 3:50 PM');
+    expect(lineupGraceNotice(subject, new Date('2026-09-22T19:50:00Z'))).toBeNull();
   });
 
   it('never polls a cancelled match', () => {

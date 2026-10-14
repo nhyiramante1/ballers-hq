@@ -24,6 +24,7 @@ import { lineupEditorLabel } from '@/lib/lineup-label';
 import { useTheme } from '@/hooks/use-theme';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { lineupIsProvisional } from '@/view-models/match';
+import { lineupEditingOpen, lineupGraceNotice } from '@/view-models/live-match';
 import {
   dragGhostPoint,
   lineupDropPlacement,
@@ -497,7 +498,7 @@ export default function LineupEditorScreen() {
   }
 
   async function save() {
-    if (!match || !assignments || !teamColours || !saveReady) return;
+    if (!match || !assignments || !teamColours || !saveReady || !lineupEditingOpen(match, new Date())) return;
     /**
      * **A squad match saves only the viewer's side — owner, 2026-09-21:** "it doesn't seem to save
      * when I go back". The editor holds one squad's players, and the whole-match save demands every
@@ -519,6 +520,7 @@ export default function LineupEditorScreen() {
 
   if (loading) return <Screen placeholder><ThemedText>Loading lineup…</ThemedText></Screen>;
   if (!match || !assignments || !teamColours) return <Screen><BackButton /><ThemedText type="section">Lineup unavailable</ThemedText></Screen>;
+  if (!lineupEditingOpen(match, new Date())) return <Screen><BackButton /><ThemedText type="section">The lineup is closed.</ThemedText></Screen>;
   if (!(match.viewer.canEditLineup ?? match.viewer.isHost)) return <Screen><BackButton /><ThemedText type="section">Only the match host, squad owner, or squad manager can edit this lineup.</ThemedText></Screen>;
 
   const dragPreview = (
@@ -569,6 +571,9 @@ export default function LineupEditorScreen() {
         </ThemedText>
       </View>
       <ThemedText type="title">{match.opponentName != null ? 'Build our lineup' : 'Build the teams'}</ThemedText>
+      {lineupGraceNotice(match, new Date()) && (
+        <ThemedText type="small" themeColor="textSecondary">{lineupGraceNotice(match, new Date())}</ThemedText>
+      )}
       {lineupIsProvisional(match) && (
         <ThemedText type="small" themeColor="warning">
           Provisional lineup · it can change as confirmations change before lock.

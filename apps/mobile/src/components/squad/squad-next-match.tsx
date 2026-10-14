@@ -1,4 +1,6 @@
 import type { MatchCounts, MatchDetail } from '@campus-ball/shared/contract';
+import { lineupClosesAt, matchScheduledEnd } from '@campus-ball/shared/match-rules';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { OneSidePitch } from '@/components/lineup/one-side-pitch';
@@ -16,6 +18,7 @@ import { usePitchStyle } from '@/hooks/use-pitch-style';
 import { invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle } from '@/view-models/match-title';
+import { lineupGraceNotice } from '@/view-models/live-match';
 
 export function SquadNextMatch({
   match,
@@ -32,6 +35,17 @@ export function SquadNextMatch({
   // The flat drawing is tall and narrow (68:105), so it needs a tighter cap than the wide angled one.
   const flatPitch = lineupView(match, viewerId) !== 'own-side-only' || pitchStyle === 'flat';
   const generated = match.lineup.generatedAt !== null;
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (match.status === 'cancelled') return;
+    const kickoff = new Date(match.kickoffAt);
+    const boundary = [matchScheduledEnd(kickoff, match.durationMin), lineupClosesAt(kickoff, match.durationMin)]
+      .find(at => at.getTime() > Date.now());
+    if (!boundary) return;
+    const timer = setTimeout(() => setNow(new Date()), Math.min(boundary.getTime() - Date.now(), 2_147_483_647));
+    return () => clearTimeout(timer);
+  }, [match.kickoffAt, match.durationMin, match.status, now]);
+  const graceNotice = lineupGraceNotice(match, new Date());
   return (
     <Pressable
       accessibilityRole="button"
@@ -125,6 +139,7 @@ export function SquadNextMatch({
       {generated && match.lineup.isStale && (
         <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
       )}
+      {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
     </Pressable>
   );
 }

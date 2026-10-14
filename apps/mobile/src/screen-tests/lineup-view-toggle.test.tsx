@@ -177,6 +177,20 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
+  it.each(['home', 'away'] as const)('keeps the %s chair edit action and lineup through grace', async side => {
+    const base = await squadMatch();
+    const detail = withView(base, side === 'home' ? base.squad.id : base.awaySquad!.id, true, 'both');
+    const grace = { ...detail, status: 'completed' as const,
+      kickoffAt: new Date(Date.now() - (detail.durationMin + 19) * 60_000).toISOString(),
+      lineup: { ...detail.lineup, generatedAt: new Date().toISOString() },
+      viewer: { ...detail.viewer, canEditLineup: true } };
+    const shown = render(grace);
+    expect(seams.sections).toContain('Lineup');
+    expect(seams.buttons.some(button => button.label === 'Edit lineup')).toBe(true);
+    expect(shown.markup).toContain('Running over? Lineup stays open until');
+    render({ ...grace, kickoffAt: new Date(Date.now() - (detail.durationMin + 20) * 60_000).toISOString() });
+    expect(seams.buttons.some(button => button.label === 'Edit lineup')).toBe(false);
+  });
   it('gives the eligible controller one reminder button at narrow and wide widths', async () => {
     const base = await squadMatch();
     const match = {

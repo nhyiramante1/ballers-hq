@@ -31,7 +31,7 @@ import { mapsUrl } from '@/view-models/venues';
 import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide, organiserAcceptChoice, organiserInvitationBanner } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { benchPlayers } from '@/view-models/bench';
-import { liveUpdateNotice } from '@/view-models/live-match';
+import { lineupEditingOpen, lineupGraceNotice, liveUpdateNotice } from '@/view-models/live-match';
 import { checkInPrompt } from '@/view-models/check-in-prompt';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
@@ -126,6 +126,8 @@ export default function MatchDetailScreen() {
    * section that depends on it, rather than four separate status checks that can drift apart.
    */
   const live = showsPreMatchSections(match.status);
+  const lineupOpen = lineupEditingOpen(match, now);
+  const graceNotice = lineupGraceNotice(match, now);
   const cancellation = cancelledMatchPresentation(match.status);
   const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
   const statusPanel = (
@@ -707,7 +709,8 @@ export default function MatchDetailScreen() {
             </View>
           );
         })()}
-        {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
+        {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
+        {lineupOpen && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
@@ -730,7 +733,7 @@ export default function MatchDetailScreen() {
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
-        {live && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (
+        {lineupOpen && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Choose how to build the lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
@@ -753,7 +756,7 @@ export default function MatchDetailScreen() {
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
-        {live && canEditLineup && match.lineup.generatedAt !== null && (
+        {lineupOpen && canEditLineup && match.lineup.generatedAt !== null && (
           <View style={styles.lineupActions}>
             <ActionButton label="Edit lineup" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
             {nobodyToPlace ? (

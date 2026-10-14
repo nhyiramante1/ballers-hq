@@ -34,6 +34,25 @@ function fixture(viewer: "home" | "away" | "dual" | "neutral" = "home") {
 }
 
 describe("item 10 mock runtime parity", () => {
+  it.each(["home", "away"] as const)("keeps %s side movable at end plus 19 and closes at plus 20", async side => {
+    for (const minute of [19, 20]) {
+      const f = fixture(side);
+      f.state.now = new Date(new Date(f.match.kickoffAt).getTime() + (f.match.durationMin + minute) * 60_000);
+      const api = createMockApi(f.state);
+      const squadId = side === "home" ? f.home.id : f.away.id;
+      const detail = await api.getMatch(f.match.id, squadId);
+      expect(detail.status).toBe("completed");
+      expect(detail.viewer.canCheckIn).toBe(false);
+      const assignments = detail.players.filter(player => player.squadId === squadId).flatMap(player =>
+        player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
+      expect(assignments).toHaveLength(2);
+      const save = api.saveSideLineup(f.match.id, { sideSquadId: squadId,
+        expectedRevision: detail.lineup.revision, expectedSettingsRevision: detail.squadMatchSettings!.revision,
+        assignments });
+      if (minute === 19) await expect(save).resolves.toMatchObject({ lineup: { revision: detail.lineup.revision + 1 } });
+      else await expect(save).rejects.toMatchObject({ code: "rsvp_closed" });
+    }
+  });
   it("absorbs a verified squad legacy waitlist into its persisted bench without changing order", async () => {
     const f = fixture("dual");
     const legacy = f.match.players.find(player => player.squadId === f.away.id)!;

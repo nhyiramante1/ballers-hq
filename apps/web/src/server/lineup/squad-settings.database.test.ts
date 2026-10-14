@@ -76,6 +76,31 @@ describe("item 10 canonical database composition", () => {
   }
   const conflict = { code: "lineup_conflict" };
 
+  it.each(["home", "away"] as const)("keeps %s side positions visible and writable during grace with attendance timing unchanged", async side => {
+    const f = await seed();
+    const end = new Date(f.match.kickoffAt.getTime() + f.match.durationMin * 60_000);
+    vi.setSystemTime(new Date(end.getTime() + 19 * 60_000));
+    const actor = side === "home" ? f.host : f.awayOwner;
+    const squad = side === "home" ? f.home : f.away;
+    const detail = await f.service.get(f.match.id, actor.id, squad.id);
+    expect(detail.status).toBe("completed");
+    expect(detail.viewer.canCheckIn).toBe(false);
+    const assignments = detail.players.filter(player => player.squadId === squad.id).flatMap(player =>
+      player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
+    expect(assignments).toHaveLength(2);
+    await expect(saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id,
+      input: { sideSquadId: squad.id, expectedRevision: detail.lineup.revision,
+        expectedSettingsRevision: detail.squadMatchSettings!.revision, assignments } }, null))
+      .resolves.toBe(detail.lineup.revision + 1);
+    expect(scheduledRatingRevealAt(f.match.kickoffAt, f.match.durationMin))
+      .toEqual(new Date(end.getTime() + 24 * 60 * 60_000));
+    vi.setSystemTime(new Date(end.getTime() + 20 * 60_000));
+    await expect(saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id,
+      input: { sideSquadId: squad.id, expectedRevision: detail.lineup.revision + 1,
+        expectedSettingsRevision: detail.squadMatchSettings!.revision, assignments } }, null))
+      .rejects.toMatchObject({ code: "rsvp_closed" });
+  });
+
   it.each([[true, true], [true, false], [false, true], [false, false]])("redacts ID/slug and public positions for shares %s/%s", async (homeShares, awayShares) => {
     const f = await seed();
     await harness.db.update(matches).set({ homeSharesLineup: homeShares, awaySharesLineup: awayShares }).where(eq(matches.id, f.match.id));
