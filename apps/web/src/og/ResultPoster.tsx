@@ -253,6 +253,23 @@ export function ResultPoster({
           marginTop: story ? 66 : 42,
           marginBottom: story ? 52 : 0,
         }}>
+          {!card.ratingsRevealed ? (
+            <div style={{
+              flexGrow: 1.35,
+              flexBasis: 0,
+              minWidth: 0,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              borderTop: `2px solid ${primary}`,
+              paddingTop: story ? 30 : 24,
+              gap: 7,
+            }}>
+              <div style={{ display: "flex", color: primary, fontSize: 17, letterSpacing: 3 }}>RATINGS ARE OPEN</div>
+              <div style={{ display: "flex", fontSize: story ? 31 : 26 }}>Rate your teammates</div>
+              <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>Open the match in Ballers HQ to rate and vote</div>
+            </div>
+          ) : null}
           {card.ratingsRevealed && !card.mvp ? (
             <div style={{
               flexGrow: 1.35,

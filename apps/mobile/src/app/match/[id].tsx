@@ -381,7 +381,8 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
-      {match.status === 'settled' && (
+      {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
+      {(match.status === 'completed' || match.status === 'settled') && (
         <Section title="Share the result">
           <ResultCardShare match={match} />
         </Section>
