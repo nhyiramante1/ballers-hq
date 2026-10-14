@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUNDLE_ID } from "@campus-ball/shared/config";
+import { MATCH_CHECK_IN_NOTIFICATION_CATEGORY } from "@campus-ball/shared/reminders";
 
 import { APNS_HOSTS, apnsHost, deliveryOutcome, notificationBody } from "./apns";
 
@@ -81,6 +82,16 @@ describe("notificationBody", () => {
 
     expect(body.url).toBe("/squads");
     expect(body).not.toHaveProperty("slug");
+  });
+
+  it("places an interactive category in APS while leaving ordinary alerts uncategorized", () => {
+    const interactive = JSON.parse(notificationBody({
+      title: "At the pitch?", body: "Check in.", slug: "friday-ball",
+      categoryIdentifier: MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
+    })) as { aps: Record<string, unknown> };
+    const ordinary = JSON.parse(notificationBody({ title: "Ball is on", body: "See you there.", slug: "friday-ball" })) as { aps: Record<string, unknown> };
+    expect(interactive.aps.category).toBe(MATCH_CHECK_IN_NOTIFICATION_CATEGORY);
+    expect(ordinary.aps).not.toHaveProperty("category");
   });
 });
 

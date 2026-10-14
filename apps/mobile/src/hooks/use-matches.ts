@@ -4,6 +4,10 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import {
+  requestAutomaticCheckInScan,
+  subscribeToAutomaticCheckInCompleted,
+} from '@/lib/automatic-check-in-events';
 
 export function useMatches() {
   const api = useMatchApi();
@@ -28,6 +32,7 @@ export function useMatches() {
       if (!refreshTracker.current.markLoaded(token)) return;
       setMatches(loadedMatches);
       setViewer(viewer);
+      requestAutomaticCheckInScan();
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
       setError(cause);
@@ -45,5 +50,6 @@ export function useMatches() {
     void refresh();
     return () => refreshTracker.current.invalidate();
   }, [refresh]));
+  useFocusEffect(useCallback(() => subscribeToAutomaticCheckInCompleted(() => { void refresh(); }), [refresh]));
   return { matches, viewer, viewerId: viewer?.id ?? null, loading, refreshing, error, refresh };
 }

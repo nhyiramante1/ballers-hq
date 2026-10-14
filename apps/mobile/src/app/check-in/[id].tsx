@@ -14,6 +14,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { useOgRevealStore } from '@/hooks/use-og-reveal-store';
 import type { OgRevealStore } from '@/lib/og-reveal-store';
 import { checkInInputFromLocation, checkInVerificationNotice } from '@/view-models/check-in-location';
+import { isInsideCheckInRadius } from '@/view-models/automatic-check-in';
 import { ogRevealedAt, shouldShowOgRevealPopup } from '@/view-models/og-reveal';
 
 const checkInErrors: Partial<Record<ApiClientError['code'], string>> = {
@@ -49,7 +50,7 @@ async function revealOgBadgeIfEarned(
 }
 
 export default function CheckInScreen() {
-  const { id, start } = useLocalSearchParams<{ id: string; start?: string }>();
+  const { id, start, action } = useLocalSearchParams<{ id: string; start?: string; action?: string }>();
   const matchId = typeof id === 'string' ? id : '';
   const api = useMatchApi();
   const ogRevealStore = useOgRevealStore();
@@ -80,15 +81,15 @@ export default function CheckInScreen() {
    */
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (start !== '1' || !match || autoStarted.current) return;
+    if ((start !== '1' && action !== '1') || !match || autoStarted.current) return;
     if (match.viewer.hasCheckedIn) return;
     autoStarted.current = true;
-    void submit();
+    void submit(action === '1' ? 'existing-permission' : 'request-permission');
     // `submit` reads the loaded match; it is started once, when that match first arrives.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [match, start]);
+  }, [action, match, start]);
 
-  async function submit() {
+  async function submit(permissionMode: 'request-permission' | 'existing-permission' = 'request-permission') {
     if (!match) return;
     setPending(true);
     setError(null);
@@ -98,10 +99,14 @@ export default function CheckInScreen() {
         setError('Turn on Location Services to check in.');
         return;
       }
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const permission = permissionMode === 'existing-permission'
+        ? await Location.getForegroundPermissionsAsync()
+        : await Location.requestForegroundPermissionsAsync();
       if (permission.status !== Location.PermissionStatus.GRANTED) {
         setPermissionDenied(true);
-        setError('Location permission is required to verify that you are at the venue.');
+        setError(permissionMode === 'existing-permission'
+          ? 'Location access is not available, so the notification could not check you in. Allow it below and try again.'
+          : 'Location permission is required to verify that you are at the venue.');
         return;
       }
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
@@ -110,6 +115,10 @@ export default function CheckInScreen() {
         setError(measured.reason === 'not_precise_enough'
           ? 'Your location is not precise enough yet. Move into an open area and try again.'
           : 'Your location could not be read. Try again.');
+        return;
+      }
+      if (permissionMode === 'existing-permission' && !isInsideCheckInRadius(position.coords, match.venue)) {
+        setError(`You are outside ${match.venue.name}’s check-in area.`);
         return;
       }
 
@@ -160,7 +169,7 @@ export default function CheckInScreen() {
         error={error}
         permissionDenied={permissionDenied}
         onOpenSettings={() => { void Linking.openSettings(); }}
-        onSubmit={submit}
+        onSubmit={() => submit()}
       />
     </Screen>
   );

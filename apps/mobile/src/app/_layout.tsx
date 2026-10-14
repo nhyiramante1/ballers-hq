@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PushRegistration } from '@/components/push-registration';
 import { NoNativeImageDrag } from '@/components/no-native-image-drag';
 import { NotificationRuntime } from '@/components/notification-runtime';
+import { AutomaticCheckInRuntime } from '@/components/automatic-check-in-runtime';
 import { PendingInvitationNotice } from '@/components/pending-invitation-notice';
 import { ExperienceEntry } from '@/components/experience-entry';
 import { ClientUpdateGate } from '@/components/client-update-gate';
@@ -87,6 +88,7 @@ function ExperienceRoot() {
               <>
                 <PushRegistration />
                 <NotificationRuntime />
+                <AutomaticCheckInRuntime />
               </>
             )}
             <OnboardingRedirect />
