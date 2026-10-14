@@ -724,7 +724,8 @@ function recompute(
         squadId: player.squadId ?? null,
         canVouchAttendance:
           match.status === "completed" &&
-          player.attendance === "no_show" &&
+          (player.attendance === "no_show" || (player.attendance === "unknown" &&
+            (player.rsvp === "in" || player.rsvp === "conditional") && player.isVerified)) &&
           player.userId !== currentUserId &&
           (player.squadId ?? match.squad.id) === (currentPlayer?.squadId ?? match.squad.id) &&
           (match.hostId === currentUserId || (currentPlayerAttended && hasVerifiedCheckIn)),
@@ -3622,7 +3623,9 @@ export function createMockApi(
       }
 
       // Already resolved: nothing to correct, and no error either.
-      if (subject.attendance !== "no_show") return copy(updated(match));
+      const repairable = subject.attendance === "no_show" || (subject.attendance === "unknown" &&
+        (subject.rsvp === "in" || subject.rsvp === "conditional") && subject.isVerified);
+      if (!repairable) return copy(updated(match));
 
       subject.attendance = "present";
       subject.attendanceVouchedBy = {

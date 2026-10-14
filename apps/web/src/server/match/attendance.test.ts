@@ -380,6 +380,15 @@ describe("no-show adjudication transaction", () => {
 });
 
 describe("attendance vouch guard", () => {
+  it("reaches a confirmed player who was never recorded (joined after the lock), not an unconfirmed one", () => {
+    const base = {
+      status: "completed" as const, isHost: true, isSelf: false, isTeammate: true, reporterAttended: true,
+      hasVerifiedCheckIn: true, subjectAttendance: "unknown" as const,
+    };
+    expect(decideVouch({ ...base, subjectConfirmed: true })).toBe("vouch");
+    expect(decideVouch({ ...base, subjectConfirmed: false })).toBe("already_resolved");
+  });
+
   it("keeps the host's vouch even without playing or a verified check-in, never for themselves", () => {
     expect(decideVouch({
       status: "completed", isHost: true, isSelf: false, isTeammate: true, reporterAttended: false,

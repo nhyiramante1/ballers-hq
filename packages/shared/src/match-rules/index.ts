@@ -456,6 +456,18 @@ export function attendanceReview<P extends {
 
   for (const player of args.players) {
     if (player.attendance === "unknown") {
+      // A confirmed player who joined after the lock is never marked absent; when the server says
+      // they can be vouched for, list them so the vouch is reachable (owner, 2026-10-14).
+      if (player.canVouchAttendance === true) {
+        rows.push({
+          player,
+          label: "Not checked in",
+          tone: "warning",
+          canVouch: true,
+          canUndoVouch: false,
+          vouchedBy: null,
+        });
+      }
       unrecorded += 1;
       continue;
     }

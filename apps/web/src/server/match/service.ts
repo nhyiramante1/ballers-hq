@@ -890,6 +890,7 @@ async function loadDetail(
         ),
         hasVerifiedCheckIn,
         subjectAttendance: player.attendance,
+        subjectConfirmed: (player.rsvp === "in" || player.rsvp === "conditional") && player.isVerified,
       }),
       canUndoAttendanceVouch: status === "completed" && activeVouch !== undefined &&
         (base.match.hostId === userId || activeVouch.reporterId === userId),
