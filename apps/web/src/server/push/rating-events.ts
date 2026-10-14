@@ -89,6 +89,7 @@ async function notifySquadsResultsOut(
       : `${resultCard.mvp.name} is MVP with ${withRating(resultCard.mvp.score)}. See the match card.`
     : "See how it went.";
   const delivery = await sendMatchNotification(db, sender, recipients, { title, body, slug }, {
+    category: "results",
     matchId,
     mode: "playing",
   });
@@ -145,7 +146,7 @@ export async function notifyRatingsRevealed(
     let delivery: PushDeliveryResult = { sent: 0, failed: 0, retired: 0 };
     const send = async (userIds: string[], title: string, body: string) => {
       if (!slug || userIds.length === 0) return;
-      const next = await sendMatchNotification(db, sender, userIds, { title, body, slug }, { matchId });
+      const next = await sendMatchNotification(db, sender, userIds, { title, body, slug }, { category: "results", matchId });
       delivery = {
         sent: delivery.sent + next.sent,
         failed: delivery.failed + next.failed,

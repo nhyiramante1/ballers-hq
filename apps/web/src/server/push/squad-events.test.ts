@@ -6,7 +6,7 @@ vi.mock("./transactional", () => ({ sendAppNotification }));
 const { notifySquadMemberJoined, notifySquadVisibilityChanged } = await import("./squad-events");
 
 describe("notifySquadVisibilityChanged", () => {
-  it("targets squad management and is not suppressed by the match-only preference", async () => {
+  it("targets squad management through the squad-admin preference", async () => {
     const db = {} as never;
     const sender = vi.fn();
 
@@ -21,7 +21,7 @@ describe("notifySquadVisibilityChanged", () => {
       sender,
       ["member-1"],
       expect.objectContaining({ url: "/squads", title: "Mandem FC is now private" }),
-      { requiresMatchOptIn: false },
+      { category: "squad_admin" },
     );
   });
 });
@@ -43,6 +43,7 @@ describe("notifySquadMemberJoined", () => {
       sender,
       ["member-1", "member-2"],
       { title: "Mandem FC", body: "Kwame joined the squad.", url: "/squads" },
+      { category: "squad_admin" },
     );
   });
 });

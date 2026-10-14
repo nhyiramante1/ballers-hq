@@ -28,7 +28,7 @@ import {
   notifySquadMatchDeclined,
   notifySquadMatchInvited,
 } from "./match-events";
-import { flushPendingModeNotifications } from "./transactional";
+import { eligibleNotificationUserIds, flushPendingModeNotifications } from "./transactional";
 
 describe("match notification title", () => {
   it("uses the venue for an in-squad match and both squads for a challenge", () => {
@@ -85,6 +85,18 @@ describe("transactional match notifications against a real database", () => {
     });
     return user;
   }
+
+  it("gates each optional category behind its switch and master, but never required service", async () => {
+    const member = await player("Preferences");
+    await harness.db.update(profiles).set({ resultsNotificationsEnabled: false })
+      .where(eq(profiles.userId, member.id));
+    expect(await eligibleNotificationUserIds(harness.db, [member.id], "match_calls")).toEqual([member.id]);
+    expect(await eligibleNotificationUserIds(harness.db, [member.id], "results")).toEqual([]);
+    await harness.db.update(profiles).set({ matchNotificationsEnabled: false })
+      .where(eq(profiles.userId, member.id));
+    expect(await eligibleNotificationUserIds(harness.db, [member.id], "match_calls")).toEqual([]);
+    expect(await eligibleNotificationUserIds(harness.db, [member.id], "required_service")).toEqual([member.id]);
+  });
 
   async function seededMatch() {
     const host = await player("Host");
@@ -174,7 +186,7 @@ describe("transactional match notifications against a real database", () => {
     expect(rows[0]).toMatchObject({ isVerified: false, rsvp: "in", squadId: null });
   });
 
-  it("sends lock and cancellation only to opted-in confirmed accounts", async () => {
+  it("gates optional lock alerts but always sends cancellations", async () => {
     const { match } = await seededMatch();
     const fake = sender();
 
@@ -182,7 +194,7 @@ describe("transactional match notifications against a real database", () => {
     await notifyMatchCancelled(harness.db, fake.send, match.id);
 
     expect(fake.calls).toHaveLength(2);
-    expect(fake.calls.map((call) => call.tokens)).toEqual([["token-Host"], ["token-Host"]]);
+    expect(fake.calls.map((call) => call.tokens)).toEqual([["token-Host"], ["token-Host", "token-Quiet"]]);
     expect(fake.calls[0]?.notification).toMatchObject({ title: "Match is on", slug: match.slug });
     expect(fake.calls[0]?.notification.body).toContain("Phi Chi Field");
     expect(fake.calls[1]?.notification.title).toBe("Ball called off");

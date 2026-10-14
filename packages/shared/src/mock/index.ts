@@ -3095,7 +3095,8 @@ export function createMockApi(
         blockedByUsers.has(input.userId);
       if (input.userId === state.currentUserId || !target ||
           !memberSideIds(match, input.userId).includes(input.squadId) || answered || blocked ||
-          target.matchNotificationsEnabled === false || target.appMode === "organizing" ||
+          target.matchNotificationsEnabled === false || target.squadReachNotificationsEnabled === false ||
+          target.appMode === "organizing" ||
           target.suspendedAt != null || state.deletedUserIds.includes(input.userId)) {
         throw new ApiClientError("validation_failed", "This player cannot be pinged for this match");
       }
@@ -3832,6 +3833,11 @@ export function createMockApi(
       if (update.matchNotificationsEnabled !== undefined) {
         player.matchNotificationsEnabled = update.matchNotificationsEnabled;
       }
+      if (update.matchCallsNotificationsEnabled !== undefined) player.matchCallsNotificationsEnabled = update.matchCallsNotificationsEnabled;
+      if (update.checkInNotificationsEnabled !== undefined) player.checkInNotificationsEnabled = update.checkInNotificationsEnabled;
+      if (update.squadReachNotificationsEnabled !== undefined) player.squadReachNotificationsEnabled = update.squadReachNotificationsEnabled;
+      if (update.resultsNotificationsEnabled !== undefined) player.resultsNotificationsEnabled = update.resultsNotificationsEnabled;
+      if (update.squadAdminNotificationsEnabled !== undefined) player.squadAdminNotificationsEnabled = update.squadAdminNotificationsEnabled;
       if (update.allowCrossSquadRatings !== undefined) {
         player.allowCrossSquadRatings = update.allowCrossSquadRatings;
       }
@@ -3950,6 +3956,11 @@ export function createMockApi(
       const {
         history: _history,
         matchNotificationsEnabled: _matchNotificationsEnabled,
+        matchCallsNotificationsEnabled: _matchCallsNotificationsEnabled,
+        checkInNotificationsEnabled: _checkInNotificationsEnabled,
+        squadReachNotificationsEnabled: _squadReachNotificationsEnabled,
+        resultsNotificationsEnabled: _resultsNotificationsEnabled,
+        squadAdminNotificationsEnabled: _squadAdminNotificationsEnabled,
         allowCrossSquadRatings: _allowCrossSquadRatings,
         visibility: _visibility,
         onboardingVersion: _onboardingVersion,
@@ -3985,6 +3996,11 @@ export function createMockApi(
           .map(({
             history: _history,
             matchNotificationsEnabled: _preference,
+            matchCallsNotificationsEnabled: _matchCallsPreference,
+            checkInNotificationsEnabled: _checkInPreference,
+            squadReachNotificationsEnabled: _squadReachPreference,
+            resultsNotificationsEnabled: _resultsPreference,
+            squadAdminNotificationsEnabled: _squadAdminPreference,
             allowCrossSquadRatings: _ratingPreference,
             visibility: _visibility,
             onboardingVersion: _onboardingVersion,
@@ -4003,6 +4019,11 @@ export function createMockApi(
         .map(({
           history: _history,
           matchNotificationsEnabled: _preference,
+          matchCallsNotificationsEnabled: _matchCallsPreference,
+          checkInNotificationsEnabled: _checkInPreference,
+          squadReachNotificationsEnabled: _squadReachPreference,
+          resultsNotificationsEnabled: _resultsPreference,
+          squadAdminNotificationsEnabled: _squadAdminPreference,
           allowCrossSquadRatings: _ratingPreference,
           visibility: _visibility,
           onboardingVersion: _onboardingVersion,

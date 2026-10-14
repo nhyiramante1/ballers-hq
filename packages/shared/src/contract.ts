@@ -145,12 +145,23 @@ export const APP_MODE = ["playing", "organizing"] as const;
 export const appModeSchema = z.enum(APP_MODE);
 export type AppMode = z.infer<typeof appModeSchema>;
 
+export const NOTIFICATION_CATEGORY = [
+  "match_calls", "check_in", "squad_reach", "results", "squad_admin", "required_service",
+] as const;
+export const notificationCategorySchema = z.enum(NOTIFICATION_CATEGORY);
+export type NotificationCategory = z.infer<typeof notificationCategorySchema>;
+
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
   supportsSquadMatchSettings: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
   lineupViewMode: z.preprocess(value => value === undefined ? "both" : value, z.enum(["both", "ours"]).optional()),
   lineupViewRevision: z.number().int().nonnegative().optional(),
   matchNotificationsEnabled: z.boolean(),
+  matchCallsNotificationsEnabled: z.boolean().default(true),
+  checkInNotificationsEnabled: z.boolean().default(true),
+  squadReachNotificationsEnabled: z.boolean().default(true),
+  resultsNotificationsEnabled: z.boolean().default(true),
+  squadAdminNotificationsEnabled: z.boolean().default(true),
   /** Private, global consent. Older servers are safely interpreted as opted out. */
   allowCrossSquadRatings: z.boolean().default(false),
   /** Private account setting. Public player cards must not reveal it. */
@@ -1593,6 +1604,11 @@ export const updateProfileInput = z.object({
   ).optional(),
   jerseyNo: z.number().int().min(1).max(99).nullable().optional(),
   matchNotificationsEnabled: z.boolean().optional(),
+  matchCallsNotificationsEnabled: z.boolean().optional(),
+  checkInNotificationsEnabled: z.boolean().optional(),
+  squadReachNotificationsEnabled: z.boolean().optional(),
+  resultsNotificationsEnabled: z.boolean().optional(),
+  squadAdminNotificationsEnabled: z.boolean().optional(),
   allowCrossSquadRatings: z.boolean().optional(),
   visibility: z.enum(PROFILE_VISIBILITY).optional(),
   /** A client may complete only the setup flow version it actually understands. */

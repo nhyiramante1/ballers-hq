@@ -217,6 +217,11 @@ type ProfilePatch = {
   positions?: Position[];
   jerseyNo?: number | null;
   matchNotificationsEnabled?: boolean;
+  matchCallsNotificationsEnabled?: boolean;
+  checkInNotificationsEnabled?: boolean;
+  squadReachNotificationsEnabled?: boolean;
+  resultsNotificationsEnabled?: boolean;
+  squadAdminNotificationsEnabled?: boolean;
   allowCrossSquadRatings?: boolean;
   visibility?: ProfileVisibility;
   onboardingVersion?: UpdateProfileInput["onboardingVersion"];
@@ -267,6 +272,11 @@ export function profilePatch(input: UpdateProfileInput): ProfilePatch {
   if (input.matchNotificationsEnabled !== undefined) {
     patch.matchNotificationsEnabled = input.matchNotificationsEnabled;
   }
+  if (input.matchCallsNotificationsEnabled !== undefined) patch.matchCallsNotificationsEnabled = input.matchCallsNotificationsEnabled;
+  if (input.checkInNotificationsEnabled !== undefined) patch.checkInNotificationsEnabled = input.checkInNotificationsEnabled;
+  if (input.squadReachNotificationsEnabled !== undefined) patch.squadReachNotificationsEnabled = input.squadReachNotificationsEnabled;
+  if (input.resultsNotificationsEnabled !== undefined) patch.resultsNotificationsEnabled = input.resultsNotificationsEnabled;
+  if (input.squadAdminNotificationsEnabled !== undefined) patch.squadAdminNotificationsEnabled = input.squadAdminNotificationsEnabled;
   if (input.allowCrossSquadRatings !== undefined) {
     patch.allowCrossSquadRatings = input.allowCrossSquadRatings;
   }
@@ -327,6 +337,11 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         service.get(playerId, playerId, supportsSocialPlatform),
         db.select({
           notificationsEnabled: profiles.matchNotificationsEnabled,
+          matchCallsNotificationsEnabled: profiles.matchCallsNotificationsEnabled,
+          checkInNotificationsEnabled: profiles.checkInNotificationsEnabled,
+          squadReachNotificationsEnabled: profiles.squadReachNotificationsEnabled,
+          resultsNotificationsEnabled: profiles.resultsNotificationsEnabled,
+          squadAdminNotificationsEnabled: profiles.squadAdminNotificationsEnabled,
           allowCrossSquadRatings: profiles.allowCrossSquadRatings,
           onboardingVersion: profiles.onboardingVersion,
           visibility: profiles.visibility,
@@ -343,6 +358,11 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       return {
         ...summary,
         matchNotificationsEnabled: row.notificationsEnabled,
+        matchCallsNotificationsEnabled: row.matchCallsNotificationsEnabled,
+        checkInNotificationsEnabled: row.checkInNotificationsEnabled,
+        squadReachNotificationsEnabled: row.squadReachNotificationsEnabled,
+        resultsNotificationsEnabled: row.resultsNotificationsEnabled,
+        squadAdminNotificationsEnabled: row.squadAdminNotificationsEnabled,
         lineupViewMode: row.lineupViewMode,
         lineupViewRevision: row.lineupViewRevision,
         supportsSquadMatchSettings: true,
