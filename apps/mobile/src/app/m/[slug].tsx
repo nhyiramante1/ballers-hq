@@ -37,7 +37,7 @@ import { isSignedOut, sharedLinkSignInHref } from '@/view-models/sign-in';
  * it in the stack would put a spinner behind the match, and back would land on it again.
  */
 export default function MatchBySlugScreen() {
-  const params = useLocalSearchParams<{ slug: string }>();
+  const params = useLocalSearchParams<{ slug: string; checkin?: string }>();
   const slug = typeof params.slug === 'string' ? params.slug : '';
   const api = useMatchApi();
   const [state, setState] = useState<'loading' | 'missing' | 'signedOut' | 'failed'>('loading');
@@ -49,7 +49,9 @@ export default function MatchBySlugScreen() {
     try {
       const match = await api.getMatchBySlug(slug);
       if (generation !== requestGeneration.current) return;
-      router.replace(`/match/${match.id}` as never);
+      router.replace((params.checkin === '1'
+        ? `/check-in/${match.id}?action=1`
+        : `/match/${match.id}`) as never);
     } catch (cause) {
       if (generation !== requestGeneration.current) return;
       // Someone can follow a shared link without an account — that is the whole point of
@@ -60,7 +62,7 @@ export default function MatchBySlugScreen() {
       else if (isMissingFailure(cause)) setState('missing');
       else setState('failed');
     }
-  }, [api, slug]);
+  }, [api, params.checkin, slug]);
 
   useFocusEffect(useCallback(() => {
     void resolve();

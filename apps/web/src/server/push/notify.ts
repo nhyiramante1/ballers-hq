@@ -5,7 +5,10 @@ import {
 } from "@campus-ball/db";
 import { LOCALE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
-import type { ReminderKind } from "@campus-ball/shared/reminders";
+import {
+  MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
+  type ReminderKind,
+} from "@campus-ball/shared/reminders";
 import type { ApnsSender, PushNotification } from "./apns";
 
 /**
@@ -99,11 +102,13 @@ const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts, state: ReminderMatchS
         ? `${match.venueName} at ${kickoffTime(match)}. It is no longer confirmed—check the match, then check in when you arrive.`
         : `${match.venueName} at ${kickoffTime(match)}. Check the match, then check in when you arrive.`,
     slug: match.slug,
+    categoryIdentifier: MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
   }),
   checkin_nudge: (match) => ({
     title: "You're at the pitch?",
     body: `Check in at ${match.venueName} so your match counts.`,
     slug: match.slug,
+    categoryIdentifier: MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
   }),
   attendance_close: null,
 };

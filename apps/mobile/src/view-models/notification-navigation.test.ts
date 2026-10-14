@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { notificationDestination, notificationRoute } from './notification-navigation';
+import { MATCH_CHECK_IN_NOTIFICATION_ACTION } from '@campus-ball/shared/reminders';
+import { notificationDestination, notificationResponseDestination, notificationRoute } from './notification-navigation';
 
 describe('notificationRoute', () => {
   it('opens the explicit internal match route', () => {
@@ -43,5 +44,24 @@ describe('notificationDestination', () => {
 
     expect(notificationDestination({ url: '/squads' }, refresh)).toBe('/squads');
     expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("the I'm here notification action", () => {
+  it('opens the match resolver with a check-in intent, even when that match is focused', () => {
+    const refresh = vi.fn(() => true);
+    expect(notificationResponseDestination(
+      { slug: 'phi-chi-tonight' }, MATCH_CHECK_IN_NOTIFICATION_ACTION, refresh,
+    )).toBe('/m/phi-chi-tonight?checkin=1');
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('refuses a non-match or malformed action payload', () => {
+    expect(notificationResponseDestination(
+      { url: '/squads' }, MATCH_CHECK_IN_NOTIFICATION_ACTION, vi.fn(),
+    )).toBeNull();
+    expect(notificationResponseDestination(
+      { slug: '../account' }, MATCH_CHECK_IN_NOTIFICATION_ACTION, vi.fn(),
+    )).toBeNull();
   });
 });

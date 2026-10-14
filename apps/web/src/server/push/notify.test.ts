@@ -1,8 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { MATCH_CHECK_IN_NOTIFICATION_CATEGORY } from "@campus-ball/shared/reminders";
 
 import { reminderNotification } from "./notify";
 
 describe("state-aware reminder copy", () => {
+  it("adds the check-in action category only to the final reminder and check-in nudge", () => {
+    const categorized = ["final_20m", "checkin_nudge"] as const;
+    for (const kind of categorized) {
+      expect(reminderNotification(kind, match, "locked")).toMatchObject({
+        categoryIdentifier: MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
+      });
+    }
+    const uncategorized = ["no_answer_5h", "no_answer_short_2h", "reconfirm_2h"] as const;
+    for (const kind of uncategorized) {
+      expect(reminderNotification(kind, match, "locked")).not.toHaveProperty("categoryIdentifier");
+    }
+  });
   const match = {
     slug: "phi-chi",
     venueName: "Phi Chi Field",

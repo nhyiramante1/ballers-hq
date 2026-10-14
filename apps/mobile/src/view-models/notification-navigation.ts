@@ -1,3 +1,5 @@
+import { MATCH_CHECK_IN_NOTIFICATION_ACTION } from '@campus-ball/shared/reminders';
+
 /**
  * The only routes a remote notification may ask the app to open.
  *
@@ -7,6 +9,7 @@
  * new ones also carry `url`, so both forms remain usable across an app rollout.
  */
 export type NotificationRoute = `/m/${string}` | "/squads";
+export type NotificationDestination = NotificationRoute | `/m/${string}?checkin=1`;
 
 export function notificationRoute(data: unknown): NotificationRoute | null {
   if (!data || typeof data !== 'object') return null;
@@ -37,4 +40,17 @@ export function notificationDestination(
   if (route === '/squads') return route;
   const slug = route.slice('/m/'.length);
   return refreshFocusedMatch(slug) ? null : route;
+}
+
+/** The interactive action always opens the resolver; it must not be swallowed by in-place refresh. */
+export function notificationResponseDestination(
+  data: unknown,
+  actionIdentifier: string,
+  refreshFocusedMatch: (slug: string) => boolean,
+): NotificationDestination | null {
+  const route = notificationRoute(data);
+  if (actionIdentifier === MATCH_CHECK_IN_NOTIFICATION_ACTION) {
+    return route && route !== '/squads' ? `${route}?checkin=1` : null;
+  }
+  return notificationDestination(data, refreshFocusedMatch);
 }
