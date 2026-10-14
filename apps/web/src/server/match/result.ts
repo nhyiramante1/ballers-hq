@@ -44,6 +44,31 @@ function resultAuthoritySubject(match: LockedMatch): ResultAuthoritySubject {
   };
 }
 
+/**
+ * **A match against a squad that is not on the app can carry a score** (owner, 2026-10-14). Nobody
+ * on the other side can dispute it, so a report is final at once; the home side may still correct it
+ * while the report window is open. It never counts toward squad records (those need an accepted
+ * squad match on both sides).
+ */
+export function isOffAppResultMatch(match: {
+  awaySquadId: string | null;
+  opponentName: string | null;
+  organizerUserId: string | null;
+  cancelledAt: Date | null;
+}): boolean {
+  return match.awaySquadId === null && match.opponentName !== null && match.organizerUserId === null &&
+    match.cancelledAt === null;
+}
+
+async function assertActiveHomeSquad(tx: DbLike, match: LockedMatch) {
+  const [home] = await tx.select({ id: squads.id }).from(squads).where(and(
+    eq(squads.id, match.squadId),
+    isNull(squads.archivedAt),
+    isNull(squads.suspendedAt),
+  ));
+  if (!home) throw new ApiError("not_found", "Match not found");
+}
+
 function assertAcceptedSquadMatch(match: LockedMatch): asserts match is LockedMatch & { awaySquadId: string } {
   if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
       match.awaySquadDeclinedAt !== null || match.cancelledAt !== null ||
@@ -141,8 +166,13 @@ export async function reportMatchResult(db: Db, args: {
     if (match.resultRevision !== args.input.expectedRevision) {
       throw new ApiError("lineup_conflict", "The match result changed. Refresh before reporting again.");
     }
-    assertAcceptedSquadMatch(match);
-    await assertActiveResultSquads(tx, match);
+    const offApp = isOffAppResultMatch(match);
+    if (offApp) {
+      await assertActiveHomeSquad(tx, match);
+    } else {
+      assertAcceptedSquadMatch(match);
+      await assertActiveResultSquads(tx, match);
+    }
 
     const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
     const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
@@ -175,7 +205,8 @@ export async function reportMatchResult(db: Db, args: {
         : args.input.outcome;
     const corrected = match.resultRevision > 0;
     const revision = match.resultRevision + 1;
-    const challengeClosesAt = new Date(now.getTime() + RESULT_CHALLENGE_MS);
+    // Off-app: nobody can dispute, so the challenge closes at once and the result is final.
+    const challengeClosesAt = offApp ? now : new Date(now.getTime() + RESULT_CHALLENGE_MS);
 
     await tx.update(matches).set({
       resultOutcome: outcome,
@@ -202,9 +233,11 @@ export async function reportMatchResult(db: Db, args: {
         representedSide: resultAuthority.organizerUserId === null ? "home" : "organizer",
       },
     });
-    const recipientSquadIds = resultAuthoritySubject(match).organizerUserId === null
-      ? [match.awaySquadId]
-      : [match.squadId, match.awaySquadId];
+    const recipientSquadIds: string[] = offApp || match.awaySquadId === null
+      ? []
+      : resultAuthoritySubject(match).organizerUserId === null
+        ? [match.awaySquadId]
+        : [match.squadId, match.awaySquadId];
     const recipientUserIds = [...new Set((await Promise.all(
       recipientSquadIds.map(squadId => controllerUserIds(tx, squadId)),
     )).flat())].filter(userId => userId !== args.actorId);

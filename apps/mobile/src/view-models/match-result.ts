@@ -3,6 +3,7 @@ import type { MatchResult, MatchResultOutcome } from '@campus-ball/shared';
 type ResultMatch = {
   squad: { name: string };
   awaySquad?: { name: string } | null;
+  opponentName?: string | null;
   result?: MatchResult | null;
 };
 
@@ -11,16 +12,16 @@ export function matchResultValue(match: ResultMatch): string {
   const result = match.result;
   if (!result) return 'No result';
   if (result.forfeitedSide === 'both') return 'Both squads forfeited';
-  if (result.forfeitedSide === 'home') return `${match.awaySquad?.name ?? 'Away squad'} won by walkover`;
+  if (result.forfeitedSide === 'home') return `${(match.awaySquad?.name ?? match.opponentName ?? 'Away squad')} won by walkover`;
   if (result.forfeitedSide === 'away') return `${match.squad.name} won by walkover`;
   if (!result.outcome) return 'No result';
   if (result.homeScore !== null && result.awayScore !== null) {
-    return `${match.squad.name} ${result.homeScore}-${result.awayScore} ${match.awaySquad?.name ?? 'Away'}`;
+    return `${match.squad.name} ${result.homeScore}-${result.awayScore} ${(match.awaySquad?.name ?? match.opponentName ?? 'Away')}`;
   }
   if (result.outcome === 'draw') return 'Draw';
   return result.outcome === 'home_win'
     ? `${match.squad.name} won`
-    : `${match.awaySquad?.name ?? 'Away squad'} won`;
+    : `${(match.awaySquad?.name ?? match.opponentName ?? 'Away squad')} won`;
 }
 
 /** A short device-local deadline: weekday and time, deliberately without seconds. */

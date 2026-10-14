@@ -169,7 +169,9 @@ describe("multi-squad match creation against a real database", () => {
     expect(created.opponentName).toBe("Northside FC");
     expect(created.awaySquad).toBeNull();
     expect(created.opponentResponse).toBeNull();
-    expect(created.result).toBeNull();
+    // Off-app matches carry a result since 2026-10-14 (owner); before the final whistle it is unreported
+    // and nobody can report it yet.
+    expect(created.result?.status).toBe("unreported");
     expect(created.viewer.canReportResult).toBe(false);
     expect(created.teamMode).toBe("auto");
     expect(created.counts.confirmed).toBe(1);

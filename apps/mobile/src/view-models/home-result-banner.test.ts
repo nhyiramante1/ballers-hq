@@ -6,6 +6,7 @@ import {
   canCallNextFromResult,
   latestHomeResult,
   resultHeadline,
+  resultEndsAt,
   resultRevealAt,
   resultPending,
   resultScore,
@@ -36,19 +37,27 @@ function settled(overrides: Partial<MatchSummary> = {}): MatchSummary {
 }
 
 describe('Home result selection', () => {
-  it('uses the scheduled reveal and keeps Last time for exactly 72 hours', () => {
+  it('starts at full time and keeps Last time for exactly 72 hours from it', () => {
     const match = settled();
+    const ended = resultEndsAt(match);
     expect(resultRevealAt(match)).toEqual(reveal);
-    expect(latestHomeResult([match], true, new Date(reveal.getTime() - 1))).toBeNull();
-    expect(latestHomeResult([match], true, new Date(reveal.getTime() + HOME_RESULT_STRIP_WINDOW_MS))).toBe(match);
-    expect(latestHomeResult([match], true, new Date(reveal.getTime() + HOME_RESULT_STRIP_WINDOW_MS + 1))).toBeNull();
+    expect(latestHomeResult([match], true, new Date(ended.getTime() - 1))).toBeNull();
+    expect(latestHomeResult([match], true, new Date(ended.getTime() + HOME_RESULT_STRIP_WINDOW_MS))).toBe(match);
+    expect(latestHomeResult([match], true, new Date(ended.getTime() + HOME_RESULT_STRIP_WINDOW_MS + 1))).toBeNull();
+  });
+
+  it('leads with the most recent finished match, even before its ratings are revealed (owner, 2026-10-14)', () => {
+    const yesterday = settled({ id: 'yesterday', kickoffAt: '2026-10-08T12:00:00.000Z' });
+    const today = { ...settled({ id: 'today' }), status: 'completed' as const };
+    expect(latestHomeResult([yesterday, today], false, new Date('2026-10-09T14:00:00.000Z'))).toBe(today);
   });
 
   it('keeps the latest settled poster on empty Home and falls back when none is public', () => {
     const older = settled({ id: 'older', kickoffAt: '2026-09-01T12:00:00.000Z' });
     const latest = settled();
     expect(latestHomeResult([older, latest], false, new Date('2027-01-01T00:00:00.000Z'))).toBe(latest);
-    expect(latestHomeResult([{ ...latest, status: 'completed' }], false, reveal)).toBeNull();
+    expect(latestHomeResult([{ ...latest, status: 'live' }], false, reveal)).toBeNull();
+    expect(latestHomeResult([{ ...latest, status: 'cancelled' }], false, reveal)).toBeNull();
   });
 
   it('shows every settled match, including pending, disputed and single-squad games with no result', () => {

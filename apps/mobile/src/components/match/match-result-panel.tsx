@@ -24,7 +24,7 @@ type Props = {
 export function matchResultCopy(match: MatchDetail): string {
   const result = match.result;
   if (!result) return '';
-  const awaySquad = match.awaySquad?.name ?? 'Away squad';
+  const awaySquad = match.awaySquad?.name ?? match.opponentName ?? 'Away squad';
   if (result.status === 'unreported') return 'No result has been reported yet.';
   if (result.status === 'closed_unreported') {
     return 'No result was reported before the deadline. This match does not count.';
@@ -54,7 +54,7 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
   const theme = useTheme();
   const result = match.result;
   const homeName = match.squad.name;
-  const awayName = match.awaySquad?.name ?? 'Away squad';
+  const awayName = match.awaySquad?.name ?? match.opponentName ?? 'Away squad';
   const [kind, setKind] = useState<'outcome' | 'score' | 'forfeit'>(() =>
     result?.forfeitedSide != null ? 'forfeit'
       : result?.outcome != null && result.homeScore === null ? 'outcome' : 'score');
@@ -208,7 +208,11 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
         </View>
       )}
       <ThemedText type="small" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
-        {canWrite && !reported ? 'Report the result for both squads. The other squad can dispute it for 24 hours.' : matchResultCopy(match)}
+        {canWrite && !reported
+          ? match.awaySquad == null
+            ? `Report the score against ${awayName}. It shows on the match card; matches against squads not on the app do not count toward squad records.`
+            : 'Report the result for both squads. The other squad can dispute it for 24 hours.'
+          : matchResultCopy(match)}
       </ThemedText>
       {savedNotice && !editing && <ThemedText type="smallBold" themeColor="primary">Saved</ThemedText>}
       {reported && !editing && match.viewer.canCorrectResult === true && (

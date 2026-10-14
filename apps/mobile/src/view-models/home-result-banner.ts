@@ -6,28 +6,34 @@ const RATING_WINDOW_MS = 24 * 60 * 60_000;
 export const HOME_RESULT_STRIP_WINDOW_MS = 72 * 60 * 60_000;
 
 export function resultRevealAt(match: Pick<MatchSummary, 'kickoffAt' | 'durationMin'>): Date {
-  return new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RATING_WINDOW_MS);
+  return new Date(resultEndsAt(match).getTime() + RATING_WINDOW_MS);
+}
+
+export function resultEndsAt(match: Pick<MatchSummary, 'kickoffAt' | 'durationMin'>): Date {
+  return new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
 }
 
 /**
  * Latest match whose ratings are out. **Every settled match qualifies, not only a final result**
  * (Claude OG at merge, 2026-10-13): most games are single-squad with no result at all, and a reported
  * score sits pending for days, so a final-only rule would almost never show the banner. The Poster
- * itself already says PENDING, FULL TIME or the final score. With another match ahead, Last time
- * expires 72 hours after reveal.
+ * itself already says PENDING, FULL TIME or the final score.
  */
 export function latestHomeResult<T extends MatchSummary>(
   matches: readonly T[],
   hasUpcoming: boolean,
   now: Date = new Date(),
 ): T | null {
+  // **The most recent finished match leads, from full time** (owner, 2026-10-14: Home showed
+  // yesterday's revealed game while today's was waiting for its reveal). A completed match's card
+  // says "Ratings are open"; the strip window runs 72 hours from full time.
   return [...matches]
-    .filter((match) => match.status === 'settled')
+    .filter((match) => match.status === 'completed' || match.status === 'settled')
     .filter((match) => {
-      const revealed = resultRevealAt(match).getTime();
-      return now.getTime() >= revealed && (!hasUpcoming || now.getTime() <= revealed + HOME_RESULT_STRIP_WINDOW_MS);
+      const ended = resultEndsAt(match).getTime();
+      return now.getTime() >= ended && (!hasUpcoming || now.getTime() <= ended + HOME_RESULT_STRIP_WINDOW_MS);
     })
-    .sort((a, b) => resultRevealAt(b).getTime() - resultRevealAt(a).getTime())[0] ?? null;
+    .sort((a, b) => resultEndsAt(b).getTime() - resultEndsAt(a).getTime())[0] ?? null;
 }
 
 export function canCallNextFromResult(match: Pick<MatchSummary, 'viewer'>): boolean {

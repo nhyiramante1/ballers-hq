@@ -35,6 +35,9 @@ export function ResultCardPoster({
       accessibilityLabel="Shareable match result poster"
       source={{ uri: version ? `${resultCardUrl(slug, 'feed', mode)}&v=${encodeURIComponent(version)}` : resultCardUrl(slug, 'feed', mode) }}
       contentFit="contain"
+      // Fetched fresh each time it mounts: attendance and scores change the card without changing
+      // its address, and a cached copy showed "10 took part" after vouches made it 13 (2026-10-14).
+      cachePolicy="none"
       style={[styles.poster, style]}
     />
   );

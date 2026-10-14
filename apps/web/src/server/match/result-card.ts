@@ -64,6 +64,7 @@ export type ResultCardScore = { home: number; away: number; pending: boolean };
  */
 export function resultCardScore(row: {
   awaySquadId: string | null;
+  opponentName?: string | null;
   awaySquadAcceptedAt: Date | null;
   cancelledAt: Date | null;
   resultRevision: number;
@@ -72,7 +73,8 @@ export function resultCardScore(row: {
   resultHomeScore: number | null;
   resultAwayScore: number | null;
 }, now: Date): ResultCardScore | null {
-  if (row.awaySquadId === null || row.awaySquadAcceptedAt === null || row.cancelledAt !== null) return null;
+  const offApp = row.awaySquadId === null && row.opponentName != null && row.cancelledAt === null;
+  if (!offApp && (row.awaySquadId === null || row.awaySquadAcceptedAt === null || row.cancelledAt !== null)) return null;
   if (row.resultRevision === 0 || row.resultDisputedAt !== null) return null;
   if (row.resultHomeScore === null || row.resultAwayScore === null) return null;
   const final = row.resultChallengeClosesAt !== null && now >= row.resultChallengeClosesAt;
