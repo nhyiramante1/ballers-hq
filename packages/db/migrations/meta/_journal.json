@@ -260,6 +260,13 @@
       "when": 1791911043650,
       "tag": "0036_fancy_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1791952991311,
+      "tag": "0037_notification_settings",
+      "breakpoints": true
     }
   ]
 }

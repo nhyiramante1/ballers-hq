@@ -2,7 +2,7 @@
 
 Branch: `codex-third/notification-settings` from cached `origin/feature/matchday@47c7d154`
 
-Status: Step 1 only. No app, API, database, or delivery behavior changes in this checkpoint.
+Status: Implemented on this branch. The generated migration is intentionally not applied; the owner applies it.
 
 ## Recommendation
 
@@ -10,7 +10,7 @@ Replace the single Account switch with one **Notifications** row. Its trailing s
 when the master and all five optional categories are enabled, **Off** when the master is disabled,
 or **N off** when individual categories are disabled. Tapping the row opens one screen with:
 
-1. the existing master preference first, renamed **Match notifications**;
+1. the existing master preference first, named **Notifications**;
 2. five owner-readable category switches;
 3. a short **Always on** section for rare notices that cannot be disabled.
 
@@ -27,6 +27,10 @@ make the settings brittle whenever copy changes. Five stable reasons for interru
 and still let an owner silence the thing they dislike.
 
 ## Rendered phone mockups
+
+The Account summary and Notifications detail states were also re-rendered and visually checked in
+the real Expo demo build after implementation. Executable screen-composition tests cover both final
+routes and their copy; the deterministic 390x844 design references remain linked below.
 
 The entry-state mockup shows the replacement Account row. The detail-state mockup shows the default
 configuration and the required-notice disclosure. Captures are 390×844 and use the app's checked-in
@@ -129,9 +133,10 @@ event senders nor preference semantics should know which registered transport de
 Pending mode notifications must retain the category alongside their copy. Rechecking preferences when
 they flush prevents a queued alert from appearing after the user turned that category off.
 
-## Owner choice before implementation
+## Approved implementation choices
 
-Approve or revise these four decisions:
+The owner approved these four decisions, plus moving browser-alert enrollment from Account to the
+Notifications screen below the master control, behind its rollout flag and absent on iOS:
 
 1. Five optional categories: **Match calls & reminders**, **Check-in**, **Squad asks & pings**,
    **Results & ratings**, and **Squad admin**.
@@ -143,6 +148,6 @@ Approve or revise these four decisions:
 
 ## Handoff
 
-Next owner: product owner. Required reasoning: low. Immediate action: approve or revise the four
-choices above. Following-stage blocker: do not implement Step 2 or write the migration until that
-choice is recorded; the owner applies the migration when implementation is ready.
+Next owner: Codex OG. Required reasoning: medium. Immediate action: review the implementation and
+generated `0037_notification_settings` migration. Following-stage blocker: the owner must apply the
+migration; this branch does not apply it.

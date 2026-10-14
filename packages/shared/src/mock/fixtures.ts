@@ -25,6 +25,11 @@ export type MockPlayerFixture = PlayerSummary & {
   lineupViewRevision?: number;
   /** Private account preference; stripped from roster and player-card responses. */
   matchNotificationsEnabled: boolean;
+  matchCallsNotificationsEnabled: boolean;
+  checkInNotificationsEnabled: boolean;
+  squadReachNotificationsEnabled: boolean;
+  resultsNotificationsEnabled: boolean;
+  squadAdminNotificationsEnabled: boolean;
   /** Private global opponent-rating consent; absent legacy fixtures safely mean false. */
   allowCrossSquadRatings?: boolean;
   /** Private account setting; stripped from roster and player-card responses. */
@@ -502,6 +507,11 @@ function makePlayers(clock: FixtureClock): MockPlayerFixture[] {
     showRate: pattern.length === 0 ? null : badge === "flaky" ? 0.62 : badge === "usually" ? 0.78 : 0.94,
     punctualityMinutes: pattern.length === 0 ? null : index % 3 === 0 ? 9 : -4,
     matchNotificationsEnabled: true,
+    matchCallsNotificationsEnabled: true,
+    checkInNotificationsEnabled: true,
+    squadReachNotificationsEnabled: true,
+    resultsNotificationsEnabled: true,
+    squadAdminNotificationsEnabled: true,
     appMode: "playing",
     allowCrossSquadRatings: false,
     visibility: "public",
@@ -765,6 +775,11 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     showRate: null,
     punctualityMinutes: null,
     matchNotificationsEnabled: true,
+    matchCallsNotificationsEnabled: true,
+    checkInNotificationsEnabled: true,
+    squadReachNotificationsEnabled: true,
+    resultsNotificationsEnabled: true,
+    squadAdminNotificationsEnabled: true,
     appMode: "playing",
     allowCrossSquadRatings: false,
     visibility: "public",

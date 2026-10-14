@@ -16,8 +16,8 @@ vi.mock('@/components/ui/action-button', () => ({
 describe('browser alerts Account setting', () => {
   it('uses the approved explicit prompt and action', () => {
     expect(browserAlertsCopy('offer')).toEqual({
-      title: 'Get match alerts in this browser',
-      detail: 'Know when a match is called, nearly full, or needs your answer—even when Ballers HQ is closed.',
+      title: 'Alerts in this browser',
+      detail: 'Get these alerts here even when the tab is closed.',
       action: 'Turn on browser alerts',
     });
   });

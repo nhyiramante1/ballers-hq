@@ -22,18 +22,18 @@ export function browserAlertsCopy(state: BrowserPushState): BrowserAlertsCopy | 
       return null;
     case 'offer':
       return {
-        title: 'Get match alerts in this browser',
-        detail: 'Know when a match is called, nearly full, or needs your answer—even when Ballers HQ is closed.',
+        title: 'Alerts in this browser',
+        detail: 'Get these alerts here even when the tab is closed.',
         action: 'Turn on browser alerts',
       };
     case 'requesting':
       return {
-        title: 'Get match alerts in this browser',
+        title: 'Alerts in this browser',
         detail: 'Your browser will ask whether Ballers HQ may send alerts.',
         action: 'Asking…',
       };
     case 'on':
-      return { title: 'Browser alerts are on', detail: 'This browser may receive important match updates.' };
+      return { title: 'Alerts in this browser', detail: 'Get these alerts here even when the tab is closed.' };
     case 'dismissed':
       return { title: 'Browser alerts are not on', detail: 'You can try again after reopening Ballers HQ.' };
     case 'blocked':

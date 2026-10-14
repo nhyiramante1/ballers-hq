@@ -7,6 +7,7 @@ import { LOCALE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { ReminderKind } from "@campus-ball/shared/reminders";
 import type { ApnsSender, PushNotification } from "./apns";
+import { eligibleNotificationUserIds } from "./transactional";
 
 /**
  * Turning a due reminder into notifications on real lock screens — CB-14 part 3.
@@ -139,6 +140,7 @@ export function reminderNotification(
  * falls out of the join rather than needing a branch.
  */
 export type RecipientDevice = {
+  userId: string;
   token: string;
   /**
    * When this registration was last refreshed. **Carried so retirement can be a
@@ -216,7 +218,6 @@ export async function noAnswerReminderRecipients(
     .innerJoin(profiles, eq(profiles.userId, squadMembers.userId))
     .where(and(
       inArray(squadMembers.squadId, activeSides.map((side) => side.id)),
-      eq(profiles.matchNotificationsEnabled, true),
       eq(profiles.appMode, "playing"),
       isNull(profiles.suspendedAt),
     ));
@@ -289,13 +290,11 @@ export async function reminderRecipients(
    * not the registrations.
    */
   return db
-    .select({ token: pushTokens.token, lastSeenAt: pushTokens.lastSeenAt })
+    .select({ userId: pushTokens.userId, token: pushTokens.token, lastSeenAt: pushTokens.lastSeenAt })
     .from(pushTokens)
-    .innerJoin(profiles, eq(profiles.userId, pushTokens.userId))
     .where(and(
       inArray(pushTokens.userId, userIds),
       eq(pushTokens.platform, "ios"),
-      eq(profiles.matchNotificationsEnabled, true),
     ));
 }
 
@@ -450,9 +449,16 @@ export async function sendReminderPush(
     : reminderNotification(args.kind, row, args.status);
   if (!isNoAnswerKind(args.kind) && !notification) return skippedResult("match_missing");
 
-  const devices = isNoAnswerKind(args.kind)
+  const candidateDevices = isNoAnswerKind(args.kind)
     ? await noAnswerReminderRecipients(db, args.matchId, args.status)
     : await reminderRecipients(db, args.matchId, args.kind);
+  const category = args.kind === "checkin_nudge" ? "check_in" : "match_calls";
+  const eligibleUserIds = new Set(await eligibleNotificationUserIds(
+    db,
+    candidateDevices.map((device) => device.userId),
+    category,
+  ));
+  const devices = candidateDevices.filter((device) => eligibleUserIds.has(device.userId));
   if (devices.length === 0) {
     return {
       recipients: 0,

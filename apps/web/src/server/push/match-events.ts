@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { matchPlayers, matches, squadMembers, squads, venues, type Db } from "@campus-ball/db";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import type { NotificationCategory } from "@campus-ball/shared";
 import { matchTitle } from "@campus-ball/shared/match-title";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
@@ -98,6 +99,7 @@ async function sendFixtureAware(
   matchId: string,
   userIds: readonly string[],
   notification: Parameters<typeof sendMatchNotification>[3],
+  category: NotificationCategory,
 ): Promise<PushDeliveryResult> {
   const recipients = [...new Set(userIds)];
   const organizerRecipient = facts.organizerUserId !== null && recipients.includes(facts.organizerUserId)
@@ -111,8 +113,8 @@ async function sendFixtureAware(
   const playingRecipients = recipients.filter((userId) =>
     userId !== organizerRecipient || organizerIsPlaying);
   return addResults(await Promise.all([
-    sendMatchNotification(db, sender, playingRecipients, notification, { matchId, mode: "playing" }),
-    sendMatchNotification(db, sender, organizerRecipients, notification, { matchId, mode: "organizing" }),
+    sendMatchNotification(db, sender, playingRecipients, notification, { category, matchId, mode: "playing" }),
+    sendMatchNotification(db, sender, organizerRecipients, notification, { category, matchId, mode: "organizing" }),
   ]));
 }
 
@@ -128,7 +130,7 @@ export async function notifyMatchLocked(
       title: "Match is on",
       body: `${facts.title} has enough players. Your place is confirmed.`,
       slug: facts.slug,
-    }, { matchId });
+    }, { category: "match_calls", matchId });
   });
 }
 
@@ -153,7 +155,7 @@ export async function notifyMatchCreated(
         body: `${facts.title} needs players. Tap to RSVP.`,
         slug: facts.slug,
       },
-      { matchId },
+      { category: "match_calls", matchId },
     );
   });
 }
@@ -187,7 +189,7 @@ export async function notifySquadMatchInvited(
       title: "Squad match invitation",
       body: `${facts.title} at ${facts.venueName}. Accept or decline the invitation.`,
       slug: facts.slug,
-    }, { matchId });
+    }, { category: "squad_admin", matchId });
   });
 }
 
@@ -212,7 +214,7 @@ export async function notifySquadMatchDeclined(
         ? `${facts.title} was declined at ${facts.venueName}. Make it an in-squad ball or cancel it.`
         : `${facts.title} at ${facts.venueName} was declined.`,
       slug: facts.slug,
-    });
+    }, "squad_admin");
   });
 }
 
@@ -243,7 +245,7 @@ export async function notifyMatchResultReported(
       title: corrected ? "Match result corrected" : "Match result reported",
       body: `${facts.title}: ${report}. Review ${corrected ? "the correction" : "it"} within 72 hours.`,
       slug: facts.slug,
-    });
+    }, "results");
   });
 }
 
@@ -264,7 +266,7 @@ export async function notifyMatchResultDisputeChanged(
         ? `${facts.title}: the ${representedSide} squad disputed the result.`
         : `${facts.title}: the ${representedSide} squad withdrew its result dispute.`,
       slug: facts.slug,
-    });
+    }, "results");
   });
 }
 
@@ -293,7 +295,7 @@ export async function notifyLineupReleased(
         ? `${facts.title} has an updated formation. Tap to see your place.`
         : `${facts.title} has your final teams and formation. Tap to see your place.`,
       slug: facts.slug,
-    }, { matchId });
+    }, { category: "match_calls", matchId });
   });
 }
 
@@ -311,7 +313,7 @@ export async function notifyLineupChangedInPlay(
       title: "Your side's lineup changed",
       body: `${facts.title} has an updated formation during the match. Tap to see it.`,
       slug: facts.slug,
-    }, { matchId });
+    }, { category: "match_calls", matchId });
   });
 }
 
@@ -370,7 +372,7 @@ export async function notifyMatchCancelled(
         ? `${actingSquadName} withdrew from ${facts.title}.`
         : `${facts.title} is no longer going ahead.`,
       slug: facts.slug,
-    });
+    }, "required_service");
   });
 }
 
@@ -388,7 +390,7 @@ export async function notifyHostTransferred(
       title: "You're hosting this ball",
       body: `${facts.title} is yours now — ${reason}.`,
       slug: facts.slug,
-    }, { matchId });
+    }, { category: "required_service", matchId });
   });
 }
 
@@ -430,7 +432,7 @@ export async function notifyGuestRequest(
       title: "Guest waiting for approval",
       body: `${guestName} tapped in for ${facts.title}.`,
       slug: facts.slug,
-    });
+    }, "squad_admin");
   });
 }
 
