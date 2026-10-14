@@ -623,10 +623,12 @@ export const matches = pgTable(
         (${t.resultHomeScore} = ${t.resultAwayScore} and ${t.resultOutcome} = 'draw') or
         (${t.resultHomeScore} < ${t.resultAwayScore} and ${t.resultOutcome} = 'away_win')))
     `),
+    // An off-app opponent (named, no squad on the app) may also carry a result (owner, 2026-10-14).
     check("matches_result_requires_accepted_squad_match", sql`
       ${t.resultRevision} = 0 or
       (${t.awaySquadId} is not null and ${t.awaySquadAcceptedAt} is not null and
-       ${t.awaySquadDeclinedAt} is null and ${t.cancelledAt} is null)
+       ${t.awaySquadDeclinedAt} is null and ${t.cancelledAt} is null) or
+      (${t.awaySquadId} is null and ${t.opponentName} is not null and ${t.cancelledAt} is null)
     `),
   ],
 );

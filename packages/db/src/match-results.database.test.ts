@@ -60,16 +60,18 @@ describe("CV-187 match-result persistence", () => {
       .rejects.toMatchObject({ cause: { code: "23514" } });
   });
 
-  it("stores the off-app label without permitting a records-eligible report row", async () => {
+  it("stores a result against an off-app opponent, but not on a cancelled one (owner, 2026-10-14)", async () => {
     const { match } = await seedMatch({ awaySquadId: null, awaySquadAcceptedAt: null, opponentName: "Northside FC" });
     expect(match.opponentName).toBe("Northside FC");
     expect(match.awaySquadId).toBeNull();
-    await expect(harness.db.update(matches).set({
+    await harness.db.update(matches).set({
       resultRevision: 1, resultOutcome: "draw",
       resultReportedAt: new Date(), resultChallengeClosesAt: new Date(),
-    }).where(eq(matches.id, match.id))).rejects.toMatchObject({ cause: { code: "23514" } });
-    const [restored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
-    expect(restored).toMatchObject({ opponentName: "Northside FC", resultRevision: 0, resultOutcome: null });
+    }).where(eq(matches.id, match.id));
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(stored).toMatchObject({ opponentName: "Northside FC", resultRevision: 1, resultOutcome: "draw" });
+    await expect(harness.db.update(matches).set({ cancelledAt: new Date() }).where(eq(matches.id, match.id)))
+      .rejects.toMatchObject({ cause: { code: "23514" } });
   });
 
   it.each(["x", "x".repeat(61), "   "])("rejects invalid raw opponent storage: %s", async opponentName => {

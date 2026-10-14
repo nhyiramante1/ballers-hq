@@ -76,7 +76,7 @@ import {
 } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
-import { RESULT_WINDOW_MS } from "./result";
+import { isOffAppResultMatch, RESULT_WINDOW_MS } from "./result";
 import { canChallengeMatchResult, canReportMatchResult } from "@campus-ball/shared/match-result-authority";
 import { loadSquadMatchAuthority } from "./authority";
 import { squadReminderAvailability } from "./reach";
@@ -163,9 +163,9 @@ export function projectMatchResult(
   now: Date,
   forfeitSuggestedFor: ("home" | "away")[] = [],
 ): MatchResult | null {
-  if (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
+  if (!isOffAppResultMatch(match) && (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
       (match.organizerUserId !== null && match.homeSquadAcceptedAt === null) ||
-      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null) return null;
+      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null)) return null;
   const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
   const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
   const status = match.resultRevision === 0
@@ -1008,6 +1008,11 @@ async function loadDetail(
     base.squad.archivedAt === null && base.squad.suspendedAt === null &&
     awaySquad !== undefined && awaySquad.archivedAt === null && awaySquad.suspendedAt === null;
   const reportWindowOpen = result !== null && now < new Date(result.reportClosesAt);
+  // An off-app match reports against the home squad alone (owner, 2026-10-14).
+  const offAppResult = isOffAppResultMatch(base.match);
+  const resultSidesReady = offAppResult
+    ? base.squad.archivedAt === null && base.squad.suspendedAt === null
+    : resultSidesAccepted && activeResultSides;
   const challengeWindowOpen = result?.challengeClosesAt !== null && result?.challengeClosesAt !== undefined &&
     now < new Date(result.challengeClosesAt);
   const homeRef = {
@@ -1169,16 +1174,14 @@ async function loadDetail(
         canReportMatchResult({
           organizerUserId: base.match.organizerUserId,
         }, userId, authority) && base.match.resultRevision === 0 &&
-        resultSidesAccepted && base.match.cancelledAt === null &&
-        activeResultSides &&
+        resultSidesReady && base.match.cancelledAt === null &&
         now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
         now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
       canCorrectResult:
         canReportMatchResult({
           organizerUserId: base.match.organizerUserId,
         }, userId, authority) && base.match.resultRevision > 0 &&
-        resultSidesAccepted && base.match.cancelledAt === null &&
-        activeResultSides && reportWindowOpen,
+        resultSidesReady && base.match.cancelledAt === null && reportWindowOpen,
       canDisputeResult:
         canChallengeMatchResult({
           organizerUserId: base.match.organizerUserId,

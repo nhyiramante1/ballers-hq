@@ -56,6 +56,31 @@ describe("CV-187 first result report", () => {
       member: member!, organizer: organizer! };
   }
 
+  it("lets the home side report a final score against a squad not on the app (owner, 2026-10-14)", async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({ awaySquadId: null, awaySquadAcceptedAt: null, opponentName: "Caucasian Invasion" })
+      .where(eq(matches.id, f.match.id));
+    const now = new Date(end.getTime() + 60_000);
+    const service = createMatchService(harness.db);
+    vi.setSystemTime(now);
+    const before = await service.get(f.match.id, f.homeOwner.id);
+    expect(before.viewer.canReportResult).toBe(true);
+    expect((await service.get(f.match.id, f.member.id)).viewer.canReportResult).toBe(false);
+
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.homeOwner.id, now,
+      input: { kind: "score", expectedRevision: 0, homeScore: 5, awayScore: 2 } }, null)).resolves.toEqual({ revision: 1 });
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.member.id, now,
+      input: { kind: "score", expectedRevision: 1, homeScore: 9, awayScore: 0 } }, null))
+      .rejects.toMatchObject({ code: "forbidden" });
+
+    const [row] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(projectMatchResult(row!, now)).toMatchObject({ status: "final", homeScore: 5, awayScore: 2 });
+    const after = await service.get(f.match.id, f.homeOwner.id);
+    expect(after.viewer.canCorrectResult).toBe(true);
+    expect(after.viewer.canDisputeResult).toBe(false);
+    vi.useRealTimers();
+  });
+
   async function makeOrganizerMatch(f: Awaited<ReturnType<typeof seed>>) {
     await harness.db.update(matches).set({
       organizerUserId: f.organizer.id,
