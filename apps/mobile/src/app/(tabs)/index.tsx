@@ -160,11 +160,10 @@ function HomeScreen() {
           */}
           {ratePrompt}
           <ThemedText type="section">No matches upcoming</ThemedText>
-          <ThemedText themeColor="textSecondary">
-            {homeResult
-              ? 'One for the group chat while the next one comes together.'
-              : 'Set a venue, time, and threshold to get the squad moving.'}
-          </ThemedText>
+          {/* No line over the result card (owner, 2026-10-14); the prompt stays for an empty Home. */}
+          {!homeResult && (
+            <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
+          )}
           {homeResult ? (
             <>
               <HomeResultBanner match={homeResult} compact={wideWeb} actions={wideWeb} posterWidth={wideWeb ? 300 : undefined} />
