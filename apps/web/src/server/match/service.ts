@@ -13,6 +13,7 @@ import { canVoteForMvp } from "@campus-ball/shared/mvp";
 import {
   getDb,
   accounts,
+  attendanceReports,
   events,
   matchMvpAwards,
   matchMvpVotes,
@@ -81,6 +82,7 @@ import { loadSquadMatchAuthority } from "./authority";
 import { squadReminderAvailability } from "./reach";
 import { activeMembershipSquadIds, controlsRosterSide } from "./squad-side";
 import { applyStatusTransition } from "./transition";
+import { attendanceVouchUndo, canVouchAttendance, hasLocationVerifiedCheckIn } from "./attendance";
 import {
   matchOffAppOpponentSuggestions,
   suggestSquadOpponents as loadSquadOpponentSuggestions,
@@ -801,6 +803,33 @@ async function loadDetail(
       })
     : [];
   const viewerPlayer = players.find((player) => player.userId === userId);
+  const [attendanceVouchRows, hasVerifiedCheckIn, attendanceUndoRows] = await Promise.all([
+    db.select({
+      subjectId: attendanceReports.subjectId,
+      reporterId: attendanceReports.reporterId,
+      reporterName: users.name,
+      reporterProfileName: profiles.displayName,
+      reporterNickname: profiles.nickname,
+      reporterSuspendedAt: profiles.suspendedAt,
+      createdAt: attendanceReports.createdAt,
+    }).from(attendanceReports)
+      .leftJoin(users, eq(users.id, attendanceReports.reporterId))
+      .leftJoin(profiles, eq(profiles.userId, attendanceReports.reporterId))
+      .where(and(
+        eq(attendanceReports.matchId, matchId),
+        eq(attendanceReports.kind, "vouch"),
+      )).orderBy(asc(attendanceReports.createdAt)),
+    hasLocationVerifiedCheckIn(db, matchId),
+    db.select({ payload: events.payload }).from(events).where(and(
+      eq(events.matchId, matchId),
+      eq(events.kind, "attendance.vouch_undone"),
+    )),
+  ]);
+  const latestVouchBySubject = new Map(attendanceVouchRows.map((row) => [row.subjectId, row]));
+  const hostFinalizedAttendanceIds = new Set(attendanceUndoRows.flatMap((event) => {
+    const undo = attendanceVouchUndo(event.payload);
+    return undo?.byHost ? [undo.playerId] : [];
+  }));
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
   const checkinCloses = new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000);
   const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(status);
@@ -845,8 +874,34 @@ async function loadDetail(
       ? player
       : { ...player, userId: null };
     const preference = playerViewById.get(player.id)?.profile?.allowCrossSquadRatings ?? false;
+    const vouch = player.userId ? latestVouchBySubject.get(player.userId) : undefined;
+    const activeVouch = player.attendance === "present" ? vouch : undefined;
     return {
       ...player,
+      canVouchAttendance: !hostFinalizedAttendanceIds.has(player.id) && canVouchAttendance({
+        status,
+        isHost: base.match.hostId === userId,
+        isSelf: player.userId !== null && player.userId === userId,
+        isTeammate: (player.squadId ?? base.match.squadId) ===
+          (viewerPlayer?.squadId ?? base.match.squadId),
+        reporterAttended: viewerPlayer !== undefined && (
+          viewerPlayer.checkedInAt !== null ||
+          viewerPlayer.attendance === "present" || viewerPlayer.attendance === "late"
+        ),
+        hasVerifiedCheckIn,
+        subjectAttendance: player.attendance,
+      }),
+      canUndoAttendanceVouch: status === "completed" && activeVouch !== undefined &&
+        (base.match.hostId === userId || activeVouch.reporterId === userId),
+      attendanceVouchedBy: activeVouch ? {
+        userId: activeVouch.reporterId,
+        displayName: activeVouch.reporterSuspendedAt !== null
+          ? "Unavailable player"
+          : footballDisplayName({
+              displayName: activeVouch.reporterProfileName ?? activeVouch.reporterName ?? "Player",
+              nickname: activeVouch.reporterNickname,
+            }),
+      } : null,
       showAsRatingCandidateToViewer: showAsRatingCandidateToViewer(
         ratingViewer,
         activeCandidate,

@@ -201,6 +201,14 @@ export const matchPlayerSchema = z.object({
   isVerified: z.boolean(),
   checkedInAt: isoDateTime.nullable(),
   attendance: z.enum(ATTENDANCE),
+  /** Server-stated attendance repair actions; absent on older servers keeps the legacy fallback. */
+  canVouchAttendance: z.boolean().optional(),
+  canUndoAttendanceVouch: z.boolean().optional(),
+  /** Present only while this player's current attendance was established by a vouch. */
+  attendanceVouchedBy: z.object({
+    userId: id,
+    displayName: z.string(),
+  }).nullable().optional(),
   team: z.enum(TEAM).nullable(),
   lineupSlot: lineupSlotSchema.nullable(),
   badge: z.enum(RELIABILITY_BADGE),

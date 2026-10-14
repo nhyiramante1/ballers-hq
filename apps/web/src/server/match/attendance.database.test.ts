@@ -1,6 +1,7 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
   accounts,
+  attendanceReports,
   events,
   matchPlayers,
   matches,
@@ -15,7 +16,8 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { submitRating } from "../rating/service";
-import { adjudicateNoShows, vouchAttendance } from "./attendance";
+import { adjudicateNoShows, undoAttendanceVouch, vouchAttendance } from "./attendance";
+import { createMatchService } from "./service";
 
 const NOW = new Date("2026-09-29T22:00:00.000Z");
 const KICKOFF = new Date("2026-09-29T20:00:00.000Z");
@@ -48,7 +50,7 @@ describe("played never-locked attendance against a real database", () => {
     return user;
   }
 
-  async function seedMatch(cancelled = false) {
+  async function seedMatch(cancelled = false, verificationSkipped: boolean | null = false) {
     const host = await seedUser("Host");
     const player = await seedUser("Player");
     const [squad] = await harness.db.insert(squads).values({
@@ -76,7 +78,7 @@ describe("played never-locked attendance against a real database", () => {
       status: cancelled ? "cancelled" : "filling",
       cancelledAt: cancelled ? new Date(KICKOFF.getTime() - 60_000) : null,
       lockedAt: null,
-      ratingsRevealAt: new Date(NOW.getTime() + 60 * 60_000),
+      ratingsRevealAt: new Date("2099-01-01T00:00:00.000Z"),
     }).returning();
     if (!match) throw new Error("Failed to seed match");
     const rows = await harness.db.insert(matchPlayers).values([
@@ -88,7 +90,28 @@ describe("played never-locked attendance against a real database", () => {
     ]).returning();
     const absent = rows.find((row) => row.userId === player.id);
     if (!absent) throw new Error("Failed to seed absent player");
-    return { host, player, match, absent };
+    if (verificationSkipped !== null) {
+      await harness.db.insert(events).values({
+        kind: "attendance.present",
+        matchId: match.id,
+        userId: host.id,
+        payload: { verificationSkipped },
+      });
+    }
+    return { host, player, squad, match, absent };
+  }
+
+  async function addAbsentPlayer(world: Awaited<ReturnType<typeof seedMatch>>, name: string) {
+    const user = await seedUser(name);
+    await harness.db.insert(squadMembers).values({ squadId: world.squad.id, userId: user.id });
+    const [row] = await harness.db.insert(matchPlayers).values({
+      matchId: world.match.id,
+      userId: user.id,
+      rsvp: "in",
+      isVerified: true,
+    }).returning();
+    if (!row) throw new Error("Failed to seed absent teammate");
+    return { user, row };
   }
 
   it("marks the confirmed roster, records its source, then lets a vouch unlock rating", async () => {
@@ -126,5 +149,130 @@ describe("played never-locked attendance against a real database", () => {
     expect((await harness.db.select().from(events).where(and(
       eq(events.matchId, world.match.id), eq(events.kind, "attendance.close.skipped"),
     )))[0]?.payload).toEqual({ reason: "cancelled" });
+  });
+
+  it("lets a vouched participant vouch for another absent teammate", async () => {
+    const world = await seedMatch();
+    const teammate = await addAbsentPlayer(world, "Teammate");
+    await adjudicateNoShows(harness.db, { matchId: world.match.id, now: NOW });
+
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now: NOW,
+    })).resolves.toBe("vouch");
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: teammate.row.id, reporterId: world.player.id, now: NOW,
+    })).resolves.toBe("vouch");
+
+    await expect(harness.db.select({ attendance: matchPlayers.attendance })
+      .from(matchPlayers).where(eq(matchPlayers.id, teammate.row.id)))
+      .resolves.toEqual([{ attendance: "present" }]);
+  });
+
+  it("never lets somebody vouch for themselves", async () => {
+    const world = await seedMatch();
+    await adjudicateNoShows(harness.db, { matchId: world.match.id, now: NOW });
+
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: world.player.id, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("refuses player-led repair on a geofence-bypassed check-in, but keeps the host's vouch", async () => {
+    const world = await seedMatch(false, true);
+    await adjudicateNoShows(harness.db, { matchId: world.match.id, now: NOW });
+
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: world.player.id, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now: NOW,
+    })).resolves.toBe("vouch");
+  });
+
+  it("keeps the action on the teammate side from both home and away chairs", async () => {
+    const world = await seedMatch();
+    const awayVoucher = await seedUser("Away Voucher");
+    const [awaySquad] = await harness.db.insert(squads).values({
+      name: `Away ${crypto.randomUUID().slice(0, 8)}`,
+      normalizedHandle: `away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayVoucher.id,
+    }).returning();
+    if (!awaySquad) throw new Error("Failed to seed away squad");
+    await harness.db.insert(squadMembers).values([
+      { squadId: awaySquad.id, userId: awayVoucher.id, role: "owner" },
+      { squadId: awaySquad.id, userId: world.player.id },
+    ]);
+    await harness.db.update(matches).set({
+      awaySquadId: awaySquad.id,
+      awaySquadAcceptedAt: new Date(KICKOFF.getTime() - 60_000),
+    }).where(eq(matches.id, world.match.id));
+    await harness.db.update(matchPlayers).set({ squadId: awaySquad.id })
+      .where(eq(matchPlayers.id, world.absent.id));
+    await harness.db.insert(matchPlayers).values({
+      matchId: world.match.id,
+      squadId: awaySquad.id,
+      userId: awayVoucher.id,
+      rsvp: "in",
+      isVerified: true,
+      checkedInAt: KICKOFF,
+      attendance: "present",
+    });
+    await adjudicateNoShows(harness.db, { matchId: world.match.id, now: NOW });
+
+    const service = createMatchService(harness.db);
+    const home = await service.get(world.match.id, world.host.id);
+    const away = await service.get(world.match.id, awayVoucher.id);
+    expect(home.players.find((player) => player.id === world.absent.id)?.canVouchAttendance).toBe(false);
+    expect(away.players.find((player) => player.id === world.absent.id)?.canVouchAttendance).toBe(true);
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: awayVoucher.id, now: NOW,
+    })).resolves.toBe("vouch");
+  });
+
+  it("keeps the vouch author and lets the host restore the no-show during review", async () => {
+    const world = await seedMatch();
+    const voucher = await addAbsentPlayer(world, "Voucher");
+    await adjudicateNoShows(harness.db, { matchId: world.match.id, now: NOW });
+    await vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: voucher.row.id, reporterId: world.host.id, now: NOW,
+    });
+    await vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: voucher.user.id, now: NOW,
+    });
+
+    await expect(harness.db.select({
+      reporterId: attendanceReports.reporterId,
+      subjectId: attendanceReports.subjectId,
+    }).from(attendanceReports).where(and(
+      eq(attendanceReports.matchId, world.match.id),
+      eq(attendanceReports.subjectId, world.player.id),
+    ))).resolves.toEqual([{ reporterId: voucher.user.id, subjectId: world.player.id }]);
+
+    const detail = await createMatchService(harness.db).get(world.match.id, world.host.id);
+    expect(detail.players.find((player) => player.id === world.absent.id)).toMatchObject({
+      attendanceVouchedBy: { userId: voucher.user.id, displayName: "Voucher" },
+      canUndoAttendanceVouch: true,
+    });
+
+    await expect(undoAttendanceVouch(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now: NOW,
+    })).resolves.toBe("undone");
+    await expect(harness.db.select({ attendance: matchPlayers.attendance })
+      .from(matchPlayers).where(eq(matchPlayers.id, world.absent.id)))
+      .resolves.toEqual([{ attendance: "no_show" }]);
+    await expect(vouchAttendance(harness.db, {
+      matchId: world.match.id, playerId: world.absent.id, reporterId: voucher.user.id, now: NOW,
+    })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(harness.db.select({ kind: events.kind, payload: events.payload })
+      .from(events).where(and(
+        eq(events.matchId, world.match.id),
+        eq(events.kind, "attendance.vouch_undone"),
+      ))).resolves.toEqual([expect.objectContaining({
+        kind: "attendance.vouch_undone",
+        payload: expect.objectContaining({ originalReporterId: voucher.user.id, byHost: true }),
+      })]);
   });
 });

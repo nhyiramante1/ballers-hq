@@ -204,5 +204,6 @@ export function useMatch(matchId: string) {
      * than an error — so the reader would get silence twice.
      */
     vouchForPlayer: (playerId: string) => mutate(() => api.vouchForPlayer(matchId, playerId)),
+    undoVouchForPlayer: (playerId: string) => mutate(() => api.undoVouchForPlayer(matchId, playerId)),
   };
 }

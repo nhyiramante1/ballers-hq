@@ -22,14 +22,16 @@ export function VouchButton({
   matchId,
   playerId,
   displayName,
+  undo = false,
   submit = defaultSubmit,
 }: {
   matchId: string;
   playerId: string;
   /** Named in the accessible label, because "They were there" alone is four identical buttons. */
   displayName: string;
+  undo?: boolean;
   /** Injected in tests so the states are assertable without a network. */
-  submit?: (matchId: string, playerId: string) => Promise<void>;
+  submit?: (matchId: string, playerId: string, undo: boolean) => Promise<void>;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -39,7 +41,7 @@ export function VouchButton({
     setError(null);
     setPending(true);
     try {
-      await submit(matchId, playerId);
+      await submit(matchId, playerId, undo);
       // The server returns the corrected match; refreshing re-reads it rather than patching
       // a local copy, so the mark on screen is the one that was actually written.
       router.refresh();
@@ -57,20 +59,22 @@ export function VouchButton({
       {error && <span className="text-xs text-warning">{error}</span>}
       <Button
         variant="secondary"
-        aria-label={`Vouch that ${displayName} was there`}
+        aria-label={undo ? `Undo the vouch for ${displayName}` : `Vouch that ${displayName} was there`}
         disabled={pending}
         onClick={() => void vouch()}
       >
-        {pending ? "Saving…" : "They were there"}
+        {pending ? "Saving…" : undo ? "Undo vouch" : "They were there"}
       </Button>
     </span>
   );
 }
 
-async function defaultSubmit(matchId: string, playerId: string): Promise<void> {
+async function defaultSubmit(matchId: string, playerId: string, undo: boolean): Promise<void> {
   const response = await fetch(
     routes.vouch(encodeURIComponent(matchId), encodeURIComponent(playerId)),
-    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+    undo
+      ? { method: "DELETE" }
+      : { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
   );
   if (!response.ok) {
     const body: { message?: string } | null = await response.json().catch(() => null);
