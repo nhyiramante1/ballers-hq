@@ -208,7 +208,7 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
         </View>
       )}
       <ThemedText type="small" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
-        {canWrite && !reported ? 'Report the result for both squads. The other squad can dispute it for 72 hours.' : matchResultCopy(match)}
+        {canWrite && !reported ? 'Report the result for both squads. The other squad can dispute it for 24 hours.' : matchResultCopy(match)}
       </ThemedText>
       {savedNotice && !editing && <ThemedText type="smallBold" themeColor="primary">Saved</ThemedText>}
       {reported && !editing && match.viewer.canCorrectResult === true && (

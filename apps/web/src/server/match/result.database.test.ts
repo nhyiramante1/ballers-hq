@@ -8,6 +8,7 @@ import {
   disputeMatchResult,
   outcomeFromScore,
   reportMatchResult,
+  RESULT_CHALLENGE_MS,
   RESULT_WINDOW_MS,
   withdrawMatchResultDispute,
 } from "./result";
@@ -168,7 +169,7 @@ describe("CV-187 first result report", () => {
       const [row] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
       expect(row).toMatchObject({ resultOutcome: outcome, resultHomeScore: homeScore,
         resultAwayScore: awayScore, resultReportedAt: now, resultRevision: 1 });
-      expect(row?.resultChallengeClosesAt).toEqual(new Date(now.getTime() + RESULT_WINDOW_MS));
+      expect(row?.resultChallengeClosesAt).toEqual(new Date(now.getTime() + RESULT_CHALLENGE_MS));
       const audit = await harness.db.select().from(events).where(eq(events.matchId, f.match.id));
       expect(audit).toHaveLength(1);
       expect(audit[0]).toMatchObject({ kind: "match.result_reported", userId: f.host.id,
@@ -332,15 +333,15 @@ describe("CV-187 first result report", () => {
     await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id, now,
       input: { kind: "outcome", expectedRevision: 0, outcome: "draw" } });
     const [row] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
-    expect(projectMatchResult(row!, new Date(now.getTime() + RESULT_WINDOW_MS - 1))?.status).toBe("pending");
-    expect(projectMatchResult(row!, new Date(now.getTime() + RESULT_WINDOW_MS))?.status).toBe("final");
+    expect(projectMatchResult(row!, new Date(now.getTime() + RESULT_CHALLENGE_MS - 1))?.status).toBe("pending");
+    expect(projectMatchResult(row!, new Date(now.getTime() + RESULT_CHALLENGE_MS))?.status).toBe("final");
     expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.resultRevision).toBe(1);
   });
 
   it("shows contested results to both squads, withholds them from outsiders, and publishes only final facts", async () => {
     const f = await seed();
     const reportedAt = new Date(end.getTime() + 1_000);
-    const challengeClosesAt = new Date(reportedAt.getTime() + RESULT_WINDOW_MS);
+    const challengeClosesAt = new Date(reportedAt.getTime() + RESULT_CHALLENGE_MS);
     await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id, now: reportedAt,
       input: { kind: "score", expectedRevision: 0, homeScore: 3, awayScore: 2 } }, null);
     const [outsider] = await harness.db.insert(users).values({ id: crypto.randomUUID(), name: "Outsider",
@@ -381,7 +382,7 @@ describe("CV-187 first result report", () => {
     await disputeMatchResult(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id,
       now: new Date(reportedAt.getTime() + 1), input: { expectedRevision: 1 } }, null);
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(reportedAt.getTime() + RESULT_WINDOW_MS));
+    vi.setSystemTime(new Date(reportedAt.getTime() + RESULT_CHALLENGE_MS));
     expect((await getPublicMatch(harness.db, f.match.slug)).result).toBeNull();
   });
 
@@ -416,7 +417,7 @@ describe("CV-187 first result report", () => {
       resultOutcome: "draw", resultHomeScore: null, resultAwayScore: null,
       resultReportedAt: correctedAt, resultDisputedAt: disputedAt, resultRevision: 3,
     });
-    expect(row?.resultChallengeClosesAt).toEqual(new Date(correctedAt.getTime() + RESULT_WINDOW_MS));
+    expect(row?.resultChallengeClosesAt).toEqual(new Date(correctedAt.getTime() + RESULT_CHALLENGE_MS));
     expect((await harness.db.select({ kind: events.kind }).from(events).where(eq(events.matchId, f.match.id)))
       .map((event) => event.kind)).toEqual([
         "match.result_reported", "match.result_disputed", "match.result_corrected",
@@ -432,7 +433,7 @@ describe("CV-187 first result report", () => {
       result: { status: "disputed", revision: 3, disputeWindowOpen: true },
       viewer: { canCorrectResult: false, canDisputeResult: false, canWithdrawResultDispute: true },
     });
-    vi.setSystemTime(new Date(correctedAt.getTime() + RESULT_WINDOW_MS));
+    vi.setSystemTime(new Date(correctedAt.getTime() + RESULT_CHALLENGE_MS));
     expect(await createMatchService(harness.db).get(f.match.id, f.homeOwner.id)).toMatchObject({
       result: { status: "disputed", disputeWindowOpen: false },
       viewer: { canWithdrawResultDispute: false },
@@ -442,7 +443,7 @@ describe("CV-187 first result report", () => {
   it("lets away withdraw and dispute again without restarting the current challenge deadline", async () => {
     const f = await seed();
     const reportedAt = new Date(end.getTime() + 1_000);
-    const challengeClosesAt = new Date(reportedAt.getTime() + RESULT_WINDOW_MS);
+    const challengeClosesAt = new Date(reportedAt.getTime() + RESULT_CHALLENGE_MS);
     await reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id, now: reportedAt,
       input: { kind: "outcome", expectedRevision: 0, outcome: "away_win" } }, null);
     await expect(disputeMatchResult(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id,
@@ -499,7 +500,7 @@ describe("CV-187 first result report", () => {
       now: new Date(reportedAt.getTime() + 2), input: { expectedRevision: 1 } }, null))
       .rejects.toMatchObject({ code: "lineup_conflict" });
     await expect(withdrawMatchResultDispute(harness.db, { matchId: f.match.id, actorId: f.awayOwner.id,
-      now: new Date(reportedAt.getTime() + RESULT_WINDOW_MS), input: { expectedRevision: 2 } }, null))
+      now: new Date(reportedAt.getTime() + RESULT_CHALLENGE_MS), input: { expectedRevision: 2 } }, null))
       .rejects.toMatchObject({ code: "validation_failed" });
     expect(await harness.db.select().from(events).where(eq(events.matchId, f.match.id))).toHaveLength(2);
   });

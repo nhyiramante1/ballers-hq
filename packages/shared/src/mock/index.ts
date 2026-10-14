@@ -491,6 +491,7 @@ function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
 }
 
 const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
+const RESULT_CHALLENGE_MS = 24 * 60 * 60 * 1_000;
 
 function mockResult(match: MatchDetail, now: Date): MatchResult | null {
   if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
@@ -2812,7 +2813,7 @@ export function createMockApi(
         homeScore,
         awayScore,
         reportedAt: state.now.toISOString(),
-        challengeClosesAt: new Date(state.now.getTime() + RESULT_WINDOW_MS).toISOString(),
+        challengeClosesAt: new Date(state.now.getTime() + RESULT_CHALLENGE_MS).toISOString(),
         disputedBySide: match.result?.status === "disputed" ? match.result.disputedBySide : null,
         disputeWindowOpen: false,
         forfeitSuggestedFor: match.result?.forfeitSuggestedFor ?? [],

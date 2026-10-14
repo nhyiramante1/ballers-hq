@@ -1,4 +1,5 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -182,7 +183,7 @@ export default function RateMatchScreen() {
   }, [draft, submitTyped]);
 
   if (loading) {
-    return <Screen placeholder pinnedHeader={BACK}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
+    return <CenteredLoadingScreen label="Loading ratings…" pinnedHeader={BACK} />;
   }
 
   if (!detail) {

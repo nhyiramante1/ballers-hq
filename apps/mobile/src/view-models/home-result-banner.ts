@@ -41,14 +41,23 @@ function shownResult(match: Pick<MatchSummary, 'result'>) {
   return result.outcome === null && result.forfeitedSide !== 'both' ? null : result;
 }
 
+/** The strip's score, without status words; pending is its own small tag beside it. */
 export function resultScore(match: Pick<MatchSummary, 'result'>): string {
   const result = shownResult(match);
   if (!result) return 'Full time';
-  if (result.homeScore !== null && result.awayScore !== null) {
-    return `${result.homeScore}:${result.awayScore}${result.status === 'pending' ? ' pending' : ''}`;
-  }
+  if (result.homeScore !== null && result.awayScore !== null) return `${result.homeScore}:${result.awayScore}`;
   if (result.forfeitedSide === 'both') return 'Double forfeit';
   return 'Walkover';
+}
+
+/** True while the shown score can still be disputed. */
+export function resultPending(match: Pick<MatchSummary, 'result'>): boolean {
+  return shownResult(match)?.status === 'pending';
+}
+
+/** Changes whenever the card image would: lets the app refetch instead of showing a cached card. */
+export function resultCardVersion(match: Pick<MatchSummary, 'result' | 'status'>): string {
+  return `${match.status}-${match.result?.status ?? 'none'}-${match.result?.revision ?? 0}`;
 }
 
 /** The strip's title: who played. The score sits under it, so the title never repeats it. */

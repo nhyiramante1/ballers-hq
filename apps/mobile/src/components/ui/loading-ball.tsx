@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -70,10 +71,14 @@ export function LoadingBall({ label }: { label: string }) {
   );
 }
 
-/** A full-height initial-loading surface shared by the primary tabs. */
-export function CenteredLoadingScreen({ label }: { label: string }) {
+/**
+ * A full-height initial-loading surface: the primary tabs and, since the owner's 2026-10-14 note
+ * ("at least centered"), every detail screen that used to show a bare "Loading…" in the corner.
+ * A screen with a back button keeps it while loading.
+ */
+export function CenteredLoadingScreen({ label, pinnedHeader }: { label: string; pinnedHeader?: ReactNode }) {
   return (
-    <Screen placeholder contentStyle={styles.screen}>
+    <Screen placeholder pinnedHeader={pinnedHeader} contentStyle={styles.screen}>
       <LoadingBall label={label} />
     </Screen>
   );

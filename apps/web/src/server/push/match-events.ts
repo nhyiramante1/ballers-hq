@@ -243,7 +243,7 @@ export async function notifyMatchResultReported(
         : result.outcome === "away_win" ? "an away win" : "a draw";
     return sendFixtureAware(db, sender, facts, matchId, recipientUserIds, {
       title: corrected ? "Match result corrected" : "Match result reported",
-      body: `${facts.title}: ${report}. Review ${corrected ? "the correction" : "it"} within 72 hours.`,
+      body: `${facts.title}: ${report}. Review ${corrected ? "the correction" : "it"} within 24 hours.`,
       slug: facts.slug,
     }, "results");
   });

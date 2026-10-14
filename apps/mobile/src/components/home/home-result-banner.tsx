@@ -7,7 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { canCallNextFromResult, resultHeadline, resultScore } from '@/view-models/home-result-banner';
+import { canCallNextFromResult, resultCardVersion, resultHeadline, resultPending, resultScore } from '@/view-models/home-result-banner';
 
 export function HomeResultBanner({
   match,
@@ -36,11 +36,18 @@ export function HomeResultBanner({
             { backgroundColor: theme.backgroundElement, borderColor: theme.border },
             pressed && styles.pressed,
           ]}>
-          <ResultCardPoster slug={match.slug} style={[styles.stripPoster, { width: posterWidth }]} />
+          <ResultCardPoster slug={match.slug} version={resultCardVersion(match)} style={[styles.stripPoster, { width: posterWidth }]} />
           <View style={styles.stripCopy}>
             <ThemedText type="caption" themeColor="primary">LAST TIME</ThemedText>
             <ThemedText type={posterWidth > 160 ? 'section' : 'smallBold'}>{resultHeadline(match)}</ThemedText>
-            <ThemedText type={posterWidth > 160 ? 'title' : 'section'}>{resultScore(match)}</ThemedText>
+            <View style={styles.scoreRow}>
+              <ThemedText type={posterWidth > 160 ? 'title' : 'section'}>{resultScore(match)}</ThemedText>
+              {resultPending(match) && (
+                <View style={styles.pendingTag}>
+                  <ThemedText type="caption" style={styles.pendingText}>PENDING</ThemedText>
+                </View>
+              )}
+            </View>
           </View>
         </Pressable>
         {actions && <ResultActions match={match} />}
@@ -51,7 +58,7 @@ export function HomeResultBanner({
   return (
     <View style={styles.full}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open last match" onPress={open}>
-        <ResultCardPoster slug={match.slug} />
+        <ResultCardPoster slug={match.slug} version={resultCardVersion(match)} />
       </Pressable>
       <ResultActions match={match} />
     </View>
@@ -82,4 +89,8 @@ const styles = StyleSheet.create({
   stripPoster: { width: 92, flexShrink: 0, borderRadius: Radius.md },
   stripCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
   pressed: { opacity: 0.82 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  // Muted yellow, small: a quiet status beside the score, not part of it (owner, 2026-10-14).
+  pendingTag: { borderRadius: Radius.pill, paddingHorizontal: Spacing.one, paddingVertical: 2, backgroundColor: 'rgba(181, 159, 98, 0.12)' },
+  pendingText: { color: '#b59f62', letterSpacing: 1.5 },
 });
