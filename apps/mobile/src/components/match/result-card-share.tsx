@@ -8,6 +8,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { executeResultCardShare, resultCardUrl } from '@/lib/share-result-card';
+import { publicMatchUrl } from '@campus-ball/shared/linking';
 
 function saveWebFile(file: File): void {
   const href = URL.createObjectURL(file);
@@ -39,8 +40,13 @@ export function ResultCardPoster({
   );
 }
 
-export function ShareResultButton({ slug }: { slug: string }) {
+export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string; ratingsOpen?: boolean }) {
   const { mode } = useThemePreference();
+  // The image travels with one line of text and the match link, so the group chat can tap through
+  // to rate (owner, 2026-10-14). The image is a file, the link is in the text: one link, not two.
+  const caption = ratingsOpen
+    ? `Ratings are open. Rate your teammates: ${publicMatchUrl(slug)}`
+    : `See the match: ${publicMatchUrl(slug)}`;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const imageUrl = resultCardUrl(slug, 'feed', mode);
@@ -59,7 +65,7 @@ export function ShareResultButton({ slug }: { slug: string }) {
           },
           shareWebFile: async (file) => {
             if (!navigator.canShare?.({ files: [file] })) return false;
-            await navigator.share({ files: [file], title: 'Ballers HQ match result' });
+            await navigator.share({ files: [file], title: 'Ballers HQ match result', text: caption });
             return true;
           },
           downloadWebFile: saveWebFile,
@@ -73,7 +79,7 @@ export function ShareResultButton({ slug }: { slug: string }) {
             return (await ExpoFile.downloadFileAsync(url, destination, { idempotent: true })).uri;
           },
           shareNativeFile: async (uri) => {
-            await Share.share({ title: 'Ballers HQ match result', url: uri });
+            await Share.share({ title: 'Ballers HQ match result', message: caption, url: uri });
           },
         }, mode);
       } else {
@@ -103,7 +109,7 @@ export function ResultCardShare({ match }: { match: MatchDetail }) {
   return (
     <View style={styles.stack}>
       <ResultCardPoster slug={match.slug} version={`${match.status}-${match.result?.status ?? 'none'}-${match.result?.revision ?? 0}`} />
-      <ShareResultButton slug={match.slug} />
+      <ShareResultButton slug={match.slug} ratingsOpen={match.status === 'completed'} />
     </View>
   );
 }

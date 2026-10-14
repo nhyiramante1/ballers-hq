@@ -23,6 +23,9 @@ describe('share sheets carry the link once', () => {
     );
     expect(calls.length).toBeGreaterThanOrEqual(2);
     for (const call of calls) {
+      // The result card shares an image FILE plus one line of text carrying the link (owner,
+      // 2026-10-14): two different items, one link. Only that exact call is exempt.
+      if (/result-card-share\.tsx: Share\.share\(\{ title: '[^']*', message: caption, url: uri \}/.test(call)) continue;
       expect(call.includes('message:') && call.includes('url:')).toBe(false);
     }
   });
