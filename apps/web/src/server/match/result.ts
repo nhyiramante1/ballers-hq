@@ -22,6 +22,12 @@ import {
 } from "@campus-ball/shared/match-result-authority";
 
 export const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
+/**
+ * How long the other side may dispute a reported score: **24 hours, not 72** (owner, 2026-10-14:
+ * "pending" sat on the result card for days). Reporting still has the 72-hour window above; only
+ * the challenge closes sooner. A result already reported keeps the deadline it was given.
+ */
+export const RESULT_CHALLENGE_MS = 24 * 60 * 60 * 1_000;
 
 export function outcomeFromScore(homeScore: number, awayScore: number): MatchResultOutcome {
   if (homeScore > awayScore) return "home_win";
@@ -169,7 +175,7 @@ export async function reportMatchResult(db: Db, args: {
         : args.input.outcome;
     const corrected = match.resultRevision > 0;
     const revision = match.resultRevision + 1;
-    const challengeClosesAt = new Date(now.getTime() + RESULT_WINDOW_MS);
+    const challengeClosesAt = new Date(now.getTime() + RESULT_CHALLENGE_MS);
 
     await tx.update(matches).set({
       resultOutcome: outcome,

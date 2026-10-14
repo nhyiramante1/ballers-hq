@@ -21,15 +21,18 @@ function saveWebFile(file: File): void {
 export function ResultCardPoster({
   slug,
   style,
+  version,
 }: {
   slug: string;
   style?: object | object[];
+  /** Changes when the card would; part of the image URL so a cached old card is never shown. */
+  version?: string;
 }) {
   const { mode } = useThemePreference();
   return (
     <Image
       accessibilityLabel="Shareable match result poster"
-      source={{ uri: resultCardUrl(slug, 'feed', mode) }}
+      source={{ uri: version ? `${resultCardUrl(slug, 'feed', mode)}&v=${encodeURIComponent(version)}` : resultCardUrl(slug, 'feed', mode) }}
       contentFit="contain"
       style={[styles.poster, style]}
     />
@@ -99,7 +102,7 @@ export function ShareResultButton({ slug }: { slug: string }) {
 export function ResultCardShare({ match }: { match: MatchDetail }) {
   return (
     <View style={styles.stack}>
-      <ResultCardPoster slug={match.slug} />
+      <ResultCardPoster slug={match.slug} version={`${match.status}-${match.result?.status ?? 'none'}-${match.result?.revision ?? 0}`} />
       <ShareResultButton slug={match.slug} />
     </View>
   );

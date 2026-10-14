@@ -7,6 +7,7 @@ import {
   latestHomeResult,
   resultHeadline,
   resultRevealAt,
+  resultPending,
   resultScore,
   yourRun,
 } from './home-result-banner';
@@ -56,7 +57,9 @@ describe('Home result selection', () => {
     const disputed = { ...latest, result: { ...latest.result!, status: 'disputed' as const } };
     const pickup = { ...latest, awaySquad: null, result: null };
     for (const match of [pending, disputed, pickup]) expect(latestHomeResult([match], false, reveal)).toBe(match);
-    expect(resultScore(pending)).toBe('5:1 pending');
+    expect(resultScore(pending)).toBe('5:1');
+    expect(resultPending(pending)).toBe(true);
+    expect(resultPending(latest)).toBe(false);
     expect(resultScore(disputed)).toBe('Full time');
     expect(resultHeadline(disputed)).toBe('Riverside FC v Eastside United');
     expect(resultHeadline(pickup)).toBe('Riverside FC: ratings are out');

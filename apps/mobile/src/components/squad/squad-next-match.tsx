@@ -11,6 +11,7 @@ import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle } from '@/view-models/match-title';
@@ -25,6 +26,7 @@ export function SquadNextMatch({
   onPress: () => void;
 }) {
   const theme = useTheme();
+  const wideWeb = useWideWebLayout();
   const generated = match.lineup.generatedAt !== null;
   return (
     <Pressable
@@ -96,6 +98,11 @@ export function SquadNextMatch({
         is private, **and one against a squad that is not on the app** (owner, 2026-09-30: Home drew the flat
         two-halves pitch for "vs Black Stars, not on the app" while the match screen drew ours alone).
       */}
+      {/*
+        Capped on wide web (owner, 2026-10-14): at full column width the pitch was taller than the
+        screen, so the team could not be seen at once. Phones keep the full width.
+      */}
+      <View style={wideWeb ? styles.widePitch : undefined}>
       {lineupView(match, viewerId) === 'own-side-only' ? (
         // Follows the angled/flat choice made on the match screen; no control nested in this card.
         <OneSidePitch
@@ -109,6 +116,7 @@ export function SquadNextMatch({
       ) : (
         <FormationPitch players={match.players} viewerId={viewerId} generated={generated} teamColours={match.lineup.teamColours} />
       )}
+      </View>
       {generated && match.lineup.isStale && (
         <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
       )}
@@ -145,6 +153,7 @@ function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts
 }
 
 const styles = StyleSheet.create({
+  widePitch: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   card: { gap: Spacing.three, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, overflow: 'hidden' },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   squadLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
