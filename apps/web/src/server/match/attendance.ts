@@ -106,6 +106,16 @@ export type VouchDecision = "vouch" | "already_resolved";
  * from a host who organised without playing or ran a match nobody checked in at. Sides still apply:
  * on a squad match the host vouches only for their own side.
  */
+/**
+ * **Who can be vouched for: marked absent, or never recorded while confirmed** (owner, 2026-10-14).
+ * Attendance close only marks the roster confirmed at lock, so somebody who joined after the lock
+ * and did not check in stays `unknown` forever: never absent, never present, unable to rate or be
+ * rated, and until now out of reach of a vouch. A confirmed `unknown` is repairable like a no-show.
+ */
+export function isRepairableAttendance(attendance: Attendance, subjectConfirmed: boolean): boolean {
+  return attendance === "no_show" || (attendance === "unknown" && subjectConfirmed);
+}
+
 export function canVouchAttendance(args: {
   status: MatchStatus;
   isHost: boolean;
@@ -114,8 +124,10 @@ export function canVouchAttendance(args: {
   reporterAttended: boolean;
   hasVerifiedCheckIn: boolean;
   subjectAttendance: Attendance;
+  subjectConfirmed?: boolean;
 }): boolean {
-  return args.status === "completed" && !args.isSelf && args.subjectAttendance === "no_show" &&
+  return args.status === "completed" && !args.isSelf &&
+    isRepairableAttendance(args.subjectAttendance, args.subjectConfirmed === true) &&
     args.isTeammate && (args.isHost || (args.reporterAttended && args.hasVerifiedCheckIn));
 }
 
@@ -127,6 +139,7 @@ export function decideVouch(args: {
   reporterAttended: boolean;
   hasVerifiedCheckIn: boolean;
   subjectAttendance: Attendance;
+  subjectConfirmed?: boolean;
 }): VouchDecision {
   if (args.status === "settled") throw new ApiError("rsvp_closed", "Attendance review has closed");
   if (args.status !== "completed") throw new ApiError("rsvp_closed", "Attendance review is not open");
@@ -137,7 +150,7 @@ export function decideVouch(args: {
   if (!args.isHost && !args.hasVerifiedCheckIn) {
     throw new ApiError("forbidden", "Attendance repair requires a location-verified check-in");
   }
-  if (args.subjectAttendance !== "no_show") return "already_resolved";
+  if (!isRepairableAttendance(args.subjectAttendance, args.subjectConfirmed === true)) return "already_resolved";
   return "vouch";
 }
 
@@ -371,6 +384,8 @@ export async function vouchAttendance(
       userId: matchPlayers.userId,
       squadId: matchPlayers.squadId,
       attendance: matchPlayers.attendance,
+      rsvp: matchPlayers.rsvp,
+      isVerified: matchPlayers.isVerified,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
@@ -407,6 +422,7 @@ export async function vouchAttendance(
       ),
       hasVerifiedCheckIn: await hasLocationVerifiedCheckIn(tx, args.matchId),
       subjectAttendance: subject.attendance,
+      subjectConfirmed: (subject.rsvp === "in" || subject.rsvp === "conditional") && subject.isVerified,
     });
     if (decision === "already_resolved") return decision;
 
@@ -423,7 +439,7 @@ export async function vouchAttendance(
     await tx.update(matchPlayers).set({ attendance: "present", updatedAt: now }).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
-      eq(matchPlayers.attendance, "no_show"),
+      inArray(matchPlayers.attendance, ["no_show", "unknown"]),
     ));
     if (inserted.length > 0) {
       await recordEvent(tx, {
