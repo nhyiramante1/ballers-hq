@@ -1,4 +1,5 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -99,7 +100,7 @@ export default function PlayerProfileScreen() {
   }, [api, id]);
 
   if (loading) {
-    return <Screen placeholder><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
+    return <CenteredLoadingScreen label="Loading player…" />;
   }
 
   if (!player) {

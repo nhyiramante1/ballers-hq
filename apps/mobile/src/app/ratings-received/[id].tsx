@@ -1,4 +1,5 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -42,7 +43,7 @@ export default function RatingsReceivedScreen() {
   const names = revealedRaterNames(match?.ratingReceived ?? null);
 
   if (loading) {
-    return <Screen placeholder pinnedHeader={<BackButton />}><ThemedText themeColor="textSecondary">Loading…</ThemedText></Screen>;
+    return <CenteredLoadingScreen label="Loading ratings…" pinnedHeader={<BackButton />} />;
   }
 
   if (!match || names === null) {

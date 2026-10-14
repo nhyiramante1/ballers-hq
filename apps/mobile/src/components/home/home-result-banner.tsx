@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   stripCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
   pressed: { opacity: 0.82 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  // Light yellow, small: a status beside the score, not part of it (owner, 2026-10-14).
-  pendingTag: { borderRadius: Radius.pill, paddingHorizontal: Spacing.one, paddingVertical: 2, backgroundColor: 'rgba(246, 196, 83, 0.18)' },
-  pendingText: { color: '#e9b949', letterSpacing: 1.5 },
+  // Muted yellow, small: a quiet status beside the score, not part of it (owner, 2026-10-14).
+  pendingTag: { borderRadius: Radius.pill, paddingHorizontal: Spacing.one, paddingVertical: 2, backgroundColor: 'rgba(181, 159, 98, 0.12)' },
+  pendingText: { color: '#b59f62', letterSpacing: 1.5 },
 });

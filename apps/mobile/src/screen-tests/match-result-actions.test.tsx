@@ -20,6 +20,10 @@ const { passThrough, sectionThrough, nothing } = vi.hoisted(() => ({
 }));
 
 vi.mock('expo-image', () => ({ Image: nothing }));
+vi.mock('@/components/ui/loading-ball', () => ({
+  LoadingBall: ({ label }: { label: string }) => label,
+  CenteredLoadingScreen: ({ label }: { label: string }) => label,
+}));
 vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
 vi.mock('expo-router', () => ({
   router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },

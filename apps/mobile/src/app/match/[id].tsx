@@ -1,4 +1,5 @@
 import type { SquadMember } from '@campus-ball/shared/contract';
+import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import type { TeamMode } from '@campus-ball/shared';
 import { APP_NAME } from '@campus-ball/shared/config';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -117,7 +118,7 @@ export default function MatchDetailScreen() {
     return () => clearInterval(timer);
   }, []);
 
-  if (loading) return <Screen placeholder><ThemedText>Loading match…</ThemedText></Screen>;
+  if (loading) return <CenteredLoadingScreen label="Loading match…" />;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
 
   /**
