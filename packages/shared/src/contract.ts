@@ -1275,9 +1275,18 @@ export type PitchClashInput = z.infer<typeof pitchClashInput>;
  * Requests
  * ------------------------------------------------------------------ */
 
+/**
+ * **No control or invisible formatting characters in names people type, except the ones emoji need**
+ * (owner, 2026-10-14: a title with an emoji copied from the internet was refused). Emoji sequences
+ * such as runner and flag variants are glued with a zero-width joiner (U+200D) and tag characters
+ * (U+E0020 to U+E007F); ZWNJ (U+200C) is ordinary text in Persian and other scripts. Direction
+ * overrides and other format characters stay refused, because they can disguise what a name says.
+ */
+export const VISIBLE_TEXT = /^(?:(?![\p{Cc}\p{Cf}])[\s\S]|[\u200C\u200D]|[\u{E0020}-\u{E007F}])+$/u;
+
 export const createMatchInput = z.object({
-  title: z.string().trim().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Title cannot contain control characters").nullable().optional(),
-  opponentName: z.string().trim().min(2).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Opponent name cannot contain control characters").nullable().optional(),
+  title: z.string().trim().min(1).max(60).regex(VISIBLE_TEXT, "Title cannot contain control characters").nullable().optional(),
+  opponentName: z.string().trim().min(2).max(60).regex(VISIBLE_TEXT, "Opponent name cannot contain control characters").nullable().optional(),
   /**
    * The squad this ball belongs to. A caller may omit it only while the viewer belongs to
    * exactly one active squad; the server refuses to guess once there is a real choice.
@@ -1298,7 +1307,7 @@ export const createMatchInput = z.object({
 export type CreateMatchInput = z.infer<typeof createMatchInput>;
 
 export const updateMatchDetailsInput = z.object({
-  title: z.string().trim().min(1).max(60).regex(/^[^\p{Cc}\p{Cf}]+$/u, "Title cannot contain control characters").nullable(),
+  title: z.string().trim().min(1).max(60).regex(VISIBLE_TEXT, "Title cannot contain control characters").nullable(),
   notes: z.string().max(500).nullable(),
 });
 export type UpdateMatchDetailsInput = z.infer<typeof updateMatchDetailsInput>;
