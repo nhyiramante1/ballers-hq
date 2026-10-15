@@ -87,6 +87,7 @@ vi.mock('@/components/match/rsvp-control', () => ({
 vi.mock('@/components/match/share-match-button', () => ({
   ShareMatchButton: () => { seams.shareControls += 1; return null; },
 }));
+vi.mock('@/components/match/result-card-share', () => ({ ResultCardShare: () => 'result-card-marker' }));
 vi.mock('@/components/ui/back-button', () => ({ BackButton: nothing }));
 vi.mock('@/components/ui/alert-dialog', () => ({ AlertDialog: nothing }));
 vi.mock('@/components/ui/status-pill', () => ({
@@ -178,6 +179,36 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
+  it.each([false, true])('shows rated-by progress immediately after the result card (wide: %s)', async wide => {
+    seams.wideWeb = wide;
+    try {
+      const base = await squadMatch();
+      const match = { ...base, status: 'completed' as const, viewer: {
+        ...base.viewer, canRate: true, hasRatedTeammates: true, ratingsReceivedCount: 2,
+      } };
+      const shown = render(match);
+      const progress = 'You rated · 2 teammates have rated you so far · 1 more needed for your rating to count';
+      expect(shown.markup).toContain(progress);
+      expect(shown.markup.indexOf('result-card-marker')).toBeLessThan(shown.markup.indexOf(progress));
+      expect(shown.markup.indexOf(progress)).toBeLessThan(shown.markup.indexOf(match.venue.name));
+      expect(shown.markup.split('You rated ·')).toHaveLength(2);
+      expect(seams.sections[0]).toBe('Share the result');
+
+      const legacy = render({ ...match, viewer: { ...match.viewer, hasRatedTeammates: undefined,
+        ratingsGiven: [{ playerId: base.players[0]!.id, stars: 4 }] } });
+      expect(legacy.markup).toContain(progress);
+      for (const viewer of [
+        { ...match.viewer, canRate: false },
+        { ...match.viewer, ratingsReceivedCount: null },
+        { ...match.viewer, hasRatedTeammates: false, ratingsGiven: [] },
+      ]) {
+        expect(render({ ...match, viewer }).markup).not.toContain('You rated ·');
+      }
+    } finally {
+      seams.wideWeb = false;
+    }
+  });
+
   it.each([false, true])('puts an unrated viewer’s rating action before sharing (wide: %s)', async wide => {
     seams.wideWeb = wide;
     try {
