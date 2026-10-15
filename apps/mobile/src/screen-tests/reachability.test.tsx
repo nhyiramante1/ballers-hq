@@ -586,6 +586,27 @@ describe('mobile screen composition', () => {
     expect(card).toContain('no Eastside Rovers lineup on the app');
   });
 
+  it('adds match essentials only to Home\'s wide next-match card', async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
+    const reviewApi = createMockApi(state);
+    const seeded = state.matches.find((row) => row.slug === 'review-off-app-upcoming')!;
+    const match = await reviewApi.getMatch(seeded.id);
+    const renderCard = (wideHome: boolean) => renderStaticScreen(
+      () => <SquadNextMatch match={match} viewerId={state.currentUserId} wideHome={wideHome} onPress={() => {}} />,
+      { api: reviewApi },
+    );
+
+    const wide = renderCard(true);
+    expect(wide).toContain('Match essentials');
+    expect(wide).toContain('CHECK-IN');
+    expect(wide).toContain('YOUR ANSWER');
+    expect(wide).toContain('MATCH ROLES');
+
+    const stacked = renderCard(false);
+    expect(stacked).not.toContain('Match essentials');
+    expect(stacked).not.toContain('MATCH ROLES');
+  });
+
   it('keeps Home\'s completed-match card free of provisional lineup copy', async () => {
     const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
     const reviewApi = createMockApi(state);

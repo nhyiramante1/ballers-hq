@@ -13,7 +13,6 @@ import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { usePitchStyle } from '@/hooks/use-pitch-style';
 import { invitationSide } from '@/view-models/invitation-banner';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
@@ -24,16 +23,15 @@ export function SquadNextMatch({
   match,
   viewerId,
   onPress,
+  wideHome = false,
 }: {
   match: MatchDetail;
   viewerId: string | null;
   onPress: () => void;
+  /** Home alone opts into the wide side-by-side card; Squad and every phone keep the current stack. */
+  wideHome?: boolean;
 }) {
   const theme = useTheme();
-  const wideWeb = useWideWebLayout();
-  const [pitchStyle] = usePitchStyle();
-  // The flat drawing is tall and narrow (68:105), so it needs a tighter cap than the wide angled one.
-  const flatPitch = lineupView(match, viewerId) !== 'own-side-only' || pitchStyle === 'flat';
   const generated = match.lineup.generatedAt !== null;
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -57,6 +55,33 @@ export function SquadNextMatch({
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
+      {wideHome ? (
+        <View style={styles.wideRow}>
+          <View style={styles.wideDetails}>
+            <MatchHeading match={match} viewerId={viewerId} />
+            <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
+            <HomeMatchDetails match={match} />
+          </View>
+          <MatchPitch match={match} viewerId={viewerId} generated={generated} wide />
+        </View>
+      ) : (
+        <>
+          <MatchHeading match={match} viewerId={viewerId} />
+          <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
+          <MatchPitch match={match} viewerId={viewerId} generated={generated} />
+        </>
+      )}
+      {generated && match.lineup.isStale && (
+        <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
+      )}
+      {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
+    </Pressable>
+  );
+}
+
+function MatchHeading({ match, viewerId }: { match: MatchDetail; viewerId: string | null }) {
+  return (
+    <>
       <View style={styles.topLine}>
         <StatusPill status={match.status} />
         <RsvpBadge match={match} />
@@ -111,18 +136,25 @@ export function SquadNextMatch({
           </>
         )}
       </View>
-      <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
-      {/*
-        The same one-side drawing the match screen gives, for the same matches: a squad match whose opponent
-        is private, **and one against a squad that is not on the app** (owner, 2026-09-30: Home drew the flat
-        two-halves pitch for "vs Black Stars, not on the app" while the match screen drew ours alone).
-      */}
-      {/*
-        Capped on wide web (owner, 2026-10-14): at full column width the pitch was taller than the
-        screen. Under the details, as the owner prefers: flat 300px wide (about 460px tall; the keeper
-        may need a small scroll on a laptop), angled 440px. Phones keep the full width.
-      */}
-      <View style={wideWeb ? (flatPitch ? styles.widePitchFlat : styles.widePitch) : undefined}>
+    </>
+  );
+}
+
+function MatchPitch({
+  match,
+  viewerId,
+  generated,
+  wide = false,
+}: {
+  match: MatchDetail;
+  viewerId: string | null;
+  generated: boolean;
+  wide?: boolean;
+}) {
+  const [pitchStyle] = usePitchStyle();
+  const flatPitch = lineupView(match, viewerId) !== 'own-side-only' || pitchStyle === 'flat';
+  return (
+    <View style={wide ? (flatPitch ? styles.widePitchFlat : styles.widePitch) : undefined}>
       {lineupView(match, viewerId) === 'own-side-only' ? (
         // Follows the angled/flat choice made on the match screen; no control nested in this card.
         <OneSidePitch
@@ -136,12 +168,51 @@ export function SquadNextMatch({
       ) : (
         <FormationPitch players={match.players} viewerId={viewerId} generated={generated} teamColours={match.lineup.teamColours} />
       )}
-      </View>
-      {generated && match.lineup.isStale && (
-        <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
-      )}
-      {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
-    </Pressable>
+    </View>
+  );
+}
+
+const roleLabels: Record<MatchDetail['roles'][number]['kind'], string> = {
+  ball: 'Ball',
+  cones: 'Cones',
+  bibs: 'Bibs',
+  pump: 'Pump',
+  keeper: 'Keeper',
+};
+
+function answerCopy(rsvp: MatchDetail['viewer']['rsvp']): string {
+  if (rsvp === 'in') return "You're in";
+  if (rsvp === 'conditional') return 'In if it locks';
+  if (rsvp === 'waitlist') return 'On the waitlist';
+  if (rsvp === 'out') return "You're out";
+  return "You haven't answered";
+}
+
+function HomeMatchDetails({ match }: { match: MatchDetail }) {
+  const theme = useTheme();
+  const checkIn = match.viewer.hasCheckedIn
+    ? 'You are checked in'
+    : match.viewer.canCheckIn
+      ? 'Open now'
+      : 'Opens 30 minutes before kickoff';
+  const roles = match.roles
+    .map((role) => `${roleLabels[role.kind]} · ${role.claimedBy?.displayName ?? (role.isRequired ? 'Required' : 'Open')}`)
+    .join('   ');
+  return (
+    <View style={styles.details} accessibilityLabel="Match essentials">
+      <DetailRow label="CHECK-IN" value={checkIn} borderColor={theme.border} />
+      <DetailRow label="YOUR ANSWER" value={answerCopy(match.viewer.rsvp)} borderColor={theme.border} />
+      <DetailRow label="MATCH ROLES" value={roles || 'No roles assigned'} borderColor={theme.border} />
+    </View>
+  );
+}
+
+function DetailRow({ label, value, borderColor }: { label: string; value: string; borderColor: string }) {
+  return (
+    <View style={[styles.detailRow, { borderColor }]}>
+      <ThemedText type="caption" themeColor="primary">{label}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">{value}</ThemedText>
+    </View>
   );
 }
 
@@ -174,6 +245,8 @@ function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts
 }
 
 const styles = StyleSheet.create({
+  wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.four },
+  wideDetails: { flex: 1, minWidth: 0, gap: Spacing.three },
   widePitch: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   widePitchFlat: { width: '100%', maxWidth: 300, alignSelf: 'center' },
   card: { gap: Spacing.three, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, overflow: 'hidden' },
@@ -192,5 +265,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   turnoutStat: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
+  details: { gap: Spacing.two },
+  detailRow: { minHeight: 52, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
   pressed: { opacity: 0.82 },
 });
