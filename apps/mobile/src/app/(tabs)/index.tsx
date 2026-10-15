@@ -19,6 +19,7 @@ import { canShareMatch } from '@/lib/share-match';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { orderMatches, playedOnLabel, recentMatches, statusLabel } from '@/view-models/match';
 import { matchAwaitingRating } from '@/view-models/rating';
+import { RatingProgress } from '@/components/rating/rating-progress';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { FixturesHome } from '@/components/organiser/fixtures-home';
 import { useAppMode } from '@/providers/app-mode-provider';
@@ -76,6 +77,7 @@ function HomeScreen() {
       <ThemedText type="small" themeColor="textSecondary">
         Ratings are anonymous and take a moment.
       </ThemedText>
+      <RatingProgress count={awaitingRating.viewer.ratingsReceivedCount} />
       <ActionButton
         label="Rate players"
         accessibilityLabel={`Rate teammates from the match at ${awaitingRating.venue.name}`}

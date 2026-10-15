@@ -861,7 +861,12 @@ function recompute(
       hasRatedTeammates: ratings.some(
         (rating) => rating.matchId === match.id && rating.raterId === currentUserId,
       ),
+      ratingsReceivedCount: revealedAt[match.id] === undefined && match.status === "completed" &&
+        settingsRatingWindowIsOpen(match, now, revealedAt) && currentPlayer !== undefined && attended(currentPlayer)
+        ? new Set(ratings.filter((rating) => rating.matchId === match.id &&
+            rating.rateeId === currentUserId).map((rating) => rating.raterId)).size : null,
       canRate:
+        revealedAt[match.id] === undefined &&
         match.status === "completed" &&
         settingsRatingWindowIsOpen(match, now, revealedAt) &&
         currentPlayer !== undefined &&

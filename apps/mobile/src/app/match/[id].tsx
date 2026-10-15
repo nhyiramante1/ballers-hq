@@ -11,6 +11,7 @@ import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { MatchResultPanel } from '@/components/match/match-result-panel';
+import { RatingProgress } from '@/components/rating/rating-progress';
 import { AttendanceRow } from '@/components/match/attendance-row';
 import { CheckInCallout } from '@/components/match/check-in-callout';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
@@ -824,6 +825,7 @@ export default function MatchDetailScreen() {
       */}
       {match.viewer.canRate && (
         <Section title="Rate players">
+          <RatingProgress count={match.viewer.ratingsReceivedCount} />
           <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
           <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
         </Section>

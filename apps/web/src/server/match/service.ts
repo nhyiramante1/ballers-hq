@@ -846,6 +846,11 @@ async function loadDetail(
   const rosterUserIds = viewerRatingWindowOpen
     ? [...new Set(players.flatMap((player) => player.userId ? [player.userId] : []))]
     : [];
+  const receivedWhileOpen = viewerRatingWindowOpen
+    ? await db.select({ raterId: ratings.raterId }).from(ratings).where(and(
+        eq(ratings.matchId, matchId), eq(ratings.rateeId, userId),
+      ))
+    : [];
   const activeAccounts = rosterUserIds.length === 0
     ? []
     : await db.select({ userId: accounts.userId }).from(accounts)
@@ -1233,6 +1238,7 @@ async function loadDetail(
        * serve it because the prompt reads summaries, not details.
        */
       hasRatedTeammates: viewerRatings.length > 0,
+      ratingsReceivedCount: viewerRatingWindowOpen ? new Set(receivedWhileOpen.map((row) => row.raterId)).size : null,
       hasRatingCandidates: projectedPlayers.some((player) =>
         player.showAsRatingCandidateToViewer === true),
       canRate: viewerRatingWindowOpen,

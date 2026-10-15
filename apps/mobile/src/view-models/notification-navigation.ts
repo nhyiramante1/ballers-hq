@@ -8,7 +8,7 @@ import { MATCH_CHECK_IN_NOTIFICATION_ACTION } from '@campus-ball/shared/reminder
  * mistake into navigation outside the intended match flow. Old payloads carried only `slug`;
  * new ones also carry `url`, so both forms remain usable across an app rollout.
  */
-export type NotificationRoute = `/m/${string}` | "/squads";
+export type NotificationRoute = `/m/${string}` | `/rate/${string}` | "/squads";
 export type NotificationDestination = NotificationRoute | `/m/${string}?checkin=1`;
 
 export function notificationRoute(data: unknown): NotificationRoute | null {
@@ -17,6 +17,9 @@ export function notificationRoute(data: unknown): NotificationRoute | null {
 
   if (typeof value.url === 'string') {
     if (value.url === '/squads') return '/squads';
+    if (/^\/rate\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.url)) {
+      return value.url as `/rate/${string}`;
+    }
     const match = /^\/m\/([A-Za-z0-9_-]+)$/.exec(value.url);
     if (match?.[1]) return `/m/${match[1]}`;
   }
@@ -37,7 +40,7 @@ export function notificationDestination(
 ): NotificationRoute | null {
   const route = notificationRoute(data);
   if (!route) return null;
-  if (route === '/squads') return route;
+  if (route === '/squads' || route.startsWith('/rate/')) return route;
   const slug = route.slice('/m/'.length);
   return refreshFocusedMatch(slug) ? null : route;
 }
@@ -50,7 +53,7 @@ export function notificationResponseDestination(
 ): NotificationDestination | null {
   const route = notificationRoute(data);
   if (actionIdentifier === MATCH_CHECK_IN_NOTIFICATION_ACTION) {
-    return route && route !== '/squads' ? `${route}?checkin=1` : null;
+    return route?.startsWith('/m/') ? `${route as `/m/${string}`}?checkin=1` : null;
   }
   return notificationDestination(data, refreshFocusedMatch);
 }

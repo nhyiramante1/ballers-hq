@@ -10,6 +10,8 @@ import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { countsAsConfirmed, deriveStatus } from "./state";
 import { attendanceClosesAt } from "./attendance-window";
+import { notifyRatingPrompt } from "../push/rating-prompts";
+import { maybeRevealRatingsEarly } from "../rating/service";
 
 type AttendancePlayer = {
   id: string;
@@ -194,7 +196,7 @@ export async function adjudicateNoShows(
       return { markedIds: [], transferredTo: null };
     }
     const existingIds = adjudicatedPlayerIds(existing?.payload);
-    if (existingIds) return { markedIds: existingIds, transferredTo: null };
+    if (existingIds) return { markedIds: existingIds, transferredTo: null, closed: true };
 
     const [matchIdentity] = await tx.select({ hostId: matches.hostId }).from(matches)
       .where(eq(matches.id, args.matchId));
@@ -361,7 +363,7 @@ export async function adjudicateNoShows(
       matchId: args.matchId,
       payload: { markedPlayerIds: markedIds, snapshotSource },
     });
-    return { markedIds, transferredTo };
+    return { markedIds, transferredTo, closed: true };
   });
   if (outcome.transferredTo) {
     await notifyHostTransferred(
@@ -371,6 +373,11 @@ export async function adjudicateNoShows(
       outcome.transferredTo,
       "the previous host did not check in",
     );
+  }
+  if (outcome.closed) {
+    await maybeRevealRatingsEarly(db, args.matchId, args.now);
+    await notifyRatingPrompt(db, bestEffortApnsSender(), args.matchId, "rate_now", args.now)
+      .catch((error) => console.error("[rating] Attendance-close prompt failed", { matchId: args.matchId, error }));
   }
   return outcome.markedIds;
 }
