@@ -28,6 +28,11 @@ import {
   scheduledRatingRevealAt,
   submitRating,
 } from "./service";
+import { notifyRatingPrompt } from "../push/rating-prompts";
+import { scheduleRatingReminder } from "../qstash/service";
+import type { ApnsSender, PushNotification } from "../push/apns";
+import { pushTokens } from "@campus-ball/db";
+import { adjudicateNoShows } from "../match/attendance";
 
 const NOW = new Date("2026-08-17T18:00:00.000Z");
 const KICKOFF = new Date("2026-08-16T16:00:00.000Z");
@@ -123,6 +128,107 @@ describe("rating write and reveal against a real database", () => {
       rateePlayer,
     };
   }
+
+  async function closeAttendance(world: Awaited<ReturnType<typeof seedWorld>>) {
+    await harness.db.update(matchPlayers).set({ attendance: "present" })
+      .where(eq(matchPlayers.matchId, world.match.id));
+    await harness.db.insert(events).values({ matchId: world.match.id, kind: "attendance.close.adjudicated" });
+  }
+
+  it("attendance adjudication actually triggers a once-per-player rate-now claim", async () => {
+    const f = await seedWorld();
+    await harness.db.update(matches).set({ lockedAt: null }).where(eq(matches.id, f.match.id));
+    await harness.db.update(matchPlayers).set({ attendance: "present" }).where(eq(matchPlayers.matchId, f.match.id));
+    await adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW });
+    await adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW });
+    const claims = await harness.db.select().from(events).where(and(
+      eq(events.matchId, f.match.id), eq(events.kind, "notification.rate_now.delivery"),
+    ));
+    expect(claims).toHaveLength(4);
+    expect(new Set(claims.map((row) => row.userId)).size).toBe(4);
+  });
+
+  it("reveals only after close and every played account has submitted; scheduled reveal then no-ops", async () => {
+    const f = await seedWorld();
+    const submit = (raterId: string, playerId: string) => submitRating(harness.db, {
+      matchId: f.match.id, raterId, playerId, input: { stars: 4 }, now: NOW,
+    });
+    await harness.db.update(matchPlayers).set({ attendance: "present" })
+      .where(eq(matchPlayers.matchId, f.match.id));
+    await submit(f.rater.id, f.rateePlayer.id);
+    await submit(f.secondRater.id, f.rateePlayer.id);
+    await submit(f.thirdRater.id, f.rateePlayer.id);
+    await submit(f.ratee.id, f.raterPlayer.id);
+    expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.ratingsRevealedAt).toBeNull();
+    await closeAttendance(f);
+    // Final edit is still a submission, and does not require every pair to have rated.
+    await submit(f.ratee.id, f.raterPlayer.id);
+    expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.ratingsRevealedAt).toEqual(NOW);
+    await expect(revealRatings(harness.db, { matchId: f.match.id, now: new Date(NOW.getTime() + 25 * 60 * 60_000) }))
+      .resolves.toEqual({ status: "already_revealed", updatedPlayers: 0 });
+    expect(await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, "ratings.revealed"))))
+      .toHaveLength(1);
+  });
+
+  it("keeps the window open for an unrated played account; excludes absent, suspended and accountless players", async () => {
+    const f = await seedWorld();
+    await closeAttendance(f);
+    await harness.db.update(matchPlayers).set({ attendance: "late" }).where(eq(matchPlayers.id, f.rateePlayer.id));
+    await harness.db.update(profiles).set({ suspendedAt: NOW }).where(eq(profiles.userId, f.thirdRater.id));
+    await harness.db.delete(accounts).where(eq(accounts.userId, f.secondRater.id));
+    await harness.db.insert(matchPlayers).values({ matchId: f.match.id, guestName: "Guest", source: "host_added", rsvp: "in", attendance: "present" });
+    await submitRating(harness.db, { matchId: f.match.id, raterId: f.rater.id, playerId: f.rateePlayer.id, input: { stars: 4 }, now: NOW });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.ratingsRevealedAt).toBeNull();
+    await submitRating(harness.db, { matchId: f.match.id, raterId: f.ratee.id, playerId: f.raterPlayer.id, input: { stars: 4 }, now: NOW });
+    expect((await harness.db.select().from(matches).where(eq(matches.id, f.match.id)))[0]?.ratingsRevealedAt).toEqual(NOW);
+  });
+
+  it("returns only a received count while open, on both home and away reads, and removes it after reveal", async () => {
+    const revealAt = new Date(Date.now() + 60 * 60_000);
+    const f = await seedWorld(revealAt);
+    await configureSquadMatch(f, true);
+    await submitRating(harness.db, { matchId: f.match.id, raterId: f.rater.id, playerId: f.rateePlayer.id, input: { stars: 4 }, now: NOW });
+    const service = createMatchService(harness.db);
+    expect((await service.getBySlug(f.match.slug, f.rater.id)).viewer.ratingsReceivedCount).toBe(0);
+    expect((await service.getBySlug(f.match.slug, f.ratee.id)).viewer.ratingsReceivedCount).toBe(1);
+    await revealRatings(harness.db, { matchId: f.match.id, now: revealAt });
+    expect((await service.getBySlug(f.match.slug, f.ratee.id)).viewer.ratingsReceivedCount).toBeNull();
+  });
+
+  it("claims each rate prompt once, skipping raters and Results opt-outs; reminder is silent after reveal", async () => {
+    const f = await seedWorld(new Date(NOW.getTime() + 3 * 60 * 60_000));
+    await closeAttendance(f);
+    await harness.db.update(profiles).set({ resultsNotificationsEnabled: false }).where(eq(profiles.userId, f.thirdRater.id));
+    await harness.db.insert(pushTokens).values([f.rater, f.secondRater, f.thirdRater, f.ratee].map((u) => ({ userId: u.id, token: u.id, platform: "ios" as const })));
+    await submitRating(harness.db, { matchId: f.match.id, raterId: f.rater.id, playerId: f.rateePlayer.id, input: { stars: 4 }, now: NOW });
+    const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
+    const sender: ApnsSender = async (tokens, notification) => { calls.push({ tokens, notification }); return tokens.map((token) => ({ token, status: 200, outcome: "delivered" as const })); };
+    for (const kind of ["rate_now", "rate_reminder"] as const) {
+      await expect(notifyRatingPrompt(harness.db, sender, f.match.id, kind, NOW)).resolves.toEqual({ claimed: 2 });
+      await expect(notifyRatingPrompt(harness.db, sender, f.match.id, kind, NOW)).resolves.toEqual({ claimed: 0 });
+    }
+    expect(calls).toHaveLength(4);
+    expect(new Set(calls.flatMap((call) => call.tokens))).toEqual(new Set([f.secondRater.id, f.ratee.id]));
+    expect(calls[0]?.notification.url).toBe(`/rate/${f.match.id}`);
+    expect(calls[2]?.notification.body).toContain("Your teammates are waiting on yours.");
+    await revealRatings(harness.db, { matchId: f.match.id, now: new Date(NOW.getTime() + 4 * 60 * 60_000) });
+    await expect(notifyRatingPrompt(harness.db, sender, f.match.id, "rate_reminder", NOW)).resolves.toEqual({ claimed: 0 });
+  });
+
+  it("schedules the four-hour reminder exactly once and skips past deadlines and revealed matches", async () => {
+    vi.stubEnv("QSTASH_CALLBACK_BASE_URL", "https://ball.example");
+    const f = await seedWorld(new Date(NOW.getTime() + 10 * 60 * 60_000));
+    const publish = vi.fn().mockResolvedValue("reminder-message");
+    await expect(scheduleRatingReminder(harness.db, { publish }, f.match.id, NOW)).resolves.toBe("scheduled");
+    await expect(scheduleRatingReminder(harness.db, { publish }, f.match.id, NOW)).resolves.toBe("already_scheduled");
+    expect(publish).toHaveBeenCalledExactlyOnceWith({ destination: "https://ball.example/api/webhooks/qstash/rating-reminder",
+      body: JSON.stringify({ matchId: f.match.id }), notBefore: new Date(NOW.getTime() + 6 * 60 * 60_000), deduplicationId: `${f.match.id}_rating_reminder` });
+    await harness.db.update(matches).set({ ratingsRevealedAt: NOW }).where(eq(matches.id, f.match.id));
+    await expect(scheduleRatingReminder(harness.db, { publish }, f.match.id, NOW)).resolves.toBe("skipped");
+    const past = await seedWorld(new Date(NOW.getTime() + 3 * 60 * 60_000));
+    await expect(scheduleRatingReminder(harness.db, { publish }, past.match.id, NOW)).resolves.toBe("skipped");
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
 
   async function configureSquadMatch(
     world: Awaited<ReturnType<typeof seedWorld>>,

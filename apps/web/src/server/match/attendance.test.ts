@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+// Transaction scripts stop at the durable adjudication boundary. Real DB rating tests exercise delivery.
+vi.mock("../rating/service", () => ({ maybeRevealRatingsEarly: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../push/rating-prompts", () => ({ notifyRatingPrompt: vi.fn().mockResolvedValue({ claimed: 0 }) }));
 import type { Db } from "@campus-ball/db";
 import { dropOutCutoff } from "@campus-ball/shared/reminders";
 import { DEMO_HOST_ID } from "../demo-match/config";
@@ -297,7 +300,7 @@ describe("no-show adjudication transaction", () => {
         kind: "attendance.close.adjudicated",
         payload: expect.objectContaining({
           markedPlayerIds: [absentPlayer.id],
-          snapshotSource: "locked_roster",
+          snapshotSource: "locked_and_confirmed_at_close",
         }),
       }),
     ]));

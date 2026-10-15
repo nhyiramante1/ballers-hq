@@ -10,6 +10,8 @@ import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { countsAsConfirmed, deriveStatus } from "./state";
 import { attendanceClosesAt } from "./attendance-window";
+import { notifyRatingPrompt } from "../push/rating-prompts";
+import { maybeRevealRatingsEarly } from "../rating/service";
 
 type AttendancePlayer = {
   id: string;
@@ -194,7 +196,7 @@ export async function adjudicateNoShows(
       return { markedIds: [], transferredTo: null };
     }
     const existingIds = adjudicatedPlayerIds(existing?.payload);
-    if (existingIds) return { markedIds: existingIds, transferredTo: null };
+    if (existingIds) return { markedIds: existingIds, transferredTo: null, closed: true };
 
     const [matchIdentity] = await tx.select({ hostId: matches.hostId }).from(matches)
       .where(eq(matches.id, args.matchId));
@@ -219,7 +221,7 @@ export async function adjudicateNoShows(
 
     const snapshotSource = loaded.facts.lockedAt === null
       ? "confirmed_at_close" as const
-      : "locked_roster" as const;
+      : "locked_and_confirmed_at_close" as const;
     let rawSnapshotPlayerIds: string[] | null;
     if (snapshotSource === "confirmed_at_close") {
       rawSnapshotPlayerIds = loaded.players.filter(countsAsConfirmed).map((player) => player.id);
@@ -249,7 +251,11 @@ export async function adjudicateNoShows(
       const claim = shadowClaim(row.payload);
       return claim ? [claim] : [];
     });
-    const snapshotPlayerIds = resolvedSnapshotPlayerIds(rawSnapshotPlayerIds, claims);
+    // Keep the locked roster for dropout accountability, and include players who confirmed
+    // later so an unchecked late joiner does not remain unknown forever. Resolve guest claims
+    // after combining both sources, deduplicating a player who appears in both.
+    const confirmedAtCloseIds = loaded.players.filter(countsAsConfirmed).map(player => player.id);
+    const snapshotPlayerIds = resolvedSnapshotPlayerIds([...rawSnapshotPlayerIds, ...confirmedAtCloseIds], claims);
 
     const playerRows = snapshotPlayerIds.length === 0 ? [] : await tx.select({
       id: matchPlayers.id,
@@ -357,7 +363,7 @@ export async function adjudicateNoShows(
       matchId: args.matchId,
       payload: { markedPlayerIds: markedIds, snapshotSource },
     });
-    return { markedIds, transferredTo };
+    return { markedIds, transferredTo, closed: true };
   });
   if (outcome.transferredTo) {
     await notifyHostTransferred(
@@ -367,6 +373,11 @@ export async function adjudicateNoShows(
       outcome.transferredTo,
       "the previous host did not check in",
     );
+  }
+  if (outcome.closed) {
+    await maybeRevealRatingsEarly(db, args.matchId, args.now);
+    await notifyRatingPrompt(db, bestEffortApnsSender(), args.matchId, "rate_now", args.now)
+      .catch((error) => console.error("[rating] Attendance-close prompt failed", { matchId: args.matchId, error }));
   }
   return outcome.markedIds;
 }

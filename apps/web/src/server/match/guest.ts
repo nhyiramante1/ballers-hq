@@ -32,6 +32,7 @@ import { fullIdentityUserIds } from "../player/visibility";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlsRosterSide, resolveRosterSideOrThrow } from "./squad-side";
 import { projectMatchResult } from "./service";
+import { attendanceClosesAt } from "./attendance-window";
 import {
   countsAsConfirmed,
   deriveStatus,
@@ -296,15 +297,8 @@ export async function getPublicMatch(
     .leftJoin(users, eq(users.id, matchRoles.claimedBy))
     .leftJoin(profiles, eq(profiles.userId, matchRoles.claimedBy))
     .where(eq(matchRoles.matchId, base.match.id));
-  const visiblePlayerRows = playerRows.filter((row) => isPublicRosterPlayer(row.player));
-  const userIds = visiblePlayerRows.flatMap((row) => row.player.userId ? [row.player.userId] : []);
-  const identityUserIds = await fullIdentityUserIds(db, viewerId, [
-    ...userIds,
-    ...roleRows.flatMap((row) => row.role.claimedBy ? [row.role.claimedBy] : []),
-  ]);
-  const histories = await loadHistories(db, userIds, now);
-
-  const playerFacts = visiblePlayerRows.map((row) => ({
+  const confirmedCandidateRows = playerRows.filter((row) => isPublicRosterPlayer(row.player));
+  const playerFacts = confirmedCandidateRows.map((row) => ({
     rsvp: row.player.rsvp,
     isVerified: row.player.isVerified,
     squadId: row.player.squadId,
@@ -320,6 +314,7 @@ export async function getPublicMatch(
     lockedAt: base.match.lockedAt,
     kickoffAt: base.match.kickoffAt,
     durationMin: base.match.durationMin,
+    endedAt: base.match.endedAt,
     minPlayers: base.match.minPlayers,
     maxPlayers: base.match.maxPlayers,
     ratingsRevealedAt: base.match.ratingsRevealedAt,
@@ -329,7 +324,25 @@ export async function getPublicMatch(
     homeMinPlayers: base.match.homeMinPlayers,
     awayMinPlayers: base.match.awayMinPlayers,
   }, playerFacts, roleFacts, now);
-  const confirmed = playerFacts.filter(countsAsConfirmed).length;
+  const finished = status === "completed" || status === "settled";
+  const attendanceClose = finished ? await attendanceClosesAt(db, base.match) : null;
+  const playedRows = finished ? playerRows.filter(({ player }) =>
+    player.attendance === "present" || player.attendance === "late" ||
+    (player.attendance === "unknown" && player.checkedInAt !== null &&
+      player.checkedInAt <= now && player.checkedInAt < attendanceClose!),
+  ) : [];
+  const rosterKind = playedRows.length > 0 ? "played" as const : "confirmed" as const;
+  // A finished public roster never identifies absentees, including in the fallback list.
+  const visiblePlayerRows = !finished ? confirmedCandidateRows
+    : rosterKind === "played" ? playedRows
+      : confirmedCandidateRows.filter(({ player }) => countsAsConfirmed(player) && player.attendance !== "no_show");
+  const userIds = visiblePlayerRows.flatMap((row) => row.player.userId ? [row.player.userId] : []);
+  const identityUserIds = await fullIdentityUserIds(db, viewerId, [
+    ...userIds,
+    ...roleRows.flatMap((row) => row.role.claimedBy ? [row.role.claimedBy] : []),
+  ]);
+  const histories = await loadHistories(db, userIds, now);
+  const confirmed = finished ? visiblePlayerRows.length : playerFacts.filter(countsAsConfirmed).length;
   const confirmedRows = visiblePlayerRows.filter((row) => countsAsConfirmed(row.player));
   const hasHistoricalRate = confirmedRows.some((row) => {
     if (!row.player.userId) return false;
@@ -345,6 +358,8 @@ export async function getPublicMatch(
       (canonicalResult.outcome !== null || canonicalResult.forfeitedSide === "both")
     ? {
         status: "final" as const,
+        homeName: base.squadName,
+        awayName: awaySquad?.name ?? base.match.opponentName,
         outcome: canonicalResult.outcome,
         forfeitedSide: canonicalResult.forfeitedSide,
         homeScore: canonicalResult.homeScore,
@@ -353,6 +368,7 @@ export async function getPublicMatch(
     : null;
 
   return {
+    rosterKind,
     result: publicResult,
     slug: base.match.slug,
     status,
@@ -363,8 +379,8 @@ export async function getPublicMatch(
     minPlayers: base.match.minPlayers,
     counts: {
       confirmed,
-      guestsPending: guestsPendingCount(playerFacts),
-      expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
+      guestsPending: finished ? 0 : guestsPendingCount(playerFacts),
+      expectedTurnout: finished || rates.length === 0 ? null : expectedTurnout(rates),
       checkedIn: visiblePlayerRows.filter((row) => row.player.checkedInAt !== null).length,
     },
     guestSquadChoices: awayUnavailable || awaySquad === undefined

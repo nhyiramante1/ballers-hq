@@ -33,11 +33,13 @@ const getMatch = cache(async (slug: string, viewerId: string | null) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const match = await getMatch(slug, null);
+  const resultPoster = match.status === "completed" || match.status === "settled";
   return matchMetadata({
     slug,
     venueName: match.venueName,
     confirmedCount: match.counts.confirmed,
-    resultPoster: match.status === "completed" || match.status === "settled",
+    resultPoster,
+    playedCount: resultPoster && match.rosterKind === "played" ? match.players.length : null,
   });
 }
 

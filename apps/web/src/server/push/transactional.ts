@@ -23,7 +23,7 @@ export type ModeDevice = {
 
 /** Transport-neutral preference gate. Every notification sender must pass its audience here. */
 export async function eligibleNotificationUserIds(
-  db: Db,
+  db: Pick<Db, "select">,
   userIds: readonly string[],
   category: NotificationCategory,
 ): Promise<string[]> {

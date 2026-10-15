@@ -306,6 +306,9 @@ export type MatchResult = z.infer<typeof matchResultSchema>;
 /** A settled fact safe for a public match page; contested state and audit timing stay private. */
 export const publicMatchResultSchema = z.object({
   status: z.literal("final"),
+  /** Match identities, independent of whether either squad accepts public guest requests. */
+  homeName: z.preprocess(value => value === undefined ? null : value, z.string().nullable().optional()),
+  awayName: z.preprocess(value => value === undefined ? null : value, z.string().nullable().optional()),
   outcome: z.enum(MATCH_RESULT_OUTCOME).nullable(),
   forfeitedSide: z.preprocess(value => value === undefined ? null : value,
     z.enum(["home", "away", "both"]).nullable().optional()),
@@ -553,6 +556,8 @@ export const matchViewerSchema = z.object({
    * who has already rated simply finds the screen filled in.
    */
   hasRatedTeammates: z.boolean().optional(),
+  /** Count only during the open window. Never exposes identities or individual scores. */
+  ratingsReceivedCount: z.number().int().nonnegative().nullable().optional(),
   /**
    * Whether the server's viewer-safe projection contains somebody this viewer may rate.
    * Optional for old-server compatibility; clients treat absence as true so an older payload
@@ -867,6 +872,9 @@ export type MatchDetail = z.infer<typeof matchDetailSchema>;
  * display names and badges only, no user ids, no viewer block.
  */
 export const publicMatchSchema = z.object({
+  /** Older payloads carry confirmed RSVPs; played rows have attendance evidence. */
+  rosterKind: z.preprocess(value => value === undefined ? "confirmed" : value,
+    z.enum(["confirmed", "played"]).optional()),
   /** Outsiders receive only an undisputed final result, never a pending or disputed claim. */
   result: z.preprocess(
     (value) => value === undefined ? null : value,

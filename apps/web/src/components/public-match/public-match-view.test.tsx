@@ -17,6 +17,34 @@ vi.mock("next/link", () => ({
 import { PublicMatchView, publicFinalResultCopy } from "./public-match-view";
 
 describe("PublicMatchView", () => {
+  it.each(["completed", "settled"] as const)("shows the played record for a %s off-app match", async status => {
+    const open = await createMockApi().getPublicMatch("friday-fill");
+    const match = {
+      ...open, status, rosterKind: "played" as const, guestSquadChoices: [],
+      players: open.players.slice(0, 2).map(player => ({ ...player, isVerified: false })),
+      result: { status: "final" as const, outcome: "home_win" as const, homeScore: 3, awayScore: 1,
+        homeName: "Jama Black Stars", awayName: "Caucasian Invasion" },
+    };
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+    expect(html).toContain("Jama Black Stars 3–1 Caucasian Invasion");
+    expect(html).toContain("Played · 2");
+    expect(html).toContain("2 played");
+    expect(html).toContain("Everyone listed checked in at the pitch or was confirmed by the host.");
+    for (const copy of ["Confirmed", "Likely", "Coming", "awaiting approval", "Guests pending", "—"]) {
+      expect(html).not.toContain(copy);
+    }
+    for (const player of match.players) expect(html).toContain(player.displayName);
+  });
+
+  it("labels an unfinished attendance record as confirmed instead of claiming everyone played", async () => {
+    const match = { ...await createMockApi().getPublicMatch("match-on"), status: "completed" as const };
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+    expect(html).toContain("Confirmed ·");
+    expect(html).not.toContain("Coming ·");
+    expect(html).not.toContain("Likely");
+    expect(html).toContain("Attendance is still being confirmed.");
+  });
+
   for (const slug of ["friday-fill", "match-on", "need-two"] as const) {
     it(`renders public-only content for ${slug}`, async () => {
       const match = await createMockApi().getPublicMatch(slug);
@@ -213,9 +241,8 @@ describe("guest action placement", () => {
 
     const html = renderToStaticMarkup(<PublicMatchView match={match} />);
 
-    // What goes is the lock *progress*. Who actually turned up is the one thing a finished
-    // match should still answer, so over-gating this would trade one defect for another.
-    expect(html).toContain("Coming");
+    // With no attendance evidence, preserve the list under its honest confirmed label.
+    expect(html).toContain("Confirmed ·");
     expect(html).toContain(open.players[0]?.displayName ?? "");
   });
 });

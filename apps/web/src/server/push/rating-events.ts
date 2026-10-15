@@ -14,6 +14,7 @@ import { MIN_RATERS_TO_APPLY } from "@campus-ball/shared";
 import { loadResultCardData, withRating } from "../match/result-card";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
+import { playedRatingUserIds } from "../rating/participants";
 
 export type RatingRevealPushResult = PushDeliveryResult & {
   eligiblePlayers: number;
@@ -99,11 +100,11 @@ async function notifySquadsResultsOut(
 }
 
 /**
- * Tells only players who can open the match and see a rating figure.
+ * Announces the reveal without ever putting scores or rater identities on a lock screen.
  *
  * `rating_history` is written in the reveal transaction immediately before this runs. Using
  * it as the recipient source keeps the notification's promise identical to the read surface:
- * fewer than `MIN_RATERS_TO_APPLY` stays silent. The score and rater identities deliberately
+ * fewer than `MIN_RATERS_TO_APPLY` gets a personal explanation instead of silence. Identities
  * never enter the notification payload, because lock-screen previews are not private.
  */
 export async function notifyRatingsRevealed(
@@ -140,7 +141,9 @@ export async function notifyRatingsRevealed(
       : [];
     const ratingRecipients = new Set(rows.map((row) => row.userId));
     const mvpRecipients = new Set(mvpRows.flatMap((row) => row.userId ? [row.userId] : []));
-    personalRecipientIds = [...new Set([...ratingRecipients, ...mvpRecipients])];
+    const insufficient = new Set((await playedRatingUserIds(db, matchId))
+      .filter((id) => !ratingRecipients.has(id)));
+    personalRecipientIds = [...new Set([...ratingRecipients, ...mvpRecipients, ...insufficient])];
     slug = rows[0]?.slug ?? (await db.select({ slug: matches.slug })
       .from(matches).where(eq(matches.id, matchId)))[0]?.slug;
     let delivery: PushDeliveryResult = { sent: 0, failed: 0, retired: 0 };
@@ -161,12 +164,17 @@ export async function notifyRatingsRevealed(
     await send(
       [...mvpRecipients].filter((userId) => !ratingRecipients.has(userId)),
       "Match MVP is ready",
-      "The match MVP result is now available. Tap to see the match.",
+      "Not enough teammates rated you this time. The match MVP result is now available.",
     );
     await send(
       [...ratingRecipients].filter((userId) => !mvpRecipients.has(userId)),
       "Your ratings are ready",
       "Your match ratings are now available. Tap to see your result.",
+    );
+    await send(
+      [...insufficient].filter((userId) => !mvpRecipients.has(userId)),
+      "Your match ratings",
+      "Not enough teammates rated you this time",
     );
     result = { eligiblePlayers: personalRecipientIds.length, configured, ...delivery };
   } catch {

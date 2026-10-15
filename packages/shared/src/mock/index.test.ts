@@ -20,6 +20,18 @@ async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"
 }
 
 describe("mock match API", () => {
+  it("projects only the received count while the demo window is open, then hides it on reveal", async () => {
+    const state = createReviewFixtureState(new Date("2030-03-01T12:00:00Z"));
+    const played = state.matches.find((match) => match.slug === "review-squad-completed")!;
+    const api = createMockApi(state);
+    expect((await api.getMatch(played.id)).viewer.ratingsReceivedCount).toBe(2);
+    expect((await api.listMatches()).find((row) => row.id === played.id)?.viewer.ratingsReceivedCount).toBe(2);
+    const alreadyRevealed = state.matches.find((match) => state.ratingsRevealedAt[match.id] !== undefined)!;
+    expect((await api.getMatch(alreadyRevealed.id)).viewer).toMatchObject({ canRate: false, ratingsReceivedCount: null });
+    state.ratingsRevealedAt[played.id] = state.now.toISOString();
+    // The API owns a cloned state, so construct a new client for the revealed snapshot.
+    expect((await createMockApi(state).getMatch(played.id)).viewer.ratingsReceivedCount).toBeNull();
+  });
   it("scopes Recommended venues to the viewer's squad timezone and leaves no-squad discovery unchanged", async () => {
     const londonState = createFixtureState();
     for (const squad of londonState.squads) {

@@ -27,4 +27,11 @@ describe("match link-preview metadata", () => {
     expect(metadata.openGraph).toMatchObject({ images: [poster] });
     expect(metadata.twitter).toMatchObject({ images: [poster] });
   });
+
+  it("says who played once a finished match has attendance", () => {
+    const metadata = matchMetadata({
+      slug: "sat-4pm", venueName: "Phi Chi Field", confirmedCount: 14, resultPoster: true, playedCount: 13,
+    });
+    expect(metadata.description).toBe("13 played football at Phi Chi Field.");
+  });
 });

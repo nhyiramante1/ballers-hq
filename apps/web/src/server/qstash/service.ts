@@ -15,6 +15,7 @@ import {
 import {
   qstashCallbackUrl,
   qstashRatingRevealUrl,
+  qstashRatingReminderUrl,
   reminderTimes,
   type QStashClient,
   type ReminderKind,
@@ -156,7 +157,10 @@ export async function scheduleRatingReveal(
   client: Pick<QStashClient, "publish">,
   matchId: string,
 ): Promise<"scheduled" | "already_scheduled" | "not_configured"> {
-  if (await ratingRevealWasScheduled(db, matchId)) return "already_scheduled";
+  if (await ratingRevealWasScheduled(db, matchId)) {
+    await scheduleRatingReminder(db, client, matchId);
+    return "already_scheduled";
+  }
   const revealAt = await ratingRevealAtForMatch(db, matchId);
   if (!revealAt) return "not_configured";
   const messageId = await client.publish({
@@ -170,7 +174,30 @@ export async function scheduleRatingReveal(
     matchId,
     payload: { messageId, notBefore: revealAt.toISOString() },
   });
+  // Register the mandatory cap first. A retry can recover a failed reminder independently.
+  await scheduleRatingReminder(db, client, matchId);
   return "scheduled";
+}
+
+export async function scheduleRatingReminder(
+  db: Db, client: Pick<QStashClient, "publish">, matchId: string, now = new Date(),
+): Promise<"scheduled" | "skipped" | "already_scheduled"> {
+  return db.transaction(async (tx) => {
+    const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+    if (!match?.ratingsRevealAt || match.ratingsRevealedAt || match.cancelledAt) return "skipped";
+    const at = new Date(match.ratingsRevealAt.getTime() - 4 * 60 * 60_000);
+    if (at <= now) return "skipped";
+    const [existing] = await tx.select({ id: events.id }).from(events).where(and(
+      eq(events.matchId, matchId), eq(events.kind, "qstash.rating_reminder.scheduled"),
+    ));
+    if (existing) return "already_scheduled";
+    const messageId = await client.publish({ destination: qstashRatingReminderUrl(),
+      body: JSON.stringify({ matchId }), notBefore: at, deduplicationId: `${matchId}_rating_reminder`,
+    });
+    await tx.insert(events).values({ matchId, kind: "qstash.rating_reminder.scheduled",
+      payload: { messageId, notBefore: at.toISOString() } });
+    return "scheduled";
+  });
 }
 
 export function parseRatingRevealBody(body: string): { matchId: string } {

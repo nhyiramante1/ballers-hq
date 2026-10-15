@@ -4,6 +4,16 @@ import { MATCH_CHECK_IN_NOTIFICATION_ACTION } from '@campus-ball/shared/reminder
 import { notificationDestination, notificationResponseDestination, notificationRoute } from './notification-navigation';
 
 describe('notificationRoute', () => {
+  it('opens only a UUID rating route and never swallows it as a focused match refresh', () => {
+    const url = '/rate/11111111-1111-4111-a111-111111111111';
+    const refresh = vi.fn().mockReturnValue(true);
+    expect(notificationRoute({ url })).toBe(url);
+    expect(notificationDestination({ url }, refresh)).toBe(url);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(notificationRoute({ url: '/rate/../account' })).toBeNull();
+    expect(notificationRoute({ url: `${url}?redirect=https://example.com` })).toBeNull();
+    expect(notificationResponseDestination({ url }, MATCH_CHECK_IN_NOTIFICATION_ACTION, refresh)).toBeNull();
+  });
   it('opens the explicit internal match route', () => {
     expect(notificationRoute({ url: '/m/ball_123' })).toBe('/m/ball_123');
   });
