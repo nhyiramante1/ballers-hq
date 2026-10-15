@@ -50,7 +50,7 @@ export default function FirstTab() {
 function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
-  const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
+  const { matches, viewer, viewerId, loading, error, refresh, setRsvp } = useMatches();
   const pull = usePullToRefresh(refresh);
   const wideWeb = useWideWebLayout();
   const signedOut = isSignedOutFailure(error);
@@ -224,7 +224,13 @@ function HomeScreen() {
         <View style={styles.hero}>
           {!wideWeb && <HomeCheckInCall match={next} />}
           {ratePrompt}
-          <SquadNextMatch match={next} viewerId={viewerId} onPress={() => router.push(`/match/${next.id}` as never)} />
+          <SquadNextMatch
+            match={next}
+            viewerId={viewerId}
+            wideHome={wideWeb}
+            onRsvpChange={(input) => { void setRsvp(next.id, input); }}
+            onPress={() => router.push(`/match/${next.id}` as never)}
+          />
           {homeResult && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}
