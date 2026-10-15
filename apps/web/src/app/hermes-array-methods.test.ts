@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 const FORBIDDEN = /\.(toSorted|toReversed|toSpliced|findLast|findLastIndex)\(/;
 
 function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
+  return readdirSync(dir).flatMap((name: string) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return sources(path);
     return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
@@ -19,8 +19,9 @@ function sources(dir: string): string[] {
 
 describe('app code runs on Hermes', () => {
   it('uses no ES2023 array methods Hermes lacks', () => {
-    const roots = [join(__dirname, '..'), join(__dirname, '../../../../packages/shared/src')];
+    const roots = [join(process.cwd(), 'apps', 'mobile', 'src'), join(process.cwd(), 'packages', 'shared', 'src')];
     const offenders = roots.flatMap(sources).filter((file) => FORBIDDEN.test(readFileSync(file, 'utf8')));
+    expect(roots.flatMap(sources).length).toBeGreaterThan(100);
     expect(offenders).toEqual([]);
   });
 });
