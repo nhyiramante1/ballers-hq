@@ -5,6 +5,7 @@ import { rsvpCountsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { Rsvp } from "@campus-ball/shared";
 import { excludeDemoMatches } from "../demo-match/config";
 import { recordEvent, type DbLike } from "./repository";
+import { matchEndsAt } from "./state";
 
 export type HostCandidate = {
   userId: string | null;
@@ -80,6 +81,7 @@ async function reliabilityByUser(
     checkedInAt: matchPlayers.checkedInAt,
     kickoffAt: matches.kickoffAt,
     durationMin: matches.durationMin,
+    endedAt: matches.endedAt,
     hostId: matches.hostId,
   }).from(matchPlayers).innerJoin(matches, eq(matches.id, matchPlayers.matchId)).where(and(
     inArray(matchPlayers.userId, userIds),
@@ -87,7 +89,7 @@ async function reliabilityByUser(
   )).orderBy(desc(matches.kickoffAt));
   for (const row of excludeDemoMatches(rows)) {
     if (!row.userId || row.attendance === "unknown" ||
-        row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
+        matchEndsAt(row) > now) continue;
     const history = result.get(row.userId) ?? [];
     history.push({
       kickoffAt: row.kickoffAt,

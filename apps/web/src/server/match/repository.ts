@@ -25,6 +25,7 @@ export function matchFactsFromRow(row: typeof matches.$inferSelect): LoadedMatch
     lockedAt: row.lockedAt,
     kickoffAt: row.kickoffAt,
     durationMin: row.durationMin,
+    endedAt: row.endedAt,
     minPlayers: row.minPlayers,
     maxPlayers: row.maxPlayers,
     ratingsRevealedAt: row.ratingsRevealedAt,

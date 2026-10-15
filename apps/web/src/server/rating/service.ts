@@ -225,7 +225,12 @@ export type RatingRevealOutcome =
   | { status: "already_revealed" | "skipped"; updatedPlayers: 0 };
 
 /** A history row as the window ordering sees it: when it ended, and how to break a tie. */
-export type OrderableMatch = { matchId: string; kickoffAt: Date; durationMin: number };
+export type OrderableMatch = {
+  matchId: string;
+  kickoffAt: Date;
+  durationMin: number;
+  endedAt?: Date | null;
+};
 
 /**
  * The rating window's chronology — **by match end, and extracted so a test can reach it.**
@@ -245,7 +250,7 @@ export type OrderableMatch = { matchId: string; kickoffAt: Date; durationMin: nu
  */
 export function orderByMatchEnd<T extends OrderableMatch>(rows: readonly T[]): T[] {
   const endsAt = (row: OrderableMatch) =>
-    row.kickoffAt.getTime() + row.durationMin * 60_000;
+    row.endedAt?.getTime() ?? row.kickoffAt.getTime() + row.durationMin * 60_000;
   return [...rows].sort((left, right) =>
     endsAt(left) - endsAt(right) || left.matchId.localeCompare(right.matchId));
 }
@@ -336,6 +341,7 @@ export async function revealRatings(
         matchId: ratingHistory.matchId,
         kickoffAt: matches.kickoffAt,
         durationMin: matches.durationMin,
+        endedAt: matches.endedAt,
         score: ratingHistory.matchScore,
         raterCount: ratingHistory.raterCount,
       }).from(ratingHistory)
@@ -362,6 +368,7 @@ export async function revealRatings(
         matchId: args.matchId,
         kickoffAt: loaded.facts.kickoffAt,
         durationMin: loaded.facts.durationMin,
+        endedAt: loaded.facts.endedAt,
         score: aggregate.score,
         raterCount: aggregate.raterCount,
       }]);

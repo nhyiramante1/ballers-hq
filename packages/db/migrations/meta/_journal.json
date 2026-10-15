@@ -267,6 +267,13 @@
       "when": 1791952991311,
       "tag": "0037_notification_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792015306068,
+      "tag": "0038_full_time",
+      "breakpoints": true
     }
   ]
 }

@@ -216,6 +216,8 @@ export interface MatchApi {
   updateMatchLineupView(matchId: string, input: UpdateMatchLineupViewInput): Promise<MatchDetail>;
   /** Files the first canonical home-side result for an accepted squad match. */
   reportMatchResult(matchId: string, input: ReportMatchResultInput): Promise<MatchDetail>;
+  /** Records the actual final whistle for a live match. */
+  endMatch(matchId: string): Promise<MatchDetail>;
   disputeMatchResult(matchId: string, input: ReviseMatchResultInput): Promise<MatchDetail>;
   withdrawMatchResultDispute(matchId: string, input: ReviseMatchResultInput): Promise<MatchDetail>;
   /** Calls off a ball. Dual-squad controllers identify the side they represent. */
@@ -494,6 +496,12 @@ function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
 const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
 const RESULT_CHALLENGE_MS = 24 * 60 * 60 * 1_000;
 
+function mockMatchEndsAt(match: Pick<MatchDetail, "kickoffAt" | "durationMin" | "endedAt">): Date {
+  return match.endedAt
+    ? new Date(match.endedAt)
+    : new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
+}
+
 function mockResult(match: MatchDetail, now: Date): MatchResult | null {
   if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
       (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
@@ -501,7 +509,7 @@ function mockResult(match: MatchDetail, now: Date): MatchResult | null {
     return null;
   }
   const reportClosesAt = new Date(
-    new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS,
+    mockMatchEndsAt(match).getTime() + RESULT_WINDOW_MS,
   );
   const stored = match.result ?? null;
   const forfeitSuggestedFor: ("home" | "away")[] = [];
@@ -571,7 +579,7 @@ function recompute(
   reportedBy: Readonly<Record<string, string>> = {},
 ): MatchDetail {
   if (match.awaySquad && match.status !== "cancelled" && match.status !== "draft") {
-    const end = new Date(match.kickoffAt).getTime() + match.durationMin * 60_000;
+    const end = mockMatchEndsAt(match).getTime();
     if (now.getTime() >= end) match = { ...match, status: revealedAt[match.id] ? "settled" : "completed" };
     else if (now >= new Date(match.kickoffAt)) match = { ...match, status: "live" };
   }
@@ -777,6 +785,9 @@ function recompute(
       ...match.viewer,
       canManageMatch: isOrganizer || (match.organizerId == null &&
         (controlsHome || (responseStatus === "accepted" && controlsAway))),
+      canEndMatch: (isOrganizer || (match.organizerId == null &&
+        (controlsHome || (responseStatus === "accepted" && controlsAway)))) &&
+        match.status === "live" && !match.endedAt,
       canManageGuests: canManageRoster,
       isOrganizer,
       canOfferOrganizer: match.organizerId == null && match.awaySquad != null &&
@@ -799,8 +810,8 @@ function recompute(
         canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
         bothAccepted && match.status !== "cancelled" &&
         activeResultSides && result?.revision === 0 &&
-        now >= new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000) &&
-        now < new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000 + RESULT_WINDOW_MS),
+        now >= mockMatchEndsAt(match) &&
+        now < new Date(mockMatchEndsAt(match).getTime() + RESULT_WINDOW_MS),
       canCorrectResult:
         canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
         bothAccepted && match.status !== "cancelled" &&
@@ -872,6 +883,7 @@ function summary(match: MatchDetail): MatchSummary {
     venue: match.venue,
     kickoffAt: match.kickoffAt,
     durationMin: match.durationMin,
+    endedAt: match.endedAt ?? null,
     minPlayers: match.minPlayers,
     maxPlayers: match.maxPlayers,
     lockedAt: match.lockedAt,
@@ -3328,6 +3340,24 @@ export function createMockApi(
         throw new ApiClientError("rsvp_closed", "This match can no longer be cancelled");
       }
       match.status = "cancelled";
+      return updated(match);
+    },
+
+    async endMatch(matchId) {
+      const match = findMatch(matchId);
+      assertMatchSquadsAvailable(match);
+      if (!controlsMatch(match)) {
+        throw new ApiClientError("forbidden", "Only the caller or a squad owner or manager can end this match");
+      }
+      if (match.endedAt) return detailForCurrentViewer(match);
+      if (state.now < new Date(match.kickoffAt)) {
+        throw new ApiClientError("rsvp_closed", "A match cannot end before kickoff");
+      }
+      if (match.status !== "live") {
+        throw new ApiClientError("rsvp_closed", "This match has already ended");
+      }
+      match.endedAt = state.now.toISOString();
+      match.status = "completed";
       return updated(match);
     },
 

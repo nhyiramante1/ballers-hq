@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { matchDetailSchema } from "../contract";
 import { confirmedCount } from "../match-rules";
 import { createFixtureState, createMockApi } from "./index";
 import type { MockState } from "./fixtures";
@@ -90,6 +91,55 @@ describe("cancelMatch", () => {
     await expect(api.cancelMatch(firstMatchId(seed))).rejects.toMatchObject({
       code: "rsvp_closed",
       message,
+    });
+  });
+});
+
+describe("endMatch", () => {
+  function liveHostedState(): MockState {
+    const seed = hostedState();
+    const match = seed.matches[0];
+    if (!match) throw new Error("fixtures have no matches");
+    match.kickoffAt = new Date(seed.now.getTime() - 20 * 60_000).toISOString();
+    match.durationMin = 90;
+    match.status = "live";
+    match.endedAt = null;
+    return seed;
+  }
+
+  it("ends a live match once and opens its completed state immediately", async () => {
+    const seed = liveHostedState();
+    const api = createMockApi(seed);
+    const id = firstMatchId(seed);
+
+    const ended = await api.endMatch(id);
+    const repeated = await api.endMatch(id);
+
+    expect(ended).toMatchObject({ status: "completed", endedAt: seed.now.toISOString() });
+    expect(repeated.endedAt).toBe(ended.endedAt);
+  });
+
+  it("refuses a viewer who controls neither side", async () => {
+    const seed = liveHostedState();
+    const match = seed.matches[0];
+    if (match) match.hostId = "somebody-else";
+    seed.currentUserId = "unrelated-viewer";
+    await expect(createMockApi(seed).endMatch(firstMatchId(seed)))
+      .rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("keeps old payloads safe by defaulting the additive fields", () => {
+    const seed = hostedState();
+    const match = seed.matches[0];
+    if (!match) throw new Error("fixtures have no matches");
+    const legacy = structuredClone(match) as Record<string, unknown>;
+    delete legacy.endedAt;
+    const viewer = legacy.viewer as Record<string, unknown>;
+    delete viewer.canEndMatch;
+
+    expect(matchDetailSchema.parse(legacy)).toMatchObject({
+      endedAt: null,
+      viewer: { canEndMatch: false },
     });
   });
 });

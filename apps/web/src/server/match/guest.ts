@@ -38,6 +38,7 @@ import {
   effectsOfTransition,
   guestsPendingCount,
   isPendingGuest,
+  matchEndsAt,
   rsvpCountsAsConfirmed,
 } from "./state";
 
@@ -214,6 +215,7 @@ async function loadHistories(db: Db, userIds: string[], now: Date): Promise<Map<
       checkedInAt: matchPlayers.checkedInAt,
       kickoffAt: matches.kickoffAt,
       durationMin: matches.durationMin,
+      endedAt: matches.endedAt,
       hostId: matches.hostId,
     })
     .from(matchPlayers)
@@ -222,7 +224,7 @@ async function loadHistories(db: Db, userIds: string[], now: Date): Promise<Map<
     .orderBy(desc(matches.kickoffAt));
   for (const row of excludeDemoMatches(rows)) {
     if (!row.userId || row.attendance === "unknown") continue;
-    if (row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
+    if (matchEndsAt(row) > now) continue;
     const history = histories.get(row.userId) ?? [];
     history.push({ kickoffAt: row.kickoffAt, attendance: row.attendance, checkedInAt: row.checkedInAt });
     histories.set(row.userId, history);

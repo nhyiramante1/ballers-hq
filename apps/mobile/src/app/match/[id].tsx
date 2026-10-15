@@ -21,6 +21,7 @@ import { ResultCardShare } from '@/components/match/result-card-share';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
+import { AlertDialog } from '@/components/ui/alert-dialog';
 import { BackButton } from '@/components/ui/back-button';
 import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
@@ -58,7 +59,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -66,6 +67,7 @@ export default function MatchDetailScreen() {
   // for people who are not holding this phone, so it is confirmed. Deliberately unlike
   // sign-out, which CV-18 ships without a confirmation precisely because it is reversible.
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [confirmingFullTime, setConfirmingFullTime] = useState(false);
   // Owned here rather than in AddPlayerControl for the reason the hand-off state is:
   // that control stays a pure function of props, because the mobile test project has
   // no renderer at all (CN-15) and props are the only thing a test can reason about.
@@ -367,9 +369,18 @@ export default function MatchDetailScreen() {
         />
       </Section>
     ) : null;
+  const fullTimePanel = match.viewer.canEndMatch === true ? (
+    <Section title="Match control">
+      <ThemedText themeColor="textSecondary">
+        The game finished before its scheduled time? End it so ratings open now.
+      </ThemedText>
+      <ActionButton label="Full time" disabled={pending} onPress={() => setConfirmingFullTime(true)} />
+    </Section>
+  ) : null;
   const wideContext = wideWeb ? (
     <View style={styles.wideRail}>
       {statusPanel}
+      {fullTimePanel}
       {checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
@@ -383,6 +394,25 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {confirmingFullTime && (
+        <AlertDialog
+          title="End the match now?"
+          message="Ratings open right away."
+          onDismiss={() => setConfirmingFullTime(false)}
+          actions={[
+            { label: 'Not yet', onPress: () => setConfirmingFullTime(false) },
+            {
+              label: 'Full time',
+              emphasis: 'preferred',
+              onPress: () => {
+                setConfirmingFullTime(false);
+                void endMatch();
+              },
+            },
+          ]}
+        />
+      )}
+      {!wideWeb && fullTimePanel}
       {match.status === 'settled' && (
         <Section title="Share the result">
           <ResultCardShare match={match} />

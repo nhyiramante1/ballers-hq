@@ -524,6 +524,8 @@ export const matches = pgTable(
 
     kickoffAt: timestamp("kickoff_at", { withTimezone: true }).notNull(),
     durationMin: integer("duration_min").notNull().default(90),
+    /** Actual final whistle. Null preserves the scheduled end for every existing match. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
 
     /** The assurance-contract threshold. The match locks at this many confirmed. */
     minPlayers: integer("min_players").notNull(),
