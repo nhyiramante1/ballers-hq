@@ -715,6 +715,8 @@ export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
 export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
+  /** Public poster content fingerprint; absent on older servers, null before a result card exists. */
+  resultCardVersion: z.string().nullable().optional(),
   /** Older servers omit this; squad match presentation deliberately ignores it. */
   title: z.preprocess((value) => value === undefined ? null : value, z.string().nullable().optional()),
   /** Display label only, never a squad identity or a records-eligible opponent. */

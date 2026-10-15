@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
+import { prefetchResultCards } from '@/lib/prefetch-result-cards';
 import { subscribeToFocusedMatchRefresh } from '@/hooks/match-notification-refresh';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import {
@@ -57,6 +58,7 @@ export function useMatch(matchId: string) {
         lineupChangedAt.current = new Date();
       }
       setMatch(loadedMatch);
+      prefetchResultCards([loadedMatch]);
       setViewerId(viewer.id);
       if (source === 'focus') requestAutomaticCheckInScan();
       console.info('[match-refresh] applied', { matchId, source, generation: token.generation });
@@ -121,6 +123,7 @@ export function useMatch(matchId: string) {
       const updated = await operation();
       lineupRevisionTracker.current.observe('mutation', updated.lineup.revision);
       setMatch(updated);
+      prefetchResultCards([updated]);
       return updated;
     } catch (cause) {
       // Preserved, not relabelled. This read `validation_failed` for anything that was

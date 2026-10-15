@@ -68,7 +68,7 @@ export function HomeResultBanner({
 function ResultActions({ match }: { match: MatchDetail }) {
   return (
     <>
-      <ShareResultButton slug={match.slug} ratingsOpen={match.status === 'completed'} />
+      <ShareResultButton slug={match.slug} ratingsOpen={match.status === 'completed'} version={match.resultCardVersion} />
       {canCallNextFromResult(match) && (
         <ActionButton label="Call next one" tone="secondary" onPress={() => router.push('/create' as never)} />
       )}

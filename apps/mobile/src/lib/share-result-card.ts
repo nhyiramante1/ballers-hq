@@ -8,10 +8,12 @@ export function resultCardUrl(
   slug: string,
   format: ResultCardFormat = 'feed',
   theme: ResultCardTheme = 'dark',
+  version?: string | null,
 ): string {
   const url = new URL(routes.ogCard(slug), SITE_URL);
   url.searchParams.set('format', format);
   url.searchParams.set('theme', theme);
+  if (version) url.searchParams.set('v', version);
   return url.toString();
 }
 
@@ -28,9 +30,10 @@ export async function executeResultCardShare(
   slug: string,
   adapter: ResultCardShareAdapter,
   theme: ResultCardTheme = 'dark',
+  version?: string | null,
 ): Promise<'native-file' | 'web-file' | 'web-download'> {
   const filename = `ballers-hq-${slug}-result.png`;
-  const url = resultCardUrl(slug, 'feed', theme);
+  const url = resultCardUrl(slug, 'feed', theme, version);
 
   if (adapter.kind === 'ios') {
     if (!adapter.downloadNative || !adapter.shareNativeFile) {
