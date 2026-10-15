@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { approveGuest, getPublicMatch, rejectGuest, tapInAsGuest } from "./guest";
 import { addPlayer } from "./add-player";
 import { createMatchService } from "./service";
+import { vouchAttendance } from "./attendance";
 
 describe("guest request truthfulness against a real database", () => {
   let harness: TestDatabase;
@@ -74,6 +75,73 @@ describe("guest request truthfulness against a real database", () => {
     await harness.db.insert(matchPlayers).values({ matchId, userId: user.id, rsvp: "in" });
     return user;
   }
+
+  it.each([false, true])("publishes only played rows after full time (settled: %s)", async settled => {
+    const { host, match } = await seedMatch();
+    const endedAt = new Date(Date.now() - 30 * 60_000);
+    await harness.db.update(matches).set({
+      kickoffAt: new Date(Date.now() - 60 * 60_000), durationMin: 90,
+      endedAt, status: "locked",
+    }).where(eq(matches.id, match.id));
+    await harness.db.insert(matchPlayers).values([
+      { matchId: match.id, guestName: "Present", source: "host_added", rsvp: "in", isVerified: true, attendance: "present" },
+      { matchId: match.id, guestName: "Late", source: "host_added", rsvp: "out", isVerified: true, attendance: "late" },
+      { matchId: match.id, guestName: "Vouched", source: "host_added", rsvp: "in", isVerified: true, attendance: "no_show" },
+      { matchId: match.id, guestName: "Grace check-in", source: "web_guest", rsvp: "in", isVerified: false,
+        checkedInAt: new Date(endedAt.getTime() + 19 * 60_000) },
+      { matchId: match.id, guestName: "No show", source: "host_added", rsvp: "in", isVerified: true, attendance: "no_show" },
+      { matchId: match.id, guestName: "Unknown", source: "host_added", rsvp: "in", isVerified: true },
+      { matchId: match.id, guestName: "After close", source: "web_guest", rsvp: "in", isVerified: true,
+        checkedInAt: new Date(endedAt.getTime() + 20 * 60_000) },
+      { matchId: match.id, guestName: "Pending", source: "web_guest", rsvp: "in", isVerified: false },
+    ]);
+    const [vouched] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, match.id), eq(matchPlayers.guestName, "Vouched"),
+    ));
+    await vouchAttendance(harness.db, { matchId: match.id, playerId: vouched!.id, reporterId: host.id });
+    if (settled) await harness.db.update(matches).set({ ratingsRevealedAt: new Date() }).where(eq(matches.id, match.id));
+
+    const payload = await getPublicMatch(harness.db, match.slug);
+    expect(payload.status).toBe(settled ? "settled" : "completed");
+    expect(payload.rosterKind).toBe("played");
+    expect(payload.players.map(player => player.displayName).sort())
+      .toEqual(["Grace check-in", "Late", "Present", "Vouched"]);
+    expect(payload.counts).toMatchObject({ confirmed: 4, guestsPending: 0, expectedTurnout: null });
+    expect(JSON.stringify(payload)).not.toContain("no_show");
+  });
+
+  it("falls back to confirmed without publishing known absentees or pending guests", async () => {
+    const { match } = await seedMatch();
+    await harness.db.update(matches).set({
+      endedAt: new Date(Date.now() - 60_000), kickoffAt: new Date(Date.now() - 60 * 60_000),
+    }).where(eq(matches.id, match.id));
+    await harness.db.insert(matchPlayers).values([
+      { matchId: match.id, guestName: "Confirmed", source: "host_added", rsvp: "in", isVerified: true },
+      { matchId: match.id, guestName: "Absent", source: "host_added", rsvp: "in", isVerified: true, attendance: "no_show" },
+      { matchId: match.id, guestName: "Pending", source: "web_guest", rsvp: "in", isVerified: false },
+    ]);
+    const payload = await getPublicMatch(harness.db, match.slug);
+    expect(payload.rosterKind).toBe("confirmed");
+    expect(payload.players.map(player => player.displayName)).toEqual(["Confirmed"]);
+  });
+
+  it.each(["off-app", "squad"] as const)("names both sides of a final %s result", async kind => {
+    const { match, squad, host } = await seedMatch();
+    const [away] = kind === "squad" ? await harness.db.insert(squads).values({
+      name: "Riverside FC", normalizedHandle: `riverside-${crypto.randomUUID().slice(0, 8)}`, createdBy: host.id,
+    }).returning() : [];
+    await harness.db.update(matches).set({
+      kickoffAt: new Date(Date.now() - 60 * 60_000), endedAt: new Date(Date.now() - 30 * 60_000),
+      opponentName: kind === "off-app" ? "Caucasian Invasion" : null,
+      awaySquadId: away?.id ?? null, awaySquadAcceptedAt: away ? new Date() : null,
+      resultRevision: 1, resultOutcome: "home_win", resultHomeScore: 3, resultAwayScore: 1,
+      resultReportedAt: new Date(), resultChallengeClosesAt: new Date(Date.now() - 1_000),
+    }).where(eq(matches.id, match.id));
+    expect((await getPublicMatch(harness.db, match.slug)).result).toMatchObject({
+      homeName: squad.name, awayName: kind === "off-app" ? "Caucasian Invasion" : "Riverside FC",
+      homeScore: 3, awayScore: 1,
+    });
+  });
 
   it("preserves the entered tap-in name through the authenticated match read", async () => {
     const { host, match } = await seedMatch();

@@ -396,6 +396,7 @@ describe("CV-187 first result report", () => {
     expect((await service.get(f.match.id, outsider!.id)).result).toMatchObject({ status: "final", homeScore: 3, awayScore: 2 });
     expect((await getPublicMatch(harness.db, f.match.slug)).result).toEqual({
       status: "final", outcome: "home_win", forfeitedSide: null, homeScore: 3, awayScore: 2,
+      homeName: "Home", awayName: "Away",
     });
   });
 

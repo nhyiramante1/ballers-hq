@@ -33,8 +33,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const match = await getMatch(slug, null);
   const title = `${match.venueName} match`;
-  const description = `${match.counts.confirmed} confirmed for football at ${match.venueName}.`;
   const resultPoster = match.status === "completed" || match.status === "settled";
+  const description = resultPoster && match.rosterKind === "played"
+    ? `${match.players.length} played football at ${match.venueName}.`
+    : `${match.counts.confirmed} confirmed for football at ${match.venueName}.`;
   return {
     title,
     description,

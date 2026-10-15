@@ -911,10 +911,25 @@ function mockMaySeeIdentity(
 }
 
 function publicMatch(match: MatchDetail, state: MockState, viewerId: string | null): PublicMatch {
+  const finished = match.status === "completed" || match.status === "settled";
+  const closesAt = lineupClosesAt(new Date(match.kickoffAt), match.durationMin,
+    match.endedAt ? new Date(match.endedAt) : null);
+  const played = finished ? match.players.filter(player =>
+    player.attendance === "present" || player.attendance === "late" ||
+    (player.attendance === "unknown" && player.checkedInAt !== null &&
+      new Date(player.checkedInAt) <= state.now && new Date(player.checkedInAt) < closesAt),
+  ) : [];
+  const rosterKind = played.length > 0 ? "played" as const : "confirmed" as const;
+  const publicPlayers = finished
+    ? rosterKind === "played" ? played
+      : match.players.filter(player => countsAsConfirmed(player) && player.attendance !== "no_show")
+    : match.players.filter(player => rsvpCountsAsConfirmed(player.rsvp));
   const result = match.result?.status === "final" &&
       (match.result.outcome !== null || match.result.forfeitedSide === "both")
     ? {
         status: "final" as const,
+        homeName: match.squad.name,
+        awayName: match.awaySquad?.name ?? match.opponentName ?? null,
         outcome: match.result.outcome,
         forfeitedSide: match.result.forfeitedSide,
         homeScore: match.result.homeScore,
@@ -922,6 +937,7 @@ function publicMatch(match: MatchDetail, state: MockState, viewerId: string | nu
       }
     : null;
   return {
+    rosterKind,
     result,
     slug: match.slug,
     status: match.status,
@@ -930,7 +946,12 @@ function publicMatch(match: MatchDetail, state: MockState, viewerId: string | nu
     kickoffAt: match.kickoffAt,
     timezone: match.squad.timezone,
     minPlayers: match.minPlayers,
-    counts: match.counts,
+    counts: finished ? {
+      confirmed: publicPlayers.length,
+      checkedIn: publicPlayers.filter(player => player.checkedInAt !== null).length,
+      guestsPending: 0,
+      expectedTurnout: null,
+    } : match.counts,
     guestSquadChoices: match.awaySquad === null || match.awaySquad === undefined
       ? []
       : match.opponentResponse?.status === "accepted"
@@ -941,7 +962,7 @@ function publicMatch(match: MatchDetail, state: MockState, viewerId: string | nu
         : match.opponentResponse?.status === "pending"
           ? [{ id: match.squad.id, name: match.squad.name }]
           : [],
-    players: match.players.map((player) => {
+    players: publicPlayers.map((player) => {
       const profile = player.userId
         ? state.players.find((candidate) => candidate.id === player.userId)
         : undefined;
