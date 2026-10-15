@@ -590,21 +590,37 @@ describe('mobile screen composition', () => {
     const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
     const reviewApi = createMockApi(state);
     const seeded = state.matches.find((row) => row.slug === 'review-off-app-upcoming')!;
-    const match = await reviewApi.getMatch(seeded.id);
+    const loaded = await reviewApi.getMatch(seeded.id);
+    const match = { ...loaded, viewer: { ...loaded.viewer, isHost: false } };
+    const onRsvpChange = vi.fn();
     const renderCard = (wideHome: boolean) => renderStaticScreen(
-      () => <SquadNextMatch match={match} viewerId={state.currentUserId} wideHome={wideHome} onPress={() => {}} />,
+      () => <SquadNextMatch
+        match={match}
+        viewerId={state.currentUserId}
+        wideHome={wideHome}
+        onPress={() => {}}
+        onRsvpChange={onRsvpChange}
+      />,
       { api: reviewApi },
     );
 
+    actionSeams.buttons = [];
     const wide = renderCard(true);
     expect(wide).toContain('Match essentials');
     expect(wide).toContain('CHECK-IN');
     expect(wide).toContain('YOUR ANSWER');
-    expect(wide).toContain('MATCH ROLES');
+    expect(wide).toContain('MORE NEEDED');
+    expect(actionSeams.buttons.map((button) => button.label)).toEqual(['IN', 'OUT']);
+    const stopPropagation = vi.fn();
+    actionSeams.buttons.find((button) => button.label === 'OUT')?.onPress?.({ stopPropagation });
+    expect(stopPropagation).toHaveBeenCalledOnce();
+    expect(onRsvpChange).toHaveBeenCalledWith({ rsvp: 'out' });
 
+    actionSeams.buttons = [];
     const stacked = renderCard(false);
     expect(stacked).not.toContain('Match essentials');
-    expect(stacked).not.toContain('MATCH ROLES');
+    expect(stacked).not.toContain('MORE NEEDED');
+    expect(actionSeams.buttons).toEqual([]);
   });
 
   it('keeps Home\'s completed-match card free of provisional lineup copy', async () => {

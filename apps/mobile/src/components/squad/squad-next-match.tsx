@@ -1,13 +1,15 @@
-import type { MatchCounts, MatchDetail } from '@campus-ball/shared/contract';
-import { lineupClosesAt, matchScheduledEnd } from '@campus-ball/shared/match-rules';
+import { CHECKIN_OPENS_MINUTES_BEFORE } from '@campus-ball/shared';
+import type { MatchCounts, MatchDetail, RsvpInput } from '@campus-ball/shared/contract';
+import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { ThemedText } from '@/components/themed-text';
 import { SquadCrestMark } from '@/components/squad/squad-crest';
+import { ActionButton } from '@/components/ui/action-button';
 import { kickoffLabel } from '@/components/ui/match-card';
 import { RsvpBadge } from '@/components/ui/rsvp-badge';
 import { StatusPill } from '@/components/ui/status-pill';
@@ -15,6 +17,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePitchStyle } from '@/hooks/use-pitch-style';
 import { invitationSide } from '@/view-models/invitation-banner';
+import { checkInPrompt } from '@/view-models/check-in-prompt';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle } from '@/view-models/match-title';
 import { lineupGraceNotice } from '@/view-models/live-match';
@@ -23,11 +26,13 @@ export function SquadNextMatch({
   match,
   viewerId,
   onPress,
+  onRsvpChange,
   wideHome = false,
 }: {
   match: MatchDetail;
   viewerId: string | null;
   onPress: () => void;
+  onRsvpChange?: (input: RsvpInput) => void;
   /** Home alone opts into the wide side-by-side card; Squad and every phone keep the current stack. */
   wideHome?: boolean;
 }) {
@@ -35,46 +40,64 @@ export function SquadNextMatch({
   const generated = match.lineup.generatedAt !== null;
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    if (match.status === 'cancelled') return;
-    const kickoff = new Date(match.kickoffAt);
-    const endedAt = match.endedAt ? new Date(match.endedAt) : null;
-    const boundary = [endedAt ?? matchScheduledEnd(kickoff, match.durationMin), lineupClosesAt(kickoff, match.durationMin, endedAt)]
-      .find(at => at.getTime() > Date.now());
-    if (!boundary) return;
-    const timer = setTimeout(() => setNow(new Date()), Math.min(boundary.getTime() - Date.now(), 2_147_483_647));
-    return () => clearTimeout(timer);
-  }, [match.kickoffAt, match.durationMin, match.endedAt, match.status, now]);
-  const graceNotice = lineupGraceNotice(match, new Date());
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const graceNotice = lineupGraceNotice(match, now);
+  const openLabel = `Open ${matchTitle(match)} match at ${match.venue.name}`;
+  const trailingNotices = (
+    <>
+      {generated && match.lineup.isStale && (
+        <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
+      )}
+      {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
+    </>
+  );
+
+  if (wideHome) {
+    return (
+      <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+        <View style={styles.wideRow}>
+          <View style={styles.wideDetails}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={openLabel}
+              onPress={onPress}
+              style={({ pressed }) => pressed && styles.pressed}>
+              <View style={styles.wideSummary}>
+                <MatchHeading match={match} viewerId={viewerId} />
+                <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
+              </View>
+            </Pressable>
+            <HomeMatchDetails match={match} now={now} onOpenMatch={onPress} onRsvpChange={onRsvpChange} />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={openLabel}
+            onPress={onPress}
+            style={({ pressed }) => [styles.widePitchTap, pressed && styles.pressed]}>
+            <MatchPitch match={match} viewerId={viewerId} generated={generated} wide />
+          </Pressable>
+        </View>
+        {trailingNotices}
+      </View>
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open ${matchTitle(match)} match at ${match.venue.name}`}
+      accessibilityLabel={openLabel}
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: theme.backgroundElement, borderColor: theme.border },
         pressed && styles.pressed,
       ]}>
-      {wideHome ? (
-        <View style={styles.wideRow}>
-          <View style={styles.wideDetails}>
-            <MatchHeading match={match} viewerId={viewerId} />
-            <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
-            <HomeMatchDetails match={match} />
-          </View>
-          <MatchPitch match={match} viewerId={viewerId} generated={generated} wide />
-        </View>
-      ) : (
-        <>
-          <MatchHeading match={match} viewerId={viewerId} />
-          <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
-          <MatchPitch match={match} viewerId={viewerId} generated={generated} />
-        </>
-      )}
-      {generated && match.lineup.isStale && (
-        <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
-      )}
-      {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
+      <MatchHeading match={match} viewerId={viewerId} />
+      <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
+      <MatchPitch match={match} viewerId={viewerId} generated={generated} />
+      {trailingNotices}
     </Pressable>
   );
 }
@@ -172,14 +195,6 @@ function MatchPitch({
   );
 }
 
-const roleLabels: Record<MatchDetail['roles'][number]['kind'], string> = {
-  ball: 'Ball',
-  cones: 'Cones',
-  bibs: 'Bibs',
-  pump: 'Pump',
-  keeper: 'Keeper',
-};
-
 function answerCopy(rsvp: MatchDetail['viewer']['rsvp']): string {
   if (rsvp === 'in') return "You're in";
   if (rsvp === 'conditional') return 'In if it locks';
@@ -188,21 +203,78 @@ function answerCopy(rsvp: MatchDetail['viewer']['rsvp']): string {
   return "You haven't answered";
 }
 
-function HomeMatchDetails({ match }: { match: MatchDetail }) {
+function checkInCopy(match: MatchDetail, now: Date): string {
+  if (match.viewer.hasCheckedIn) return `${match.counts.checkedIn} checked in · You're checked in`;
+  if (match.viewer.canCheckIn || checkInPrompt(match, now) !== null) {
+    return `${match.counts.checkedIn} checked in · Check-in is open`;
+  }
+  if (match.status === 'completed' || match.status === 'settled' || match.status === 'cancelled') return 'Check-in is closed';
+  const opensAt = new Date(match.kickoffAt).getTime() - CHECKIN_OPENS_MINUTES_BEFORE * 60_000;
+  const minutes = Math.max(1, Math.ceil((opensAt - now.getTime()) / 60_000));
+  return opensAt > now.getTime() ? `Check-in opens in ${minutes} min` : 'Check-in opens at the pitch';
+}
+
+function readinessCopy(match: MatchDetail): { label: string; value: string } {
+  if (match.status === 'filling') {
+    const needed = Math.max(0, match.minPlayers - match.counts.confirmed);
+    return needed > 0
+      ? { label: `${needed} MORE NEEDED`, value: `${needed === 1 ? 'One spot' : `${needed} spots`} before the match is on` }
+      : { label: 'READY TO LOCK', value: 'The minimum turnout is confirmed' };
+  }
+  if (match.status === 'cancelled') return { label: 'MATCH CALLED OFF', value: 'Open the match for details' };
+  return { label: 'MATCH IS ON', value: 'Line-up ready · everyone has been notified' };
+}
+
+function HomeMatchDetails({
+  match,
+  now,
+  onOpenMatch,
+  onRsvpChange,
+}: {
+  match: MatchDetail;
+  now: Date;
+  onOpenMatch: () => void;
+  onRsvpChange?: (input: RsvpInput) => void;
+}) {
   const theme = useTheme();
-  const checkIn = match.viewer.hasCheckedIn
-    ? 'You are checked in'
-    : match.viewer.canCheckIn
-      ? 'Open now'
-      : 'Opens 30 minutes before kickoff';
-  const roles = match.roles
-    .map((role) => `${roleLabels[role.kind]} · ${role.claimedBy?.displayName ?? (role.isRequired ? 'Required' : 'Open')}`)
-    .join('   ');
+  const readiness = readinessCopy(match);
+  const editable = acceptsMatchActions(match.status) && onRsvpChange !== undefined;
+  const changeRsvp = (event: GestureResponderEvent, rsvp: RsvpInput['rsvp']) => {
+    event.stopPropagation();
+    if (rsvp === 'out' && match.viewer.isHost) {
+      onOpenMatch();
+      return;
+    }
+    onRsvpChange?.({ rsvp });
+  };
   return (
     <View style={styles.details} accessibilityLabel="Match essentials">
-      <DetailRow label="CHECK-IN" value={checkIn} borderColor={theme.border} />
-      <DetailRow label="YOUR ANSWER" value={answerCopy(match.viewer.rsvp)} borderColor={theme.border} />
-      <DetailRow label="MATCH ROLES" value={roles || 'No roles assigned'} borderColor={theme.border} />
+      <DetailRow label="CHECK-IN" value={checkInCopy(match, now)} borderColor={theme.border} />
+      <View style={[styles.detailRow, styles.answerRow, { borderColor: theme.border }]}>
+        <View style={styles.detailCopy}>
+          <ThemedText type="caption" themeColor="primary">YOUR ANSWER</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">{answerCopy(match.viewer.rsvp)}</ThemedText>
+        </View>
+        {editable && (
+          <View accessibilityRole="radiogroup" accessibilityLabel="Change your RSVP" style={styles.answerChoices}>
+            {(['in', 'out'] as const).map((rsvp) => {
+              const selected = match.viewer.rsvp === rsvp;
+              return (
+                <ActionButton
+                  key={rsvp}
+                  label={rsvp.toUpperCase()}
+                  tone={selected ? 'primary' : 'secondary'}
+                  accessibilityLabel={`Change RSVP to ${rsvp}`}
+                  accessibilityState={{ selected }}
+                  style={styles.answerChoice}
+                  onPress={(event) => changeRsvp(event, rsvp)}
+                />
+              );
+            })}
+          </View>
+        )}
+      </View>
+      <DetailRow label={readiness.label} value={readiness.value} borderColor={theme.border} />
     </View>
   );
 }
@@ -247,7 +319,9 @@ function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts
 const styles = StyleSheet.create({
   wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.four },
   wideDetails: { flex: 1, minWidth: 0, gap: Spacing.three },
-  widePitch: { width: '100%', maxWidth: 440, alignSelf: 'center' },
+  wideSummary: { gap: Spacing.three },
+  widePitchTap: { flexBasis: 440, flexShrink: 1, maxWidth: 440, minWidth: 300, alignSelf: 'center' },
+  widePitch: { width: '100%', alignSelf: 'center' },
   widePitchFlat: { width: '100%', maxWidth: 300, alignSelf: 'center' },
   card: { gap: Spacing.three, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, overflow: 'hidden' },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
@@ -267,5 +341,9 @@ const styles = StyleSheet.create({
   turnoutStat: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
   details: { gap: Spacing.two },
   detailRow: { minHeight: 52, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  answerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  detailCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  answerChoices: { flexDirection: 'row', gap: Spacing.one },
+  answerChoice: { minHeight: 34, minWidth: 52, borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   pressed: { opacity: 0.82 },
 });

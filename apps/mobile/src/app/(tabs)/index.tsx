@@ -49,7 +49,7 @@ export default function FirstTab() {
 function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
-  const { matches, viewer, viewerId, loading, error, refresh } = useMatches();
+  const { matches, viewer, viewerId, loading, error, refresh, setRsvp } = useMatches();
   const pull = usePullToRefresh(refresh);
   const wideWeb = useWideWebLayout();
   const signedOut = isSignedOutFailure(error);
@@ -226,6 +226,7 @@ function HomeScreen() {
             match={next}
             viewerId={viewerId}
             wideHome={wideWeb}
+            onRsvpChange={(input) => { void setRsvp(next.id, input); }}
             onPress={() => router.push(`/match/${next.id}` as never)}
           />
           {homeResult && <HomeResultBanner match={homeResult} compact />}
