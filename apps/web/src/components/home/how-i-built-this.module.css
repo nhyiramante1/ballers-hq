@@ -1,0 +1,31 @@
+/*
+ * The window shows the deep dive hub in the page's own theme. Mirrors the theme rules in globals.css:
+ * the device's preference unless an explicit data-mode on <html> says otherwise.
+ */
+.capture {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-mode="light"])) .light {
+    display: none;
+  }
+
+  :global(:root:not([data-mode="light"])) .dark {
+    display: block;
+  }
+}
+
+:global([data-mode="dark"]) .light {
+  display: none;
+}
+
+:global([data-mode="dark"]) .dark {
+  display: block;
+}

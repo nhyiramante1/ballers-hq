@@ -14,6 +14,7 @@ vi.mock("next/link", () => ({
 }));
 
 import CommunityStandardsPage from "@/app/community-standards/page";
+import CopyrightPage from "@/app/copyright/page";
 import PrivacyPage from "@/app/privacy/page";
 import SupportPage from "@/app/support/page";
 import { PublicFooter } from "./public-footer";
@@ -23,16 +24,39 @@ describe("public policy pages", () => {
     const html = renderToStaticMarkup(<PrivacyPage />);
 
     for (const phrase of [
+      "Nhyira Mante is the data controller",
       "Apple and Google",
       "Vercel",
       "Neon",
+      "Expo",
+      "Apple MapKit",
       "Upstash QStash",
       "does not request or use background location",
+      "reads the device location once",
+      "saved pitch record includes its coordinates and who added it",
+      "does not keep a separate device-location reading or a user movement history",
+      "optional social platform and handle",
+      "app build when supplied",
+      "pending invitation from their squad",
+      "Individual ratings remain hidden during the rating window",
+      "individual scores are not shown",
+      "Pending squad invitations addressed to the account are closed",
+      "Invitations the person sent on a squad&#x27;s behalf remain available",
+      "replaces the email and identifying account/profile names with anonymous placeholders",
+      "pending organiser offers to the deleted account are cleared",
       "Former player",
       "does not sell personal information",
+      "Legal bases in the UK and European Union",
+      "Standard Contractual Clauses",
+      "UK Addendum",
+      "Your UK and EU rights",
+      "UK Information Commissioner",
+      "at least 16",
     ]) {
       expect(html).toContain(phrase);
     }
+    expect(html).toContain('href="mailto:nhyiramante1@gmail.com"');
+    expect(html).toContain("September 29, 2026");
   });
 
   it("makes reporting, blocking, and enforcement legible", () => {
@@ -49,6 +73,17 @@ describe("public policy pages", () => {
     expect(html).toContain("Report a bug or ask for something");
     expect(html).toContain("Report player");
     expect(html).not.toContain("support@example");
+  });
+
+  it("separates copyright ownership from university independence", () => {
+    const html = renderToStaticMarkup(<CopyrightPage />);
+
+    expect(html).toContain(">Independence</h2>");
+    expect(html).toContain("independent app made by a student");
+    expect(html).toContain("Calvin University or any other school");
+    expect(html).toContain("University names, trademarks and logos belong to their owners");
+    expect(html).toContain("software, design, artwork and written content");
+    expect(html).not.toContain("artwork, name and written content");
   });
 
   it("links every public policy destination from the shared footer", () => {

@@ -77,7 +77,7 @@ describe("colour utilities", () => {
    * classify the whole of Tailwind, and a growing ignore list would mean the pattern is wrong
    * rather than that the exceptions are real.
    */
-  const notColourUtilities = new Set(["b-", "color", "gradient-to-r", "box"]);
+  const notColourUtilities = new Set(["b-", "t-", "color", "gradient-to-r", "box"]);
 
   it("finds the theme's colour names to check against", () => {
     expect(mapped.size).toBeGreaterThan(5);

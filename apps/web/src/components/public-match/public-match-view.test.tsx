@@ -57,11 +57,16 @@ describe("PublicMatchView", () => {
     });
   }
 
-  it("carries the referenced match into the app link", async () => {
+  /**
+   * Owner, 2026-10-05. In Safari or Chrome the page's own https address never reaches the app (iOS
+   * keeps same-site links in the browser), so a normal browser gets the scheme, as the squad page does.
+   */
+  it("opens the referenced match in the app from a normal browser", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const html = renderToStaticMarkup(<PublicMatchView match={match} />);
 
-    expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
+    expect(html).toContain(`href="realballers://m/${match.slug}"`);
+    expect(html).not.toContain(`href="${publicMatchUrl(match.slug)}"`);
   });
 
   it("renders a final result fact and nothing when no public result exists", async () => {
@@ -99,33 +104,47 @@ describe("PublicMatchView", () => {
   // block on principle — this pins the regression directly rather than only asserting
   // what the href should be, since a href that happens to equal the right string by luck
   // would pass the positive assertion above too.
-  it("does not link through the custom URL scheme", async () => {
+  /** Owner, 2026-10-05: the same button as the squad invitation, Snapchat's in-app browser included. */
+  it("opens the app through the scheme inside an in-app browser too", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
-    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+    const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser="snapchat" />);
 
-    expect(html).not.toContain("realballers://");
+    expect(html).toContain(`href="realballers://m/${match.slug}"`);
+    expect(html).not.toContain(`href="${publicMatchUrl(match.slug)}"`);
   });
 
-  it("shows the in-app-browser fallback only when asked to", async () => {
+  it("shows the in-app-browser way out only when asked to", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
     const withoutBanner = renderToStaticMarkup(<PublicMatchView match={match} />);
-    const withBanner = renderToStaticMarkup(
-      <PublicMatchView match={match} inAppBrowser />,
-    );
+    const snapchat = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser="snapchat" />);
+    const other = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser="other" />);
 
-    expect(withoutBanner).not.toContain("Tap this icon");
-    expect(withBanner).toContain('data-handoff-icon="open-in-browser"');
-    expect(withBanner).toContain("Tap this icon at the bottom of your screen to open Ballers HQ.");
-    expect(withBanner).not.toContain("Choose Open in Browser");
-    expect(withBanner).not.toContain("Button not opening the app?");
+    expect(withoutBanner).not.toContain('data-handoff-icon="open-in-browser"');
+    expect(snapchat).toContain('data-handoff-icon="open-in-browser"');
+    expect(snapchat).toContain("If that doesn&#x27;t open the app,");
+    expect(snapchat).not.toContain("can&#x27;t open apps");
+    expect(other).toContain('data-handoff-icon="open-in-browser"');
   });
 
-  it("leads with the visual escape hatch in an in-app browser", async () => {
+  /** Owner, 2026-10-05: make Snapchat's own open-in-browser button impossible to miss. */
+  it("points an arrow at Snapchat's toolbar button, and only in Snapchat", async () => {
     const match = await createMockApi().getPublicMatch("match-on");
-    const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser />);
 
-    expect(html.indexOf("Tap this icon")).toBeLessThan(html.indexOf(">Open in Ballers HQ<"));
-    expect(html).toContain(`href="${publicMatchUrl(match.slug)}"`);
+    expect(renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser="snapchat" />))
+      .toContain('data-handoff-arrow="snapchat"');
+    expect(renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser="other" />))
+      .not.toContain("data-handoff-arrow");
+    expect(renderToStaticMarkup(<PublicMatchView match={match} />)).not.toContain("data-handoff-arrow");
+  });
+
+  /** Owner, 2026-10-06: Snapchat sometimes does open the app, so the button comes first. */
+  it("offers the app button first, then the way out, in an in-app browser", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    const html = renderToStaticMarkup(<PublicMatchView match={match} inAppBrowser="snapchat" />);
+
+    expect(html.indexOf(">Open in Ballers HQ<")).toBeLessThan(html.indexOf("If that doesn&#x27;t open the app,"));
+    expect(html).toContain(`href="realballers://m/${match.slug}"`);
+    expect(html).toContain("then tap <span class=\"font-semibold\">Open in Ballers HQ</span> there.");
   });
 
   it("does not fold a pending guest into confirmed", async () => {

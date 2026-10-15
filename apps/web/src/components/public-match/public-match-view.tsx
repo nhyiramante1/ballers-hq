@@ -1,6 +1,5 @@
-import { APP_NAME } from "@campus-ball/shared/config";
+import { APP_NAME, APP_SCHEME } from "@campus-ball/shared/config";
 import type { PublicMatch } from "@campus-ball/shared/contract";
-import { publicMatchUrl } from "@campus-ball/shared/linking";
 import { isFinished } from "@campus-ball/shared/match-rules";
 import type { ReactNode } from "react";
 
@@ -10,6 +9,8 @@ import { SlotMeter } from "./slot-meter";
 import { Button } from "@/components/ui/button";
 import { BallMark } from "@/components/brand/ball-mark";
 import { PublicFooter } from "@/components/legal/public-footer";
+import { InAppBrowserBottomBar, OpenInBrowserHandoff } from "@/components/in-app-browser/open-in-browser-handoff";
+import type { InAppBrowserKind } from "@/view-models/public-match";
 import {
   formatKickoff,
   publicHeadline,
@@ -60,7 +61,7 @@ export function publicFinalResultCopy(match: PublicMatch): string | null {
 export function PublicMatchView({
   match,
   guestAction,
-  inAppBrowser = false,
+  inAppBrowser = null,
 }: {
   match: PublicMatch;
   guestAction?: ReactNode;
@@ -70,7 +71,8 @@ export function PublicMatchView({
    * component can read the request but this one takes a plain boolean so it stays
    * testable without constructing one. See `isInAppBrowser` for what this is answering.
    */
-  inAppBrowser?: boolean;
+  /** The in-app browser this page was opened in, if any (owner, 2026-10-05). */
+  inAppBrowser?: InAppBrowserKind | null;
 }) {
   const rosters = publicRosters(match);
   /**
@@ -190,20 +192,16 @@ export function PublicMatchView({
           page is opened by both kinds of reader: the app link for people who already
           have it, the guest form for the majority who do not. They sit together, since
           a visitor resolves "how do I get in" once rather than in two places. */}
-      {/* CV-92. In a detected embedded browser, identify the working bottom-toolbar
-          escape hatch before showing the universal-link button that the WebView may
-          swallow. The button stays available for false-positive detection and for use
-          after the page reaches the system browser. */}
-      {inAppBrowser ? <InAppBrowserHandoff /> : null}
-      <a href={publicMatchUrl(match.slug)} className={inAppBrowser ? "mt-3 block" : "mt-8 block"}>
-        <Button
-          size={inAppBrowser ? "md" : "lg"}
-          variant={inAppBrowser ? "secondary" : "primary"}
-          className="w-full"
-        >
+      {/* Owner, 2026-10-05: the match button behaves exactly like the squad invitation's, through
+          the app's scheme. Snapchat's browser often ignores it (Safari and iMessage open it) but
+          sometimes opens the app, so the button comes first and an in-app browser gets the way out
+          right under it: its own open-in-browser button, made impossible to miss (owner, 2026-10-06). */}
+      <a href={`${APP_SCHEME}://m/${match.slug}`} className="mt-8 block">
+        <Button size="lg" variant="primary" className="w-full">
           Open in {APP_NAME}
         </Button>
       </a>
+      {inAppBrowser ? <div className="mt-4"><OpenInBrowserHandoff browser={inAppBrowser} buttonLabel={`Open in ${APP_NAME}`} /></div> : null}
       <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
         {finished
           ? match.rosterKind === "played"
@@ -251,49 +249,8 @@ export function PublicMatchView({
       </section>
       </main>
       <PublicFooter />
+      <InAppBrowserBottomBar browser={inAppBrowser} />
     </>
   );
 }
 
-function InAppBrowserHandoff() {
-  return (
-    <aside
-      aria-label="Open this page in your browser"
-      className="mt-8 rounded-2xl border-2 border-primary/70 bg-primary/10 px-4 py-4 shadow-[0_0_0_1px_rgba(115,220,132,0.12),0_12px_32px_rgba(0,0,0,0.2)]"
-    >
-      <div className="flex items-center justify-center gap-4">
-        <span
-          aria-hidden="true"
-          data-handoff-icon="open-in-browser"
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary text-on-primary shadow-[0_0_0_5px_rgba(115,220,132,0.16)]"
-        >
-          <OpenInBrowserIcon />
-        </span>
-        <p className="max-w-56 text-left text-lg font-bold leading-tight text-foreground">
-          Tap this icon at the bottom of your screen to open {APP_NAME}.
-        </p>
-      </div>
-    </aside>
-  );
-}
-
-function OpenInBrowserIcon() {
-  return (
-    <svg viewBox="0 0 32 32" className="h-9 w-9" fill="none" aria-hidden="true">
-      <path
-        d="M18 6h8v8M26 6 14.5 17.5"
-        stroke="currentColor"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M23 18v4.5a3.5 3.5 0 0 1-3.5 3.5h-10A3.5 3.5 0 0 1 6 22.5v-10A3.5 3.5 0 0 1 9.5 9H14"
-        stroke="currentColor"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}

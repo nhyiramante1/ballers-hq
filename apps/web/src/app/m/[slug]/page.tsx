@@ -6,10 +6,11 @@ import { getDb } from "@campus-ball/db";
 
 import { PublicMatchView } from "@/components/public-match/public-match-view";
 import { GuestTapInForm } from "@/components/public-match/guest-tap-in-form";
-import { acceptsGuestTapIn, isInAppBrowser } from "@/view-models/public-match";
+import { acceptsGuestTapIn, inAppBrowserKind } from "@/view-models/public-match";
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 import { getActiveSessionUserId } from "@/lib/session";
+import { matchMetadata } from "./match-metadata";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -32,25 +33,14 @@ const getMatch = cache(async (slug: string, viewerId: string | null) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const match = await getMatch(slug, null);
-  const title = `${match.venueName} match`;
   const resultPoster = match.status === "completed" || match.status === "settled";
-  const description = resultPoster && match.rosterKind === "played"
-    ? `${match.players.length} played football at ${match.venueName}.`
-    : `${match.counts.confirmed} confirmed for football at ${match.venueName}.`;
-  return {
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      images: [{
-        url: `/api/og/match/${slug}`,
-        width: resultPoster ? 1080 : 1200,
-        height: resultPoster ? 1350 : 630,
-        alt: resultPoster ? `${match.venueName} match result` : `${match.venueName} match poster`,
-      }],
-    },
-  };
+  return matchMetadata({
+    slug,
+    venueName: match.venueName,
+    confirmedCount: match.counts.confirmed,
+    resultPoster,
+    playedCount: resultPoster && match.rosterKind === "played" ? match.players.length : null,
+  });
 }
 
 export default async function PublicMatchPage({ params }: Props) {
@@ -70,7 +60,7 @@ export default async function PublicMatchPage({ params }: Props) {
     <PublicMatchView
       match={match}
       guestAction={acceptsGuestTapIn(match.status) ? <GuestTapInForm match={match} /> : undefined}
-      inAppBrowser={isInAppBrowser(userAgent)}
+      inAppBrowser={inAppBrowserKind(userAgent)}
     />
   );
 }
