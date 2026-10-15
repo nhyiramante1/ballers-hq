@@ -1,0 +1,122 @@
+import { createHash } from 'node:crypto';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues, type Db } from '@campus-ball/db';
+import { MIN_MVP_BALLOTS, MIN_RATERS_TO_APPLY, type TeamColour } from '@campus-ball/shared';
+import { mvpContestKey } from '@campus-ball/shared/mvp';
+import { displayRating, engineScoreToRatingStars } from '@campus-ball/shared/rating';
+import { footballDisplayName } from '@campus-ball/shared/player-name';
+import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
+
+export type PodiumCandidate = {
+  id: string;
+  name: string;
+  number: number | null;
+  colour: TeamColour;
+  dayRating: number | null;
+  currentRating: number | null;
+  raterCount: number;
+  votes: number;
+  visible: boolean;
+};
+export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'number' | 'colour' | 'dayRating' | 'currentRating'> & { rank: number };
+export type PodiumCardData = {
+  version: string;
+  title: string;
+  matchup: string;
+  kickoffAt: string;
+  timezone: string;
+  venue: string;
+  score: ResultCardScore | null;
+  source: 'MVP vote' | 'Top rated';
+  players: PodiumPlayer[];
+};
+
+/** Never mix vote and rating rankings. Equal scores keep equal ranks, not fictional tie-break wins. */
+export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awarded: boolean): Pick<PodiumCardData, 'source' | 'players'> {
+  const source = awarded ? 'MVP vote' : 'Top rated';
+  const eligible = candidates.filter(player => (awarded || player.visible) && (awarded
+    ? player.votes > 0
+    : player.raterCount >= MIN_RATERS_TO_APPLY && player.dayRating !== null));
+  const value = (player: PodiumCandidate) => awarded ? player.votes : player.dayRating!;
+  const ordered = [...eligible].sort((a, b) => value(b) - value(a) || a.id.localeCompare(b.id));
+  let rank = 0;
+  return { source, players: ordered.slice(0, 3).map((player, index) => {
+    if (index === 0 || value(player) !== value(ordered[index - 1]!)) rank = index + 1;
+    return { id: player.id, name: player.name, number: player.number, colour: player.colour,
+      dayRating: player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
+      currentRating: player.currentRating, rank, visible: player.visible };
+  }).filter(player => player.visible).map(({ visible: _visible, ...player }) => player) };
+}
+
+/** The public render DTO alone defines the version; private ballots and individual ratings never enter it. */
+export function podiumCardVersion(card: Omit<PodiumCardData, 'version'>): string {
+  return `pd2-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
+}
+
+export async function loadPodiumCardData(db: Db, slug: string, now = new Date()): Promise<PodiumCardData | null> {
+  const [base] = await db.select({ match: matches, squadName: squads.name, timezone: squads.timezone, venue: venues.name })
+    .from(matches).innerJoin(squads, eq(squads.id, matches.squadId)).innerJoin(venues, eq(venues.id, matches.venueId))
+    .where(and(eq(matches.slug, slug), isNull(squads.suspendedAt)));
+  // The persisted reveal marker, not a scheduled timestamp or request parameter, is the privacy gate.
+  if (!base || base.match.ratingsRevealedAt === null || base.match.ratingsRevealedAt > now || base.match.cancelledAt !== null ||
+      !['completed', 'settled'].includes(base.match.status)) return null;
+  const match = base.match;
+  const [away] = match.awaySquadId === null ? [] : await db.select({ name: squads.name, suspendedAt: squads.suspendedAt })
+    .from(squads).where(eq(squads.id, match.awaySquadId));
+  if (match.awaySquadId !== null && match.awaySquadAcceptedAt !== null && (!away || away.suspendedAt !== null)) return null;
+
+  const roster = await db.select({ player: matchPlayers, profile: profiles }).from(matchPlayers)
+    .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId)).where(eq(matchPlayers.matchId, match.id));
+  const participantIds = roster.flatMap(row => row.player.userId ? [row.player.userId] : []);
+  const [given, votes, awards, blocks] = await Promise.all([
+    db.select({ userId: ratings.rateeId, overall: ratings.overall }).from(ratings).where(eq(ratings.matchId, match.id)),
+    db.select({ voterId: matchMvpVotes.voterId, candidateId: matchMvpVotes.candidateMatchPlayerId }).from(matchMvpVotes).where(eq(matchMvpVotes.matchId, match.id)),
+    db.select({ candidateId: matchMvpAwards.candidateMatchPlayerId }).from(matchMvpAwards).where(eq(matchMvpAwards.matchId, match.id)),
+    participantIds.length === 0 ? [] : db.select({ blockerId: userBlocks.blockerId, blockedUserId: userBlocks.blockedUserId })
+      .from(userBlocks).where(or(inArray(userBlocks.blockerId, participantIds), inArray(userBlocks.blockedUserId, participantIds))),
+  ]);
+  const blocked = resultCardBlockedCandidateIds(participantIds, participantIds, blocks);
+  const byId = new Map(roster.map(row => [row.player.id, row.player]));
+  const byUser = new Map(roster.flatMap(row => row.player.userId ? [[row.player.userId, row.player] as const] : []));
+  const context = { homeSquadId: match.squadId,
+    awaySquadId: match.awaySquadAcceptedAt !== null && match.awaySquadDeclinedAt === null ? match.awaySquadId : null };
+  // Mirror settlement's persisted per-side contest grouping; do not reinterpret accepted ballots.
+  const valid = votes.filter(vote => {
+    const voter = byUser.get(vote.voterId), candidate = byId.get(vote.candidateId);
+    return voter && candidate && mvpContestKey(voter, context) !== null &&
+      mvpContestKey(voter, context) === mvpContestKey(candidate, context);
+  });
+  const awardedContests = new Set(awards.flatMap(award => {
+    const candidate = byId.get(award.candidateId);
+    if (!candidate) return [];
+    const contest = mvpContestKey(candidate, context);
+    return contest !== null && valid.filter(vote => mvpContestKey(byId.get(vote.candidateId)!, context) === contest).length >= MIN_MVP_BALLOTS
+      ? [contest] : [];
+  }));
+  const candidates: PodiumCandidate[] = roster.map(({ player, profile }) => {
+    const received = given.filter(rating => rating.userId === player.userId);
+    // Same conversion and averaging order as receivedRatingResult and the app's /10 view.
+    const averageStars = received.length ? Math.round(received.reduce((sum, rating) => sum + engineScoreToRatingStars(rating.overall), 0) / received.length * 10) / 10 : null;
+    const contest = mvpContestKey(player, context);
+    return {
+      id: player.id,
+      name: player.userId === null ? player.guestName ?? 'Guest' : footballDisplayName({ displayName: profile?.displayName ?? 'Player', nickname: profile?.nickname ?? null }),
+      number: player.userId === null ? player.guestJerseyNo : profile?.jerseyNo ?? null,
+      colour: player.team === 'a' ? match.teamAColour : player.team === 'b' ? match.teamBColour : 'black',
+      dayRating: averageStars === null ? null : Math.round(averageStars * 20) / 10,
+      currentRating: profile ? displayRating(profile.rating) : null,
+      raterCount: received.length,
+      votes: contest !== null && awardedContests.has(contest) ? valid.filter(vote => vote.candidateId === player.id).length : 0,
+      visible: player.isVerified && (player.checkedInAt !== null || player.attendance === 'present' || player.attendance === 'late') &&
+        (player.userId === null ? player.guestName !== null : profile !== null && profile.visibility === 'public' && profile.suspendedAt === null && !blocked.has(player.userId)),
+    };
+  });
+  const selected = selectPodiumPlayers(candidates, awardedContests.size > 0);
+  const opponent = match.awaySquadAcceptedAt !== null ? away?.name : match.opponentName;
+  const matchup = opponent ? `${base.squadName} v ${opponent}` : base.squadName;
+  const card: Omit<PodiumCardData, 'version'> = {
+    title: match.title ?? matchup, matchup, kickoffAt: match.kickoffAt.toISOString(), timezone: base.timezone,
+    venue: base.venue, score: resultCardScore(match, now), ...selected,
+  };
+  return { ...card, version: podiumCardVersion(card) };
+}
