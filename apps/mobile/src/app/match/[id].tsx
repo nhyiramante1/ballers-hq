@@ -129,6 +129,7 @@ export default function MatchDetailScreen() {
    * section that depends on it, rather than four separate status checks that can drift apart.
    */
   const live = showsPreMatchSections(match.status);
+  const finished = match.status === 'completed' || match.status === 'settled';
   const lineupOpen = lineupEditingOpen(match, now);
   const graceNotice = lineupGraceNotice(match, now);
   const cancellation = cancelledMatchPresentation(match.status);
@@ -316,7 +317,7 @@ export default function MatchDetailScreen() {
 
   // Owner, 2026-09-29: check-in is what makes a match count, so it is asked first while it is open.
   const checkInCall = checkInPrompt(match, now);
-  const rsvpPanel = (
+  const rsvpPanel = finished ? null : (
     <Section title={live ? 'Your RSVP' : null}>
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
       {!open && <ThemedText themeColor="textSecondary">{closedCopy(match.status)}</ThemedText>}
@@ -349,7 +350,7 @@ export default function MatchDetailScreen() {
       )}
     </Section>
   );
-  const rolesPanel = (
+  const rolesPanel = finished && !match.roles.some(role => role.claimedBy !== null) ? null : (
     <Section title="Match roles">
       {match.roles.map((role) => <RoleRow key={role.kind} role={role} avatarUrl={roleClaimantAvatarUrl(role, match.players)} viewerId={viewerId} disabled={pending} open={open} onClaim={() => claimRole({ kind: role.kind })} onRelease={() => releaseRole({ kind: role.kind })} />)}
     </Section>
@@ -424,9 +425,9 @@ export default function MatchDetailScreen() {
         />
       )}
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
-      {(match.status === 'completed' || match.status === 'settled') && (
+      {finished && (
         <>
-          <Section title="Share the result">
+          <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />
           </Section>
           <RatedByProgress viewer={match.viewer} />
@@ -443,7 +444,7 @@ export default function MatchDetailScreen() {
         another, so it stays the title. For a squad match the opponent is the whole point, and the
         venue drops to the line below with the time.
       */}
-      <View style={styles.heading}>
+      {!finished && <View style={styles.heading}>
         {/*
           **Owner review 3, replacing yesterday's caption rather than joining it.** A line of text
           reading "You are Riverside FC" under a title naming both squads did not answer *"I still
@@ -489,7 +490,7 @@ export default function MatchDetailScreen() {
               <ThemedText themeColor="textSecondary">{whenLabel}</ThemedText>
             </>
           )}
-      </View>
+      </View>}
 
       {/* Squad pitches (owner, 2026-09-28): directions without a map inside the app. */}
       <Pressable
@@ -599,7 +600,7 @@ export default function MatchDetailScreen() {
       )}
       {/* Walk-through, 2026-09-15: "No result reported yet" showed on a match that had not kicked off. */}
       {match.result != null && (match.result.status !== 'unreported' || !live) && (
-        <Section title="Match result">
+        <Section title={finished ? null : 'Match result'} style={finished ? styles.compactResult : undefined}>
           <MatchResultPanel
             match={match}
             disabled={pending}
@@ -885,13 +886,9 @@ export default function MatchDetailScreen() {
           )}
         </Section>
       )}
-      {match.mvpResult && (
+      {match.mvpResult?.status === 'revealed' && (
         <Section title="Match MVP">
-          {match.mvpResult.status === 'pending' ? (
-            <ThemedText themeColor="textSecondary">
-              MVP voting closes with ratings. Picks and totals stay hidden until then.
-            </ThemedText>
-          ) : match.mvpResult.contests.map((contest, index) => (
+          {match.mvpResult.contests.map((contest, index) => (
             <View key={contest.squad?.id ?? `overall:${index}`} style={styles.mvpResult}>
               {contest.squad && <ThemedText type="label">{contest.squad.name}</ThemedText>}
               {contest.outcome.status === 'not_enough' ? (
@@ -959,13 +956,6 @@ export default function MatchDetailScreen() {
         CV-84. **Gone at full time rather than restated.** This section's whole content used to
         be a pointer back to Recap, above it — which is the duplication the owner reported, in
         its purest form.
-      */}
-      {/*
-        **The panel is unconditional; the heading is not.** Every child here keeps the condition
-        it already had — the heading on `live`, the terms on `dropOutTerms`, the closed copy on
-        `!open`, the control on `open` — because they are genuinely independent and collapsing
-        them into one gate would change which of them appear on a finished match. `Section`
-        accepts a null title for exactly this.
       */}
       {!wideWeb && rsvpPanel}
       {!wideWeb && remindPanel}
@@ -1088,6 +1078,7 @@ export default function MatchDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  compactResult: { padding: Spacing.two, gap: Spacing.one },
   mvpResult: { gap: Spacing.one },
   mapsLink: { alignSelf: 'flex-start', paddingVertical: Spacing.one },
   bench: { gap: Spacing.one },
