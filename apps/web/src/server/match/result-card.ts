@@ -7,12 +7,14 @@ import {
   ratingHistory,
   squads,
   userBlocks,
+  venues,
   type Db,
 } from "@campus-ball/db";
 import { MIN_RATERS_TO_APPLY, type MatchStatus } from "@campus-ball/shared";
 import type { PublicMatchResult, SquadCrestChoice } from "@campus-ball/shared/contract";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { squadCrest } from "@campus-ball/shared/squad";
+import { resultCardVersion } from "./result-card-version";
 
 export type ResultCardMvpCandidate = {
   userId: string;
@@ -41,6 +43,7 @@ export type ResultCardSquad = {
 };
 
 export type ResultCardData = {
+  version?: string;
   id: string;
   status: MatchStatus;
   home: ResultCardSquad;
@@ -186,6 +189,9 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
   const [row] = await db.select({
     id: matches.id,
     status: matches.status,
+    kickoffAt: matches.kickoffAt,
+    venueName: venues.name,
+    timezone: squads.timezone,
     opponentName: matches.opponentName,
     awaySquadId: matches.awaySquadId,
     ratingsRevealedAt: matches.ratingsRevealedAt,
@@ -202,6 +208,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     homeCrestSecondary: squads.crestSecondary,
   }).from(matches)
     .innerJoin(squads, eq(squads.id, matches.squadId))
+    .innerJoin(venues, eq(venues.id, matches.venueId))
     .where(eq(matches.slug, slug));
   if (!row) return null;
 
@@ -312,7 +319,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     }
   }
 
-  return {
+  const card: ResultCardData = {
     id: row.id,
     status: row.status,
     home: {
@@ -330,4 +337,8 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     ratingsRevealed,
     mvp,
   };
+  return { ...card, version: resultCardVersion(card, {
+    kickoffAt: row.kickoffAt.toISOString(), venueName: row.venueName, timezone: row.timezone,
+    resultRevision: row.resultRevision, ratingsRevealedAt: row.ratingsRevealedAt?.toISOString() ?? null,
+  }) };
 }

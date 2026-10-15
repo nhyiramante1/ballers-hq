@@ -26,6 +26,7 @@ import { ratingWindowIsOpen } from "./window";
 import { attendanceWasClosed, everyoneSubmitted, playedRatingUserIds, submittedRatingUserIds } from "./participants";
 import { notifyRatingsRevealed } from "../push/rating-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { scheduleResultCardWarm } from "../match/result-card-warm";
 
 export { ratingWindowIsOpen } from "./window";
 
@@ -309,7 +310,7 @@ export async function revealRatings(
   args: { matchId: string; now?: Date; onlyIfEveryoneRated?: boolean },
 ): Promise<RatingRevealOutcome> {
   const now = args.now ?? new Date();
-  return db.transaction(async (tx) => {
+  const outcome = await db.transaction<RatingRevealOutcome>(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const [match] = await tx.select({
       ratingsRevealAt: matches.ratingsRevealAt,
@@ -439,6 +440,8 @@ export async function revealRatings(
     });
     return { status: "revealed", updatedPlayers: aggregates.length };
   });
+  if (outcome.status === "revealed") scheduleResultCardWarm(db, args.matchId);
+  return outcome;
 }
 
 export async function ratingRevealAtForMatch(db: Db, matchId: string): Promise<Date | null> {

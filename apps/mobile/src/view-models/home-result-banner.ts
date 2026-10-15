@@ -66,8 +66,8 @@ export function resultPending(match: Pick<MatchSummary, 'result'>): boolean {
 }
 
 /** Changes whenever the card image would: lets the app refetch instead of showing a cached card. */
-export function resultCardVersion(match: Pick<MatchSummary, 'result' | 'status'>): string {
-  return `${match.status}-${match.result?.status ?? 'none'}-${match.result?.revision ?? 0}`;
+export function resultCardVersion(match: Pick<MatchSummary, 'resultCardVersion'>): string | undefined {
+  return match.resultCardVersion ?? undefined;
 }
 
 /** The strip's title: who played. The score sits under it, so the title never repeats it. */

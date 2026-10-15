@@ -1,8 +1,9 @@
-import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
+import type { MatchDetail, MyProfile, RsvpInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
+import { prefetchResultCards } from '@/lib/prefetch-result-cards';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import {
   requestAutomaticCheckInScan,
@@ -31,6 +32,7 @@ export function useMatches() {
       const loadedMatches = await Promise.all(summaries.map((match) => api.getMatch(match.id)));
       if (!refreshTracker.current.markLoaded(token)) return;
       setMatches(loadedMatches);
+      prefetchResultCards(loadedMatches);
       setViewer(viewer);
       requestAutomaticCheckInScan();
     } catch (cause) {
@@ -43,6 +45,20 @@ export function useMatches() {
     }
   }, [api]);
 
+  const setRsvp = useCallback(async (matchId: string, input: RsvpInput) => {
+    // A list refresh that began before this write must not put the old answer back on Home.
+    refreshTracker.current.invalidate();
+    setError(null);
+    try {
+      const updated = await api.setRsvp(matchId, input);
+      setMatches((current) => current.map((match) => match.id === updated.id ? updated : match));
+      return updated;
+    } catch (cause) {
+      setError(cause);
+      return null;
+    }
+  }, [api]);
+
   // Tabs stay mounted while a sign-in or create route sits above them. Re-fetch on focus
   // so returning to Home observes the new cookie or match instead of preserving the old
   // 401/empty result until the application is restarted.
@@ -51,5 +67,5 @@ export function useMatches() {
     return () => refreshTracker.current.invalidate();
   }, [refresh]));
   useFocusEffect(useCallback(() => subscribeToAutomaticCheckInCompleted(() => { void refresh(); }), [refresh]));
-  return { matches, viewer, viewerId: viewer?.id ?? null, loading, refreshing, error, refresh };
+  return { matches, viewer, viewerId: viewer?.id ?? null, loading, refreshing, error, refresh, setRsvp };
 }

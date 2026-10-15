@@ -12,6 +12,7 @@ import { countsAsConfirmed, deriveStatus } from "./state";
 import { attendanceClosesAt } from "./attendance-window";
 import { notifyRatingPrompt } from "../push/rating-prompts";
 import { maybeRevealRatingsEarly } from "../rating/service";
+import { scheduleResultCardWarm } from "./result-card-warm";
 
 type AttendancePlayer = {
   id: string;
@@ -375,6 +376,7 @@ export async function adjudicateNoShows(
     );
   }
   if (outcome.closed) {
+    scheduleResultCardWarm(db, args.matchId);
     await maybeRevealRatingsEarly(db, args.matchId, args.now);
     await notifyRatingPrompt(db, bestEffortApnsSender(), args.matchId, "rate_now", args.now)
       .catch((error) => console.error("[rating] Attendance-close prompt failed", { matchId: args.matchId, error }));
@@ -387,7 +389,7 @@ export async function vouchAttendance(
   args: { matchId: string; playerId: string; reporterId: string; now?: Date },
 ): Promise<VouchDecision> {
   const now = args.now ?? new Date();
-  return db.transaction(async (tx) => {
+  const decision = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     const [match] = await tx.select({ hostId: matches.hostId, squadId: matches.squadId }).from(matches)
@@ -463,6 +465,8 @@ export async function vouchAttendance(
     }
     return decision;
   });
+  scheduleResultCardWarm(db, args.matchId);
+  return decision;
 }
 
 export async function undoAttendanceVouch(
@@ -470,7 +474,7 @@ export async function undoAttendanceVouch(
   args: { matchId: string; playerId: string; reporterId: string; now?: Date },
 ): Promise<"undone" | "already_resolved"> {
   const now = args.now ?? new Date();
-  return db.transaction(async (tx) => {
+  const outcome = await db.transaction<"undone" | "already_resolved">(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     if (status === "settled") throw new ApiError("rsvp_closed", "Attendance review has closed");
@@ -516,4 +520,6 @@ export async function undoAttendanceVouch(
     });
     return "undone";
   });
+  if (outcome === "undone") scheduleResultCardWarm(db, args.matchId);
+  return outcome;
 }
