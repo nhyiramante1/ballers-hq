@@ -178,6 +178,38 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
+  it.each([false, true])('puts an unrated viewer’s rating action before sharing (wide: %s)', async wide => {
+    seams.wideWeb = wide;
+    try {
+      const base = await squadMatch();
+      const match = { ...base, status: 'completed' as const, viewer: {
+        ...base.viewer, canRate: true, hasRatedTeammates: false, ratingsGiven: [], ratingsReceivedCount: 2,
+      } };
+      const shown = render(match);
+      expect(seams.sections.slice(0, 2)).toEqual(['Rate players', 'Share the result']);
+      expect(seams.sections.filter(section => section === 'Rate players')).toHaveLength(1);
+      expect(shown.markup).toContain('2 teammates have rated you so far');
+      expect(shown.markup).toContain('1 more needed for your rating to count');
+      expect(seams.buttons.find(button => button.label === 'Rate players')?.tone).not.toBe('secondary');
+
+      for (const viewer of [
+        { ...match.viewer, hasRatedTeammates: true },
+        { ...match.viewer, hasRatedTeammates: undefined, ratingsGiven: [{ playerId: base.players[0]!.id, stars: 4 }] },
+      ]) {
+        render({ ...match, viewer });
+        expect(seams.sections[0]).toBe('Share the result');
+        expect(seams.sections.indexOf('Rate players')).toBeGreaterThan(seams.sections.indexOf('Lineup'));
+        expect(seams.sections.filter(section => section === 'Rate players')).toHaveLength(1);
+      }
+
+      render({ ...match, viewer: { ...match.viewer, canRate: false } });
+      expect(seams.sections).not.toContain('Rate players');
+      expect(seams.buttons.some(button => button.label === 'Rate players')).toBe(false);
+    } finally {
+      seams.wideWeb = false;
+    }
+  });
+
   it.each(['home', 'away'] as const)('keeps the %s chair edit action and lineup through grace', async side => {
     const base = await squadMatch();
     const detail = withView(base, side === 'home' ? base.squad.id : base.awaySquad!.id, true, 'both');

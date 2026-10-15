@@ -379,6 +379,14 @@ export default function MatchDetailScreen() {
       <ActionButton label="Full time" tone="secondary" disabled={pending} onPress={() => setConfirmingFullTime(true)} />
     </Section>
   ) : null;
+  const promoteRating = match.viewer.canRate && !match.viewer.hasRatedTeammates && match.viewer.ratingsGiven.length === 0;
+  const ratingPanel = match.viewer.canRate ? (
+    <Section title="Rate players">
+      <RatingProgress count={match.viewer.ratingsReceivedCount} />
+      <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
+      <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
+    </Section>
+  ) : null;
   const wideContext = wideWeb ? (
     <View style={styles.wideRail}>
       {statusPanel}
@@ -396,6 +404,7 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {promoteRating && ratingPanel}
       {confirmingFullTime && (
         <AlertDialog
           title="End the match now?"
@@ -823,13 +832,7 @@ export default function MatchDetailScreen() {
         stays true forever, so that section keeps saying "You are checked in" long after the
         match; rating is a different question with its own window.
       */}
-      {match.viewer.canRate && (
-        <Section title="Rate players">
-          <RatingProgress count={match.viewer.ratingsReceivedCount} />
-          <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
-          <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
-        </Section>
-      )}
+      {!promoteRating && ratingPanel}
       {/**
         **CV-154 — the ratings you were given, rendered for the first time.**
 

@@ -76,6 +76,21 @@ describe("guest request truthfulness against a real database", () => {
     return user;
   }
 
+  it("publishes the rating deadline only during the open post-match window", async () => {
+    const { match } = await seedMatch();
+    const now = new Date();
+    const deadline = new Date(now.getTime() + 60 * 60_000);
+    const read = () => getPublicMatch(harness.db, match.slug);
+    await harness.db.update(matches).set({ ratingsRevealAt: deadline }).where(eq(matches.id, match.id));
+    expect((await read()).ratingsOpenUntil).toBeNull();
+    await harness.db.update(matches).set({ endedAt: new Date(now.getTime() - 30 * 60_000) }).where(eq(matches.id, match.id));
+    expect((await read()).ratingsOpenUntil).toBe(deadline.toISOString());
+    await harness.db.update(matches).set({ ratingsRevealedAt: now }).where(eq(matches.id, match.id));
+    expect((await read()).ratingsOpenUntil).toBeNull();
+    await harness.db.update(matches).set({ ratingsRevealedAt: null, ratingsRevealAt: now }).where(eq(matches.id, match.id));
+    expect((await read()).ratingsOpenUntil).toBeNull();
+  });
+
   it.each([false, true])("publishes only played rows after full time (settled: %s)", async settled => {
     const { host, match } = await seedMatch();
     const endedAt = new Date(Date.now() - 30 * 60_000);

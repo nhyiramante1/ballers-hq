@@ -916,6 +916,7 @@ function mockMaySeeIdentity(
 }
 
 function publicMatch(match: MatchDetail, state: MockState, viewerId: string | null): PublicMatch {
+  const ratingsCloseAt = new Date(new Date(match.kickoffAt).getTime() + (match.durationMin + 24 * 60) * 60_000);
   const finished = match.status === "completed" || match.status === "settled";
   const closesAt = lineupClosesAt(new Date(match.kickoffAt), match.durationMin,
     match.endedAt ? new Date(match.endedAt) : null);
@@ -943,6 +944,8 @@ function publicMatch(match: MatchDetail, state: MockState, viewerId: string | nu
     : null;
   return {
     rosterKind,
+    ratingsOpenUntil: match.status === "completed" && state.ratingsRevealedAt[match.id] === undefined && state.now < ratingsCloseAt
+      ? ratingsCloseAt.toISOString() : null,
     result,
     slug: match.slug,
     status: match.status,

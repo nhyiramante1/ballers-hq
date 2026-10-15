@@ -94,6 +94,7 @@ export function PublicMatchView({
    */
   const stillOpen = !isFinished(match.status);
   const finished = match.status === "completed" || match.status === "settled";
+  const ratingsOpen = match.status === "completed" && Boolean(match.ratingsOpenUntil);
   const rosterLabel = finished ? match.rosterKind === "played" ? "Played" : "Confirmed" : "Coming";
   const blocker = stillOpen ? publicRoleBlocker(match) : null;
   const slots = thresholdSlots(match);
@@ -198,9 +199,14 @@ export function PublicMatchView({
           right under it: its own open-in-browser button, made impossible to miss (owner, 2026-10-06). */}
       <a href={`${APP_SCHEME}://m/${match.slug}`} className="mt-8 block">
         <Button size="lg" variant="primary" className="w-full">
-          Open in {APP_NAME}
+          {ratingsOpen ? "Rate your teammates" : `Open in ${APP_NAME}`}
         </Button>
       </a>
+      {ratingsOpen && match.ratingsOpenUntil ? (
+        <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
+          Ratings are open until {formatKickoff(match.ratingsOpenUntil, match.timezone)}.
+        </p>
+      ) : null}
       {inAppBrowser ? <div className="mt-4"><OpenInBrowserHandoff browser={inAppBrowser} buttonLabel={`Open in ${APP_NAME}`} /></div> : null}
       <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
         {finished

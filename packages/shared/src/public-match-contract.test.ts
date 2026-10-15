@@ -3,6 +3,26 @@ import { publicMatchResultSchema, publicMatchSchema } from "./contract";
 import { createFixtureState, createMockApi } from "./mock";
 
 describe("finished public match compatibility", () => {
+  it("includes a public deadline only before reveal and expiry", async () => {
+    const state = createFixtureState();
+    const match = state.matches.find(match => match.slug === "match-on")!;
+    match.kickoffAt = new Date(state.now.getTime() - 60 * 60_000).toISOString();
+    match.endedAt = new Date(state.now.getTime() - 30 * 60_000).toISOString();
+    match.status = "completed";
+    delete state.ratingsRevealedAt[match.id];
+    const api = createMockApi(state);
+    const payload = await api.getPublicMatch(match.slug);
+    expect(payload.ratingsOpenUntil).toBe(new Date(new Date(match.kickoffAt).getTime() +
+      (match.durationMin + 24 * 60) * 60_000).toISOString());
+    const { ratingsOpenUntil: _deadline, ...legacy } = payload;
+    expect(publicMatchSchema.parse(legacy).ratingsOpenUntil).toBeUndefined();
+    state.ratingsRevealedAt[match.id] = state.now.toISOString();
+    expect((await createMockApi(state).getPublicMatch(match.slug)).ratingsOpenUntil).toBeNull();
+    delete state.ratingsRevealedAt[match.id];
+    state.now = new Date(payload.ratingsOpenUntil!);
+    expect((await createMockApi(state).getPublicMatch(match.slug)).ratingsOpenUntil).toBeNull();
+  });
+
   it("keeps the mock's finished public roster limited to attendance evidence", async () => {
     const state = createFixtureState();
     const match = state.matches.find(match => match.slug === "match-on")!;
