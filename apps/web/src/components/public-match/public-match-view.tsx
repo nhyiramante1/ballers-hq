@@ -21,8 +21,8 @@ import {
 export function publicFinalResultCopy(match: PublicMatch): string | null {
   const result = match.result;
   if (!result) return null;
-  const home = match.guestSquadChoices?.[0]?.name ?? "Home squad";
-  const away = match.guestSquadChoices?.[1]?.name ?? "Away squad";
+  const home = result.homeName ?? match.guestSquadChoices?.[0]?.name ?? "Home squad";
+  const away = result.awayName ?? match.guestSquadChoices?.[1]?.name ?? "Away squad";
   if (result.forfeitedSide === "both") return "Both squads forfeited";
   if (result.forfeitedSide === "home") return `${away} won by walkover`;
   if (result.forfeitedSide === "away") return `${home} won by walkover`;
@@ -87,11 +87,12 @@ export function PublicMatchView({
    * and the one where it matters most: a shared link outlives the match by design, so somebody
    * opens Saturday's link on Sunday and is told what it still needs.
    *
-   * **The roster below is left alone deliberately** — it is the record of who actually turned up,
-   * which is exactly what a finished match should still answer. What goes is the lock *progress*,
-   * because "8 of 10 to lock" frames a settled fact as an open question.
+   * A finished roster follows the server's attendance projection. Before attendance is known,
+   * its confirmed fallback remains labelled as confirmed rather than claiming everyone played.
    */
   const stillOpen = !isFinished(match.status);
+  const finished = match.status === "completed" || match.status === "settled";
+  const rosterLabel = finished ? match.rosterKind === "played" ? "Played" : "Confirmed" : "Coming";
   const blocker = stillOpen ? publicRoleBlocker(match) : null;
   const slots = thresholdSlots(match);
   const { headline, tone } = publicHeadline(match);
@@ -148,6 +149,11 @@ export function PublicMatchView({
       {/* The three numbers stay visually separate. Merging verified players, guests and
           a prediction into one figure is the specific dishonesty this product exists to
           avoid, so they never share a container. */}
+      {finished ? (
+        <p className="mt-5 text-lg text-foreground-muted">
+          {rosters.verified.length} {match.rosterKind === "played" ? "played" : "confirmed"}
+        </p>
+      ) : (
       <dl className="mt-5 flex flex-wrap items-baseline gap-x-7 gap-y-2">
         <div className="flex items-baseline gap-2">
           <dd className="tabular font-mono text-3xl font-bold leading-none">
@@ -172,6 +178,7 @@ export function PublicMatchView({
           </div>
         ) : null}
       </dl>
+      )}
 
       {blocker ? (
         <p className="mt-6 rounded-xl border border-warning/50 bg-warning/10 px-4 py-3 text-sm font-semibold text-warning">
@@ -198,15 +205,18 @@ export function PublicMatchView({
         </Button>
       </a>
       <p className="mt-3 text-center text-sm leading-relaxed text-foreground-muted">
-        Pickup football at Calvin. Everyone counted above tapped in themselves —
-        that&rsquo;s the whole point.
+        {finished
+          ? match.rosterKind === "played"
+            ? "Everyone listed checked in at the pitch or was confirmed by the host."
+            : "Attendance is still being confirmed. These players confirmed before the match."
+          : "Pickup football at Calvin. Everyone counted above tapped in themselves. That’s the whole point."}
       </p>
 
       {guestAction}
 
       {/* Question 5 onward: evidence, deliberately below the decision. */}
       <section className="mt-12 flex flex-col gap-3 border-t border-divider pt-8">
-        <h2 className="label-caps">Coming · {rosters.verified.length}</h2>
+        <h2 className="label-caps">{rosterLabel} · {rosters.verified.length}</h2>
         <ul className="flex flex-col">
           {rosters.verified.map((player, i) => (
             // Display names are not unique — two Kofis would collide on name alone.
@@ -215,7 +225,7 @@ export function PublicMatchView({
         </ul>
       </section>
 
-      {rosters.pendingGuests.length > 0 ? (
+      {!finished && rosters.pendingGuests.length > 0 ? (
         <section className="mt-8 flex flex-col gap-3">
           <h2 className="label-caps">
             Guests · {rosters.pendingGuests.length} awaiting approval

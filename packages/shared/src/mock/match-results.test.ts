@@ -133,6 +133,7 @@ describe("CV-187 mock result reporting", () => {
     expect((await api.getMatch(f.match.id)).result).toMatchObject({ status: "final" });
     expect((await api.getPublicMatch(f.match.slug)).result).toEqual({
       status: "final", outcome: "home_win", homeScore: 3, awayScore: 2,
+      homeName: f.match.squad.name, awayName: f.match.awaySquad!.name,
     });
   });
 

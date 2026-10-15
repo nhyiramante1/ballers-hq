@@ -101,10 +101,10 @@ export { showsReliabilityMark } from "@campus-ball/shared/reliability";
  */
 export { acceptsMatchActions as acceptsGuestTapIn } from "@campus-ball/shared/match-rules";
 
-export function publicRosters(match: Pick<PublicMatch, "players">) {
+export function publicRosters(match: Pick<PublicMatch, "players" | "rosterKind">) {
   return {
-    verified: match.players.filter((player) => player.isVerified),
-    pendingGuests: match.players.filter((player) => !player.isVerified),
+    verified: match.rosterKind === "played" ? match.players : match.players.filter((player) => player.isVerified),
+    pendingGuests: match.rosterKind === "played" ? [] : match.players.filter((player) => !player.isVerified),
   };
 }
 
