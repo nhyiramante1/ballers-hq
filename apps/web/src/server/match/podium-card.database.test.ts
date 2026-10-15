@@ -73,11 +73,36 @@ describe('podium reveal, public data and actual image route', () => {
     await award(f);
     // Make second place the highest rated: votes must still lead.
     await harness.db.update(ratings).set({ overall: ratingStarsToEngineScore(5) }).where(eq(ratings.rateeId, f.people[1]!.id));
-    expect(await loadPodiumCardData(harness.db, f.match.slug)).toMatchObject({ source: 'MVP vote', players: [{ name: 'Marcus Hale', rank: 1 }, { name: 'Theo Brandt', rank: 2 }] });
+    expect(await loadPodiumCardData(harness.db, f.match.slug)).toMatchObject({ source: 'MVP vote', players: [
+      { name: 'Marcus Hale', rank: 1, source: 'MVP vote' }, { name: 'Theo Brandt', rank: 2, source: 'MVP vote' }, { name: 'Riley Chen', rank: 3, source: 'Top rated' },
+    ] });
     await harness.db.delete(matchMvpVotes).where(eq(matchMvpVotes.voterId, f.people[3]!.id));
     expect((await loadPodiumCardData(harness.db, f.match.slug))?.source).toBe('Top rated');
     await harness.db.delete(matchMvpAwards);
     expect((await loadPodiumCardData(harness.db, f.match.slug))?.source).toBe('Top rated');
+  });
+  it.each([1, 2, 3])('fills real revealed podiums when votes place %s players', async count => {
+    const f = await seed();
+    const indices = count === 1 ? [0, 0, 0] : count === 2 ? [0, 0, 1] : [0, 1, 2];
+    await harness.db.insert(matchMvpVotes).values(indices.map((candidate, i) => ({ matchId: f.match.id, voterId: f.people[i + 3]!.id, candidateMatchPlayerId: f.players[candidate]!.id })));
+    await harness.db.insert(matchMvpAwards).values((count === 3 ? [0, 1, 2] : [0]).map(i => ({ matchId: f.match.id, candidateMatchPlayerId: f.players[i]!.id, voteCount: indices.filter(index => index === i).length, awardedAt: f.now })));
+    const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
+    expect(card.version).toMatch(/^pd3-/);
+    expect(card.source).toBe('MVP vote');
+    expect(card.players).toHaveLength(3);
+    expect(new Set(card.players.map(player => player.id)).size).toBe(3);
+    expect(card.players.filter(player => player.source === 'MVP vote')).toHaveLength(count);
+    expect(card.players.filter(player => player.source === 'Top rated')).toHaveLength(3 - count);
+    if (count < 3) expect(card.players[0]?.id).toBe(f.players[0]!.id);
+    const fullVersion = card.version;
+    if (count === 1) {
+      // The exact minimum qualifies; dropping to two leaves no eligible fillers.
+      await harness.db.delete(ratings).where(eq(ratings.raterId, f.people[3]!.id));
+      const insufficient = (await loadPodiumCardData(harness.db, f.match.slug))!;
+      expect(insufficient.players).toHaveLength(1);
+      expect(insufficient.players[0]).toMatchObject({ id: f.players[0]!.id, source: 'MVP vote', dayRating: null });
+      expect(insufficient.version).not.toBe(fullVersion);
+    }
   });
   it('does not combine under-quorum home and away ballots; either chair gets the same public version', async () => {
     const f = await seed();
@@ -97,7 +122,7 @@ describe('podium reveal, public data and actual image route', () => {
     await harness.db.insert(matchMvpVotes).values({ matchId: f.match.id, voterId: f.people[0]!.id, candidateMatchPlayerId: f.players[1]!.id });
     const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
     expect(card.source).toBe('MVP vote');
-    expect(card.players.map(player => player.id)).toEqual([f.players[0]!.id, f.players[1]!.id]);
+    expect(card.players.map(player => player.id)).toEqual([f.players[0]!.id, f.players[1]!.id, f.players[2]!.id]);
     const service = createMatchService(harness.db);
     expect((await service.get(f.match.id, f.people[0]!.id)).podiumCardVersion).toBe(card.version);
     expect((await service.get(f.match.id, f.people[3]!.id)).podiumCardVersion).toBe(card.version);
@@ -106,11 +131,12 @@ describe('podium reveal, public data and actual image route', () => {
   });
   it('supports a voted accountless guest, withholding nonexistent and sub-threshold ratings', async () => {
     const f = await seed();
+    await harness.db.delete(ratings).where(eq(ratings.matchId, f.match.id));
     const [guest] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id, guestName: 'Guest Striker', guestJerseyNo: 9, rsvp: 'in', attendance: 'present' }).returning();
     await harness.db.insert(matchMvpVotes).values(f.people.slice(3).map(person => ({ matchId: f.match.id, voterId: person.id, candidateMatchPlayerId: guest!.id })));
     await harness.db.insert(matchMvpAwards).values({ matchId: f.match.id, candidateMatchPlayerId: guest!.id, voteCount: 3, awardedAt: f.now });
     expect((await loadPodiumCardData(harness.db, f.match.slug))?.players).toEqual([
-      { id: guest!.id, name: 'Guest Striker', number: 9, colour: 'black', dayRating: null, currentRating: null, rank: 1 },
+      { id: guest!.id, name: 'Guest Striker', number: 9, colour: 'black', dayRating: null, currentRating: null, rank: 1, source: 'MVP vote' },
     ]);
     await harness.db.update(matchPlayers).set({ isVerified: false }).where(eq(matchPlayers.id, guest!.id));
     expect((await loadPodiumCardData(harness.db, f.match.slug))?.players).toEqual([]);
@@ -128,7 +154,10 @@ describe('podium reveal, public data and actual image route', () => {
   });
   it('renders real 1080x1350 PNGs for both themes, with exact/stale/unversioned CDN policies', async () => {
     const f = await seed();
+    await harness.db.insert(matchMvpVotes).values(f.people.slice(3).map(person => ({ matchId: f.match.id, voterId: person.id, candidateMatchPlayerId: f.players[0]!.id })));
+    await harness.db.insert(matchMvpAwards).values({ matchId: f.match.id, candidateMatchPlayerId: f.players[0]!.id, voteCount: 3, awardedAt: f.now });
     const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
+    expect(card.players.map(player => player.source)).toEqual(['MVP vote', 'Top rated', 'Top rated']);
     for (const theme of ['dark', 'light']) {
       const response = await get(f.match.slug, `?theme=${theme}&v=${card.version}`);
       expect(response.status).toBe(200);
@@ -144,7 +173,7 @@ describe('podium reveal, public data and actual image route', () => {
         await writeFile(join(process.env.PODIUM_EVIDENCE_DIR, `podium-${theme}.png`), bytes);
       }
     }
-    const stale = await get(f.match.slug, '?v=old');
+    const stale = await get(f.match.slug, `?v=pd2-${card.version.slice(4)}`);
     expect(stale.headers.get('Cache-Control')).toBe('no-store');
     await stale.arrayBuffer();
     const fresh = await get(f.match.slug);

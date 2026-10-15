@@ -18,9 +18,9 @@ const card: PodiumCardData = {
   kickoffAt: '2026-10-15T17:00:00.000Z', timezone: 'America/New_York', venue: 'Phi Chi',
   score: { home: 3, away: 1, pending: false }, source: 'MVP vote',
   players: [
-    { id: 'marcus', rank: 1, name: 'Marcus Hale', number: 10, colour: 'black', dayRating: 8.6, currentRating: 73 },
-    { id: 'theo', rank: 2, name: 'Theo Brandt', number: 8, colour: 'black', dayRating: 8.1, currentRating: 70 },
-    { id: 'riley', rank: 3, name: 'Riley Chen', number: 11, colour: 'black', dayRating: 7.8, currentRating: 68 },
+    { id: 'marcus', rank: 1, name: 'Marcus Hale', number: 10, colour: 'black', dayRating: 8.6, currentRating: 73, source: 'MVP vote' },
+    { id: 'theo', rank: 2, name: 'Theo Brandt', number: 8, colour: 'black', dayRating: 8.1, currentRating: 70, source: 'Top rated' },
+    { id: 'riley', rank: 3, name: 'Riley Chen', number: 11, colour: 'black', dayRating: 7.8, currentRating: 68, source: 'Top rated' },
   ],
 };
 
@@ -41,7 +41,11 @@ describe('reviewed Option A server render parity', () => {
     expect(html.match(/<img/g)).toHaveLength(3);
     expect(html).not.toContain('<svg');
     expect(html).toContain('Jama Black Stars 3–1 Caucasian Invasion');
-    expect(html).toContain('ON THE DAY / 10 · CURRENT OVERALL RATING');
+    expect(html).toContain('ON THE DAY / 10 · CURRENT OVERALL / 10');
+    expect(html.match(/TOP RATED/g)).toHaveLength(2);
+    expect(html).toContain('MVP VOTE');
+    expect(html).toContain('Current 7.3 / 10');
+    expect(html).not.toContain('Current 73');
     expect(html).toContain('THEO');
     expect(html).toContain('MARCUS');
     expect(html.indexOf('Theo Brandt')).toBeLessThan(html.indexOf('Marcus Hale'));
