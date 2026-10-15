@@ -19,6 +19,9 @@ import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ResultCardShare } from '@/components/match/result-card-share';
+import { RevealDesignBlock, type RevealDesignPreview } from '@/components/match/reveal-designs';
+import { MatchRevealBlock } from '@/components/match/match-reveal-block';
+import { matchRevealAvailable } from '@/view-models/match-reveal';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
@@ -48,9 +51,9 @@ import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress, viewerCanManageGuests } from '@/view-models/match';
 
-export default function MatchDetailScreen() {
+export default function MatchDetailScreen({ revealPreview }: { revealPreview?: RevealDesignPreview } = {}) {
   const params = useLocalSearchParams<{ id: string }>();
-  const matchId = typeof params.id === 'string' ? params.id : '';
+  const matchId = revealPreview?.matchId ?? (typeof params.id === 'string' ? params.id : '');
   const theme = useTheme();
   const wideWeb = useWideWebLayout();
   const api = useMatchApi();
@@ -405,7 +408,8 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
-      {promoteRating && ratingPanel}
+      {revealPreview?.controls}
+      {promoteRating && !matchRevealAvailable(match) && ratingPanel}
       {confirmingFullTime && (
         <AlertDialog
           title="End the match now?"
@@ -427,10 +431,10 @@ export default function MatchDetailScreen() {
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
       {finished && (
         <>
-          <Section title={match.title?.trim() || matchTitle(match)}>
+          {revealPreview ? <RevealDesignBlock preview={revealPreview} /> : matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />
-          </Section>
-          <RatedByProgress viewer={match.viewer} />
+          </Section>}
+          {!revealPreview && !matchRevealAvailable(match) && <RatedByProgress viewer={match.viewer} />}
         </>
       )}
       {!wideWeb && checkInCall && (
@@ -836,7 +840,7 @@ export default function MatchDetailScreen() {
         stays true forever, so that section keeps saying "You are checked in" long after the
         match; rating is a different question with its own window.
       */}
-      {!promoteRating && ratingPanel}
+      {(!promoteRating || matchRevealAvailable(match)) && ratingPanel}
       {/**
         **CV-154 — the ratings you were given, rendered for the first time.**
 
@@ -859,7 +863,7 @@ export default function MatchDetailScreen() {
         and building one would undo the anonymity the whole rating design is built on. CV-161 moves
         that list behind an explicit tap so ten names do not become a paragraph in this long screen.
       */}
-      {match.ratingReceived && (
+      {!revealPreview && !matchRevealAvailable(match) && match.ratingReceived && (
         <Section title="Your ratings">
           {match.ratingReceived.status === 'pending' && (
             <ThemedText themeColor="textSecondary">
@@ -886,7 +890,7 @@ export default function MatchDetailScreen() {
           )}
         </Section>
       )}
-      {match.mvpResult?.status === 'revealed' && (
+      {!revealPreview && !matchRevealAvailable(match) && match.mvpResult?.status === 'revealed' && (
         <Section title="Match MVP">
           {match.mvpResult.contests.map((contest, index) => (
             <View key={contest.squad?.id ?? `overall:${index}`} style={styles.mvpResult}>

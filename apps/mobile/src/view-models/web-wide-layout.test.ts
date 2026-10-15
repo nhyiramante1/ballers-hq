@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { MatchDetail } from '@campus-ball/shared/contract';
 
-import { homeWideSquad, usesWideWebLayout } from './web-wide-layout';
+import { homeMatchUsesColumns, homeWideSquad, usesWideWebLayout } from './web-wide-layout';
+
+describe('Home match card layout', () => {
+  it('stacks details above the pitch when the card itself is narrow, even in a desktop shell', () => {
+    expect(homeMatchUsesColumns(0)).toBe(false);
+    expect(homeMatchUsesColumns(640)).toBe(false);
+    expect(homeMatchUsesColumns(759)).toBe(false);
+    expect(homeMatchUsesColumns(760)).toBe(true);
+    expect(homeMatchUsesColumns(1000)).toBe(true);
+  });
+});
 
 describe('wide web layout boundary', () => {
   it('starts at 1024 CSS pixels on web', () => {

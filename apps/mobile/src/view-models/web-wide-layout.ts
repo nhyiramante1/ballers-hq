@@ -8,6 +8,10 @@ export const WEB_WIDE_LAYOUT_MIN_WIDTH = 1024;
 export const WEB_WIDE_LAYOUT_MAX_WIDTH = 1220;
 export const WEB_CONTEXT_COLUMN_WIDTH = 330;
 
+export function homeMatchUsesColumns(cardWidth: number): boolean {
+  return cardWidth >= 760;
+}
+
 export function usesWideWebLayout(platform: string, width: number): boolean {
   return platform === 'web' && width >= WEB_WIDE_LAYOUT_MIN_WIDTH;
 }

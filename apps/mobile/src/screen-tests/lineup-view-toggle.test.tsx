@@ -179,7 +179,7 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
-  it.each([false, true])('declutters only the finished screen and keeps revealed MVPs (wide: %s)', async wide => {
+  it.each([false, true])('puts the revealed podium first and declutters the finished screen (wide: %s)', async wide => {
     seams.wideWeb = wide;
     try {
       const base = await squadMatch();
@@ -208,9 +208,19 @@ describe('the lineup view toggle on the real match screen', () => {
             displayName: 'MVP winner', avatarUrl: null }] } }] },
         viewer: { ...finished.viewer, canRate: false },
       });
-      expect(seams.sections).toContain('Match MVP');
+      expect(seams.sections[0]).toBe('Match Podium');
+      expect(seams.sections).not.toContain('Match MVP');
+      expect(seams.sections).not.toContain('Your ratings');
       expect(seams.sections).toContain('Match roles');
-      expect(revealed.markup).toContain('MVP winner');
+      expect(revealed.markup).toContain('The match podium image is not available yet.');
+      expect(seams.buttons.some(button => button.label === 'Share match link')).toBe(true);
+
+      render({ ...finished,
+        mvpResult: { status: 'revealed', contests: [] },
+        viewer: { ...finished.viewer, canRate: true, hasRatedTeammates: false, ratingsGiven: [] },
+      });
+      expect(seams.sections[0]).toBe('Match Podium');
+      expect(seams.sections.indexOf('Rate players')).toBeGreaterThan(seams.sections.indexOf('Match Podium'));
 
       const upcoming = render({ ...finished, status: 'filling', viewer: { ...finished.viewer, canRate: false } });
       expect(upcoming.markup).toContain('matchup-marker');

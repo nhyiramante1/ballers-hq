@@ -1,0 +1,60 @@
+import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
+import { Image } from 'expo-image';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { RevealPersonalCard } from './reveal-designs';
+import { SharePodiumButton } from './share-podium-button';
+import { Section } from '@/components/ui/section';
+import { ActionButton } from '@/components/ui/action-button';
+import { ThemedText } from '@/components/themed-text';
+import { Radius, Spacing } from '@/constants/theme';
+import { useThemePreference } from '@/providers/theme-preference-provider';
+import { useMatchApi } from '@/hooks/use-match-api';
+import { podiumCardUrl } from '@/lib/share-podium';
+import { insufficientRevealCopy, matchPodiumVersion, matchRevealAvailable, personalRevealData } from '@/view-models/match-reveal';
+
+export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; viewerId: string | null }) {
+  const api = useMatchApi();
+  const { mode } = useThemePreference();
+  const [profile, setProfile] = useState<MyProfile | null>(null);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    void api.me().then(value => { if (active && value.id === viewerId) setProfile(value); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [api, viewerId]);
+  const version = matchPodiumVersion(match);
+  const url = version ? podiumCardUrl(match.slug, mode, version) : null;
+  const data = personalRevealData(match, viewerId, profile?.id === viewerId ? profile : null);
+  if (!matchRevealAvailable(match)) return null;
+
+  return (
+    <View testID="match-reveal-block" style={styles.stack}>
+      <Section title="Match Podium">
+        {url && failedImage !== url ? <Image
+          accessibilityLabel="Match podium: top three players with day and current ratings"
+          source={{ uri: url }}
+          contentFit="contain"
+          cachePolicy="memory-disk"
+          recyclingKey={url}
+          onError={() => setFailedImage(url)}
+          style={styles.poster}
+        /> : <ThemedText themeColor="textSecondary">The match podium image is not available yet. You can share the match link.</ThemedText>}
+        <SharePodiumButton slug={match.slug} version={failedImage === url ? null : version} />
+      </Section>
+      {data ? <>
+        <ThemedText type="section">Your rating</ThemedText>
+        <RevealPersonalCard design="a" data={data} />
+        <ActionButton label="See who rated you" tone="secondary" onPress={() => router.push(`/ratings-received/${match.id}` as never)} />
+      </> : match.ratingReceived?.status === 'not_enough' ? <Section title="Your rating">
+        <ThemedText themeColor="textSecondary">{insufficientRevealCopy(match)}</ThemedText>
+      </Section> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: Spacing.two },
+  poster: { width: '100%', aspectRatio: 1080 / 1350, borderRadius: Radius.md },
+});
