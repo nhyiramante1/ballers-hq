@@ -18,7 +18,10 @@ export type PodiumCandidate = {
   votes: number;
   visible: boolean;
 };
-export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'number' | 'colour' | 'dayRating' | 'currentRating'> & { rank: number };
+export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'number' | 'colour' | 'dayRating' | 'currentRating'> & {
+  rank: number;
+  source: 'MVP vote' | 'Top rated';
+};
 export type PodiumCardData = {
   version: string;
   title: string;
@@ -31,26 +34,33 @@ export type PodiumCardData = {
   players: PodiumPlayer[];
 };
 
-/** Never mix vote and rating rankings. Equal scores keep equal ranks, not fictional tie-break wins. */
+/** Votes lead; qualifying day ratings fill only the remaining places, each labelled by source. */
 export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awarded: boolean): Pick<PodiumCardData, 'source' | 'players'> {
   const source = awarded ? 'MVP vote' : 'Top rated';
-  const eligible = candidates.filter(player => (awarded || player.visible) && (awarded
-    ? player.votes > 0
-    : player.raterCount >= MIN_RATERS_TO_APPLY && player.dayRating !== null));
-  const value = (player: PodiumCandidate) => awarded ? player.votes : player.dayRating!;
-  const ordered = [...eligible].sort((a, b) => value(b) - value(a) || a.id.localeCompare(b.id));
-  let rank = 0;
-  return { source, players: ordered.slice(0, 3).map((player, index) => {
-    if (index === 0 || value(player) !== value(ordered[index - 1]!)) rank = index + 1;
-    return { id: player.id, name: player.name, number: player.number, colour: player.colour,
-      dayRating: player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
-      currentRating: player.currentRating, rank, visible: player.visible };
-  }).filter(player => player.visible).map(({ visible: _visible, ...player }) => player) };
+  const voted = awarded ? [...candidates].filter(player => player.votes > 0)
+    .sort((a, b) => b.votes - a.votes || a.id.localeCompare(b.id)).slice(0, 3) : [];
+  const placed = new Set(voted.map(player => player.id));
+  const rated = [...candidates].filter(player => player.visible && !placed.has(player.id) &&
+    player.raterCount >= MIN_RATERS_TO_APPLY && player.dayRating !== null)
+    .sort((a, b) => b.dayRating! - a.dayRating! || a.id.localeCompare(b.id))
+    .slice(0, 3 - voted.length);
+  const project = (ordered: PodiumCandidate[], kind: PodiumPlayer['source'], offset: number): PodiumPlayer[] => {
+    let rank = offset;
+    const value = (player: PodiumCandidate) => kind === 'MVP vote' ? player.votes : player.dayRating!;
+    return ordered.map((player, index) => {
+      if (index === 0 || value(player) !== value(ordered[index - 1]!)) rank = offset + index + 1;
+      return { id: player.id, name: player.name, number: player.number, colour: player.colour,
+        dayRating: player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
+        currentRating: player.currentRating, rank, source: kind, visible: player.visible };
+    }).filter(player => player.visible).map(({ visible: _visible, ...player }) => player);
+  };
+  // Hidden vote places stay reserved: filling never promotes a runner-up or fabricates a new MVP.
+  return { source, players: [...project(voted, 'MVP vote', 0), ...project(rated, 'Top rated', voted.length)] };
 }
 
 /** The public render DTO alone defines the version; private ballots and individual ratings never enter it. */
 export function podiumCardVersion(card: Omit<PodiumCardData, 'version'>): string {
-  return `pd2-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
+  return `pd3-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
 }
 
 export async function loadPodiumCardData(db: Db, slug: string, now = new Date()): Promise<PodiumCardData | null> {
