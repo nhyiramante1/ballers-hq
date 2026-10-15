@@ -872,6 +872,7 @@ export type MatchDetail = z.infer<typeof matchDetailSchema>;
  * display names and badges only, no user ids, no viewer block.
  */
 export const publicMatchSchema = z.object({
+  ratingsOpenUntil: isoDateTime.nullable().optional(),
   /** Older payloads carry confirmed RSVPs; played rows have attendance evidence. */
   rosterKind: z.preprocess(value => value === undefined ? "confirmed" : value,
     z.enum(["confirmed", "played"]).optional()),

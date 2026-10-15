@@ -17,6 +17,32 @@ vi.mock("next/link", () => ({
 import { PublicMatchView, publicFinalResultCopy } from "./public-match-view";
 
 describe("PublicMatchView", () => {
+  it("names the rating action and squad-local deadline before the roster", async () => {
+    const match = { ...await createMockApi().getPublicMatch("match-on"),
+      status: "completed" as const, timezone: "America/New_York",
+      ratingsOpenUntil: "2026-10-15T21:30:00.000Z",
+    };
+    const html = renderToStaticMarkup(<PublicMatchView match={match} />);
+    expect(html).toContain(`href="realballers://m/${match.slug}"`);
+    expect(html).toContain(">Rate your teammates<");
+    expect(html).toContain("Ratings are open until Thursday, October 15 at 5:30 PM.");
+    expect(html.indexOf(">Rate your teammates<")).toBeLessThan(html.indexOf("Confirmed ·"));
+    expect(html).not.toContain("—");
+
+    for (const closed of [
+      { ...match, status: "settled" as const },
+      { ...match, status: "cancelled" as const },
+      { ...match, status: "filling" as const },
+      { ...match, ratingsOpenUntil: null },
+      { ...match, ratingsOpenUntil: undefined },
+    ]) {
+      const closedHtml = renderToStaticMarkup(<PublicMatchView match={closed} />);
+      expect(closedHtml).toContain(">Open in Ballers HQ<");
+      expect(closedHtml).not.toContain("Rate your teammates");
+      expect(closedHtml).not.toContain("Ratings are open until");
+    }
+  });
+
   it.each(["completed", "settled"] as const)("shows the played record for a %s off-app match", async status => {
     const open = await createMockApi().getPublicMatch("friday-fill");
     const match = {
