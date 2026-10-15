@@ -20,6 +20,17 @@ async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"
 }
 
 describe("mock match API", () => {
+  it.each([[0, "present"], [59_000, "present"], [59_999, "present"], [60_000, "late"]] as const)(
+    "classifies a mock check-in at kickoff + %s ms as %s", async (offset, attendance) => {
+      const state = createFixtureState();
+      const match = state.matches[0]!;
+      const api = createMockApi(state);
+      api.advanceTo(new Date(Date.parse(match.kickoffAt) + offset));
+      const detail = await api.checkIn(match.id, { lat: match.venue.lat, lng: match.venue.lng, accuracyM: 1 });
+      expect(detail.viewer.attendance).toBe(attendance);
+      expect(detail.players.find(row => row.userId === state.currentUserId)?.attendance).toBe(attendance);
+    },
+  );
   it("projects only the received count while the demo window is open, then hides it on reveal", async () => {
     const state = createReviewFixtureState(new Date("2030-03-01T12:00:00Z"));
     const played = state.matches.find((match) => match.slug === "review-squad-completed")!;
