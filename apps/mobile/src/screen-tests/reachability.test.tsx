@@ -586,7 +586,7 @@ describe('mobile screen composition', () => {
     expect(card).toContain('no Eastside Rovers lineup on the app');
   });
 
-  it('adds match essentials only to Home\'s wide next-match card', async () => {
+  it('adds the compact next-up brief and timeline only to Home\'s wide next-match card', async () => {
     const state = createReviewFixtureState(new Date('2030-03-01T12:00:00.000Z'));
     const reviewApi = createMockApi(state);
     const seeded = state.matches.find((row) => row.slug === 'review-off-app-upcoming')!;
@@ -606,9 +606,13 @@ describe('mobile screen composition', () => {
 
     actionSeams.buttons = [];
     const wide = renderCard(true);
-    expect(wide).toContain('Match essentials');
+    expect(wide).toContain('Next match essentials');
+    expect(wide).toContain('NEXT UP');
+    expect(wide).toContain('OPEN MAPS');
+    expect(wide).toContain('Match timeline');
+    expect(wide).toContain('ANSWER');
     expect(wide).toContain('CHECK-IN');
-    expect(wide).toContain('YOUR ANSWER');
+    expect(wide).toContain('FULL TIME');
     expect(wide).toContain('MORE NEEDED');
     expect(actionSeams.buttons.map((button) => button.label)).toEqual(['IN', 'OUT']);
     const stopPropagation = vi.fn();
@@ -618,7 +622,8 @@ describe('mobile screen composition', () => {
 
     actionSeams.buttons = [];
     const stacked = renderCard(false);
-    expect(stacked).not.toContain('Match essentials');
+    expect(stacked).not.toContain('Next match essentials');
+    expect(stacked).not.toContain('Match timeline');
     expect(stacked).not.toContain('MORE NEEDED');
     expect(actionSeams.buttons).toEqual([]);
   });

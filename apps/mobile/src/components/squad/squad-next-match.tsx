@@ -1,8 +1,9 @@
 import { CHECKIN_OPENS_MINUTES_BEFORE } from '@campus-ball/shared';
+import { LOCALE } from '@campus-ball/shared/config';
 import type { MatchCounts, MatchDetail, RsvpInput } from '@campus-ball/shared/contract';
 import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
@@ -21,6 +22,7 @@ import { checkInPrompt } from '@/view-models/check-in-prompt';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle } from '@/view-models/match-title';
 import { lineupGraceNotice } from '@/view-models/live-match';
+import { mapsUrl } from '@/view-models/venues';
 
 export function SquadNextMatch({
   match,
@@ -65,11 +67,11 @@ export function SquadNextMatch({
               onPress={onPress}
               style={({ pressed }) => pressed && styles.pressed}>
               <View style={styles.wideSummary}>
-                <MatchHeading match={match} viewerId={viewerId} />
-                <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
+                <MatchHeading match={match} viewerId={viewerId} hideSchedule />
               </View>
             </Pressable>
-            <HomeMatchDetails match={match} now={now} onOpenMatch={onPress} onRsvpChange={onRsvpChange} />
+            <HomeMatchBrief match={match} now={now} onOpenMatch={onPress} onRsvpChange={onRsvpChange} />
+            <HomeMatchTimeline match={match} now={now} />
           </View>
           <Pressable
             accessibilityRole="button"
@@ -102,7 +104,15 @@ export function SquadNextMatch({
   );
 }
 
-function MatchHeading({ match, viewerId }: { match: MatchDetail; viewerId: string | null }) {
+function MatchHeading({
+  match,
+  viewerId,
+  hideSchedule = false,
+}: {
+  match: MatchDetail;
+  viewerId: string | null;
+  hideSchedule?: boolean;
+}) {
   return (
     <>
       <View style={styles.topLine}>
@@ -142,9 +152,11 @@ function MatchHeading({ match, viewerId }: { match: MatchDetail; viewerId: strin
               opponentName={match.opponentName}
               viewerSide={match.awaySquad ? invitationSide(match, viewerId) : 'home'}
             />
-            <ThemedText themeColor="textSecondary">
-              {`${match.venue.name} · ${kickoffLabel(match.kickoffAt, match.squad.timezone)}`}
-            </ThemedText>
+            {!hideSchedule && (
+              <ThemedText themeColor="textSecondary">
+                {`${match.venue.name} · ${kickoffLabel(match.kickoffAt, match.squad.timezone)}`}
+              </ThemedText>
+            )}
           </>
         ) : (
           <>
@@ -154,8 +166,8 @@ function MatchHeading({ match, viewerId }: { match: MatchDetail; viewerId: strin
                 {match.squad.name.toUpperCase()}
               </ThemedText>
             </View>
-            <ThemedText type="section">{match.venue.name}</ThemedText>
-            <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>
+            {!hideSchedule && <ThemedText type="section">{match.venue.name}</ThemedText>}
+            {!hideSchedule && <ThemedText themeColor="textSecondary">{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText>}
           </>
         )}
       </View>
@@ -225,7 +237,25 @@ function readinessCopy(match: MatchDetail): { label: string; value: string } {
   return { label: 'MATCH IS ON', value: 'Line-up ready · everyone has been notified' };
 }
 
-function HomeMatchDetails({
+function kickoffTimeLabel(match: MatchDetail): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: match.squad.timezone,
+  }).format(new Date(match.kickoffAt));
+}
+
+function countdownCopy(kickoffAt: string, now: Date): string {
+  const minutes = Math.ceil((new Date(kickoffAt).getTime() - now.getTime()) / 60_000);
+  if (minutes <= 0) return 'Kickoff time reached';
+  if (minutes < 60) return `Kickoff in ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return `Kickoff in ${hours}h${remainder === 0 ? '' : ` ${remainder}m`}`;
+}
+
+function HomeMatchBrief({
   match,
   now,
   onOpenMatch,
@@ -239,6 +269,7 @@ function HomeMatchDetails({
   const theme = useTheme();
   const readiness = readinessCopy(match);
   const editable = acceptsMatchActions(match.status) && onRsvpChange !== undefined;
+  const likely = match.counts.expectedTurnout === null ? null : Math.round(match.counts.expectedTurnout);
   const changeRsvp = (event: GestureResponderEvent, rsvp: RsvpInput['rsvp']) => {
     event.stopPropagation();
     if (rsvp === 'out' && match.viewer.isHost) {
@@ -248,12 +279,35 @@ function HomeMatchDetails({
     onRsvpChange?.({ rsvp });
   };
   return (
-    <View style={styles.details} accessibilityLabel="Match essentials">
-      <DetailRow label="CHECK-IN" value={checkInCopy(match, now)} borderColor={theme.border} />
-      <View style={[styles.detailRow, styles.answerRow, { borderColor: theme.border }]}>
-        <View style={styles.detailCopy}>
-          <ThemedText type="caption" themeColor="primary">YOUR ANSWER</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">{answerCopy(match.viewer.rsvp)}</ThemedText>
+    <View style={[styles.brief, { borderColor: theme.border }]} accessibilityLabel="Next match essentials">
+      <View style={[styles.briefSchedule, { borderColor: theme.border }]}>
+        <ThemedText type="caption" themeColor="primary">NEXT UP</ThemedText>
+        <ThemedText type="section">{`${kickoffTimeLabel(match)} · ${match.venue.name}`}</ThemedText>
+        <View style={styles.briefSubline}>
+          <ThemedText type="small" themeColor="textSecondary">{countdownCopy(match.kickoffAt, now)}</ThemedText>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Open ${match.venue.name} in Maps`}
+            onPress={() => { void Linking.openURL(mapsUrl(match.venue, Platform.OS)); }}
+            style={({ pressed }) => pressed && styles.pressed}>
+            <ThemedText type="caption" themeColor="primary">OPEN MAPS ›</ThemedText>
+          </Pressable>
+        </View>
+      </View>
+      <View style={styles.briefFooter}>
+        <View
+          accessibilityLabel={`${match.counts.confirmed} confirmed${likely === null ? '' : `, around ${likely} likely`}`}
+          style={styles.briefTurnout}>
+          <View style={styles.turnoutStat}>
+            <ThemedText type="section" style={[styles.briefNumber, { color: theme.primary }]}>{match.counts.confirmed}</ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary" style={styles.briefStatLabel}>Confirmed</ThemedText>
+          </View>
+          {likely !== null && (
+            <View style={styles.turnoutStat}>
+              <ThemedText type="section" style={styles.briefNumber}>~{likely}</ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary" style={styles.briefStatLabel}>Likely</ThemedText>
+            </View>
+          )}
         </View>
         {editable && (
           <View accessibilityRole="radiogroup" accessibilityLabel="Change your RSVP" style={styles.answerChoices}>
@@ -273,17 +327,60 @@ function HomeMatchDetails({
             })}
           </View>
         )}
+        {!editable && <ThemedText type="smallBold" themeColor="primary">{answerCopy(match.viewer.rsvp)}</ThemedText>}
       </View>
-      <DetailRow label={readiness.label} value={readiness.value} borderColor={theme.border} />
+      {match.status === 'filling' && (
+        <ThemedText type="small" themeColor="warning">{`${readiness.label} · ${readiness.value}`}</ThemedText>
+      )}
     </View>
   );
 }
 
-function DetailRow({ label, value, borderColor }: { label: string; value: string; borderColor: string }) {
+type TimelineState = 'done' | 'now' | 'next';
+
+function TimelineStep({ label, detail, state }: { label: string; detail: string; state: TimelineState }) {
+  const theme = useTheme();
   return (
-    <View style={[styles.detailRow, { borderColor }]}>
-      <ThemedText type="caption" themeColor="primary">{label}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">{value}</ThemedText>
+    <View style={styles.timelineStep}>
+      <View
+        style={[
+          styles.timelineDot,
+          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          state === 'done' && { backgroundColor: theme.primary, borderColor: theme.primary },
+          state === 'now' && { borderColor: theme.primary },
+        ]}
+      />
+      <ThemedText type="caption" themeColor={state === 'next' ? 'textSecondary' : undefined} style={styles.timelineLabel}>{label}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.timelineDetail}>{detail}</ThemedText>
+    </View>
+  );
+}
+
+function HomeMatchTimeline({ match, now }: { match: MatchDetail; now: Date }) {
+  const theme = useTheme();
+  const answered = match.viewer.rsvp !== null;
+  const locked = ['locked', 'at_risk', 'live', 'completed', 'settled'].includes(match.status);
+  const checkInOpen = match.viewer.canCheckIn || checkInPrompt(match, now) !== null;
+  const checkedIn = match.viewer.hasCheckedIn;
+  const kickoffReached = now.getTime() >= new Date(match.kickoffAt).getTime()
+    || ['live', 'completed', 'settled'].includes(match.status);
+  const ended = match.status === 'completed' || match.status === 'settled';
+  const end = new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
+  const time = (value: Date) => new Intl.DateTimeFormat(LOCALE, {
+    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: match.squad.timezone,
+  }).format(value);
+  const state = (done: boolean, current: boolean): TimelineState => done ? 'done' : current ? 'now' : 'next';
+  return (
+    <View style={[styles.timeline, { borderColor: theme.border }]} accessibilityLabel="Match timeline">
+      <ThemedText type="caption" themeColor="primary">MATCH TIMELINE</ThemedText>
+      <View style={styles.timelineTrack}>
+        <View style={[styles.timelineLine, { backgroundColor: theme.border }]} />
+        <TimelineStep label="ANSWER" detail={answered ? answerCopy(match.viewer.rsvp) : 'Needed'} state={state(answered, !answered)} />
+        <TimelineStep label="LOCK" detail={locked ? `${match.counts.confirmed} confirmed` : readinessCopy(match).label} state={state(locked, answered && !locked)} />
+        <TimelineStep label="CHECK-IN" detail={checkedIn ? 'Checked in' : checkInOpen ? 'Open now' : checkInCopy(match, now)} state={state(checkedIn, checkInOpen && !checkedIn)} />
+        <TimelineStep label="KICKOFF" detail={kickoffReached ? 'Started' : countdownCopy(match.kickoffAt, now).replace('Kickoff ', '')} state={state(kickoffReached, locked && !checkInOpen && !kickoffReached)} />
+        <TimelineStep label="FULL TIME" detail={ended ? 'Complete' : time(end)} state={state(ended, kickoffReached && !ended)} />
+      </View>
     </View>
   );
 }
@@ -339,11 +436,21 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   turnoutStat: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
-  details: { gap: Spacing.two },
-  detailRow: { minHeight: 52, justifyContent: 'center', gap: Spacing.half, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  answerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  detailCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  brief: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
+  briefSchedule: { gap: Spacing.half, paddingBottom: Spacing.two, borderBottomWidth: 1 },
+  briefSubline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  briefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  briefTurnout: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  briefNumber: { fontSize: 22, lineHeight: 26 },
+  briefStatLabel: { fontSize: 9, lineHeight: 11 },
   answerChoices: { flexDirection: 'row', gap: Spacing.one },
-  answerChoice: { minHeight: 34, minWidth: 52, borderRadius: Radius.sm, paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
+  answerChoice: { minHeight: 34, minWidth: 44, borderRadius: Radius.sm, paddingHorizontal: Spacing.one, paddingVertical: Spacing.one },
+  timeline: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
+  timelineTrack: { position: 'relative', flexDirection: 'row', alignItems: 'flex-start' },
+  timelineLine: { position: 'absolute', top: 9, left: '10%', right: '10%', height: 2 },
+  timelineStep: { flex: 1, minWidth: 0, alignItems: 'center', gap: Spacing.half },
+  timelineDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2 },
+  timelineLabel: { fontSize: 9, lineHeight: 11, textAlign: 'center' },
+  timelineDetail: { fontSize: 10, lineHeight: 12, textAlign: 'center' },
   pressed: { opacity: 0.82 },
 });

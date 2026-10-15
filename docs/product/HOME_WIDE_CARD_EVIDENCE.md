@@ -7,10 +7,13 @@ Status: ready for review
 - Branch: `codex-og/home-wide-card`
 - Base: `origin/feature/matchday@5d6012bd`
 - Scope: app JavaScript/TypeScript, focused tests, this evidence record, and local fictional-demo captures only.
-- Wide web Home places the lineup pitch beside the existing matchup and turnout information.
-- The left side adds three time-sensitive essentials from data Home already owns: check-in state,
-  the viewer's answer, and readiness (`N more needed` or `Match is on`).
-- The answer row provides compact In/Out changes while the match accepts actions. A host choosing
+- Wide web Home places the lineup pitch beside the matchup and the owner's selected compact brief.
+- The left side has one `Next up` block: kickoff time and venue, a live countdown, Maps reachability,
+  confirmed/likely turnout, and the viewer's In/Out controls. Venue and kickoff are removed from the
+  heading in this layout, so those facts appear once rather than as stacked repeats.
+- A five-step match timeline sits directly below the brief: Answer, Lock, Check-in, Kickoff, and Full
+  time. Filled, outlined-current, and muted dots distinguish completed, current, and upcoming stages.
+- The compact answer controls remain live while the match accepts actions. A host choosing
   Out opens the match instead, preserving the existing handoff requirement.
 - Narrow web and native phones retain the existing stacked next-match card with no extra essentials.
 - Squad's use of `SquadNextMatch` also remains stacked; only Home explicitly opts into the wide form.
@@ -21,12 +24,13 @@ own web button. The final render has no nested-button warning.
 
 ## Visual evidence
 
-- [1440 × 900 wide Home](../release/evidence/home-wide-card/home-1440.png)
-- [375 × 812 narrow Home](../release/evidence/home-wide-card/home-375.png)
+- [1440 × 900 selected brief + timeline](../release/evidence/home-wide-card/home-selected-1440.png)
+- [375 × 812 narrow regression](../release/evidence/home-wide-card/home-selected-375.png)
 
-The 1440 capture shows all seven Riverside players including the goalkeeper, the entire next-match
-card, and the right context rail without horizontal overflow. The 375 capture retains the existing
-stacked card; the wide essentials do not render there.
+The 1440 capture shows all five timeline stages without wrapping, both turnout labels and RSVP
+controls without collision, all seven Riverside players including the goalkeeper, and the right
+context rail. The 375 capture retains the existing stacked card; the wide brief and timeline do not
+render there.
 
 ## Validation
 
