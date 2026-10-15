@@ -29,4 +29,13 @@ describe('tonight finished-match reveal', () => {
     expect(html).not.toContain('Share my rating');
     expect(html).not.toContain('Share my rating share card');
   });
+  it('uses the pd3 server podium directly, so app places, source captions and scales cannot drift', async () => {
+    const [match] = await createRevealPreviewApi().listMatches();
+    const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, podiumCardVersion: 'pd3-filled-places' }} viewerId={null} />);
+    expect(html.match(/<img/g)).toHaveLength(1);
+    expect(html).toContain('/podium?theme=dark');
+    expect(html).toContain('v=pd3-filled-places');
+    expect(html).not.toContain('Not enough data');
+    expect(html).not.toContain('Theo Brandt');
+  });
 });

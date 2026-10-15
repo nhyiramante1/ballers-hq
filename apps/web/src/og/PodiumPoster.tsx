@@ -50,7 +50,10 @@ export function PodiumPoster({ card, theme, shirtSources }: { card: PodiumCardDa
           const foreground = winner ? colours.onPrimary : colours.foreground;
           const secondary = winner ? colours.onPrimary : colours.foregroundMuted;
           return <div key={index} style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, alignItems: 'center', gap: px(spacing.sm) }}>
-            {player ? <Shirt player={player} sources={shirtSources} /> : <div style={{ display: 'flex', height: px(33 * PODIUM_OPTION_A.shirtScale) }} />}
+            {player ? <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(spacing.xs) }}>
+              <Shirt player={player} sources={shirtSources} />
+              <div style={{ display: 'flex', fontSize: px(10), lineHeight: 1.2, color: player.source === 'MVP vote' ? colours.primary : colours.foregroundMuted }}>{player.source.toUpperCase()}</div>
+            </div> : <div style={{ display: 'flex', height: px(33 * PODIUM_OPTION_A.shirtScale + 16) }} />}
             <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minHeight: px(height), alignItems: 'center', padding: px(spacing.xs), gap: px(spacing.sm),
               border: `${px(1)}px solid ${winner ? colours.primary : colours.border}`, borderTopLeftRadius: px(radii.md), borderTopRightRadius: px(radii.md),
               backgroundColor: winner ? colours.primary : colours.panelRaised, color: foreground }}>
@@ -59,13 +62,13 @@ export function PodiumPoster({ card, theme, shirtSources }: { card: PodiumCardDa
               {player && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(spacing.sm), width: '100%' }}>
                 <div style={{ display: 'flex', fontSize: px(28), lineHeight: 34 / 28 }}>{player.dayRating === null ? '—' : player.dayRating.toFixed(1)}</div>
                 <div style={{ ...caption, textAlign: 'center', color: secondary }}>ON THE DAY / 10</div>
-                <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>Current {player.currentRating ?? '—'}</div>
+                <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>Current {player.currentRating === null ? '—' : (player.currentRating / 10).toFixed(1)} / 10</div>
               </div>}
             </div>
           </div>;
         })}
       </div>
-      <div style={{ ...caption, color: colours.foregroundMuted }}>ON THE DAY / 10 · CURRENT OVERALL RATING</div>
+      <div style={{ ...caption, color: colours.foregroundMuted }}>ON THE DAY / 10 · CURRENT OVERALL / 10</div>
     </div>
   </div>;
 }
