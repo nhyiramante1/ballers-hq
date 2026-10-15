@@ -12,7 +12,7 @@ import {
   users,
   venues,
 } from "@campus-ball/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { submitRating } from "../rating/service";
@@ -113,6 +113,109 @@ describe("played never-locked attendance against a real database", () => {
     if (!row) throw new Error("Failed to seed absent teammate");
     return { user, row };
   }
+
+  async function lockWithSnapshot(world: Awaited<ReturnType<typeof seedMatch>>, playerIds: string[]) {
+    const lockedAt = new Date(KICKOFF.getTime() - 3 * 60 * 60_000);
+    await harness.db.update(matchPlayers).set({ rsvpAt: new Date(KICKOFF.getTime() - 4 * 60 * 60_000) })
+      .where(eq(matchPlayers.matchId, world.match.id));
+    await harness.db.update(matches).set({ status: "locked", lockedAt }).where(eq(matches.id, world.match.id));
+    await harness.db.insert(events).values({ kind: "match.locked", matchId: world.match.id,
+      createdAt: lockedAt, payload: { confirmedPlayerIds: playerIds } });
+  }
+
+  it.each(["home", "away"] as const)("marks a post-lock %s confirmation and permits the normal same-side vouch", async side => {
+    const f = await seedMatch();
+    const [hostRow] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.host.id)));
+    if (!hostRow) throw new Error("Missing host row");
+    const awayOwner = await seedUser("AwayOwner");
+    const [away] = await harness.db.insert(squads).values({ name: "Away",
+      normalizedHandle: `away-${crypto.randomUUID()}`, createdBy: awayOwner.id }).returning();
+    if (!away) throw new Error("Missing away squad");
+    await harness.db.insert(squadMembers).values({ squadId: away.id, userId: awayOwner.id, role: "owner" });
+    await harness.db.update(matches).set({ awaySquadId: away.id,
+      awaySquadAcceptedAt: new Date(KICKOFF.getTime() - 4 * 60 * 60_000) }).where(eq(matches.id, f.match.id));
+    await harness.db.update(matchPlayers).set({ squadId: f.squad.id }).where(eq(matchPlayers.matchId, f.match.id));
+    const [awayRow] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id,
+      userId: awayOwner.id, squadId: away.id, rsvp: "in", isVerified: true,
+      checkedInAt: KICKOFF, attendance: "present" }).returning();
+    if (!awayRow) throw new Error("Missing away player");
+    await lockWithSnapshot(f, [hostRow.id, awayRow.id]);
+    await harness.db.update(matchPlayers).set({ squadId: side === "home" ? f.squad.id : away.id,
+      rsvpAt: new Date(KICKOFF.getTime() - 60_000) }).where(eq(matchPlayers.id, f.absent.id));
+    if (side === "away") await harness.db.insert(squadMembers).values({ squadId: away.id, userId: f.player.id });
+    expect(f.absent.checkedInAt).toBeNull();
+    await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW })).resolves.toEqual([f.absent.id]);
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0]?.attendance)
+      .toBe("no_show");
+    const closeEvents = await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id),
+      eq(events.kind, "attendance.close.adjudicated")));
+    expect(closeEvents[0]?.payload).toMatchObject({ snapshotSource: "locked_and_confirmed_at_close" });
+    await expect(vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id,
+      reporterId: side === "home" ? f.host.id : awayOwner.id, now: NOW })).resolves.toBe("vouch");
+  });
+
+  it("keeps post-lock checked-in, waitlisted, unverified and host-added rows untouched", async () => {
+    const f = await seedMatch();
+    const checked = await addAbsentPlayer(f, "CheckedLate");
+    await harness.db.update(matchPlayers).set({ attendance: "late", checkedInAt: KICKOFF })
+      .where(eq(matchPlayers.id, checked.row.id));
+    const [hostRow] = await harness.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.host.id)));
+    if (!hostRow) throw new Error("Missing host");
+    await lockWithSnapshot(f, [hostRow.id]);
+    const lateAt = new Date(KICKOFF.getTime() - 60_000);
+    await harness.db.update(matchPlayers).set({ rsvpAt: lateAt })
+      .where(inArray(matchPlayers.id, [f.absent.id, checked.row.id]));
+    const extras = await harness.db.insert(matchPlayers).values([
+      { matchId: f.match.id, guestName: "Added", source: "host_added", rsvp: "in", isVerified: true, rsvpAt: lateAt },
+      { matchId: f.match.id, guestName: "Approved guest", source: "web_guest", rsvp: "in", isVerified: true, rsvpAt: lateAt },
+      { matchId: f.match.id, guestName: "Pending guest", source: "web_guest", rsvp: "in", isVerified: false, rsvpAt: lateAt },
+      { matchId: f.match.id, guestName: "Waiting", source: "web_guest", rsvp: "waitlist", isVerified: true, rsvpAt: lateAt },
+    ]).returning();
+    expect(extras).toHaveLength(4);
+    const approved = extras.find(row => row.guestName === "Approved guest")!;
+    await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW }))
+      .resolves.toEqual(expect.arrayContaining([f.absent.id, approved.id]));
+    const rows = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, f.match.id));
+    expect(rows.filter(row => row.attendance === "no_show")).toHaveLength(2);
+    expect(rows.find(row => row.id === checked.row.id)).toMatchObject({ attendance: "late", checkedInAt: KICKOFF });
+    for (const original of extras.filter(row => row.id !== approved.id)) {
+      expect(rows.find(row => row.id === original.id)).toMatchObject({ attendance: "unknown", checkedInAt: null });
+    }
+  });
+
+  it.each([[-150, false], [-119, true]] as const)("preserves the locked player's dropout rule at kickoff offset %s", async (minutes, counts) => {
+    const f = await seedMatch();
+    await lockWithSnapshot(f, [f.absent.id]);
+    const outAt = new Date(KICKOFF.getTime() + minutes * 60_000);
+    await harness.db.update(matchPlayers).set({ rsvp: "out", rsvpAt: outAt }).where(eq(matchPlayers.id, f.absent.id));
+    await harness.db.insert(events).values({ kind: "rsvp.out", matchId: f.match.id, userId: f.player.id, createdAt: outAt });
+    await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW }))
+      .resolves.toEqual(counts ? [f.absent.id] : []);
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0]?.attendance)
+      .toBe(counts ? "no_show" : "unknown");
+  });
+
+  it("resolves a claimed lock-snapshot guest and the same confirmed member once", async () => {
+    const f = await seedMatch();
+    const shadowId = crypto.randomUUID();
+    await lockWithSnapshot(f, [shadowId]);
+    await harness.db.insert(events).values({ kind: "guest.shadow_claimed", matchId: f.match.id,
+      payload: { shadowPlayerId: shadowId, resolvedPlayerId: f.absent.id } });
+    await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW })).resolves.toEqual([f.absent.id]);
+    await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW })).resolves.toEqual([f.absent.id]);
+    expect(await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id),
+      eq(events.kind, "attendance.no_show")))).toHaveLength(1);
+  });
+
+  it("retains the safe skip for a legacy locked match without a recoverable snapshot", async () => {
+    const f = await seedMatch();
+    await harness.db.update(matches).set({ lockedAt: KICKOFF }).where(eq(matches.id, f.match.id));
+    await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now: NOW })).resolves.toEqual([]);
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0]?.attendance)
+      .toBe("unknown");
+  });
 
   it("refuses new attendance close until grace expires without writing an absent mark", async () => {
     const world = await seedMatch();

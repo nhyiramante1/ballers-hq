@@ -219,7 +219,7 @@ export async function adjudicateNoShows(
 
     const snapshotSource = loaded.facts.lockedAt === null
       ? "confirmed_at_close" as const
-      : "locked_roster" as const;
+      : "locked_and_confirmed_at_close" as const;
     let rawSnapshotPlayerIds: string[] | null;
     if (snapshotSource === "confirmed_at_close") {
       rawSnapshotPlayerIds = loaded.players.filter(countsAsConfirmed).map((player) => player.id);
@@ -249,7 +249,11 @@ export async function adjudicateNoShows(
       const claim = shadowClaim(row.payload);
       return claim ? [claim] : [];
     });
-    const snapshotPlayerIds = resolvedSnapshotPlayerIds(rawSnapshotPlayerIds, claims);
+    // Keep the locked roster for dropout accountability, and include players who confirmed
+    // later so an unchecked late joiner does not remain unknown forever. Resolve guest claims
+    // after combining both sources, deduplicating a player who appears in both.
+    const confirmedAtCloseIds = loaded.players.filter(countsAsConfirmed).map(player => player.id);
+    const snapshotPlayerIds = resolvedSnapshotPlayerIds([...rawSnapshotPlayerIds, ...confirmedAtCloseIds], claims);
 
     const playerRows = snapshotPlayerIds.length === 0 ? [] : await tx.select({
       id: matchPlayers.id,

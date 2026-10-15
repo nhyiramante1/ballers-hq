@@ -297,7 +297,7 @@ describe("no-show adjudication transaction", () => {
         kind: "attendance.close.adjudicated",
         payload: expect.objectContaining({
           markedPlayerIds: [absentPlayer.id],
-          snapshotSource: "locked_roster",
+          snapshotSource: "locked_and_confirmed_at_close",
         }),
       }),
     ]));
