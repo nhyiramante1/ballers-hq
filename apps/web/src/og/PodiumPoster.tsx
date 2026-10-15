@@ -1,0 +1,71 @@
+import { APP_NAME, LOCALE } from '@campus-ball/shared/config';
+import { initialsFor } from '@campus-ball/shared/avatar';
+import { floodlit, radii, spacing } from '@campus-ball/shared/theme';
+import type { TeamColour } from '@campus-ball/shared/contract';
+import type { PodiumCardData, PodiumPlayer } from '@/server/match/podium-card';
+
+export type PodiumShirtSources = Partial<Record<TeamColour, string>>;
+// Third's reviewed Option A, rendered at 2x on a portrait share canvas. These are the
+// component's logical sizes, not a second, newly designed poster layout.
+export const PODIUM_OPTION_A = { scale: 2, panelWidth: 500, shirtScale: 2.4,
+  winnerHeight: 212, secondHeight: 190, thirdHeight: 168 } as const;
+const px = (value: number) => value * PODIUM_OPTION_A.scale;
+const short = (text: string, limit: number) => text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+// Same ink choices as PlayerJersey / TEAM_COLOUR_STYLE; art files are byte-identical.
+const shirtInk: Record<TeamColour, string> = { green: '#12331e', white: '#12331e', blue: '#0b2748', red: '#451310', yellow: '#3f3300', black: '#ffffff' };
+
+function Shirt({ player, sources }: { player: PodiumPlayer; sources: PodiumShirtSources }) {
+  const scale = PODIUM_OPTION_A.shirtScale;
+  const ink = shirtInk[player.colour];
+  const nickname = short(player.name.split(/\s+/)[0] ?? player.name, 10).toUpperCase();
+  return <div style={{ display: 'flex', width: px(38 * scale), height: px(33 * scale), position: 'relative', alignItems: 'center', justifyContent: 'center' }}>
+    <img src={sources[player.colour]} width={px(38 * scale)} height={px(33 * scale)} style={{ position: 'absolute', left: 0, top: 0, objectFit: 'contain' }} alt="" />
+    <div style={{ display: 'flex', position: 'absolute', top: px(5 * scale), width: '58%', justifyContent: 'center', color: ink, fontSize: px(3.8 * scale), lineHeight: 5 / 3.8 }}>{nickname}</div>
+    <div style={{ display: 'flex', justifyContent: 'center', color: ink, fontSize: px(13 * scale), lineHeight: 16 / 13, marginTop: px(2 * scale) }}>{player.number ?? initialsFor(player.name)}</div>
+  </div>;
+}
+
+/** Faithful HTML/Satori port of Third's RevealPodiumCard design A, not a redesigned poster. */
+export function PodiumPoster({ card, theme, shirtSources }: { card: PodiumCardData; theme: 'dark' | 'light'; shirtSources: PodiumShirtSources }) {
+  const colours = floodlit[theme];
+  const date = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', timeZone: card.timezone }).format(new Date(card.kickoffAt));
+  const score = card.score ? `${card.score.home}–${card.score.away}${card.score.pending ? ' (pending)' : ''}` : 'v';
+  // Keep the score in the matchup line, exactly where the reviewed component places it.
+  const matchup = card.matchup.includes(' v ') ? card.matchup.replace(' v ', ` ${score} `) : card.matchup;
+  const caption = { display: 'flex' as const, fontSize: px(11), lineHeight: 15 / 11, letterSpacing: px(0.8) };
+  const slots = [card.players[1], card.players[0], card.players[2]];
+  return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 1080, height: 1350, backgroundColor: colours.background, color: colours.foreground, fontFamily: 'Inter', fontWeight: 700 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', width: px(PODIUM_OPTION_A.panelWidth), padding: px(spacing.lg), gap: px(spacing.sm), border: `${px(1)}px solid ${colours.border}`, borderRadius: px(radii.lg), backgroundColor: colours.panel }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: px(spacing.xs) }}>
+        <div style={{ ...caption, color: colours.primary }}>{APP_NAME.toUpperCase()} · MATCH PODIUM</div>
+        <div style={{ display: 'flex', fontSize: px(24), lineHeight: 30 / 24 }}>{short(card.title, 54)}</div>
+        <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>{short(matchup, 68)}</div>
+        <div style={{ ...caption, color: colours.foregroundMuted }}>{`${date} · ${short(card.venue, 42)}`.toUpperCase()}</div>
+      </div>
+      <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14, color: colours.primary }}>{card.source}</div>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: px(spacing.sm), marginTop: px(spacing.lg) }}>
+        {slots.map((player, index) => {
+          const winner = player?.rank === 1;
+          const height = winner ? PODIUM_OPTION_A.winnerHeight : player?.rank === 2 ? PODIUM_OPTION_A.secondHeight : PODIUM_OPTION_A.thirdHeight;
+          const foreground = winner ? colours.onPrimary : colours.foreground;
+          const secondary = winner ? colours.onPrimary : colours.foregroundMuted;
+          return <div key={index} style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, alignItems: 'center', gap: px(spacing.sm) }}>
+            {player ? <Shirt player={player} sources={shirtSources} /> : <div style={{ display: 'flex', height: px(33 * PODIUM_OPTION_A.shirtScale) }} />}
+            <div style={{ display: 'flex', flexDirection: 'column', width: '100%', minHeight: px(height), alignItems: 'center', padding: px(spacing.xs), gap: px(spacing.sm),
+              border: `${px(1)}px solid ${winner ? colours.primary : colours.border}`, borderTopLeftRadius: px(radii.md), borderTopRightRadius: px(radii.md),
+              backgroundColor: winner ? colours.primary : colours.panelRaised, color: foreground }}>
+              <div style={{ display: 'flex', fontSize: px(24), lineHeight: 30 / 24 }}>{player ? `${player.rank}` : '—'}</div>
+              <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14, textAlign: 'center' }}>{player ? short(player.name, 24) : 'Not enough data'}</div>
+              {player && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(spacing.sm), width: '100%' }}>
+                <div style={{ display: 'flex', fontSize: px(28), lineHeight: 34 / 28 }}>{player.dayRating === null ? '—' : player.dayRating.toFixed(1)}</div>
+                <div style={{ ...caption, textAlign: 'center', color: secondary }}>ON THE DAY / 10</div>
+                <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>Current {player.currentRating ?? '—'}</div>
+              </div>}
+            </div>
+          </div>;
+        })}
+      </div>
+      <div style={{ ...caption, color: colours.foregroundMuted }}>ON THE DAY / 10 · CURRENT OVERALL RATING</div>
+    </div>
+  </div>;
+}

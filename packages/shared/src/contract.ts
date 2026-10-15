@@ -717,6 +717,8 @@ export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 export const matchSummarySchema = z.object({
   /** Public poster content fingerprint; absent on older servers, null before a result card exists. */
   resultCardVersion: z.string().nullable().optional(),
+  /** Revealed public podium fingerprint; absent on older servers, null until reveal. */
+  podiumCardVersion: z.string().nullable().optional(),
   /** Older servers omit this; squad match presentation deliberately ignores it. */
   title: z.preprocess((value) => value === undefined ? null : value, z.string().nullable().optional()),
   /** Display label only, never a squad identity or a records-eligible opponent. */
@@ -1897,6 +1899,7 @@ export const routes = {
   publicMatch: (slug: string) => `/api/public/matches/${slug}`,
   guestTapIn: (slug: string) => `/api/public/matches/${slug}/tap-in`,
   ogCard: (slug: string) => `/api/og/match/${slug}`,
+  podiumCard: (slug: string) => `/api/og/match/${slug}/podium`,
 
   registerPushToken: "/api/push/register",
   webPushPublicKey: "/api/push/web/key",
