@@ -173,7 +173,9 @@ function HomeScreen() {
           )}
           {homeResult ? (
             <>
-              <HomeResultBanner match={homeResult} compact={wideWeb} actions={wideWeb} posterWidth={wideWeb ? 300 : undefined} />
+              {/* With no upcoming match this is Home's lead card, not a thumbnail strip.
+                  Let the artwork use the whole main column on desktop as it does on phones. */}
+              <HomeResultBanner match={homeResult} />
               {!wideWeb && run && <YourRunCard run={run} />}
             </>
           ) : (
