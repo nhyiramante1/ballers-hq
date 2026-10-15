@@ -26,12 +26,12 @@ describe('rated-by progress under the Home result poster', () => {
     for (const count of [0, 1, 2, 4]) {
       const html = renderToStaticMarkup(<HomeResultBanner
         match={{ ...match, viewer: { ...match.viewer, ratingsReceivedCount: count } }} compact={compact} actions />);
-      const progress = `You rated · ${count} ${count === 1 ? 'teammate has' : 'teammates have'} rated you so far`;
+      const progress = `${count} ${count === 1 ? 'teammate has' : 'teammates have'} rated you so far.`;
       expect(html).toContain(progress);
       expect(html.indexOf('result-poster-marker')).toBeLessThan(html.indexOf(progress));
       expect(html.indexOf(progress)).toBeLessThan(html.indexOf('share-button-marker'));
-      expect(html.split('You rated ·')).toHaveLength(2);
-      if (count < 3) expect(html).toContain(` · ${3 - count} more needed for your rating to count`);
+      expect(html.split('You have rated.')).toHaveLength(2);
+      if (count < 3) expect(html).toContain(`${['Zero', 'One', 'Two', 'Three'][3 - count]} more needed for your rating to lock.`);
       else expect(html).not.toContain('more needed');
     }
   });
@@ -45,7 +45,7 @@ describe('rated-by progress under the Home result poster', () => {
       { ...match.viewer, ratingsReceivedCount: undefined },
     ]) {
       const html = renderToStaticMarkup(<HomeResultBanner match={{ ...match, viewer }} compact={compact} actions />);
-      expect(html).not.toContain('You rated ·');
+      expect(html).not.toContain('You have rated.');
       expect(html).toContain('result-poster-marker');
     }
   });

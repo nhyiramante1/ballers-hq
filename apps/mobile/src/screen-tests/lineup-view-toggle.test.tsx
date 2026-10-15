@@ -187,11 +187,11 @@ describe('the lineup view toggle on the real match screen', () => {
         ...base.viewer, canRate: true, hasRatedTeammates: true, ratingsReceivedCount: 2,
       } };
       const shown = render(match);
-      const progress = 'You rated · 2 teammates have rated you so far · 1 more needed for your rating to count';
+      const progress = 'One more needed for your rating to lock.';
       expect(shown.markup).toContain(progress);
       expect(shown.markup.indexOf('result-card-marker')).toBeLessThan(shown.markup.indexOf(progress));
       expect(shown.markup.indexOf(progress)).toBeLessThan(shown.markup.indexOf(match.venue.name));
-      expect(shown.markup.split('You rated ·')).toHaveLength(2);
+      expect(shown.markup.split('You have rated.')).toHaveLength(2);
       expect(seams.sections[0]).toBe('Share the result');
 
       const legacy = render({ ...match, viewer: { ...match.viewer, hasRatedTeammates: undefined,
@@ -202,7 +202,7 @@ describe('the lineup view toggle on the real match screen', () => {
         { ...match.viewer, ratingsReceivedCount: null },
         { ...match.viewer, hasRatedTeammates: false, ratingsGiven: [] },
       ]) {
-        expect(render({ ...match, viewer }).markup).not.toContain('You rated ·');
+        expect(render({ ...match, viewer }).markup).not.toContain('You have rated.');
       }
     } finally {
       seams.wideWeb = false;
@@ -220,7 +220,7 @@ describe('the lineup view toggle on the real match screen', () => {
       expect(seams.sections.slice(0, 2)).toEqual(['Rate players', 'Share the result']);
       expect(seams.sections.filter(section => section === 'Rate players')).toHaveLength(1);
       expect(shown.markup).toContain('2 teammates have rated you so far');
-      expect(shown.markup).toContain('1 more needed for your rating to count');
+      expect(shown.markup).toContain('One more needed for your rating to lock');
       expect(seams.buttons.find(button => button.label === 'Rate players')?.tone).not.toBe('secondary');
 
       for (const viewer of [
