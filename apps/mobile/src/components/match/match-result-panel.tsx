@@ -198,31 +198,31 @@ export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithd
         </View>
       )}
       {reported && !editing && (
-        <View style={styles.savedResult}>
+        <View style={styles.summaryRow}>
+          <ThemedText type="smallBold" style={styles.summaryScore}>{matchResultValue(match)}</ThemedText>
           <View style={[styles.savedChip, { borderColor: theme.border, backgroundColor: theme.backgroundSelected }]}>
             <ThemedText type="caption" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
-              {result.status === 'final' ? 'Final' : result.status === 'disputed' ? 'Saved · disputed' : 'Saved · pending'}
+              {result.status === 'final' ? 'Final' : result.status === 'disputed' ? 'Disputed' : 'Pending'}
             </ThemedText>
           </View>
-          <ThemedText type="title">{matchResultValue(match)}</ThemedText>
+          {match.viewer.canCorrectResult === true && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit result" disabled={disabled} onPress={() => {
+              setSavedNotice(false);
+              setEditing(true);
+            }} style={styles.editLink}>
+              <ThemedText type="small" themeColor="primary">Edit result</ThemedText>
+            </Pressable>
+          )}
         </View>
       )}
-      <ThemedText type="small" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
+      {(!reported || editing || result.status === 'disputed') && <ThemedText type="small" themeColor={result.status === 'disputed' ? 'warning' : 'textSecondary'}>
         {canWrite && !reported
           ? match.awaySquad == null
             ? `Report the score against ${awayName}. It shows on the match card; matches against squads not on the app do not count toward squad records.`
             : 'Report the result for both squads. The other squad can dispute it for 24 hours.'
           : matchResultCopy(match)}
-      </ThemedText>
+      </ThemedText>}
       {savedNotice && !editing && <ThemedText type="smallBold" themeColor="primary">Saved</ThemedText>}
-      {reported && !editing && match.viewer.canCorrectResult === true && (
-        <Pressable accessibilityRole="button" disabled={disabled} onPress={() => {
-          setSavedNotice(false);
-          setEditing(true);
-        }} style={styles.editLink}>
-          <ThemedText type="small" themeColor="primary">Edit result</ThemedText>
-        </Pressable>
-      )}
       {canWrite && editing && (
         <View style={styles.footer}>
           {hasUnsavedChanges && <ActionButton
@@ -295,9 +295,10 @@ const styles = StyleSheet.create({
   footer: { gap: Spacing.one, marginTop: Spacing.one },
   switchLink: { alignSelf: 'center', paddingVertical: Spacing.two },
   board: { borderWidth: 1, borderRadius: Radius.md, gap: Spacing.two, padding: Spacing.compact },
-  savedResult: { gap: Spacing.two },
-  savedChip: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.one },
-  editLink: { alignSelf: 'flex-start', paddingVertical: Spacing.one },
+  summaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  summaryScore: { flex: 1 },
+  savedChip: { borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.compact, paddingVertical: Spacing.half },
+  editLink: { paddingVertical: Spacing.one },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   rowName: { flex: 1 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

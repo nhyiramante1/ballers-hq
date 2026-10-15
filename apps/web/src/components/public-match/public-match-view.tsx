@@ -245,14 +245,14 @@ export function PublicMatchView({
         </section>
       ) : null}
 
-      <section className="mt-8 flex flex-col gap-3">
+      {match.roles.length > 0 && <section className="mt-8 flex flex-col gap-3">
         <h2 className="label-caps">Kit</h2>
         <ul className="grid gap-2 sm:grid-cols-2">
           {match.roles.map((role) => (
             <PublicRoleRow key={role.kind} role={role} />
           ))}
         </ul>
-      </section>
+      </section>}
       </main>
       <PublicFooter />
       <InAppBrowserBottomBar browser={inAppBrowser} />

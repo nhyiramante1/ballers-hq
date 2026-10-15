@@ -93,7 +93,7 @@ vi.mock('@/components/ui/alert-dialog', () => ({ AlertDialog: nothing }));
 vi.mock('@/components/ui/status-pill', () => ({
   StatusPill: () => { seams.statusPills += 1; return null; },
 }));
-vi.mock('@/components/match/matchup-strip', () => ({ MatchupStrip: nothing }));
+vi.mock('@/components/match/matchup-strip', () => ({ MatchupStrip: () => 'matchup-marker' }));
 vi.mock('@/components/match/role-row', () => ({
   RoleRow: () => { seams.roleRows += 1; return null; },
   roleClaimantAvatarUrl: () => null,
@@ -179,11 +179,54 @@ function render(match: MatchDetail) {
 }
 
 describe('the lineup view toggle on the real match screen', () => {
+  it.each([false, true])('declutters only the finished screen and keeps revealed MVPs (wide: %s)', async wide => {
+    seams.wideWeb = wide;
+    try {
+      const base = await squadMatch();
+      const finished = { ...base, title: 'EZ DUB🤷‍♂️', status: 'completed' as const,
+        awaySquad: null, opponentName: 'Caucasian Invasion',
+        roles: base.roles.map(role => ({ ...role, claimedBy: null })),
+        mvpResult: { status: 'pending' as const },
+        viewer: { ...base.viewer, canRate: true, canVoteMvp: true, hasRatedTeammates: true, ratingsReceivedCount: 4 },
+      };
+      const shown = render(finished);
+      expect(seams.sections[0]).toBe('EZ DUB🤷‍♂️');
+      expect(seams.sections.filter(section => section === 'EZ DUB🤷‍♂️')).toHaveLength(1);
+      expect(seams.sections).not.toContain('Share the result');
+      expect(seams.sections).not.toContain('Match MVP');
+      expect(seams.sections).not.toContain('Match roles');
+      expect(seams.sections).not.toContain('Match result');
+      for (const copy of ['matchup-marker', 'EZ DUB🤷‍♂️', 'Caucasian Invasion isn&#x27;t on Ballers HQ', 'There is nothing left to answer or claim']) {
+        expect(shown.markup).not.toContain(copy);
+      }
+      expect(shown.markup).toContain('You have rated.');
+      expect(shown.markup).toContain('4 teammates have rated you so far.');
+
+      const revealed = render({ ...finished, status: 'settled', roles: base.roles,
+        mvpResult: { status: 'revealed', contests: [{ squad: null, outcome: { status: 'awarded',
+          winners: [{ playerId: base.players[0]!.id, userId: base.players[0]!.userId,
+            displayName: 'MVP winner', avatarUrl: null }] } }] },
+        viewer: { ...finished.viewer, canRate: false },
+      });
+      expect(seams.sections).toContain('Match MVP');
+      expect(seams.sections).toContain('Match roles');
+      expect(revealed.markup).toContain('MVP winner');
+
+      const upcoming = render({ ...finished, status: 'filling', viewer: { ...finished.viewer, canRate: false } });
+      expect(upcoming.markup).toContain('matchup-marker');
+      expect(upcoming.markup).toContain('EZ DUB🤷‍♂️');
+      expect(upcoming.markup).toContain('Caucasian Invasion isn&#x27;t on Ballers HQ');
+      expect(seams.sections).toContain('Match roles');
+    } finally {
+      seams.wideWeb = false;
+    }
+  });
+
   it.each([false, true])('shows rated-by progress immediately after the result card (wide: %s)', async wide => {
     seams.wideWeb = wide;
     try {
       const base = await squadMatch();
-      const match = { ...base, status: 'completed' as const, viewer: {
+      const match = { ...base, title: 'Finished match', status: 'completed' as const, viewer: {
         ...base.viewer, canRate: true, hasRatedTeammates: true, ratingsReceivedCount: 2,
       } };
       const shown = render(match);
@@ -192,7 +235,7 @@ describe('the lineup view toggle on the real match screen', () => {
       expect(shown.markup.indexOf('result-card-marker')).toBeLessThan(shown.markup.indexOf(progress));
       expect(shown.markup.indexOf(progress)).toBeLessThan(shown.markup.indexOf(match.venue.name));
       expect(shown.markup.split('You have rated.')).toHaveLength(2);
-      expect(seams.sections[0]).toBe('Share the result');
+      expect(seams.sections[0]).toBe('Finished match');
 
       const legacy = render({ ...match, viewer: { ...match.viewer, hasRatedTeammates: undefined,
         ratingsGiven: [{ playerId: base.players[0]!.id, stars: 4 }] } });
@@ -213,11 +256,11 @@ describe('the lineup view toggle on the real match screen', () => {
     seams.wideWeb = wide;
     try {
       const base = await squadMatch();
-      const match = { ...base, status: 'completed' as const, viewer: {
+      const match = { ...base, title: 'Finished match', status: 'completed' as const, viewer: {
         ...base.viewer, canRate: true, hasRatedTeammates: false, ratingsGiven: [], ratingsReceivedCount: 2,
       } };
       const shown = render(match);
-      expect(seams.sections.slice(0, 2)).toEqual(['Rate players', 'Share the result']);
+      expect(seams.sections.slice(0, 2)).toEqual(['Rate players', 'Finished match']);
       expect(seams.sections.filter(section => section === 'Rate players')).toHaveLength(1);
       expect(shown.markup).toContain('2 teammates have rated you so far');
       expect(shown.markup).toContain('One more needed for your rating to lock');
@@ -228,7 +271,7 @@ describe('the lineup view toggle on the real match screen', () => {
         { ...match.viewer, hasRatedTeammates: undefined, ratingsGiven: [{ playerId: base.players[0]!.id, stars: 4 }] },
       ]) {
         render({ ...match, viewer });
-        expect(seams.sections[0]).toBe('Share the result');
+        expect(seams.sections[0]).toBe('Finished match');
         expect(seams.sections.indexOf('Rate players')).toBeGreaterThan(seams.sections.indexOf('Lineup'));
         expect(seams.sections.filter(section => section === 'Rate players')).toHaveLength(1);
       }
