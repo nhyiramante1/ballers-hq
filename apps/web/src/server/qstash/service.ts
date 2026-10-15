@@ -4,6 +4,7 @@ import { ApiError } from "../errors";
 import { recordEvent } from "../match/repository";
 import { loadMatchForUpdate } from "../match/repository";
 import { confirmedCount, deriveStatus } from "../match/state";
+import { attendanceClosesAt } from "../match/attendance-window";
 import { notifyMatchCancelled } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadSquadMatchAuthority } from "../match/authority";
@@ -486,11 +487,17 @@ export async function recordReminderDue(db: Db, reminder: ReminderDelivery): Pro
       : [];
     const persistedSchedule = scheduledRows.map((row) => scheduledEvent(row.payload))
       .find((entry) => entry.kind === reminder.kind)?.notBefore;
-    const expectedFor = reminder.kind === "no_answer_5h" || reminder.kind === "no_answer_short_2h"
+    const attendanceClose = reminder.kind === "attendance_close"
+      ? await attendanceClosesAt(tx, { id: reminder.matchId, ...loaded.facts }) : null;
+    const expectedFor = attendanceClose?.toISOString() ?? (reminder.kind === "no_answer_5h" || reminder.kind === "no_answer_short_2h"
       ? persistedSchedule ?? unansweredReminderSchedule(loaded.facts.kickoffAt, sourceMatch.createdAt)
           .find((entry) => entry.kind === reminder.kind)?.at.toISOString()
-      : reminderTimes(loaded.facts.kickoffAt, loaded.facts.durationMin)[reminder.kind].toISOString();
+      : reminderTimes(loaded.facts.kickoffAt, loaded.facts.durationMin)[reminder.kind].toISOString());
     const staleSchedule = reminder.scheduledFor !== undefined && reminder.scheduledFor !== expectedFor;
+    if (!staleSchedule && attendanceClose && reminderDisposition(reminder.kind, status) === "due" &&
+        new Date() < attendanceClose) {
+      throw new ApiError("rsvp_closed", "Attendance cannot close before the check-in window ends");
+    }
     const disposition = staleSchedule ? "skipped" : reminderDisposition(reminder.kind, status);
     const dueKind = `reminder.${reminder.kind}.due`;
     const skippedKind = `reminder.${reminder.kind}.skipped`;

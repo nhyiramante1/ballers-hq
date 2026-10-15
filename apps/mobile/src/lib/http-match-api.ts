@@ -307,6 +307,8 @@ export function createHttpMatchApi({
       post(routes.stepDownOrganizer(encodeURIComponent(matchId)), {}, matchDetailSchema),
     reportMatchResult: (matchId, input) =>
       post(routes.reportMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
+    endMatch: (matchId) =>
+      post(routes.endMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
     disputeMatchResult: (matchId, input) =>
       post(routes.disputeMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
     withdrawMatchResultDispute: (matchId, input) =>

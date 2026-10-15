@@ -21,6 +21,7 @@ import { ResultCardShare } from '@/components/match/result-card-share';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
+import { AlertDialog } from '@/components/ui/alert-dialog';
 import { BackButton } from '@/components/ui/back-button';
 import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
@@ -31,7 +32,7 @@ import { mapsUrl } from '@/view-models/venues';
 import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide, organiserAcceptChoice, organiserInvitationBanner } from '@/view-models/invitation-banner';
 import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { benchPlayers } from '@/view-models/bench';
-import { liveUpdateNotice } from '@/view-models/live-match';
+import { lineupEditingOpen, lineupGraceNotice, liveUpdateNotice } from '@/view-models/live-match';
 import { checkInPrompt } from '@/view-models/check-in-prompt';
 import { matchTitle, venueNeedsSaying } from '@/view-models/match-title';
 import { useMatch } from '@/hooks/use-match';
@@ -58,7 +59,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -66,6 +67,7 @@ export default function MatchDetailScreen() {
   // for people who are not holding this phone, so it is confirmed. Deliberately unlike
   // sign-out, which CV-18 ships without a confirmation precisely because it is reversible.
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [confirmingFullTime, setConfirmingFullTime] = useState(false);
   // Owned here rather than in AddPlayerControl for the reason the hand-off state is:
   // that control stays a pure function of props, because the mobile test project has
   // no renderer at all (CN-15) and props are the only thing a test can reason about.
@@ -126,6 +128,8 @@ export default function MatchDetailScreen() {
    * section that depends on it, rather than four separate status checks that can drift apart.
    */
   const live = showsPreMatchSections(match.status);
+  const lineupOpen = lineupEditingOpen(match, now);
+  const graceNotice = lineupGraceNotice(match, now);
   const cancellation = cancelledMatchPresentation(match.status);
   const whenLabel = live ? countdownLabel(match.kickoffAt, now) : playedOnLabel(match.kickoffAt, match.squad.timezone);
   const statusPanel = (
@@ -365,12 +369,22 @@ export default function MatchDetailScreen() {
         />
       </Section>
     ) : null;
+  const fullTimePanel = match.viewer.canEndMatch === true ? (
+    <Section title="Match control">
+      <ThemedText themeColor="textSecondary">
+        The game finished before its scheduled time? End it so ratings open now.
+      </ThemedText>
+      {/* Secondary on purpose: a once-a-match control should not outshout the check-in call beside it. */}
+      <ActionButton label="Full time" tone="secondary" disabled={pending} onPress={() => setConfirmingFullTime(true)} />
+    </Section>
+  ) : null;
   const wideContext = wideWeb ? (
     <View style={styles.wideRail}>
       {statusPanel}
       {checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
+      {fullTimePanel}
       {rsvpPanel}
       {remindPanel}
       {checkInPanel}
@@ -381,6 +395,24 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {confirmingFullTime && (
+        <AlertDialog
+          title="End the match now?"
+          message="Ratings open right away."
+          onDismiss={() => setConfirmingFullTime(false)}
+          actions={[
+            { label: 'Not yet', onPress: () => setConfirmingFullTime(false) },
+            {
+              label: 'Full time',
+              emphasis: 'preferred',
+              onPress: () => {
+                setConfirmingFullTime(false);
+                void endMatch();
+              },
+            },
+          ]}
+        />
+      )}
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
       {(match.status === 'completed' || match.status === 'settled') && (
         <Section title="Share the result">
@@ -390,6 +422,7 @@ export default function MatchDetailScreen() {
       {!wideWeb && checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
+      {!wideWeb && fullTimePanel}
       {/*
         **CV-185. A challenge is named by who is playing, not by where — the owner's note.**
 
@@ -708,7 +741,8 @@ export default function MatchDetailScreen() {
             </View>
           );
         })()}
-        {live && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
+        {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
+        {lineupOpen && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
@@ -731,7 +765,7 @@ export default function MatchDetailScreen() {
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
-        {live && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (
+        {lineupOpen && canEditLineup && match.lockedAt !== null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Choose how to build the lineup</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
@@ -754,7 +788,7 @@ export default function MatchDetailScreen() {
             <ActionButton label="Manual · Build it myself" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
           </View>
         )}
-        {live && canEditLineup && match.lineup.generatedAt !== null && (
+        {lineupOpen && canEditLineup && match.lineup.generatedAt !== null && (
           <View style={styles.lineupActions}>
             <ActionButton label="Edit lineup" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
             {nobodyToPlace ? (

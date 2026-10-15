@@ -114,6 +114,41 @@ describe("played never-locked attendance against a real database", () => {
     return { user, row };
   }
 
+  it("refuses new attendance close until grace expires without writing an absent mark", async () => {
+    const world = await seedMatch();
+    const end = new Date(KICKOFF.getTime() + world.match.durationMin * 60_000);
+    await expect(adjudicateNoShows(harness.db, { matchId: world.match.id,
+      now: new Date(end.getTime() + 19 * 60_000) })).rejects.toMatchObject({ code: "rsvp_closed" });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, world.absent.id)))[0]?.attendance)
+      .toBe("unknown");
+    expect(await harness.db.select().from(events).where(and(eq(events.matchId, world.match.id),
+      eq(events.kind, "attendance.close.adjudicated")))).toHaveLength(0);
+    await expect(adjudicateNoShows(harness.db, { matchId: world.match.id,
+      now: new Date(end.getTime() + 20 * 60_000) })).resolves.toEqual([world.absent.id]);
+  });
+
+  it("preserves an already scheduled legacy closing job and its original no-show partition", async () => {
+    const world = await seedMatch();
+    const end = new Date(KICKOFF.getTime() + world.match.durationMin * 60_000);
+    await harness.db.insert(events).values({ kind: "qstash.scheduled", matchId: world.match.id,
+      payload: { kind: "attendance_close", messageId: "legacy", notBefore: end.toISOString() } });
+    await expect(adjudicateNoShows(harness.db, { matchId: world.match.id, now: end }))
+      .resolves.toEqual([world.absent.id]);
+    expect((await harness.db.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, world.match.id),
+      eq(matchPlayers.userId, world.host.id))))[0]?.attendance).toBe("present");
+    await expect(adjudicateNoShows(harness.db, { matchId: world.match.id,
+      now: new Date(end.getTime() + 20 * 60_000) })).resolves.toEqual([world.absent.id]);
+  });
+
+  it("does not let a job from the previous kickoff relax the new attendance boundary", async () => {
+    const world = await seedMatch();
+    const end = new Date(KICKOFF.getTime() + world.match.durationMin * 60_000);
+    await harness.db.insert(events).values({ kind: "qstash.scheduled", matchId: world.match.id,
+      payload: { kind: "attendance_close", messageId: "previous", notBefore: new Date(end.getTime() - 60_000).toISOString() } });
+    await expect(adjudicateNoShows(harness.db, { matchId: world.match.id, now: end }))
+      .rejects.toMatchObject({ code: "rsvp_closed" });
+  });
+
   it("marks the confirmed roster, records its source, then lets a vouch unlock rating", async () => {
     const world = await seedMatch();
 

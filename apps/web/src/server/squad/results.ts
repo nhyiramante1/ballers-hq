@@ -3,6 +3,7 @@ import { matches } from '@campus-ball/db';
 import { squadHeadToHead, squadResultRecord, type SquadResultRow } from '@campus-ball/shared/squad-results';
 import type { SquadHeadToHead, SquadRef, SquadResultRecord } from '@campus-ball/shared';
 import type { DbLike } from '../match/repository';
+import { matchEndsAt } from '../match/state';
 
 async function rowsFor(db: DbLike, squadIds: readonly string[]): Promise<SquadResultRow[]> {
   if (squadIds.length === 0) return [];
@@ -15,6 +16,7 @@ async function rowsFor(db: DbLike, squadIds: readonly string[]): Promise<SquadRe
     cancelledAt: matches.cancelledAt,
     kickoffAt: matches.kickoffAt,
     durationMin: matches.durationMin,
+    endedAt: matches.endedAt,
     outcome: matches.resultOutcome,
     forfeitedSide: matches.resultForfeitedSide,
     challengeClosesAt: matches.resultChallengeClosesAt,
@@ -27,7 +29,7 @@ async function rowsFor(db: DbLike, squadIds: readonly string[]): Promise<SquadRe
     opponentName: row.opponentName,
     accepted: row.acceptedAt !== null && row.declinedAt === null,
     cancelled: row.cancelledAt !== null,
-    scheduledEnd: new Date(row.kickoffAt.getTime() + row.durationMin * 60_000),
+    scheduledEnd: matchEndsAt(row),
     outcome: row.outcome,
     forfeitedSide: row.forfeitedSide,
     challengeClosesAt: row.challengeClosesAt,

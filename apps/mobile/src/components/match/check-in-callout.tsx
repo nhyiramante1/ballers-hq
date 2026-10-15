@@ -71,7 +71,7 @@ export function CheckInCallout({ prompt, onCheckIn }: { prompt: CheckInPrompt; o
         </View>
         <View style={styles.copy}>
           <ThemedText type="caption" style={[styles.eyebrow, { color: theme.onPrimary }]}>
-            {prompt.phase === 'started' ? 'BALL IS ROLLING' : 'AT THE PITCH?'}
+            {prompt.phase === 'ended' ? 'FULL TIME' : prompt.phase === 'started' ? 'BALL IS ROLLING' : 'AT THE PITCH?'}
           </ThemedText>
           {/*
             The action is already said by the eyebrow and button. Repeating "Check in at" here

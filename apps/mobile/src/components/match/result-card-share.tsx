@@ -82,7 +82,9 @@ export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string;
             return (await ExpoFile.downloadFileAsync(url, destination, { idempotent: true })).uri;
           },
           shareNativeFile: async (uri) => {
-            await Share.share({ title: 'Ballers HQ match result', message: caption, url: uri });
+            // The image alone (owner, 2026-10-14): Snapchat's share sheet opened blank when the image
+            // came with a line of text. The link travels with "Share rating link" instead.
+            await Share.share({ title: 'Ballers HQ match result', url: uri });
           },
         }, mode);
       } else {
@@ -102,6 +104,11 @@ export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string;
         icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }}
         disabled={pending}
         onPress={() => { void share(); }}
+      />
+      <ActionButton
+        label={ratingsOpen ? 'Share rating link' : 'Share match link'}
+        tone="secondary"
+        onPress={() => { void Share.share({ message: caption }).catch(() => undefined); }}
       />
       {error ? <ThemedText type="small" themeColor="warning">{error}</ThemedText> : null}
     </View>

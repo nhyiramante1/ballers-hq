@@ -30,6 +30,7 @@ import { PLAYER_STEPS, showsPlayerHowItWorks } from '@/view-models/organiser-hom
 import { PullIndicator } from '@/components/ui/pull-indicator';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
 import { HomeCheckInCall } from '@/components/match/home-check-in-call';
+import { checkInPrompt } from '@/view-models/check-in-prompt';
 import { HomeWideContext } from '@/components/home/home-wide-context';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { HomeResultBanner } from '@/components/home/home-result-banner';
@@ -95,6 +96,10 @@ function HomeScreen() {
         ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} />
         : homeResult && run ? <YourRunCard run={run} /> : undefined}>
       <PullIndicator stage={pull.stage} />
+      {state === 'ready' && matches.filter(match => match.status === 'completed' &&
+        checkInPrompt(match, new Date()) !== null).map(match => (
+        <HomeCheckInCall key={match.id} match={match} />
+      ))}
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
         <ThemedText type="section" numberOfLines={1} style={styles.playerName}>
@@ -160,11 +165,10 @@ function HomeScreen() {
           */}
           {ratePrompt}
           <ThemedText type="section">No matches upcoming</ThemedText>
-          <ThemedText themeColor="textSecondary">
-            {homeResult
-              ? 'One for the group chat while the next one comes together.'
-              : 'Set a venue, time, and threshold to get the squad moving.'}
-          </ThemedText>
+          {/* No line over the result card (owner, 2026-10-14); the prompt stays for an empty Home. */}
+          {!homeResult && (
+            <ThemedText themeColor="textSecondary">Set a venue, time, and threshold to get the squad moving.</ThemedText>
+          )}
           {homeResult ? (
             <>
               <HomeResultBanner match={homeResult} compact={wideWeb} actions={wideWeb} posterWidth={wideWeb ? 300 : undefined} />

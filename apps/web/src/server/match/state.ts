@@ -30,6 +30,8 @@ export type MatchFacts = {
   lockedAt: Date | null;
   kickoffAt: Date;
   durationMin: number;
+  /** Actual final whistle; null/absent means the scheduled end still applies. */
+  endedAt?: Date | null;
   minPlayers: number;
   maxPlayers: number | null;
   ratingsRevealedAt: Date | null;
@@ -106,8 +108,10 @@ export function meetsLockConditions(
   );
 }
 
-export function matchEndsAt(match: MatchFacts): Date {
-  return new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
+export function matchEndsAt(
+  match: Pick<MatchFacts, "kickoffAt" | "durationMin" | "endedAt">,
+): Date {
+  return match.endedAt ?? new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
 }
 
 export function deriveStatus(

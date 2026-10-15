@@ -36,11 +36,13 @@ export function ogCardUrl(slug: string): string {
  * to share yet, and nothing to share any more.
  */
 export function canShareMatch(
-  match: Pick<MatchSummary, 'status' | 'kickoffAt' | 'durationMin'>,
+  match: Pick<MatchSummary, 'status' | 'kickoffAt' | 'durationMin'> & Partial<Pick<MatchSummary, 'endedAt'>>,
   now: Date = new Date(),
 ): boolean {
   if (match.status === 'draft' || match.status === 'cancelled') return false;
-  return !isPastScheduledEnd(now, new Date(match.kickoffAt), match.durationMin);
+  // A host's full time ends sharing too, not only the scheduled end.
+  const endedAt = match.endedAt ? new Date(match.endedAt) : null;
+  return !isPastScheduledEnd(now, new Date(match.kickoffAt), match.durationMin, endedAt);
 }
 
 export function shareStatusCopy(match: Pick<MatchSummary, 'status' | 'venue' | 'minPlayers' | 'counts'>): string {

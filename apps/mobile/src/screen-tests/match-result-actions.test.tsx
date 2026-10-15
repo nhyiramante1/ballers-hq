@@ -45,6 +45,7 @@ vi.mock('@/components/match/roster-row', () => ({ RosterRow: nothing }));
 vi.mock('@/components/match/rsvp-control', () => ({ RsvpControl: nothing }));
 vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: nothing }));
 vi.mock('@/components/ui/back-button', () => ({ BackButton: nothing }));
+vi.mock('@/components/ui/alert-dialog', () => ({ AlertDialog: nothing }));
 vi.mock('@/components/ui/status-pill', () => ({ StatusPill: nothing }));
 vi.mock('@/components/match/matchup-strip', () => ({ MatchupStrip: nothing }));
 vi.mock('@/components/match/role-row', () => ({ RoleRow: nothing, roleClaimantAvatarUrl: () => null }));

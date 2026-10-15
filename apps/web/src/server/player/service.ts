@@ -31,6 +31,7 @@ import {
 import { DEMO_HOST_ID, excludeDemoMatches, isDemoHost } from "../demo-match/config";
 import { ApiError } from "../errors";
 import { normalizedSnapHandle } from "../match/guest";
+import { matchEndsAt } from "../match/state";
 import { acceptableName } from "../moderation/name-filter";
 import { env } from "@/lib/env";
 import { profileVisibleTo } from "./visibility";
@@ -138,7 +139,7 @@ export function historiesFromRows(
 
   for (const row of excludeDemoMatches(rows)) {
     if (!row.userId || row.attendance === "unknown") continue;
-    if (row.kickoffAt.getTime() + row.durationMin * 60_000 > now.getTime()) continue;
+    if (matchEndsAt(row) > now) continue;
     const history = result.get(row.userId) ?? [];
     history.push({
       kickoffAt: row.kickoffAt,
@@ -169,6 +170,7 @@ export async function loadHistories(
       checkedInAt: matchPlayers.checkedInAt,
       kickoffAt: matches.kickoffAt,
       durationMin: matches.durationMin,
+      endedAt: matches.endedAt,
       hostId: matches.hostId,
     })
     .from(matchPlayers)

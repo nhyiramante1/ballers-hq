@@ -105,6 +105,28 @@ describe("saved lineups against a real database", () => {
     await expect(promise).rejects.toMatchObject({ code });
   }
 
+  it("keeps the full lineup writable at end plus 19 minutes and refuses at plus 20", async () => {
+    const f = await seed();
+    const end = f.match.kickoffAt.getTime() + f.match.durationMin * 60_000;
+    const grace = new Date(end + 19 * 60_000);
+    const revision = await generateLineup(harness.db, {
+      matchId: f.match.id, hostId: f.host.id, input: { expectedRevision: 0 }, now: grace,
+    }, null);
+    const detail = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, f.match.id));
+    const assignments: LineupAssignment[] = detail.flatMap(player =>
+      player.team && player.lineupPosition && player.lineupOrdinal !== null
+        ? [{ playerId: player.id, team: player.team, slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal } }]
+        : []);
+    expect(assignments.length).toBeGreaterThan(0);
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: revision, assignments }, now: grace }, null)).resolves.toBe(revision + 1);
+    const closed = new Date(end + 20 * 60_000);
+    await expectCode(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: revision + 1, assignments }, now: closed }, null), "rsvp_closed");
+    await expectCode(generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: revision + 1 }, now: closed }, null), "rsvp_closed");
+  });
+
   function pushSender() {
     const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
     const send: ApnsSender = async (tokens, notification) => {
@@ -513,7 +535,7 @@ describe("saved lineups against a real database", () => {
       matchId: manual.match.id,
       hostId: manual.host.id,
       input: { expectedRevision: 2 },
-      now: scheduledEnd,
+      now: new Date(scheduledEnd.getTime() + 20 * 60_000),
     }), "rsvp_closed");
   });
 

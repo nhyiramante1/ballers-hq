@@ -17,6 +17,7 @@ import { acceptableName } from "../moderation/name-filter";
 import { loadOrganizerFixtureSquads } from "../match/organizer-fixture";
 import type { DbLike } from "../match/repository";
 import { insertCompetitionFixture, type CompetitionFixtureEffect } from "../match/competition-fixture";
+import { matchEndsAt } from "../match/state";
 import { assertCreateTiming, projectMatchResult } from "../match/service";
 import { qstashClientFromEnv } from "../qstash/client";
 import { scheduleMatchReminders } from "../qstash/service";
@@ -59,7 +60,7 @@ function countedFixture(row: typeof matches.$inferSelect, now: Date): boolean {
     accepted: row.awaySquadAcceptedAt !== null && row.awaySquadDeclinedAt === null &&
       (row.organizerUserId === null || (row.homeSquadAcceptedAt !== null && row.homeSquadDeclinedAt === null)),
     cancelled: row.cancelledAt !== null,
-    scheduledEnd: new Date(row.kickoffAt.getTime() + row.durationMin * 60_000),
+    scheduledEnd: matchEndsAt(row),
     outcome: row.resultOutcome, forfeitedSide: row.resultForfeitedSide,
     challengeClosesAt: row.resultChallengeClosesAt, disputedAt: row.resultDisputedAt,
     disputedBySquadId: row.resultDisputedBySquadId,

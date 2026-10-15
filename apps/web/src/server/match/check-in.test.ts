@@ -20,6 +20,9 @@ function decide(overrides: Partial<Parameters<typeof decideCheckIn>[0]> = {}) {
 }
 
 describe("check-in rules", () => {
+  it("accepts a late arrival at end plus 19 minutes", () => {
+    expect(decide({ now: new Date(kickoffAt.getTime() + 109 * 60_000) }).attendance).toBe("late");
+  });
   it("opens exactly 30 minutes before kickoff and remains open until the match end", () => {
     expect(decide({ now: new Date(kickoffAt.getTime() - 30 * 60_000) }).attendance).toBe("present");
     expect(decide({ now: new Date(kickoffAt.getTime() + 90 * 60_000 - 1) }).attendance).toBe("late");
@@ -27,8 +30,8 @@ describe("check-in rules", () => {
 
   it.each([
     ["before opening", new Date(kickoffAt.getTime() - 30 * 60_000 - 1)],
-    ["at the match end", new Date(kickoffAt.getTime() + 90 * 60_000)],
-    ["after the match", new Date(kickoffAt.getTime() + 90 * 60_000 + 1)],
+    ["at grace close", new Date(kickoffAt.getTime() + 110 * 60_000)],
+    ["after grace close", new Date(kickoffAt.getTime() + 110 * 60_000 + 1)],
   ])("refuses check-in %s", (_label, now) => {
     expect(() => decide({ now })).toThrowError(
       expect.objectContaining({ code: "outside_checkin_window" }),
@@ -83,7 +86,7 @@ describe("check-in rules", () => {
 
   it("still enforces the check-in window while the geofence is bypassed", () => {
     expect(() => decide({
-      now: new Date(kickoffAt.getTime() + 90 * 60_000),
+      now: new Date(kickoffAt.getTime() + 110 * 60_000),
       bypassGeofence: true,
     })).toThrowError(expect.objectContaining({ code: "outside_checkin_window" }));
   });

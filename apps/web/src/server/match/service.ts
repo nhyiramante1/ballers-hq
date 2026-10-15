@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
+import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
   attended,
@@ -94,6 +95,7 @@ import {
   deriveStatus,
   effectsOfTransition,
   guestsPendingCount,
+  matchEndsAt,
   type MatchEffect,
 } from "./state";
 
@@ -166,7 +168,7 @@ export function projectMatchResult(
   if (!isOffAppResultMatch(match) && (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
       (match.organizerUserId !== null && match.homeSquadAcceptedAt === null) ||
       match.awaySquadDeclinedAt !== null || match.cancelledAt !== null)) return null;
-  const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
+  const endsAt = matchEndsAt(match);
   const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
   const status = match.resultRevision === 0
     ? (now >= reportClosesAt ? "closed_unreported" as const : "unreported" as const)
@@ -772,6 +774,7 @@ async function loadDetail(
     lockedAt: base.match.lockedAt,
     kickoffAt: base.match.kickoffAt,
     durationMin: base.match.durationMin,
+    endedAt: base.match.endedAt,
     minPlayers: base.match.minPlayers,
     maxPlayers: base.match.maxPlayers,
     ratingsRevealedAt: base.match.ratingsRevealedAt,
@@ -831,8 +834,8 @@ async function loadDetail(
     return undo?.byHost ? [undo.playerId] : [];
   }));
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
-  const checkinCloses = new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000);
-  const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(status);
+  const checkinCloses = lineupClosesAt(base.match.kickoffAt, base.match.durationMin, base.match.endedAt);
+  const canCheckInStatus = !["draft", "settled", "cancelled"].includes(status);
   const viewerRatingWindowOpen = ratingWindowIsOpen({
     status,
     ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
@@ -1117,6 +1120,7 @@ async function loadDetail(
     },
     kickoffAt: base.match.kickoffAt.toISOString(),
     durationMin: base.match.durationMin,
+    endedAt: base.match.endedAt?.toISOString() ?? null,
     minPlayers: base.match.minPlayers,
     maxPlayers: base.match.maxPlayers,
     lockedAt: base.match.lockedAt?.toISOString() ?? null,
@@ -1151,6 +1155,7 @@ async function loadDetail(
       lineupPreferenceRevision: null,
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
+      canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
       canManageGuests: authority.canManageRoster,
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
@@ -1175,8 +1180,8 @@ async function loadDetail(
           organizerUserId: base.match.organizerUserId,
         }, userId, authority) && base.match.resultRevision === 0 &&
         resultSidesReady && base.match.cancelledAt === null &&
-        now >= new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000) &&
-        now < new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000 + RESULT_WINDOW_MS),
+        now >= matchEndsAt(base.match) &&
+        now < new Date(matchEndsAt(base.match).getTime() + RESULT_WINDOW_MS),
       canCorrectResult:
         canReportMatchResult({
           organizerUserId: base.match.organizerUserId,
@@ -1263,6 +1268,7 @@ function summary(detail: MatchDetail): MatchSummary {
     venue: detail.venue,
     kickoffAt: detail.kickoffAt,
     durationMin: detail.durationMin,
+    endedAt: detail.endedAt ?? null,
     minPlayers: detail.minPlayers,
     maxPlayers: detail.maxPlayers,
     lockedAt: detail.lockedAt,

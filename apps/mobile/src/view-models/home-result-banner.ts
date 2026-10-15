@@ -5,11 +5,15 @@ import { showRateCopy } from '@/view-models/player';
 const RATING_WINDOW_MS = 24 * 60 * 60_000;
 export const HOME_RESULT_STRIP_WINDOW_MS = 72 * 60 * 60_000;
 
-export function resultRevealAt(match: Pick<MatchSummary, 'kickoffAt' | 'durationMin'>): Date {
+type EndableMatch = Pick<MatchSummary, 'kickoffAt' | 'durationMin'> & Partial<Pick<MatchSummary, 'endedAt'>>;
+
+export function resultRevealAt(match: EndableMatch): Date {
   return new Date(resultEndsAt(match).getTime() + RATING_WINDOW_MS);
 }
 
-export function resultEndsAt(match: Pick<MatchSummary, 'kickoffAt' | 'durationMin'>): Date {
+/** A host's recorded full time when there is one, else the scheduled end. */
+export function resultEndsAt(match: EndableMatch): Date {
+  if (match.endedAt) return new Date(match.endedAt);
   return new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
 }
 

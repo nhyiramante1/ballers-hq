@@ -74,6 +74,12 @@ describe('canShareMatch', () => {
     }
   });
 
+  it("stops at a host's early full time", () => {
+    const ended = { ...match('completed'), endedAt: '2026-08-25T19:00:00.000Z' };
+    expect(canShareMatch(ended, new Date('2026-08-25T18:59:59.000Z'))).toBe(true);
+    expect(canShareMatch(ended, new Date('2026-08-25T19:00:00.000Z'))).toBe(false);
+  });
+
   /** The scheduled end, which is the same instant check-in and the lineup close at. */
   it('stops exactly at the scheduled end, not at kickoff', () => {
     expect(canShareMatch(match('live'), new Date('2026-08-25T19:29:59.000Z'))).toBe(true);
