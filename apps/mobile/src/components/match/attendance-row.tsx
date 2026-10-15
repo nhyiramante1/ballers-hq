@@ -1,9 +1,8 @@
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import type { AttendanceRow as AttendanceRowModel } from '@campus-ball/shared/match-rules';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -22,11 +21,6 @@ import { useTheme } from '@/hooks/use-theme';
  * correct. Putting the aggregate verdict beside the disputed instance invites reading the
  * badge as evidence for the mark.
  *
- * **The mark is a bordered chip and the correction is its own line, below rather than
- * beside — owner's call, 2026-08-19.** Plain caption text next to a same-sized secondary
- * button read as two peers ("is this a status or a second button?"), which is exactly the
- * ambiguity a status/action pair must not have. A chip reads as a fact; a full-width button
- * underneath it reads as the one thing left to do about that fact.
  */
 export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
   row: AttendanceRowModel<MatchPlayer>;
@@ -42,55 +36,46 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
   const theme = useTheme();
   const chipColor = row.tone === 'warning' ? theme.warning : theme.textSecondary;
   return (
-    <View accessibilityLabel={`${row.player.displayName}, ${row.label}`} style={styles.container}>
-      <View style={styles.row}>
-        <Avatar displayName={row.player.displayName} avatarUrl={row.player.avatarUrl} size="sm" />
-        <ThemedText style={styles.name}>{row.player.displayName}</ThemedText>
-        <View style={[styles.chip, { borderColor: chipColor }]}>
-          <ThemedText type="caption" style={{ color: chipColor }}>
-            {row.label}
-          </ThemedText>
-        </View>
-      </View>
-      {row.vouchedBy && (
-        <ThemedText type="caption" style={styles.vouchNote}>
-          Vouched by {row.vouchedBy.displayName}
+    <View accessibilityLabel={`${row.player.displayName}, ${row.vouchedBy ? 'Played · vouched' : row.label}`} style={styles.row}>
+      <Avatar displayName={row.player.displayName} avatarUrl={row.player.avatarUrl} size="sm" />
+      <ThemedText type="smallBold" numberOfLines={1} style={styles.name}>{row.player.displayName}</ThemedText>
+      <View style={[styles.chip, { borderColor: chipColor }]}>
+        <ThemedText type="caption" style={{ color: chipColor }}>
+          {row.vouchedBy ? 'Played · vouched' : row.label}
         </ThemedText>
-      )}
+      </View>
       {onVouch && (
-        <ActionButton
-          label="I saw them there"
-          tone="secondary"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Vouch for ${row.player.displayName}`}
           disabled={disabled}
           onPress={onVouch}
-          style={styles.vouch}
-        />
+          style={styles.action}>
+          <ThemedText type="small" themeColor="primary">Vouch</ThemedText>
+        </Pressable>
       )}
       {onUndoVouch && (
-        <ActionButton
-          label="Undo vouch"
-          tone="secondary"
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Undo vouch for ${row.player.displayName}`}
           disabled={disabled}
           onPress={onUndoVouch}
-          style={styles.vouch}
-        />
+          style={styles.action}>
+          <ThemedText type="small" themeColor="primary">Undo</ThemedText>
+        </Pressable>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: Spacing.one },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  name: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 44 },
+  name: { flex: 1, minWidth: 0 },
   chip: {
     borderWidth: 1,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.compact,
     paddingVertical: Spacing.half,
   },
-  // Indented roughly past the avatar, so the button reads as belonging to this person's
-  // row rather than to the list as a whole.
-  vouch: { marginLeft: Spacing.five, alignSelf: 'flex-start' },
-  vouchNote: { marginLeft: Spacing.five },
+  action: { paddingVertical: Spacing.one, minHeight: 44, justifyContent: 'center' },
 });

@@ -17,6 +17,14 @@ vi.mock("next/link", () => ({
 import { PublicMatchView, publicFinalResultCopy } from "./public-match-view";
 
 describe("PublicMatchView", () => {
+  it("omits an empty Kit section and retains recorded kit", async () => {
+    const match = await createMockApi().getPublicMatch("match-on");
+    for (const status of ['completed', 'settled', 'filling'] as const) {
+      expect(renderToStaticMarkup(<PublicMatchView match={{ ...match, status, roles: [] }} />)).not.toContain('>Kit<');
+    }
+    expect(renderToStaticMarkup(<PublicMatchView match={match} />)).toContain('>Kit<');
+  });
+
   it("names the rating action and squad-local deadline before the roster", async () => {
     const match = { ...await createMockApi().getPublicMatch("match-on"),
       status: "completed" as const, timezone: "America/New_York",
