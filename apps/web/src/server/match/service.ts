@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
 import { loadResultCardData } from "./result-card";
+import { loadPodiumCardData } from "./podium-card";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
@@ -1079,6 +1080,8 @@ async function loadDetail(
       )
     : null;
   const detail: MatchDetail = {
+    podiumCardVersion: base.match.ratingsRevealedAt !== null
+      ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
     organizerTrail,
     organizerName,
     organizerSquadContacts,

@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import { MIN_RATERS_TO_APPLY } from '@campus-ball/shared';
+import { podiumCardVersion, selectPodiumPlayers, type PodiumCandidate, type PodiumCardData } from './podium-card';
+
+const candidate = (id: string, dayRating = 8, votes = 0): PodiumCandidate => ({
+  id, name: `Player ${id}`, number: 10, colour: 'black', dayRating, currentRating: 73,
+  raterCount: MIN_RATERS_TO_APPLY, votes, visible: true,
+});
+
+describe('public podium selection', () => {
+  it('ranks at most three qualifying performances when no MVP was awarded', () => {
+    const selection = selectPodiumPlayers([candidate('a', 7.4), candidate('b', 8.6), candidate('c', 8.2), candidate('d', 6)], false);
+    expect(selection.source).toBe('Top rated');
+    expect(selection.players.map(player => [player.id, player.rank])).toEqual([['b', 1], ['c', 2], ['a', 3]]);
+    expect(selection.players[0]).not.toHaveProperty('votes');
+    expect(selection.players[0]).not.toHaveProperty('raterCount');
+  });
+  it('never substitutes top rating for an awarded MVP vote, even when fewer than three received votes', () => {
+    const selection = selectPodiumPlayers([candidate('a', 7.4, 2), candidate('b', 8.6, 1), candidate('c', 9.8)], true);
+    expect(selection.source).toBe('MVP vote');
+    expect(selection.players.map(player => player.id)).toEqual(['a', 'b']);
+  });
+  it('requires the exact rating threshold, suppresses sub-threshold day scores even on voted winners', () => {
+    const low = { ...candidate('a', 9.8, 4), raterCount: MIN_RATERS_TO_APPLY - 1 };
+    expect(selectPodiumPlayers([low], false).players).toEqual([]);
+    expect(selectPodiumPlayers([low], true).players[0]?.dayRating).toBeNull();
+    expect(selectPodiumPlayers([candidate('b')], false).players).toHaveLength(1);
+  });
+  it('filters private candidates without promoting a vote runner-up to first', () => {
+    const hidden = { ...candidate('a', 9, 4), visible: false };
+    expect(selectPodiumPlayers([hidden, candidate('b', 8, 2)], true).players).toMatchObject([{ id: 'b', rank: 2 }]);
+    expect(selectPodiumPlayers([hidden], false).players).toEqual([]);
+  });
+  it('preserves joint ranks with deterministic ordering rather than fabricating a tie-break winner', () => {
+    expect(selectPodiumPlayers([candidate('b', 8, 2), candidate('a', 7, 2), candidate('c', 9, 1)], true).players
+      .map(player => [player.id, player.rank])).toEqual([['a', 1], ['b', 1], ['c', 3]]);
+    expect(selectPodiumPlayers([candidate('b'), candidate('a')], false).players.map(player => player.rank)).toEqual([1, 1]);
+  });
+});
+
+describe('podium image fingerprint', () => {
+  const card: Omit<PodiumCardData, 'version'> = { title: 'EZ DUB', matchup: 'Home v Away', kickoffAt: '2026-10-15T17:00:00.000Z', timezone: 'America/New_York', venue: 'Pitch', score: { home: 3, away: 1, pending: false },
+    ...selectPodiumPlayers([candidate('a')], false) };
+  it('is stable and changes for every render input, including current overall rating', () => {
+    const version = podiumCardVersion(card);
+    expect(version).toMatch(/^pd2-[a-f0-9]{64}$/);
+    expect(podiumCardVersion(structuredClone(card))).toBe(version);
+    for (const patch of [{ title: 'Renamed' }, { matchup: 'New v Away' }, { venue: 'Other pitch' }, { source: 'MVP vote' as const },
+      { kickoffAt: '2026-10-16T17:00:00.000Z' }, { timezone: 'UTC' }, { score: { home: 4, away: 1, pending: false } },
+      ...['name', 'number', 'colour', 'dayRating', 'currentRating', 'rank'].map(key => ({ players: [{ ...card.players[0]!, [key]: key === 'name' ? 'New name' : key === 'colour' ? 'red' : 2 }] }))]) {
+      expect(podiumCardVersion({ ...card, ...patch } as Omit<PodiumCardData, 'version'>)).not.toBe(version);
+    }
+  });
+});
