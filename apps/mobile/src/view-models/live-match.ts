@@ -44,8 +44,13 @@ const JUST_NOW_MS = 90_000;
 type LiveMatch = {
   kickoffAt: string;
   durationMin: number;
+  endedAt?: string | null;
   status: string;
 };
+
+function actualEnd(match: LiveMatch): Date | null {
+  return match.endedAt ? new Date(match.endedAt) : null;
+}
 
 /** How often this match should reload itself, or `null` when it should sit still. */
 export function liveRefreshMs(match: LiveMatch, now: Date): number | null {
@@ -53,23 +58,27 @@ export function liveRefreshMs(match: LiveMatch, now: Date): number | null {
   const kickoff = new Date(match.kickoffAt);
   if (Number.isNaN(kickoff.getTime())) return null;
   if (now < kickoff) return null;
-  if (now >= lineupClosesAt(kickoff, match.durationMin)) return null;
+  if (now >= lineupClosesAt(kickoff, match.durationMin, actualEnd(match))) return null;
   return LIVE_REFRESH_MS;
 }
 
 /** Editor time gate, independent of completed status and the attendance window. */
 export function lineupEditingOpen(match: LiveMatch, now: Date): boolean {
   return match.status !== 'cancelled' && match.status !== 'draft' &&
-    now < lineupClosesAt(new Date(match.kickoffAt), match.durationMin);
+    now < lineupClosesAt(new Date(match.kickoffAt), match.durationMin, actualEnd(match));
 }
 
 export function lineupGraceNotice(match: LiveMatch & { squad: { timezone: string } }, now: Date): string | null {
   const kickoff = new Date(match.kickoffAt);
-  if (!lineupEditingOpen(match, now) || now < matchScheduledEnd(kickoff, match.durationMin)) return null;
+  const recordedEnd = actualEnd(match);
+  const end = recordedEnd ?? matchScheduledEnd(kickoff, match.durationMin);
+  if (!lineupEditingOpen(match, now) || now < end) return null;
   const until = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric', minute: '2-digit', timeZone: match.squad.timezone,
-  }).format(lineupClosesAt(kickoff, match.durationMin));
-  return `Running over? Lineup stays open until ${until}`;
+  }).format(lineupClosesAt(kickoff, match.durationMin, recordedEnd));
+  return recordedEnd
+    ? `Lineup stays open until ${until}`
+    : `Running over? Lineup stays open until ${until}`;
 }
 
 /**

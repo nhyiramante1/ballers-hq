@@ -593,7 +593,11 @@ function recompute(
   );
   const kickoff = new Date(match.kickoffAt);
   const checkInOpens = new Date(kickoff.getTime() - 30 * 60_000);
-  const checkInCloses = lineupClosesAt(kickoff, match.durationMin);
+  const checkInCloses = lineupClosesAt(
+    kickoff,
+    match.durationMin,
+    match.endedAt ? new Date(match.endedAt) : null,
+  );
   const canCheckInStatus = !["draft", "settled", "cancelled"].includes(match.status);
   const hasConfirmedRsvp = rsvpCountsAsConfirmed(currentPlayer?.rsvp);
   const rates = confirmedPlayers.map((entry) =>
@@ -1804,8 +1808,13 @@ export function createMockApi(
     if (match.awaySquad && match.opponentResponse?.status !== "accepted" && sideSquadId !== match.squad.id) {
       throw new ApiClientError("rsvp_closed", "The opponent must accept before setting a squad lineup");
     }
-    if (isPastLineupClose(state.now, new Date(match.kickoffAt), match.durationMin)) {
-      throw new ApiClientError("rsvp_closed", "The lineup closes 20 minutes after the scheduled end");
+    if (isPastLineupClose(
+      state.now,
+      new Date(match.kickoffAt),
+      match.durationMin,
+      match.endedAt ? new Date(match.endedAt) : null,
+    )) {
+      throw new ApiClientError("rsvp_closed", "The lineup closes 20 minutes after full time");
     }
   }
 
@@ -3478,7 +3487,11 @@ export function createMockApi(
       }
       const kickoff = new Date(match.kickoffAt);
       const opensAt = new Date(kickoff.getTime() - 30 * 60_000);
-      const closesAt = lineupClosesAt(kickoff, match.durationMin);
+      const closesAt = lineupClosesAt(
+        kickoff,
+        match.durationMin,
+        match.endedAt ? new Date(match.endedAt) : null,
+      );
       if (state.now < opensAt || state.now >= closesAt) {
         throw new ApiClientError("outside_checkin_window", "Check-in is not open");
       }

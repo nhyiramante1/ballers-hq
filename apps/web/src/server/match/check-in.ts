@@ -38,12 +38,13 @@ export function decideCheckIn(args: {
   now: Date;
   kickoffAt: Date;
   durationMin: number;
+  endedAt?: Date | null;
   submitted: CheckInInput;
   venue: { lat: number; lng: number; checkinRadiusM: number };
   bypassGeofence?: boolean;
 }): CheckInDecision {
   const opensAt = new Date(args.kickoffAt.getTime() - CHECKIN_LEAD_MS);
-  const closesAt = lineupClosesAt(args.kickoffAt, args.durationMin);
+  const closesAt = lineupClosesAt(args.kickoffAt, args.durationMin, args.endedAt);
   if (args.now < opensAt || args.now >= closesAt) {
     throw new ApiError("outside_checkin_window", "Check-in is not open");
   }
@@ -131,6 +132,7 @@ export async function checkIn(
       now,
       kickoffAt: loaded.facts.kickoffAt,
       durationMin: loaded.facts.durationMin,
+      endedAt: loaded.facts.endedAt,
       submitted: args.input,
       venue,
       bypassGeofence: env.checkInGeofenceBypass,

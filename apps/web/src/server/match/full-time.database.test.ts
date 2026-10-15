@@ -1,9 +1,11 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matches, squads, users, venues } from "@campus-ball/db";
-import { eq } from "drizzle-orm";
+import { events, matchPlayers, matches, squads, users, venues } from "@campus-ball/db";
+import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { endMatch } from "./full-time";
+import { adjudicateNoShows } from "./attendance";
+import { checkIn } from "./check-in";
 import { loadMatchForUpdate } from "./repository";
 import { deriveStatus, matchEndsAt } from "./state";
 
@@ -49,6 +51,16 @@ describe("full time against a real database", () => {
       lockedAt: new Date(kickoffAt.getTime() - 60_000),
       ratingsRevealAt: new Date(kickoffAt.getTime() + 90 * 60_000 + RATING_WINDOW_MS),
     }).returning();
+    const playerRows = await harness.db.insert(matchPlayers).values([
+      { matchId: match!.id, userId: host!.id, rsvp: "in", source: "app", isVerified: true },
+      { matchId: match!.id, userId: stranger!.id, rsvp: "in", source: "app", isVerified: true },
+    ]).returning({ id: matchPlayers.id });
+    await harness.db.insert(events).values({
+      kind: "match.locked",
+      matchId: match!.id,
+      createdAt: match!.lockedAt!,
+      payload: { confirmedPlayerIds: playerRows.map((player) => player.id) },
+    });
     return { host: host!, stranger: stranger!, match: match! };
   }
 
@@ -64,7 +76,7 @@ describe("full time against a real database", () => {
     expect(loaded.match?.ratingsRevealAt).toEqual(new Date(endedAt.getTime() + RATING_WINDOW_MS));
 
     const [event] = await harness.db.select({ kind: events.kind, createdAt: events.createdAt })
-      .from(events).where(eq(events.matchId, match.id));
+      .from(events).where(and(eq(events.matchId, match.id), eq(events.kind, "match.ended")));
     expect(event).toEqual({ kind: "match.ended", createdAt: endedAt });
   });
 
@@ -108,6 +120,36 @@ describe("full time against a real database", () => {
       notBefore: new Date("2026-10-14T21:12:00.000Z"),
       deduplicationId: `${match.id}_attendance_close_full_time`,
     }));
+  });
+
+  it("keeps check-in open through actual end plus nineteen minutes, then closes it", async () => {
+    vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", "true");
+    const { host, stranger, match } = await seed();
+    const endedAt = new Date("2026-10-14T20:52:00.000Z");
+    await endMatch(harness.db, null, { matchId: match.id, actorId: host.id, now: endedAt });
+    const input = { lat: 42.96, lng: -85.67, accuracyM: 10 };
+
+    await expect(checkIn(harness.db, {
+      matchId: match.id, userId: host.id, input,
+      now: new Date(endedAt.getTime() + 19 * 60_000),
+    })).resolves.toMatchObject({ attendance: "late" });
+    await expect(checkIn(harness.db, {
+      matchId: match.id, userId: stranger.id, input,
+      now: new Date(endedAt.getTime() + 20 * 60_000),
+    })).rejects.toMatchObject({ code: "outside_checkin_window" });
+  });
+
+  it("adjudicates attendance at actual end plus twenty minutes, never before", async () => {
+    const { host, match } = await seed();
+    const endedAt = new Date("2026-10-14T20:52:00.000Z");
+    await endMatch(harness.db, null, { matchId: match.id, actorId: host.id, now: endedAt });
+
+    await expect(adjudicateNoShows(harness.db, {
+      matchId: match.id, now: new Date(endedAt.getTime() + 19 * 60_000),
+    })).rejects.toMatchObject({ code: "rsvp_closed" });
+    await expect(adjudicateNoShows(harness.db, {
+      matchId: match.id, now: new Date(endedAt.getTime() + 20 * 60_000),
+    })).resolves.toHaveLength(2);
   });
 
   it("refuses a non-controller and any attempt before kickoff", async () => {

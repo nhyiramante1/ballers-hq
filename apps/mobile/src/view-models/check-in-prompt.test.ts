@@ -43,6 +43,12 @@ describe('the check-in call (owner, first real match)', () => {
     });
     expect(checkInPrompt(match({ status: 'completed' }), at('2026-09-29T21:59:00.000Z'))?.phase).toBe('started');
     expect(checkInPrompt(match({ status: 'completed' }), at('2026-09-29T22:00:00.000Z'))).toBeNull();
+    expect(checkInPrompt(match({
+      status: 'completed', endedAt: '2026-09-29T21:15:00.000Z',
+    }), at('2026-09-29T21:34:59.999Z'))?.phase).toBe('started');
+    expect(checkInPrompt(match({
+      status: 'completed', endedAt: '2026-09-29T21:15:00.000Z',
+    }), at('2026-09-29T21:35:00.000Z'))).toBeNull();
   });
 
   it('asks whether or not the match locked — the first real match never did', () => {

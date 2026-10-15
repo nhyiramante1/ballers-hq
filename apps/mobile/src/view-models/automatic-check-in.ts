@@ -6,6 +6,7 @@ type AutomaticCheckInMatch = {
   status: string;
   kickoffAt: string;
   durationMin: number;
+  endedAt?: string | null;
   venue: { lat: number; lng: number; checkinRadiusM: number };
   viewer: { rsvp: string | null; canCheckIn: boolean; hasCheckedIn: boolean };
 };
@@ -25,7 +26,8 @@ export function automaticCheckInCandidate(match: AutomaticCheckInMatch, now: Dat
   const kickoff = new Date(match.kickoffAt);
   if (Number.isNaN(kickoff.getTime())) return false;
   const opensAt = new Date(kickoff.getTime() - CHECKIN_OPENS_MINUTES_BEFORE * 60_000);
-  return now >= opensAt && now < lineupClosesAt(kickoff, match.durationMin);
+  const endedAt = match.endedAt ? new Date(match.endedAt) : null;
+  return now >= opensAt && now < lineupClosesAt(kickoff, match.durationMin, endedAt);
 }
 
 /** Haversine distance, used only to avoid a visible or network change while outside the venue. */

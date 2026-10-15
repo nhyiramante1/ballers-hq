@@ -24,6 +24,7 @@ type PromptMatch = {
   status: string;
   kickoffAt: string;
   durationMin: number;
+  endedAt?: string | null;
   venue: { name: string };
   viewer: { rsvp: string | null; hasCheckedIn: boolean };
 };
@@ -36,7 +37,8 @@ export function checkInPrompt(match: PromptMatch, now: Date): CheckInPrompt | nu
   const kickoff = new Date(match.kickoffAt);
   if (Number.isNaN(kickoff.getTime())) return null;
   const opens = new Date(kickoff.getTime() - CHECKIN_OPENS_MINUTES_BEFORE * 60_000);
-  if (now < opens || now >= lineupClosesAt(kickoff, match.durationMin)) return null;
+  const endedAt = match.endedAt ? new Date(match.endedAt) : null;
+  if (now < opens || now >= lineupClosesAt(kickoff, match.durationMin, endedAt)) return null;
 
   const title = `Check in at ${match.venue.name}`;
   if (now < kickoff) {

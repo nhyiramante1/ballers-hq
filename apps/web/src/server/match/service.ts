@@ -834,7 +834,7 @@ async function loadDetail(
     return undo?.byHost ? [undo.playerId] : [];
   }));
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
-  const checkinCloses = lineupClosesAt(base.match.kickoffAt, base.match.durationMin);
+  const checkinCloses = lineupClosesAt(base.match.kickoffAt, base.match.durationMin, base.match.endedAt);
   const canCheckInStatus = !["draft", "settled", "cancelled"].includes(status);
   const viewerRatingWindowOpen = ratingWindowIsOpen({
     status,

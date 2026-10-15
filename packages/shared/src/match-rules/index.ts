@@ -151,9 +151,8 @@ export function showsInRecent(
  * expression, none of them able to tell if another drifted. A rule that decides whether somebody
  * can still change the teams should not be re-derived per caller.
  *
- * **Scheduled, not actual.** Nothing in the product observes a real final whistle, so this is the
- * only end a match has. A game running long does not extend it, which is correct: the alternative
- * is a boundary nobody can predict. The lineup grace period does not change scheduled end.
+ * This remains the advertised end. A recorded final whistle is passed separately to the grace
+ * helpers below so old matches and old clients retain this fallback.
  */
 export function matchScheduledEnd(kickoffAt: Date, durationMin: number): Date {
   return new Date(kickoffAt.getTime() + durationMin * 60_000);
@@ -171,12 +170,21 @@ export function isPastScheduledEnd(
 /** Owner-approved extension shared by lineup, check-in and newly scheduled attendance close. */
 export const LINEUP_GRACE_MS = 20 * 60_000;
 
-export function lineupClosesAt(kickoffAt: Date, durationMin: number): Date {
-  return new Date(matchScheduledEnd(kickoffAt, durationMin).getTime() + LINEUP_GRACE_MS);
+export function lineupClosesAt(
+  kickoffAt: Date,
+  durationMin: number,
+  endedAt?: Date | null,
+): Date {
+  return new Date((endedAt ?? matchScheduledEnd(kickoffAt, durationMin)).getTime() + LINEUP_GRACE_MS);
 }
 
-export function isPastLineupClose(now: Date, kickoffAt: Date, durationMin: number): boolean {
-  return now >= lineupClosesAt(kickoffAt, durationMin);
+export function isPastLineupClose(
+  now: Date,
+  kickoffAt: Date,
+  durationMin: number,
+  endedAt?: Date | null,
+): boolean {
+  return now >= lineupClosesAt(kickoffAt, durationMin, endedAt);
 }
 
 export function acceptsMatchActions(status: MatchStatus): boolean {

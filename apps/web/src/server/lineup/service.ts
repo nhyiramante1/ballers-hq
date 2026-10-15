@@ -38,11 +38,10 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
    * kickoff, which is wrong about football: teams get rearranged after the whistle, and the
    * person doing the rearranging is exactly the host this guard is protecting the lineup for.
    *
-   * Games can run long: the lineup alone stays open for twenty minutes after scheduled end.
-   * Attendance and check-in still close at scheduled end.
+   * Lineup, attendance, and check-in share the twenty-minute post-match grace window.
    */
-  if (isPastLineupClose(now, match.kickoffAt, match.durationMin)) {
-    throw new ApiError("rsvp_closed", "The lineup closes 20 minutes after the scheduled end");
+  if (isPastLineupClose(now, match.kickoffAt, match.durationMin, match.endedAt)) {
+    throw new ApiError("rsvp_closed", "The lineup closes 20 minutes after full time");
   }
 }
 
