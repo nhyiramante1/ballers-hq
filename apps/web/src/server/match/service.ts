@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
+import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
   attended,
@@ -833,8 +834,8 @@ async function loadDetail(
     return undo?.byHost ? [undo.playerId] : [];
   }));
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
-  const checkinCloses = new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000);
-  const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(status);
+  const checkinCloses = lineupClosesAt(base.match.kickoffAt, base.match.durationMin);
+  const canCheckInStatus = !["draft", "settled", "cancelled"].includes(status);
   const viewerRatingWindowOpen = ratingWindowIsOpen({
     status,
     ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,

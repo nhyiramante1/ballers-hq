@@ -240,6 +240,7 @@ describe("no-show adjudication transaction", () => {
         activeSquadRow,
         [absentPlayer, checkedPlayer],
         [],
+        [], // No persisted legacy attendance schedule.
         [],
         [{ hostId: HOST_ID }],
         [],
@@ -269,6 +270,7 @@ describe("no-show adjudication transaction", () => {
         activeSquadRow,
         [absentPlayer, checkedPlayer],
         [],
+        [], // No persisted legacy attendance schedule.
         [],
         [{ hostId: HOST_ID }],
         [{ payload: lockSnapshotPayload([absentPlayer.id, checkedPlayer.id]) }],
@@ -316,6 +318,7 @@ describe("no-show adjudication transaction", () => {
       activeSquadRow,
       [absentPlayer, checkedPlayer],
       [],
+      [], // No persisted legacy attendance schedule.
       [],
       [{ hostId: HOST_ID }],
       [{ payload: lockSnapshotPayload([absentPlayer.id, checkedPlayer.id]) }],
@@ -336,6 +339,7 @@ describe("no-show adjudication transaction", () => {
           activeSquadRow,
           [absentPlayer, checkedPlayer],
           [],
+          [], // The repeat rechecks the same attendance boundary.
           () => {
             const event = firstCloseEvent();
             return event ? [{ kind: event.kind, payload: event.payload }] : [];
@@ -363,6 +367,7 @@ describe("no-show adjudication transaction", () => {
         activeSquadRow,
         [absentPlayer],
         [],
+        [], // No persisted legacy attendance schedule.
         [],
         [{ hostId: DEMO_HOST_ID }],
       ],

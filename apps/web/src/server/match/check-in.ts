@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed } from "./state";
-import { matchScheduledEnd } from "@campus-ball/shared/match-rules";
+import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { isFoundingMember } from "../player/service";
 
 const EARTH_RADIUS_M = 6_371_000;
@@ -43,9 +43,7 @@ export function decideCheckIn(args: {
   bypassGeofence?: boolean;
 }): CheckInDecision {
   const opensAt = new Date(args.kickoffAt.getTime() - CHECKIN_LEAD_MS);
-  // The same instant the lineup and sharing now close at — see `matchScheduledEnd`, which exists
-  // because this expression had been written out four separate times with no way to notice drift.
-  const closesAt = matchScheduledEnd(args.kickoffAt, args.durationMin);
+  const closesAt = lineupClosesAt(args.kickoffAt, args.durationMin);
   if (args.now < opensAt || args.now >= closesAt) {
     throw new ApiError("outside_checkin_window", "Check-in is not open");
   }

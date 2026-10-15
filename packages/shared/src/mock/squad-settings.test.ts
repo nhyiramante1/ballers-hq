@@ -42,7 +42,7 @@ describe("item 10 mock runtime parity", () => {
       const squadId = side === "home" ? f.home.id : f.away.id;
       const detail = await api.getMatch(f.match.id, squadId);
       expect(detail.status).toBe("completed");
-      expect(detail.viewer.canCheckIn).toBe(false);
+      expect(detail.viewer.canCheckIn).toBe(minute === 19);
       const assignments = detail.players.filter(player => player.squadId === squadId).flatMap(player =>
         player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
       expect(assignments).toHaveLength(2);
@@ -495,9 +495,10 @@ describe("item 10 mock runtime parity", () => {
       } else await expect(api.ratePlayer(f.match.id, target.id, { stars: 4 })).rejects.toMatchObject({ code: "rsvp_closed" });
     });
 
-  it("closes mock check-in at the same exact scheduled end as the database service", async () => {
+  it("closes mock check-in at the same exact grace deadline as the database service", async () => {
     const f = fixture();
     f.match.kickoffAt = "2026-09-13T10:30:00Z"; f.match.durationMin = 90;
+    f.state.now = new Date("2026-09-13T12:20:00Z");
     const api = createMockApi(f.state);
     const input = { lat: f.match.venue.lat, lng: f.match.venue.lng, accuracyM: 1 };
     expect((await api.getMatch(f.match.id)).viewer.canCheckIn).toBe(false);

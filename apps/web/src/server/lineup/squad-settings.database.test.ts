@@ -84,7 +84,7 @@ describe("item 10 canonical database composition", () => {
     const squad = side === "home" ? f.home : f.away;
     const detail = await f.service.get(f.match.id, actor.id, squad.id);
     expect(detail.status).toBe("completed");
-    expect(detail.viewer.canCheckIn).toBe(false);
+    expect(detail.viewer.canCheckIn).toBe(true);
     const assignments = detail.players.filter(player => player.squadId === squad.id).flatMap(player =>
       player.team && player.lineupSlot ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
     expect(assignments).toHaveLength(2);
@@ -676,7 +676,7 @@ describe("item 10 canonical database composition", () => {
     expect(detail.awaySquad).toBeNull();
     expect(detail.players.filter(player => player.squadId === f.away.id).every(player => player.lineupSlot === null)).toBe(true);
     expect((await f.service.list(f.host.id)).some(match => match.id === f.match.id)).toBe(true);
-    await adjudicateNoShows(harness.db, { matchId: f.match.id, now });
+    await adjudicateNoShows(harness.db, { matchId: f.match.id, now: new Date(now.getTime() + 20 * 60_000) });
     const afterRows = await canonical(f.match.id);
     expect(afterRows.map((row) => row.attendance)).toEqual(beforeRows.map(() => "no_show"));
     expect(afterRows.map(({ attendance: _attendance, updatedAt: _updatedAt, ...row }) => row))
@@ -715,13 +715,13 @@ describe("item 10 canonical database composition", () => {
       .rejects.toMatchObject({ code: "forbidden" });
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: f.roster[0]!.id, raterId: f.homeMember.id, input: { stars: 4 }, now: end }))
       .rejects.toMatchObject({ code: "rsvp_closed" });
-    await expect(checkIn(harness.db, { matchId: f.match.id, userId: f.homeMember.id, input, now: end }))
+    await expect(checkIn(harness.db, { matchId: f.match.id, userId: f.homeMember.id, input, now: new Date(end.getTime() + 20 * 60_000) }))
       .rejects.toMatchObject({ code: "outside_checkin_window" });
     await checkIn(harness.db, { matchId: f.match.id, userId: f.homeMember.id, input, now: new Date(end.getTime() - 1) });
     const before = await canonical(f.match.id);
     expect(before).toHaveLength(2);
     expect(before.every(player => player.checkedInAt !== null)).toBe(true);
-    await adjudicateNoShows(harness.db, { matchId: f.match.id, now: end });
+    await adjudicateNoShows(harness.db, { matchId: f.match.id, now: new Date(end.getTime() + 20 * 60_000) });
     expect(await canonical(f.match.id)).toEqual(before);
     expect(await submitRating(harness.db, { matchId: f.match.id, playerId: homeRow.id, raterId: f.host.id, input: { stars: 4 }, now: end }))
       .toMatchObject({ playerId: homeRow.id, stars: 4 });

@@ -8,7 +8,8 @@ import { shouldTransferAtAttendanceClose, transferHostLocked } from "./host";
 import { notifyHostTransferred } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
-import { countsAsConfirmed, deriveStatus, matchEndsAt } from "./state";
+import { countsAsConfirmed, deriveStatus } from "./state";
+import { attendanceClosesAt } from "./attendance-window";
 
 type AttendancePlayer = {
   id: string;
@@ -168,8 +169,8 @@ export async function adjudicateNoShows(
   const now = args.now ?? new Date();
   const outcome = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
-    if (now < matchEndsAt(loaded.facts)) {
-      throw new ApiError("rsvp_closed", "Attendance cannot close before the match ends");
+    if (now < await attendanceClosesAt(tx, { id: args.matchId, ...loaded.facts })) {
+      throw new ApiError("rsvp_closed", "Attendance cannot close before the check-in window ends");
     }
 
     const [existing] = await tx.select({ kind: events.kind, payload: events.payload }).from(events).where(and(

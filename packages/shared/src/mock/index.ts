@@ -113,6 +113,7 @@ import {
   countsAsConfirmed,
   isPastScheduledEnd,
   isPastLineupClose,
+  lineupClosesAt,
   rsvpCountsAsConfirmed,
 } from "../match-rules";
 import {
@@ -592,8 +593,8 @@ function recompute(
   );
   const kickoff = new Date(match.kickoffAt);
   const checkInOpens = new Date(kickoff.getTime() - 30 * 60_000);
-  const checkInCloses = new Date(kickoff.getTime() + match.durationMin * 60_000);
-  const canCheckInStatus = !["draft", "completed", "settled", "cancelled"].includes(match.status);
+  const checkInCloses = lineupClosesAt(kickoff, match.durationMin);
+  const canCheckInStatus = !["draft", "settled", "cancelled"].includes(match.status);
   const hasConfirmedRsvp = rsvpCountsAsConfirmed(currentPlayer?.rsvp);
   const rates = confirmedPlayers.map((entry) =>
     playerRate(players.find((player) => player.id === entry.userId)),
@@ -3477,7 +3478,7 @@ export function createMockApi(
       }
       const kickoff = new Date(match.kickoffAt);
       const opensAt = new Date(kickoff.getTime() - 30 * 60_000);
-      const closesAt = new Date(kickoff.getTime() + match.durationMin * 60_000);
+      const closesAt = lineupClosesAt(kickoff, match.durationMin);
       if (state.now < opensAt || state.now >= closesAt) {
         throw new ApiClientError("outside_checkin_window", "Check-in is not open");
       }

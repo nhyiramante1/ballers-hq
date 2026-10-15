@@ -1,5 +1,5 @@
 import { CHECKIN_OPENS_MINUTES_BEFORE } from '@campus-ball/shared';
-import { matchScheduledEnd } from '@campus-ball/shared/match-rules';
+import { lineupClosesAt } from '@campus-ball/shared/match-rules';
 
 type AutomaticCheckInMatch = {
   id: string;
@@ -16,7 +16,7 @@ type Coordinates = {
   accuracy?: number | null;
 };
 
-const CLOSED = new Set(['draft', 'completed', 'settled', 'cancelled']);
+const CLOSED = new Set(['draft', 'settled', 'cancelled']);
 
 /** Client-side eligibility is only a quiet preflight; the check-in endpoint remains authoritative. */
 export function automaticCheckInCandidate(match: AutomaticCheckInMatch, now: Date): boolean {
@@ -25,7 +25,7 @@ export function automaticCheckInCandidate(match: AutomaticCheckInMatch, now: Dat
   const kickoff = new Date(match.kickoffAt);
   if (Number.isNaN(kickoff.getTime())) return false;
   const opensAt = new Date(kickoff.getTime() - CHECKIN_OPENS_MINUTES_BEFORE * 60_000);
-  return now >= opensAt && now < matchScheduledEnd(kickoff, match.durationMin);
+  return now >= opensAt && now < lineupClosesAt(kickoff, match.durationMin);
 }
 
 /** Haversine distance, used only to avoid a visible or network change while outside the venue. */

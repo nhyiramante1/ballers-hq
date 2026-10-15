@@ -37,13 +37,13 @@ describe("match creation timing", () => {
     );
   });
 
-  it("accepts a match that ends exactly on the limit", () => {
-    const kickoffAt = new Date(now.getTime() + sevenDays - 90 * 60_000);
+  it("accepts a match whose attendance grace closes exactly on the limit", () => {
+    const kickoffAt = new Date(now.getTime() + sevenDays - 110 * 60_000);
     expect(() => assertCreateTiming(kickoffAt, now, 90)).not.toThrow();
   });
 
   it("rejects one minute past the limit", () => {
-    const kickoffAt = new Date(now.getTime() + sevenDays - 90 * 60_000 + 60_000);
+    const kickoffAt = new Date(now.getTime() + sevenDays - 110 * 60_000 + 60_000);
     expect(() => assertCreateTiming(kickoffAt, now, 90)).toThrowError(
       expect.objectContaining({ code: "validation_failed" }),
     );

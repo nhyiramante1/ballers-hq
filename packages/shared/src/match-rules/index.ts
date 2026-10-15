@@ -143,8 +143,8 @@ export function showsInRecent(
  * drift, which is the check that survives a status being added later.
  */
 /**
- * When a match is scheduled to be over. Attendance, check-in, sharing and status use this instant.
- * Lineup editing has a separate twenty-minute grace period derived by `lineupClosesAt`.
+ * When a match is scheduled to be over. Sharing, ratings and status use this instant.
+ * Lineup editing, check-in and new attendance jobs use the twenty-minute grace deadline.
  *
  * **Written down once because it was already written down four times.** `check-in.ts` computed
  * `closesAt`, `reminders` computed `attendance_close`, and `mock` computed it twice — all the same
@@ -168,7 +168,7 @@ export function isPastScheduledEnd(
   return now >= matchScheduledEnd(kickoffAt, durationMin);
 }
 
-/** Lineup-only extension; attendance, check-in, ratings and status still use scheduled end. */
+/** Owner-approved extension shared by lineup, check-in and newly scheduled attendance close. */
 export const LINEUP_GRACE_MS = 20 * 60_000;
 
 export function lineupClosesAt(kickoffAt: Date, durationMin: number): Date {

@@ -140,7 +140,7 @@ describe("publishReminderPair", () => {
       { matchId: "match-1", kind: "reconfirm_2h", scheduledFor: "2026-08-14T18:00:00.000Z" },
       { matchId: "match-1", kind: "final_20m", scheduledFor: "2026-08-14T19:40:00.000Z" },
       { matchId: "match-1", kind: "checkin_nudge", scheduledFor: "2026-08-14T20:10:00.000Z" },
-      { matchId: "match-1", kind: "attendance_close", scheduledFor: "2026-08-14T21:30:00.000Z" },
+      { matchId: "match-1", kind: "attendance_close", scheduledFor: "2026-08-14T21:50:00.000Z" },
     ]);
   });
 

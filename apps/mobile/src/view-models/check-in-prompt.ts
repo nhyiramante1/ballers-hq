@@ -1,5 +1,5 @@
 import { CHECKIN_OPENS_MINUTES_BEFORE } from '@campus-ball/shared';
-import { matchScheduledEnd } from '@campus-ball/shared/match-rules';
+import { lineupClosesAt } from '@campus-ball/shared/match-rules';
 
 /**
  * **The check-in call — owner, 2026-09-29, after the first real match.** Three played and only one
@@ -28,7 +28,7 @@ type PromptMatch = {
   viewer: { rsvp: string | null; hasCheckedIn: boolean };
 };
 
-const CLOSED = new Set(['draft', 'completed', 'settled', 'cancelled']);
+const CLOSED = new Set(['draft', 'settled', 'cancelled']);
 
 export function checkInPrompt(match: PromptMatch, now: Date): CheckInPrompt | null {
   if (CLOSED.has(match.status)) return null;
@@ -36,7 +36,7 @@ export function checkInPrompt(match: PromptMatch, now: Date): CheckInPrompt | nu
   const kickoff = new Date(match.kickoffAt);
   if (Number.isNaN(kickoff.getTime())) return null;
   const opens = new Date(kickoff.getTime() - CHECKIN_OPENS_MINUTES_BEFORE * 60_000);
-  if (now < opens || now >= matchScheduledEnd(kickoff, match.durationMin)) return null;
+  if (now < opens || now >= lineupClosesAt(kickoff, match.durationMin)) return null;
 
   const title = `Check in at ${match.venue.name}`;
   if (now < kickoff) {
