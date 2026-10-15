@@ -1,9 +1,45 @@
-Status: mockups submitted. Waiting for the owner's design pick. No feature implementation.
+Status: interactive builds available for all three designs, following the owner's request
+to try them before choosing. Production reveal integration is not yet implemented.
 
 # #242: reveal podium and personal rating card
 
 Author: Codex Third. Branch: `codex-third/reveal-podium`, from assigned
-`feature/matchday` commit `71cec1c9`. This is Step 1 only; #242 supersedes #241.
+`feature/matchday` commit `71cec1c9`. #242 supersedes #241.
+
+## Try the interactive builds
+
+The development-only Next route `/reveal-preview` mounts the React playground in
+`apps/web/src/components/reveal-preview`. It has all three design pairs, independently
+mixable podium/personal choices, finished-match and Home navigation, a private aggregate
+rating view, full-size image inspection, and actual PNG sharing/downloads. It is isolated
+from live accounts and APIs. The displayed match is fictional; the six images reuse the
+rendered design assets below rather than implementing three production image renderers.
+
+Try the four states: revealed, fewer than three raters, before reveal, and after the
+48-hour Home window. Try dark/light appearance and phone/wide viewports. The personal
+image and rater view are unavailable before reveal or below quorum. Expiring the Home
+notice does not remove the match reveal. Only aggregate scores are displayed; the rater
+view never pairs a name with an individual score. These are fixture states, not a claim
+that production privacy, ranking, timing or authorization has been implemented.
+
+A self-contained offline build uses the **same React component**, bundled with React
+and embedded PNGs, so inspection does not depend on a running Next/Expo server:
+
+```powershell
+node docs/product/mockups/reveal-podium/build-playground.cjs <output-directory>
+node docs/product/mockups/reveal-podium/check-playground.cjs <output-directory>
+```
+
+Open `reveal-playground.html` from the output directory in a browser. No installation,
+network or sign-in is required. Sharing uses an image-only native share sheet where
+supported and downloads the PNG otherwise. Download PNG is also available from every
+expanded image. The browser check uses Playwright (`PLAYWRIGHT_LIBRARY` can point to an
+existing installation), checks all six download filenames and the image-only share
+payload, and captures all three match builds, Home, and a narrow-screen playground.
+
+Still pending after inspection: the owner's design choice, real quorum/source selection,
+server image generation/versioning, private personal-image authorization, mobile app
+integration and review by Claude OG. No deployment is included in this preview build.
 
 ## Pick a pair
 
