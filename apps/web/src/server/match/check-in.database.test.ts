@@ -69,6 +69,20 @@ describe("check-in geofence bypass against a real database", () => {
     return { match: match!, user: user!, venue: venue! };
   }
 
+  it.each([[0, "present"], [59_000, "present"], [59_999, "present"], [60_000, "late"]] as const)(
+    "persists kickoff + %s ms as %s with the matching audit event", async (offset, attendance) => {
+      const kickoff = new Date("2026-10-15T20:00:00Z");
+      const f = await seedCheckIn(kickoff);
+      const now = new Date(kickoff.getTime() + offset);
+      await expect(checkIn(harness.db, { matchId: f.match.id, userId: f.user.id,
+        input: { lat: f.venue.lat, lng: f.venue.lng, accuracyM: 1 }, now })).resolves.toMatchObject({ attendance });
+      expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, f.match.id)))[0])
+        .toMatchObject({ attendance, checkedInAt: now });
+      expect((await harness.db.select().from(events).where(eq(events.matchId, f.match.id))).map(row => row.kind))
+        .toEqual([`attendance.${attendance}`]);
+    },
+  );
+
   it.each([19, 20])("enforces the grace boundary at end plus %s minutes", async minute => {
     const kickoff = new Date("2026-08-17T20:00:00Z");
     const f = await seedCheckIn(kickoff);

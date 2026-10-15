@@ -1,5 +1,12 @@
 import { MATCH_STATUS, type Attendance, type MatchStatus, type Rsvp } from "../types";
 
+/** Owner rule: the kickoff minute is on time; late starts exactly at kickoff + 60 seconds. */
+export const LATE_AFTER_MS = 60_000;
+
+export function checkInAttendance(kickoffAt: Date, checkedInAt: Date): "present" | "late" {
+  return checkedInAt.getTime() >= kickoffAt.getTime() + LATE_AFTER_MS ? "late" : "present";
+}
+
 /**
  * Typed as `MatchStatus[]` rather than `string[]` so a typo here is a compile error.
  *

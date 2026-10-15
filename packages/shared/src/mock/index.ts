@@ -1,3 +1,4 @@
+import { checkInAttendance } from "../match-rules";
 import type {
   AddPlayerInput,
   FeedbackReceipt,
@@ -3541,7 +3542,7 @@ export function createMockApi(
         }
       }
       rosterPlayer.checkedInAt = state.now.toISOString();
-      rosterPlayer.attendance = state.now <= kickoff ? "present" : "late";
+      rosterPlayer.attendance = checkInAttendance(kickoff, state.now);
       return { ...updated(match), checkInVerificationSkipped: verificationSkipped };
     },
 

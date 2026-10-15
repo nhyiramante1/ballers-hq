@@ -6,7 +6,7 @@ import { env } from "@/lib/env";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed } from "./state";
-import { lineupClosesAt } from "@campus-ball/shared/match-rules";
+import { checkInAttendance, lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { isFoundingMember } from "../player/service";
 
 const EARTH_RADIUS_M = 6_371_000;
@@ -66,7 +66,7 @@ export function decideCheckIn(args: {
   }
 
   return {
-    attendance: args.now <= args.kickoffAt ? "present" : "late",
+    attendance: checkInAttendance(args.kickoffAt, args.now),
     distanceM,
     verificationSkipped: args.bypassGeofence === true,
   };

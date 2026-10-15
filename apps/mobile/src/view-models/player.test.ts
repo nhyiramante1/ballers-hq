@@ -33,6 +33,10 @@ describe('player view model', () => {
     expect(punctualityCopy(-4)).toBe('Usually 4 min early');
     expect(punctualityCopy(9)).toBe('Usually 9 min late');
     expect(punctualityCopy(null)).toBe('No timing history');
+    expect(punctualityCopy(0)).toBe('Usually on time');
+    expect(punctualityCopy(59 / 60)).toBe('Usually on time');
+    expect(punctualityCopy(59_999 / 60_000)).toBe('Usually on time');
+    expect(punctualityCopy(1)).toBe('Usually 1 min late');
   });
 });
 
