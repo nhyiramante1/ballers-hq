@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
-import { APP_NAME, SUPPORT_EMAIL } from "@campus-ball/shared/config";
+import { APP_NAME } from "@campus-ball/shared/config";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 
 import { PolicySection, PolicyShell } from "@/components/legal/policy-shell";
 

@@ -369,6 +369,8 @@ export async function getPublicMatch(
 
   return {
     rosterKind,
+    ratingsOpenUntil: status === "completed" && base.match.ratingsRevealAt !== null && now < base.match.ratingsRevealAt
+      ? base.match.ratingsRevealAt.toISOString() : null,
     result: publicResult,
     slug: base.match.slug,
     status,
