@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
+import { loadResultCardData } from "./result-card";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
@@ -1083,6 +1084,8 @@ async function loadDetail(
     organizerSquadContacts,
     organizerCheckInCounts,
     headToHead,
+    resultCardVersion: status === "completed" || status === "settled"
+      ? (await loadResultCardData(db, base.match.slug, now))?.version ?? null : null,
     opponentName: base.match.opponentName,
     title: base.match.title,
     result,
@@ -1258,6 +1261,7 @@ async function loadDetail(
 function summary(detail: MatchDetail): MatchSummary {
   return {
     title: detail.title ?? null,
+    resultCardVersion: detail.resultCardVersion ?? null,
     result: detail.result,
     id: detail.id,
     slug: detail.slug,

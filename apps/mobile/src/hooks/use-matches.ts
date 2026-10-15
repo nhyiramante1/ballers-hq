@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { useMatchApi } from '@/hooks/use-match-api';
+import { prefetchResultCards } from '@/lib/prefetch-result-cards';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
 import {
   requestAutomaticCheckInScan,
@@ -31,6 +32,7 @@ export function useMatches() {
       const loadedMatches = await Promise.all(summaries.map((match) => api.getMatch(match.id)));
       if (!refreshTracker.current.markLoaded(token)) return;
       setMatches(loadedMatches);
+      prefetchResultCards(loadedMatches);
       setViewer(viewer);
       requestAutomaticCheckInScan();
     } catch (cause) {

@@ -7,6 +7,7 @@ import { loadSquadMatchAuthority } from "./authority";
 import { loadMatchForUpdate } from "./repository";
 import { deriveStatus } from "./state";
 import { qstashCallbackUrl, type QStashClient } from "../qstash/client";
+import { scheduleResultCardWarm } from "./result-card-warm";
 
 export type EndMatchOutcome = "ended" | "already_ended";
 const RATING_WINDOW_MS = 24 * 60 * 60_000;
@@ -109,6 +110,7 @@ export async function endMatch(db: Db, client: QStashClient | null, args: {
     });
     return { outcome: "ended" as const, endedAt: now };
   });
+  if (result.outcome === "ended") scheduleResultCardWarm(db, args.matchId);
   if (client) await rescheduleAttendanceClose(db, client, args.matchId, result.endedAt);
   return result.outcome;
 }

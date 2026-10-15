@@ -23,6 +23,7 @@ import {
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 import { loadResultCardData } from "@/server/match/result-card";
+import { resultCardCacheHeaders } from "@/server/match/result-card-version";
 
 export const runtime = "nodejs";
 
@@ -129,9 +130,7 @@ export async function GET(
         {
           ...size,
           fonts: [{ name: "Inter", data: boldFont, weight: 700, style: "normal" }],
-          headers: {
-            "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
-          },
+          headers: resultCardCacheHeaders(new URL(request.url).searchParams.get("v"), card.version),
         },
       );
     }
@@ -140,8 +139,6 @@ export async function GET(
   return new ImageResponse(<MatchCard {...cardProps(match)} />, {
     width: 1200,
     height: 630,
-    headers: {
-      "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
-    },
+    headers: resultCardCacheHeaders(new URL(request.url).searchParams.get("v")),
   });
 }

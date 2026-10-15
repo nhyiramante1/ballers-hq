@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { executeResultCardShare, resultCardUrl } from './share-result-card';
 
 describe('result-card sharing', () => {
+  it('uses the same versioned image for the preview and actual native share', async () => {
+    const downloadNative = vi.fn().mockResolvedValue('file:///card.png');
+    await executeResultCardShare('match', { kind: 'ios', downloadNative, shareNativeFile: vi.fn() }, 'light', 'rp1-new');
+    expect(downloadNative).toHaveBeenCalledWith(resultCardUrl('match', 'feed', 'light', 'rp1-new'), 'ballers-hq-match-result.png');
+  });
   it('builds stable feed and story URLs', () => {
     expect(resultCardUrl('five-goal-night')).toBe(
       `${SITE_URL}/api/og/match/five-goal-night?format=feed&theme=dark`,

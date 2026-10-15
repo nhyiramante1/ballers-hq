@@ -7,6 +7,7 @@ import type {
   ReviseMatchResultInput,
 } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import { scheduleResultCardWarm } from "./result-card-warm";
 import { loadSquadMatchAuthority } from "./authority";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { matchEndsAt } from "./state";
@@ -244,6 +245,7 @@ export async function reportMatchResult(db: Db, args: {
     )).flat())].filter(userId => userId !== args.actorId);
     return { revision, outcome, homeScore, awayScore, forfeitedSide, corrected, recipientUserIds };
   });
+  scheduleResultCardWarm(db, args.matchId);
   await notifyMatchResultReported(db, sender, args.matchId, decision, decision.recipientUserIds,
     decision.corrected);
   return { revision: decision.revision };
@@ -298,6 +300,7 @@ export async function disputeMatchResult(db: Db, args: {
     return { revision, representedSide: representedSide(match, disputeSquadId),
       recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
+  scheduleResultCardWarm(db, args.matchId);
   await notifyMatchResultDisputeChanged(db, sender, args.matchId, true,
     decision.representedSide, decision.recipientUserIds);
   return { revision: decision.revision };
@@ -356,6 +359,7 @@ export async function withdrawMatchResultDispute(db: Db, args: {
     return { revision, representedSide: representedSide(match, disputeSquadId),
       recipientUserIds: await resultOwnerRecipients(tx, match, args.actorId) };
   });
+  scheduleResultCardWarm(db, args.matchId);
   await notifyMatchResultDisputeChanged(db, sender, args.matchId, false,
     decision.representedSide, decision.recipientUserIds);
   return { revision: decision.revision };

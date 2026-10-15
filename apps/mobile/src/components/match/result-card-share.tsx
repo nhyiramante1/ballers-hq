@@ -9,6 +9,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { executeResultCardShare, resultCardUrl } from '@/lib/share-result-card';
 import { publicMatchUrl } from '@campus-ball/shared/linking';
+import { useTheme } from '@/hooks/use-theme';
 
 function saveWebFile(file: File): void {
   const href = URL.createObjectURL(file);
@@ -30,20 +31,21 @@ export function ResultCardPoster({
   version?: string;
 }) {
   const { mode } = useThemePreference();
+  const theme = useTheme();
   return (
     <Image
       accessibilityLabel="Shareable match result poster"
-      source={{ uri: version ? `${resultCardUrl(slug, 'feed', mode)}&v=${encodeURIComponent(version)}` : resultCardUrl(slug, 'feed', mode) }}
+      source={{ uri: resultCardUrl(slug, 'feed', mode, version) }}
       contentFit="contain"
-      // Fetched fresh each time it mounts: attendance and scores change the card without changing
-      // its address, and a cached copy showed "10 took part" after vouches made it 13 (2026-10-14).
-      cachePolicy="none"
-      style={[styles.poster, style]}
+      // Only server-fingerprinted URLs are safe to persist. Older servers keep the fresh fallback.
+      cachePolicy={version ? "memory-disk" : "none"}
+      recyclingKey={resultCardUrl(slug, 'feed', mode, version)}
+      style={[styles.poster, { backgroundColor: theme.backgroundElement }, style]}
     />
   );
 }
 
-export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string; ratingsOpen?: boolean }) {
+export function ShareResultButton({ slug, ratingsOpen = false, version }: { slug: string; ratingsOpen?: boolean; version?: string | null }) {
   const { mode } = useThemePreference();
   // The image travels with one line of text and the match link, so the group chat can tap through
   // to rate (owner, 2026-10-14). The image is a file, the link is in the text: one link, not two.
@@ -52,7 +54,7 @@ export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string;
     : `See the match: ${publicMatchUrl(slug)}`;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const imageUrl = resultCardUrl(slug, 'feed', mode);
+  const imageUrl = resultCardUrl(slug, 'feed', mode, version);
 
   async function share() {
     setPending(true);
@@ -72,7 +74,7 @@ export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string;
             return true;
           },
           downloadWebFile: saveWebFile,
-        }, mode);
+        }, mode, version);
       } else if (Platform.OS === 'ios') {
         await executeResultCardShare(slug, {
           kind: 'ios',
@@ -86,7 +88,7 @@ export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string;
             // came with a line of text. The link travels with "Share rating link" instead.
             await Share.share({ title: 'Ballers HQ match result', url: uri });
           },
-        }, mode);
+        }, mode, version);
       } else {
         await Share.share({ title: 'Ballers HQ match result', message: imageUrl });
       }
@@ -118,8 +120,8 @@ export function ShareResultButton({ slug, ratingsOpen = false }: { slug: string;
 export function ResultCardShare({ match }: { match: MatchDetail }) {
   return (
     <View style={styles.stack}>
-      <ResultCardPoster slug={match.slug} version={`${match.status}-${match.result?.status ?? 'none'}-${match.result?.revision ?? 0}`} />
-      <ShareResultButton slug={match.slug} ratingsOpen={match.status === 'completed'} />
+      <ResultCardPoster slug={match.slug} version={match.resultCardVersion ?? undefined} />
+      <ShareResultButton slug={match.slug} ratingsOpen={match.status === 'completed'} version={match.resultCardVersion} />
     </View>
   );
 }
