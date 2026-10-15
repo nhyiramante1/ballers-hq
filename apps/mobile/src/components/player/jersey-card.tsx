@@ -7,6 +7,8 @@ import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useThemePreference } from '@/providers/theme-preference-provider';
 import { jerseyFace, jerseyNameFontUnits } from '@/view-models/jersey';
+import jerseyCaseDark from '@/assets/images/jersey-case-dark.webp';
+import jerseyCaseLight from '@/assets/images/jersey-case-light.webp';
 
 /**
  * The player's shirt, hung in a case, as the first thing on their card.
@@ -30,7 +32,12 @@ import { jerseyFace, jerseyNameFontUnits } from '@/view-models/jersey';
  * **`isOwn` is required, not defaulted.** It decides whether the shirt may nudge its owner to
  * finish it, and a default would let a new call site show a squadmate "your shirt" prompts again.
  */
-export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: boolean }) {
+export function JerseyCard({ player, isOwn, width, compact = false }: {
+  player: Pick<PlayerSummary, 'displayName' | 'nickname' | 'jerseyNo'>;
+  isOwn: boolean;
+  width?: number;
+  compact?: boolean;
+}) {
   const theme = useTheme();
   const { mode } = useThemePreference();
   const face = jerseyFace(player, { isOwn });
@@ -44,12 +51,10 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
   const { width: windowWidth } = useWindowDimensions();
   const contentWidth = Math.min(windowWidth, MaxContentWidth) - Spacing.three * 2;
   const naturalWidth = floating ? contentWidth + Spacing.three * 2 : contentWidth;
-  const imageWidth = Math.round(naturalWidth * JERSEY_SCALE);
+  const imageWidth = Math.round(width ?? naturalWidth * JERSEY_SCALE);
   const u = imageWidth / 100; // one percent of the image width, the unit the overlay is written in
 
-  const source = floating
-    ? require('@/assets/images/jersey-case-dark.webp')
-    : require('@/assets/images/jersey-case-light.webp');
+  const source = floating ? jerseyCaseDark : jerseyCaseLight;
   const nameFontUnits = jerseyNameFontUnits(face.name);
 
   const a11yName = face.number === null
@@ -65,18 +70,18 @@ export function JerseyCard({ player, isOwn }: { player: PlayerSummary; isOwn: bo
   return (
     // Full-bleed in dark: a negative horizontal margin escapes the Screen's padding so the case
     // reaches the phone's edges and its black surround meets the page black. Inset in light.
-    <View style={floating ? styles.bleed : styles.inset}>
+    <View style={compact ? undefined : floating ? styles.bleed : styles.inset}>
       <View
         style={[
           styles.stage,
           { width: imageWidth, height: stageHeight },
-          floating ? null : [styles.frame, { borderColor: theme.border }],
+          floating || compact ? null : [styles.frame, { borderColor: theme.border }],
         ]}
         accessibilityRole="image"
         accessibilityLabel={a11yName}
       >
         <Image
-          source={source}
+          source={source as never}
           style={styles.image}
           contentFit="contain"
           // The asset is authored for the app's palette; no tint. `transition` off so it does

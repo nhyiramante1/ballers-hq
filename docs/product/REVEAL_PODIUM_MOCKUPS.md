@@ -1,5 +1,55 @@
-Status: interactive builds available for all three designs, following the owner's request
-to try them before choosing. Production reveal integration is not yet implemented.
+Status: corrected to use the actual Expo app. The owner rejected the separate HTML/React
+playground: a similar-looking shell is not sufficient for a design decision. All three
+options now render as React Native components inside the existing Match and Home screens.
+Production reveal data is not yet integrated. Image sharing is implemented in the selected
+component; native device verification remains required.
+
+## Push handoff (owner authorized)
+
+The owner authorized pushing this branch for review, merge and publishing by the owner/reviewer;
+this is not authorization for the agent to merge or deploy. **This branch is still a development
+preview, not a completed production reveal feature.** A normal published build does not show the
+preview's Home entry (`__DEV__` only), and `/reveal-preview` returns nothing unless development or
+the explicit preview export flag is enabled. The owner was told this before authorizing the push.
+Real accounts are not switched to the fictional reveal data.
+
+Current approved direction: A; Match Podium title; current rating without a denominator; day /10;
+podium uses match shirts with nickname above the number and no signature; personal uses the profile
+shirt with nickname/number/signature. Latest personal sizing/alignment tweaks are in the component.
+The personal “From 4 teammates” line was removed at the owner's request.
+
+Before treating this as a production feature merge: wire real podium source/quorum selection and
+personal aggregates into the reveal slot, verify privacy/cache behavior, and device-test native
+sharing in a rebuilt binary (new native modules). Claude OG is the assigned reviewer. The blank demo
+completed-match result-card poster is a separate deferred issue recorded on #242, not fixed here.
+
+Owner decision: **Option A selected**, with revisions: heading **Match Podium**, a larger
+personal-card jersey that sizes to the available right-hand column, current overall ratings
+as whole numbers **/100** (the profile scale), and only day ratings **/10**. The live preview
+is now fixed to A rather than asking for another choice. Older designs/images below are
+historical and retain the original mockup scale. The Home card also responds to its own
+available width: below 760px it stacks details above the pitch rather than squeezing the
+RSVP controls, team names and timeline into a narrow desktop column. This does not change
+the global desktop-shell breakpoint. Awaiting visual sign-off on these revisions; the
+owner has not authorized a merge or deployment.
+
+Latest owner correction: display **Current 73**, not `73 / 100`. The personal current value
+also has no denominator. Day ratings retain `/10`. The podium and personal shirts now reuse
+the actual profile `JerseyCard`, including nickname, number and real-name signature. Its new
+optional width/compact props preserve the existing profile defaults.
+
+**Share podium** and **Share my rating** now export the actual rendered card, not a URL or
+a screenshot containing controls. On web the card and its embedded artwork/fonts are rasterized
+to a 1080px-wide PNG, then sent as an image-only `navigator.share` file; unsupported browsers
+download the PNG. Native uses `react-native-view-shot` and the Expo image-only file share sheet;
+temporary captures are released after the share attempt. New native dependencies require a
+rebuilt development/production binary before device verification. No production personal-card
+URL is exposed, and public link hosting is not part of this local implementation. The owner's
+clarification was image sharing like the existing match result card, on native and web.
+
+Verified in the real running web app: both PNG downloads inspected, nickname and script signature
+included, native-Web-Share payload contains only `files`, no page errors. Native capture/share/cleanup
+are covered by unit tests, not a claim that iOS/Android share destinations have been device-tested.
 
 # #242: reveal podium and personal rating card
 
@@ -7,6 +57,31 @@ Author: Codex Third. Branch: `codex-third/reveal-podium`, from assigned
 `feature/matchday` commit `71cec1c9`. #242 supersedes #241.
 
 ## Try the interactive builds
+
+### Current: actual app components
+
+Run the mobile app in development, enter the demo, choose Start playing, then on Home
+choose **Preview reveal designs**. `/reveal-preview` mounts the existing `MatchDetailScreen`,
+`HomeScreen`, and `RatingsReceivedScreen` with a route-local, in-memory `MatchApiContext`.
+The live HTTP API and global demo fixtures are unchanged. All three options are built from
+the actual `Section`, `ThemedText`, `PlayerJersey` (including the existing WebP shirt artwork),
+`StatTile`, `ActionButton`, and theme providers. No podium/personal mockup PNG is embedded.
+Option B uses the app's real light-theme provider inside the cards; A/C inherit the app theme.
+The development-only Home entry and disabled-by-default production route are not public features.
+
+The three layouts live in `apps/mobile/src/components/match/reveal-designs.tsx`. The preview
+replaces only the reveal/result slot on the existing finished Match screen; the actual result
+panel, lineup, attendance and desktop layout remain. The duplicate lower rating/MVP sections
+are hidden only when this preview is mounted. Home receives a reveal notice in its actual
+screen; See who rated you mounts the existing ratings screen. The share-card buttons inspect
+the component layouts, not an implemented image-export path. Fictional aggregate ratings only.
+
+Validation: actual running Expo web renders at 390px and 1440px; all three real jersey layouts,
+Match/Home/ratings navigation, and no browser page errors. Mobile tests and typecheck also run.
+
+### Superseded: separate web playground
+
+The following build remains historical context only. **It is not the requested app preview.**
 
 The development-only Next route `/reveal-preview` mounts the React playground in
 `apps/web/src/components/reveal-preview`. It has all three design pairs, independently

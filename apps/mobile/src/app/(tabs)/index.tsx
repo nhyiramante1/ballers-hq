@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { APP_NAME } from '@campus-ball/shared/config';
 
@@ -47,7 +48,7 @@ export default function FirstTab() {
   return useAppMode().appMode === 'organizing' ? <FixturesHome /> : <HomeScreen />;
 }
 
-function HomeScreen() {
+export function HomeScreen({ revealPreview }: { revealPreview?: { controls: ReactNode; notice: ReactNode } } = {}) {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh, setRsvp } = useMatches();
@@ -98,6 +99,9 @@ function HomeScreen() {
         ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} />
         : homeResult && run ? <YourRunCard run={run} /> : undefined}>
       <PullIndicator stage={pull.stage} />
+      {revealPreview?.controls}
+      {revealPreview?.notice}
+      {typeof __DEV__ !== 'undefined' && __DEV__ && !revealPreview && <ActionButton label="Preview reveal designs" tone="secondary" onPress={() => router.push('/reveal-preview' as never)} />}
       {state === 'ready' && matches.filter(match => match.status === 'completed' &&
         checkInPrompt(match, new Date()) !== null).map(match => (
         <HomeCheckInCall key={match.id} match={match} />

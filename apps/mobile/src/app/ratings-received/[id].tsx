@@ -18,9 +18,9 @@ import { raterCountCopy, revealedRaterNames } from '@/view-models/received-ratin
  * CV-161. The per-match list of people who participated in this viewer's revealed rating.
  * Scores never appear per row: the contract severs that pairing before the client receives it.
  */
-export default function RatingsReceivedScreen() {
+export default function RatingsReceivedScreen({ previewMatchId }: { previewMatchId?: string } = {}) {
   const params = useLocalSearchParams<{ id: string }>();
-  const matchId = typeof params.id === 'string' ? params.id : '';
+  const matchId = previewMatchId ?? (typeof params.id === 'string' ? params.id : '');
   const api = useMatchApi();
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [loading, setLoading] = useState(true);

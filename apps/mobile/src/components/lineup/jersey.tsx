@@ -39,9 +39,10 @@ export function GhostJersey({ colour }: { colour: TeamColours[Team] }) {
 }
 
 /** A placed player's shirt, with their number on the back. */
-export function PlayerJersey({ colour, number, scale = 1 }: {
+export function PlayerJersey({ colour, number, nickname, scale = 1 }: {
   colour: TeamColours[Team];
   number?: number | null;
+  nickname?: string | null;
   /** Laid out at this size rather than transformed, so the number stays crisp (owner, 2026-09-30). */
   scale?: number;
 }) {
@@ -49,6 +50,14 @@ export function PlayerJersey({ colour, number, scale = 1 }: {
   return (
     <View aria-hidden style={[styles.jersey, { width: 38 * scale, height: 33 * scale }]}>
       <Image source={JERSEY_ART[colour] as never} style={styles.art} contentFit="contain" />
+      {nickname?.trim() ? (
+        <ThemedText
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={[styles.nickname, { color: colours.number, top: 5 * scale, fontSize: 3.8 * scale, lineHeight: 5 * scale }]}>
+          {nickname.trim().toUpperCase()}
+        </ThemedText>
+      ) : null}
       {number !== null && number !== undefined && (
         <ThemedText style={[styles.number, { color: colours.number, fontSize: 13 * scale, lineHeight: 16 * scale, marginTop: 2 * scale }]}>
           {number}
@@ -61,6 +70,7 @@ export function PlayerJersey({ colour, number, scale = 1 }: {
 const styles = StyleSheet.create({
   jersey: { width: 38, height: 33, position: 'relative', alignItems: 'center', justifyContent: 'center' },
   art: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
+  nickname: { position: 'absolute', width: '58%', textAlign: 'center', fontWeight: '800' },
   // Sits on the back of the shirt: below the collar, above the hem.
   number: { fontSize: 13, lineHeight: 16, fontWeight: '800', marginTop: 2 },
 });

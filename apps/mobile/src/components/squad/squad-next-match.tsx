@@ -23,6 +23,7 @@ import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-
 import { matchTitle } from '@/view-models/match-title';
 import { lineupGraceNotice } from '@/view-models/live-match';
 import { mapsUrl } from '@/view-models/venues';
+import { homeMatchUsesColumns } from '@/view-models/web-wide-layout';
 
 export function SquadNextMatch({
   match,
@@ -41,6 +42,8 @@ export function SquadNextMatch({
   const theme = useTheme();
   const generated = match.lineup.generatedAt !== null;
   const [now, setNow] = useState(() => new Date());
+  const [cardWidth, setCardWidth] = useState(0);
+  const sideBySide = homeMatchUsesColumns(cardWidth);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
@@ -58,9 +61,9 @@ export function SquadNextMatch({
 
   if (wideHome) {
     return (
-      <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
-        <View style={styles.wideRow}>
-          <View style={styles.wideDetails}>
+      <View onLayout={event => setCardWidth(event.nativeEvent.layout.width)} style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+        <View testID="home-match-layout" style={[styles.wideRow, !sideBySide && styles.stackedRow]}>
+          <View style={[styles.wideDetails, !sideBySide && styles.stackedDetails]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={openLabel}
@@ -77,7 +80,7 @@ export function SquadNextMatch({
             accessibilityRole="button"
             accessibilityLabel={openLabel}
             onPress={onPress}
-            style={({ pressed }) => [styles.widePitchTap, pressed && styles.pressed]}>
+            style={({ pressed }) => [styles.widePitchTap, !sideBySide && styles.stackedPitchTap, pressed && styles.pressed]}>
             <MatchPitch match={match} viewerId={viewerId} generated={generated} wide />
           </Pressable>
         </View>
@@ -415,9 +418,12 @@ function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts
 
 const styles = StyleSheet.create({
   wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.four },
-  wideDetails: { flex: 1, minWidth: 0, gap: Spacing.three },
+  wideDetails: { flex: 1, minWidth: 300, gap: Spacing.three },
+  stackedRow: { flexDirection: 'column', alignItems: 'stretch' },
+  stackedDetails: { flex: 0, minWidth: 0, width: '100%' },
   wideSummary: { gap: Spacing.three },
-  widePitchTap: { flexBasis: 440, flexShrink: 1, maxWidth: 440, minWidth: 300, alignSelf: 'center' },
+  widePitchTap: { flexBasis: 380, flexShrink: 1, maxWidth: 440, minWidth: 300, alignSelf: 'center' },
+  stackedPitchTap: { flexBasis: 'auto', flexShrink: 0, width: '100%', minWidth: 0, maxWidth: 440 },
   widePitch: { width: '100%', alignSelf: 'center' },
   widePitchFlat: { width: '100%', maxWidth: 300, alignSelf: 'center' },
   card: { gap: Spacing.three, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, overflow: 'hidden' },
@@ -439,7 +445,7 @@ const styles = StyleSheet.create({
   brief: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
   briefSchedule: { gap: Spacing.half, paddingBottom: Spacing.two, borderBottomWidth: 1 },
   briefSubline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
-  briefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  briefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'wrap' },
   briefTurnout: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   briefNumber: { fontSize: 22, lineHeight: 26 },
   briefStatLabel: { fontSize: 9, lineHeight: 11 },
