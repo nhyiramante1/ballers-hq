@@ -43,7 +43,7 @@ function ActualAppPreview() {
       {screen === 'match' && <MatchDetailScreen key={matchId} revealPreview={preview} />}
       {screen === 'home' && <HomeScreen revealPreview={{ controls, notice: <RevealHomeNotice onPress={() => setScreen('match')} /> }} />}
       {screen === 'raters' && <View style={styles.fill}>{controls}<RatingsReceivedScreen previewMatchId={matchId} /></View>}
-      {(screen === 'podium' || screen === 'personal') && <Screen>{controls}{screen === 'podium' ? <RevealPodiumCard design={design} /> : <RevealPersonalCard design={design} />}<ThemedText type="small" themeColor="textSecondary">Use Share podium or Share my rating on the match screen to send this as a PNG image.</ThemedText><ActionButton label="Back to match" tone="secondary" onPress={() => setScreen('match')} /></Screen>}
+      {(screen === 'podium' || screen === 'personal') && <Screen>{controls}{screen === 'podium' ? <RevealPodiumCard design={design} /> : <RevealPersonalCard design={design} />}<ThemedText type="small" themeColor="textSecondary">Podium images can be shared from the match screen. Your personal rating card is in-app only tonight.</ThemedText><ActionButton label="Back to match" tone="secondary" onPress={() => setScreen('match')} /></Screen>}
     </MatchApiContext.Provider>
   );
 }

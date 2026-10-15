@@ -1,3 +1,8 @@
+Historical design/preview record. **The current implementation and tonight's reduced scope
+are documented in `REVEAL_PODIUM_TONIGHT.md`.** In particular, the native capture dependencies
+and personal-card sharing described below have been removed. Do not use this history as the
+current merge/publish checklist.
+
 Status: corrected to use the actual Expo app. The owner rejected the separate HTML/React
 playground: a similar-looking shell is not sufficient for a design decision. All three
 options now render as React Native components inside the existing Match and Home screens.

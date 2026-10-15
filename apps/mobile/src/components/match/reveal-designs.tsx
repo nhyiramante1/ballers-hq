@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { JerseyCard } from '@/components/player/jersey-card';
 import { PlayerJersey } from '@/components/lineup/jersey';
@@ -11,15 +11,17 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { ThemePreferenceProvider } from '@/providers/theme-preference-provider';
 import type { ThemeStore } from '@/lib/theme-store';
-import { captureRevealCard } from '@/lib/capture-reveal-card';
 import { shareRevealImage } from '@/lib/share-reveal-image';
-import { shareNativeRevealImage } from '@/lib/share-native-reveal-image';
+import { SharePodiumButton } from './share-podium-button';
+import type { PersonalRevealData, RevealCardHeader } from '@/view-models/match-reveal';
 
 export type RevealDesign = 'a' | 'b' | 'c';
 export type RevealDesignPreview = {
   design: RevealDesign;
   controls: ReactNode;
   matchId: string;
+  slug?: string;
+  podiumCardVersion?: string | null;
   onRaters: () => void;
   onOpenCard: (kind: 'podium' | 'personal') => void;
 };
@@ -38,13 +40,13 @@ function CardTheme({ design, children }: { design: RevealDesign; children: React
     : children;
 }
 
-function CardHeader({ label }: { label: string }) {
+function CardHeader({ label, header }: { label: string; header?: RevealCardHeader }) {
   return (
     <View style={styles.stack}>
       <ThemedText type="caption" themeColor="primary">BALLERS HQ · {label}</ThemedText>
-      <ThemedText type="section">EZ DUB</ThemedText>
-      <ThemedText type="small">Jama Black Stars 3–1 Caucasian Invasion</ThemedText>
-      <ThemedText type="caption" themeColor="textSecondary">Thu 15 Oct · Phi Chi</ThemedText>
+      <ThemedText type="section">{header?.title ?? 'EZ DUB'}</ThemedText>
+      <ThemedText type="small">{header?.summary ?? 'Jama Black Stars 3–1 Caucasian Invasion'}</ThemedText>
+      <ThemedText type="caption" themeColor="textSecondary">{header?.date ?? 'Thu 15 Oct · Phi Chi'}</ThemedText>
     </View>
   );
 }
@@ -101,53 +103,47 @@ export function RevealPodiumCard({ design }: { design: RevealDesign }) {
   return <CardTheme design={design}><PodiumBody design={design} /></CardTheme>;
 }
 
-function PersonalBody({ design }: { design: RevealDesign }) {
+function PersonalBody({ design, data }: { design: RevealDesign; data?: PersonalRevealData }) {
   const theme = useTheme();
   const [jerseyWidth, setJerseyWidth] = useState(152);
   return (
     <Section>
-      <CardHeader label="YOUR RATING" />
+      <CardHeader label="YOUR RATING" header={data?.header} />
       <View style={[styles.hero, design === 'b' && { backgroundColor: theme.backgroundSelected, borderRadius: Radius.md, padding: Spacing.three }]}>
         <View style={styles.heroRating}>
           <View style={styles.ratingText}>
-            <ThemedText type="scoreboard" themeColor={design === 'c' ? 'text' : 'primary'}>7.4</ThemedText>
+            <ThemedText type="scoreboard" themeColor={design === 'c' ? 'text' : 'primary'}>{(data?.day ?? 7.4).toFixed(1)}</ThemedText>
             <ThemedText type="small">/ 10 on the day</ThemedText>
           </View>
         </View>
         <View testID="personal-rating-jersey" style={styles.jerseySpace} onLayout={event => setJerseyWidth(event.nativeEvent.layout.width)}>
-          <JerseyCard player={{ displayName: 'Alex Parker', nickname: 'AP', jerseyNo: 9 }} isOwn={false} width={Math.min(360, jerseyWidth * 1.06)} compact />
+          <JerseyCard player={data ? { displayName: data.displayName, nickname: data.nickname, jerseyNo: data.jerseyNo } : { displayName: 'Alex Parker', nickname: 'AP', jerseyNo: 9 }} isOwn={false} width={Math.min(360, jerseyWidth * 1.06)} compact />
         </View>
       </View>
-      <ThemedText type="section">Alex Parker</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">Jama Black Stars · #9</ThemedText>
+      <ThemedText type="section">{data?.displayName ?? 'Alex Parker'}</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">{data ? `${data.squadName}${data.jerseyNo === null ? '' : ` · #${data.jerseyNo}`}` : 'Jama Black Stars · #9'}</ThemedText>
       <View style={design === 'c' ? [styles.currentBand, { borderColor: theme.primary }] : undefined}>
-        <StatTile label="Current overall rating" value="69" />
+        <StatTile label="Current overall rating" value={data ? data.current === null ? '—' : String(Math.round(data.current)) : '69'} />
       </View>
     </Section>
   );
 }
 
-export function RevealPersonalCard({ design }: { design: RevealDesign }) {
-  return <CardTheme design={design}><PersonalBody design={design} /></CardTheme>;
+export function RevealPersonalCard({ design, data }: { design: RevealDesign; data?: PersonalRevealData }) {
+  return <CardTheme design={design}><PersonalBody design={design} data={data} /></CardTheme>;
 }
 
 export function RevealDesignBlock({ preview }: { preview: RevealDesignPreview }) {
   const podium = useRef<View>(null);
-  const personal = useRef<View>(null);
   const [sharing, setSharing] = useState(false);
   const [message, setMessage] = useState('');
-  async function share(kind: 'podium' | 'personal') {
+  async function share() {
     setSharing(true);
     setMessage('');
     try {
-      const blob = await captureRevealCard(kind === 'podium' ? podium.current : personal.current);
-      let outcome: 'shared' | 'downloaded';
-      if (typeof blob === 'string') {
-        await shareNativeRevealImage(blob);
-        outcome = 'shared';
-      } else {
-        outcome = await shareRevealImage(blob, kind);
-      }
+      const { captureRevealCard } = await import('@/lib/capture-reveal-card.web');
+      const blob = await captureRevealCard(podium.current);
+      const outcome = await shareRevealImage(blob, 'podium');
       setMessage(outcome === 'shared' ? 'Image shared.' : 'PNG downloaded. You can send the image in any chat.');
     } catch (error) {
       if (!(error instanceof Error && error.name === 'AbortError')) setMessage(error instanceof Error ? error.message : 'Could not share the card. Try again.');
@@ -159,11 +155,12 @@ export function RevealDesignBlock({ preview }: { preview: RevealDesignPreview })
     <View style={styles.block} testID="actual-reveal-block">
       <ThemedText type="section">Match Podium</ThemedText>
       <View ref={podium} collapsable={false}><RevealPodiumCard design={preview.design} /></View>
-      <ActionButton label={sharing ? 'Preparing image…' : 'Share podium'} disabled={sharing} onPress={() => void share('podium')} />
+      {Platform.OS === 'web'
+        ? <ActionButton label={sharing ? 'Preparing image…' : 'Share podium'} disabled={sharing} onPress={() => void share()} />
+        : <SharePodiumButton slug={preview.slug ?? 'review-squad-completed'} version={preview.podiumCardVersion} />}
       <ActionButton label="Open podium card" tone="secondary" onPress={() => preview.onOpenCard('podium')} />
       <ThemedText type="section">Your rating</ThemedText>
-      <View ref={personal} collapsable={false}><RevealPersonalCard design={preview.design} /></View>
-      <ActionButton label={sharing ? 'Preparing image…' : 'Share my rating'} disabled={sharing} onPress={() => void share('personal')} />
+      <RevealPersonalCard design={preview.design} />
       <ActionButton label="Open my rating card" tone="secondary" onPress={() => preview.onOpenCard('personal')} />
       {message ? <ThemedText type="small" accessibilityRole="alert">{message}</ThemedText> : null}
       <ActionButton label="See who rated you" tone="secondary" onPress={preview.onRaters} />

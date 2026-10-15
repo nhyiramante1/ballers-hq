@@ -20,6 +20,8 @@ import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ResultCardShare } from '@/components/match/result-card-share';
 import { RevealDesignBlock, type RevealDesignPreview } from '@/components/match/reveal-designs';
+import { MatchRevealBlock } from '@/components/match/match-reveal-block';
+import { matchRevealAvailable } from '@/view-models/match-reveal';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
@@ -407,7 +409,7 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
       {revealPreview?.controls}
-      {promoteRating && ratingPanel}
+      {promoteRating && !matchRevealAvailable(match) && ratingPanel}
       {confirmingFullTime && (
         <AlertDialog
           title="End the match now?"
@@ -429,10 +431,10 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
       {finished && (
         <>
-          {revealPreview ? <RevealDesignBlock preview={revealPreview} /> : <Section title={match.title?.trim() || matchTitle(match)}>
+          {revealPreview ? <RevealDesignBlock preview={revealPreview} /> : matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />
           </Section>}
-          {!revealPreview && <RatedByProgress viewer={match.viewer} />}
+          {!revealPreview && !matchRevealAvailable(match) && <RatedByProgress viewer={match.viewer} />}
         </>
       )}
       {!wideWeb && checkInCall && (
@@ -838,7 +840,7 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
         stays true forever, so that section keeps saying "You are checked in" long after the
         match; rating is a different question with its own window.
       */}
-      {!promoteRating && ratingPanel}
+      {(!promoteRating || matchRevealAvailable(match)) && ratingPanel}
       {/**
         **CV-154 — the ratings you were given, rendered for the first time.**
 
@@ -861,7 +863,7 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
         and building one would undo the anonymity the whole rating design is built on. CV-161 moves
         that list behind an explicit tap so ten names do not become a paragraph in this long screen.
       */}
-      {!revealPreview && match.ratingReceived && (
+      {!revealPreview && !matchRevealAvailable(match) && match.ratingReceived && (
         <Section title="Your ratings">
           {match.ratingReceived.status === 'pending' && (
             <ThemedText themeColor="textSecondary">
@@ -888,7 +890,7 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
           )}
         </Section>
       )}
-      {!revealPreview && match.mvpResult?.status === 'revealed' && (
+      {!revealPreview && !matchRevealAvailable(match) && match.mvpResult?.status === 'revealed' && (
         <Section title="Match MVP">
           {match.mvpResult.contests.map((contest, index) => (
             <View key={contest.squad?.id ?? `overall:${index}`} style={styles.mvpResult}>
