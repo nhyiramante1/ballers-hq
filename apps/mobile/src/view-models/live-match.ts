@@ -1,16 +1,15 @@
-import { matchScheduledEnd } from '@campus-ball/shared/match-rules';
+import { lineupClosesAt, matchScheduledEnd } from '@campus-ball/shared/match-rules';
 
 /**
  * **A match screen that is open while the ball is rolling keeps itself current.**
  *
  * Owner, 2026-09-22: the manager rearranges the side during the match so the bench can see it. The
- * writes were already allowed through the match — the lineup closes at the *scheduled end*, not at
- * kickoff — but a screen that is already open never reloads, so a substitute watching from the
+ * writes remain allowed through the match and its twenty-minute lineup grace window, but a screen
+ * that is already open never reloads, so a substitute watching from the
  * touchline saw whatever was true when they opened it.
  *
- * **Only between kickoff and the scheduled end.** Before kickoff nothing is changing fast enough to
- * be worth a timer, and after the end the lineup is closed to writes, so polling could only find the
- * same answer. The same boundary as check-in and the lineup itself: one instant, three rules.
+ * Poll until the lineup closes: twenty minutes after the end (a host's full time, else the
+ * scheduled end). Check-in closes at the same instant.
  *
  * **Twenty seconds.** A substitution is news in the seconds after it happens, not the milliseconds;
  * this costs a viewer three requests a minute while they are actually watching a match, and nothing
@@ -45,8 +44,13 @@ const JUST_NOW_MS = 90_000;
 type LiveMatch = {
   kickoffAt: string;
   durationMin: number;
+  endedAt?: string | null;
   status: string;
 };
+
+function actualEnd(match: LiveMatch): Date | null {
+  return match.endedAt ? new Date(match.endedAt) : null;
+}
 
 /** How often this match should reload itself, or `null` when it should sit still. */
 export function liveRefreshMs(match: LiveMatch, now: Date): number | null {
@@ -54,8 +58,27 @@ export function liveRefreshMs(match: LiveMatch, now: Date): number | null {
   const kickoff = new Date(match.kickoffAt);
   if (Number.isNaN(kickoff.getTime())) return null;
   if (now < kickoff) return null;
-  if (now >= matchScheduledEnd(kickoff, match.durationMin)) return null;
+  if (now >= lineupClosesAt(kickoff, match.durationMin, actualEnd(match))) return null;
   return LIVE_REFRESH_MS;
+}
+
+/** Editor time gate, independent of completed status and the attendance window. */
+export function lineupEditingOpen(match: LiveMatch, now: Date): boolean {
+  return match.status !== 'cancelled' && match.status !== 'draft' &&
+    now < lineupClosesAt(new Date(match.kickoffAt), match.durationMin, actualEnd(match));
+}
+
+export function lineupGraceNotice(match: LiveMatch & { squad: { timezone: string } }, now: Date): string | null {
+  const kickoff = new Date(match.kickoffAt);
+  const recordedEnd = actualEnd(match);
+  const end = recordedEnd ?? matchScheduledEnd(kickoff, match.durationMin);
+  if (!lineupEditingOpen(match, now) || now < end) return null;
+  const until = new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric', minute: '2-digit', timeZone: match.squad.timezone,
+  }).format(lineupClosesAt(kickoff, match.durationMin, recordedEnd));
+  return recordedEnd
+    ? `Lineup stays open until ${until}`
+    : `Running over? Lineup stays open until ${until}`;
 }
 
 /**

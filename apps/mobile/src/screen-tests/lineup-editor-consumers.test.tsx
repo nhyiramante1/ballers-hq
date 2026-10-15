@@ -14,7 +14,10 @@
  */
 import type { LineupAssignment, MatchDetail, TeamColours } from '@campus-ball/shared/contract';
 import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-09-20T10:00:00Z')); });
+afterEach(() => vi.useRealTimers());
 
 /**
  * The harness supplies the seam; each suite installs it. A static render runs no effects, so the
@@ -131,6 +134,7 @@ function squadMatch(): MatchDetail {
   return {
     id: 'match-1', slug: 'm1', status: 'filling',
     kickoffAt: '2026-09-20T10:00:00.000Z',
+    durationMin: 90,
     venue: { name: 'Phi Chi Field' },
     squad: { id: 'home', name: 'Riverside FC', crest: null, timezone: 'UTC' },
     awaySquad: { id: 'away', name: 'Knollcrest United', crest: null, timezone: 'UTC' },
@@ -313,5 +317,22 @@ describe('what the lineup editor hands its own controls', () => {
     const payload = saveLineup.mock.calls[0]?.[0] as { assignments: LineupAssignment[] };
     expect(payload.assignments.map((entry) => entry.playerId).sort())
       .toEqual([...AWAY_IDS, ...HOME_IDS].sort());
+  });
+
+  it('keeps the completed editor usable during grace and closes an already loaded editor at the deadline', () => {
+    const detail = { ...squadMatch(), status: 'completed' as const };
+    vi.setSystemTime(new Date('2026-09-20T11:49:00Z'));
+    const markup = renderEditor('h1', detail);
+    expect(seams.pitch).toHaveLength(1);
+    expect(markup).toContain('Running over? Lineup stays open until 11:50 AM');
+    const save = saveControl();
+    save.onPress?.();
+    expect(saveLineup).toHaveBeenCalledTimes(1);
+    saveLineup.mockClear();
+    vi.setSystemTime(new Date('2026-09-20T11:50:00Z'));
+    save.onPress?.();
+    expect(saveLineup).not.toHaveBeenCalled();
+    expect(renderEditor('h1', detail)).toContain('The lineup is closed.');
+    expect(seams.pitch).toHaveLength(0);
   });
 });

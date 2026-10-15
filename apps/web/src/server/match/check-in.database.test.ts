@@ -69,6 +69,23 @@ describe("check-in geofence bypass against a real database", () => {
     return { match: match!, user: user!, venue: venue! };
   }
 
+  it.each([19, 20])("enforces the grace boundary at end plus %s minutes", async minute => {
+    const kickoff = new Date("2026-08-17T20:00:00Z");
+    const f = await seedCheckIn(kickoff);
+    const now = new Date(kickoff.getTime() + (90 + minute) * 60_000);
+    const request = checkIn(harness.db, { matchId: f.match.id, userId: f.user.id,
+      input: { lat: f.venue.lat, lng: f.venue.lng, accuracyM: 1 }, now });
+    if (minute === 19) {
+      await expect(request).resolves.toMatchObject({ attendance: "late" });
+      expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, f.match.id)))[0])
+        .toMatchObject({ attendance: "late", checkedInAt: now });
+    } else {
+      await expect(request).rejects.toMatchObject({ code: "outside_checkin_window" });
+      expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, f.match.id)))[0])
+        .toMatchObject({ attendance: "unknown", checkedInAt: null });
+    }
+  });
+
   it("records the honest remote distance and skipped verification marker", async () => {
     vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", "true");
     const now = new Date("2026-08-17T20:00:00.000Z");

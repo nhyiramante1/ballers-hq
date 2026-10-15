@@ -4,7 +4,7 @@ import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSi
 import { mergeAutomaticSquadAssignments } from "@campus-ball/shared/squad";
 import { lineupContext } from "./context";
 import { fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "@campus-ball/shared/lineup";
-import { countsAsConfirmed, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
+import { countsAsConfirmed, isPastLineupClose, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
 import { assertMatchSquadsAvailable, recordEvent, type DbLike } from "../match/repository";
@@ -38,11 +38,10 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
    * kickoff, which is wrong about football: teams get rearranged after the whistle, and the
    * person doing the rearranging is exactly the host this guard is protecting the lineup for.
    *
-   * It closes at the *scheduled end* instead, which is already the instant check-in closes at, so
-   * the product now has one boundary rather than three. See `matchScheduledEnd`.
+   * Lineup, attendance, and check-in share the twenty-minute post-match grace window.
    */
-  if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin)) {
-    throw new ApiError("rsvp_closed", "The lineup closes when the match ends");
+  if (isPastLineupClose(now, match.kickoffAt, match.durationMin, match.endedAt)) {
+    throw new ApiError("rsvp_closed", "The lineup closes 20 minutes after full time");
   }
 }
 
@@ -351,7 +350,7 @@ export async function refreshProvisionalAutomaticLineup(
   if (
     match.cancelledAt !== null ||
     (match.lockedAt !== null && !resizableAutomatic) ||
-    isPastScheduledEnd(now, match.kickoffAt, match.durationMin)
+    isPastScheduledEnd(now, match.kickoffAt, match.durationMin, match.endedAt)
   ) return null;
 
   const firstAutomaticGeneration = match.lineupGeneratedAt === null;
@@ -564,7 +563,7 @@ export async function updateSideSharing(db: Db, args: {
     if (match.homeMinPlayers === null) throw new ApiError("forbidden", "This match uses legacy shared lineups");
     await lineupContext(tx, match, args.actorId, "write", args.input.sideSquadId, now);
     if (match.cancelledAt) throw new ApiError("match_cancelled", "This match was cancelled");
-    if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin)) {
+    if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin, match.endedAt)) {
       throw new ApiError("rsvp_closed", "Sharing closes when the match ends");
     }
     if (match.squadSettingsRevision !== args.input.expectedSettingsRevision) {

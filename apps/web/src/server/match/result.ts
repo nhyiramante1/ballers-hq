@@ -9,6 +9,7 @@ import type {
 import { ApiError } from "../errors";
 import { loadSquadMatchAuthority } from "./authority";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
+import { matchEndsAt } from "./state";
 import {
   notifyMatchResultDisputeChanged,
   notifyMatchResultReported,
@@ -174,7 +175,7 @@ export async function reportMatchResult(db: Db, args: {
       await assertActiveResultSquads(tx, match);
     }
 
-    const endsAt = new Date(match.kickoffAt.getTime() + match.durationMin * 60_000);
+    const endsAt = matchEndsAt(match);
     const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
     if (now < endsAt) {
       throw new ApiError("validation_failed", "The result can be reported after the final whistle");

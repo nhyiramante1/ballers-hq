@@ -33,7 +33,7 @@ export function CheckInPanel({
       </View>
 
       <ThemedText themeColor="textSecondary">
-        Opens 30 minutes before kickoff and stays open for the whole match — arriving late still
+        Opens 30 minutes before kickoff and stays open until 20 minutes after the scheduled end - arriving late still
         counts as turning up.
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">

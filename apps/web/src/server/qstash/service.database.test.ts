@@ -66,6 +66,35 @@ describe("recordReminderDue against a real database", () => {
       .resolves.toMatchObject({ disposition: "due", status: "filling" });
   });
 
+  it("does not claim a new attendance job early during grace", async () => {
+    const matchId = await seedFillingMatch();
+    const kickoff = new Date(Date.now() - 109 * 60_000);
+    const close = new Date(kickoff.getTime() + 110 * 60_000);
+    await harness.db.update(matches).set({ kickoffAt: kickoff }).where(eq(matches.id, matchId));
+    await expect(recordReminderDue(harness.db, { matchId, kind: "attendance_close",
+      scheduledFor: close.toISOString() })).rejects.toMatchObject({ code: "rsvp_closed" });
+    expect((await harness.db.select().from(events).where(eq(events.matchId, matchId)))
+      .some(event => event.kind === "reminder.attendance_close.due")).toBe(false);
+  });
+
+  it("accepts the recorded legacy schedule once and rejects it after kickoff moves", async () => {
+    const matchId = await seedFillingMatch();
+    const kickoff = new Date(Date.now() - 2 * 60 * 60_000);
+    const end = new Date(kickoff.getTime() + 90 * 60_000);
+    await harness.db.update(matches).set({ kickoffAt: kickoff }).where(eq(matches.id, matchId));
+    await harness.db.insert(events).values({ matchId, kind: "qstash.scheduled",
+      payload: { kind: "attendance_close", messageId: "legacy", notBefore: end.toISOString() } });
+    const reminder = { matchId, kind: "attendance_close" as const, scheduledFor: end.toISOString() };
+    await expect(recordReminderDue(harness.db, reminder)).resolves.toMatchObject({ disposition: "due" });
+    await expect(recordReminderDue(harness.db, reminder)).resolves.toMatchObject({ disposition: "duplicate" });
+
+    const otherId = await seedFillingMatch();
+    await harness.db.insert(events).values({ matchId: otherId, kind: "qstash.scheduled",
+      payload: { kind: "attendance_close", messageId: "stale-legacy", notBefore: end.toISOString() } });
+    await expect(recordReminderDue(harness.db, { ...reminder, matchId: otherId }))
+      .resolves.toMatchObject({ disposition: "skipped", reason: "stale_schedule" });
+  });
+
   /**
    * The one that matters. QStash publishes with `Upstash-Retries: 3`, so this is not a
    * hypothetical: a webhook that times out after committing is redelivered with the same

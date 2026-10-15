@@ -19,6 +19,8 @@
  * server has grown its own copy again.
  */
 
+import { LINEUP_GRACE_MS, lineupClosesAt } from "../match-rules";
+
 export type ReminderKind =
   | "no_answer_5h"
   | "no_answer_short_2h"
@@ -55,7 +57,7 @@ export function reminderTimes(kickoffAt: Date, durationMin: number): Record<Remi
     reconfirm_2h: dropOutCutoff(kickoffAt),
     final_20m: new Date(kickoffAt.getTime() - FINAL_LEAD_MS),
     checkin_nudge: new Date(kickoffAt.getTime() + 10 * 60_000),
-    attendance_close: new Date(kickoffAt.getTime() + durationMin * 60_000),
+    attendance_close: lineupClosesAt(kickoffAt, durationMin),
   };
 }
 
@@ -99,21 +101,22 @@ export const QSTASH_MAX_DELAY_MS = 604_800 * 1000;
 /**
  * The last instant this match's reminders can still be scheduled, given when it is now.
  *
- * Expressed as the *latest permissible end* rather than as a kickoff cap, because it is the
+ * Includes the twenty-minute closing grace, expressed as the latest permissible scheduled end
+ * rather than as a kickoff cap, because it is the
  * end that breaches the limit: `attendance_close` is the last message and it fires after the
  * final whistle, so a check written against kickoff alone would let a match through whose
  * closing job cannot be scheduled — which is exactly the shape of the original bug.
  */
 export function latestSchedulableEnd(now: Date): Date {
-  return new Date(now.getTime() + QSTASH_MAX_DELAY_MS);
+  return new Date(now.getTime() + QSTASH_MAX_DELAY_MS - LINEUP_GRACE_MS);
 }
 
 /**
  * Whether every reminder for this match can actually be registered.
  *
- * Takes the match's end rather than its kickoff for the reason above. Pure, so both the
+ * Takes the scheduled end and includes closing grace. Pure, so both the
  * server guard and the create forms can ask the same question and cannot drift.
  */
 export function remindersAreSchedulable(matchEndsAt: Date, now: Date): boolean {
-  return matchEndsAt.getTime() - now.getTime() <= QSTASH_MAX_DELAY_MS;
+  return matchEndsAt.getTime() + LINEUP_GRACE_MS - now.getTime() <= QSTASH_MAX_DELAY_MS;
 }

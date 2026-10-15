@@ -52,6 +52,14 @@ describe('Home result selection', () => {
     expect(latestHomeResult([yesterday, today], false, new Date('2026-10-09T14:00:00.000Z'))).toBe(today);
   });
 
+  it("counts from a host's early full time, not the scheduled end", () => {
+    const endedAt = '2026-10-09T12:50:00.000Z';
+    const early = { ...settled({ endedAt }), status: 'completed' as const };
+    expect(resultEndsAt(early)).toEqual(new Date(endedAt));
+    expect(resultRevealAt(early)).toEqual(new Date('2026-10-10T12:50:00.000Z'));
+    expect(latestHomeResult([early], false, new Date('2026-10-09T13:00:00.000Z'))).toBe(early);
+  });
+
   it('keeps the latest settled poster on empty Home and falls back when none is public', () => {
     const older = settled({ id: 'older', kickoffAt: '2026-09-01T12:00:00.000Z' });
     const latest = settled();

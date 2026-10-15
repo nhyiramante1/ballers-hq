@@ -41,7 +41,14 @@ describe('the check-in call (owner, first real match)', () => {
       phase: 'started',
       line: 'Started 12 min ago. Late still counts, so check in.',
     });
-    expect(checkInPrompt(match({ status: 'live' }), at('2026-09-29T21:40:00.000Z'))).toBeNull();
+    expect(checkInPrompt(match({ status: 'completed' }), at('2026-09-29T21:59:00.000Z'))?.phase).toBe('started');
+    expect(checkInPrompt(match({ status: 'completed' }), at('2026-09-29T22:00:00.000Z'))).toBeNull();
+    expect(checkInPrompt(match({
+      status: 'completed', endedAt: '2026-09-29T21:15:00.000Z',
+    }), at('2026-09-29T21:34:59.999Z'))?.phase).toBe('started');
+    expect(checkInPrompt(match({
+      status: 'completed', endedAt: '2026-09-29T21:15:00.000Z',
+    }), at('2026-09-29T21:35:00.000Z'))).toBeNull();
   });
 
   it('asks whether or not the match locked — the first real match never did', () => {
@@ -56,7 +63,7 @@ describe('the check-in call (owner, first real match)', () => {
     for (const rsvp of ['out', 'waitlist', 'conditional', null]) {
       expect(checkInPrompt(match({ viewer: { rsvp, hasCheckedIn: false } }), during)).toBeNull();
     }
-    for (const status of ['draft', 'completed', 'settled', 'cancelled']) {
+    for (const status of ['draft', 'settled', 'cancelled']) {
       expect(checkInPrompt(match({ status }), during)).toBeNull();
     }
     expect(checkInPrompt(match({ kickoffAt: 'not a date' }), during)).toBeNull();
