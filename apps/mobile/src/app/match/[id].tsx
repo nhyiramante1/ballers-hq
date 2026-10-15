@@ -374,16 +374,17 @@ export default function MatchDetailScreen() {
       <ThemedText themeColor="textSecondary">
         The game finished before its scheduled time? End it so ratings open now.
       </ThemedText>
-      <ActionButton label="Full time" disabled={pending} onPress={() => setConfirmingFullTime(true)} />
+      {/* Secondary on purpose: a once-a-match control should not outshout the check-in call beside it. */}
+      <ActionButton label="Full time" tone="secondary" disabled={pending} onPress={() => setConfirmingFullTime(true)} />
     </Section>
   ) : null;
   const wideContext = wideWeb ? (
     <View style={styles.wideRail}>
       {statusPanel}
-      {fullTimePanel}
       {checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
+      {fullTimePanel}
       {rsvpPanel}
       {remindPanel}
       {checkInPanel}
@@ -412,7 +413,6 @@ export default function MatchDetailScreen() {
           ]}
         />
       )}
-      {!wideWeb && fullTimePanel}
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
       {(match.status === 'completed' || match.status === 'settled') && (
         <Section title="Share the result">
@@ -422,6 +422,7 @@ export default function MatchDetailScreen() {
       {!wideWeb && checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
+      {!wideWeb && fullTimePanel}
       {/*
         **CV-185. A challenge is named by who is playing, not by where — the owner's note.**
 

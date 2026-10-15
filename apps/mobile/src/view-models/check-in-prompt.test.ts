@@ -41,14 +41,24 @@ describe('the check-in call (owner, first real match)', () => {
       phase: 'started',
       line: 'Started 12 min ago. Late still counts, so check in.',
     });
-    expect(checkInPrompt(match({ status: 'completed' }), at('2026-09-29T21:59:00.000Z'))?.phase).toBe('started');
+    expect(checkInPrompt(match({ status: 'live' }), at('2026-09-29T21:39:59.000Z'))?.phase).toBe('started');
+    expect(checkInPrompt(match({ status: 'completed' }), at('2026-09-29T21:59:00.000Z'))?.phase).toBe('ended');
     expect(checkInPrompt(match({ status: 'completed' }), at('2026-09-29T22:00:00.000Z'))).toBeNull();
     expect(checkInPrompt(match({
       status: 'completed', endedAt: '2026-09-29T21:15:00.000Z',
-    }), at('2026-09-29T21:34:59.999Z'))?.phase).toBe('started');
+    }), at('2026-09-29T21:34:59.999Z'))?.phase).toBe('ended');
     expect(checkInPrompt(match({
       status: 'completed', endedAt: '2026-09-29T21:15:00.000Z',
     }), at('2026-09-29T21:35:00.000Z'))).toBeNull();
+  });
+
+  it('says full time, not ball is rolling, in the grace after the whistle', () => {
+    expect(checkInPrompt(match({
+      status: 'completed', endedAt: '2026-09-29T21:15:00.000Z',
+    }), at('2026-09-29T21:15:00.000Z'))).toMatchObject({
+      phase: 'ended',
+      line: 'Played? Check in so it counts. Closes in 20 min.',
+    });
   });
 
   it('asks whether or not the match locked — the first real match never did', () => {
