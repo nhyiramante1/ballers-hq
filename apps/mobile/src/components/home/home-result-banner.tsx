@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ResultCardPoster, ShareResultButton } from '@/components/match/result-card-share';
+import { RatedByProgress } from '@/components/rating/rating-progress';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
@@ -50,6 +51,7 @@ export function HomeResultBanner({
             </View>
           </View>
         </Pressable>
+        <RatedByProgress viewer={match.viewer} />
         {actions && <ResultActions match={match} />}
       </View>
     );
@@ -60,6 +62,7 @@ export function HomeResultBanner({
       <Pressable accessibilityRole="button" accessibilityLabel="Open last match" onPress={open}>
         <ResultCardPoster slug={match.slug} version={resultCardVersion(match)} />
       </Pressable>
+      <RatedByProgress viewer={match.viewer} />
       <ResultActions match={match} />
     </View>
   );

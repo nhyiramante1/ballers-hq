@@ -11,7 +11,7 @@ import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { MatchResultPanel } from '@/components/match/match-result-panel';
-import { RatingProgress } from '@/components/rating/rating-progress';
+import { RatedByProgress, RatingProgress } from '@/components/rating/rating-progress';
 import { AttendanceRow } from '@/components/match/attendance-row';
 import { CheckInCallout } from '@/components/match/check-in-callout';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
@@ -425,9 +425,12 @@ export default function MatchDetailScreen() {
       )}
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
       {(match.status === 'completed' || match.status === 'settled') && (
-        <Section title="Share the result">
-          <ResultCardShare match={match} />
-        </Section>
+        <>
+          <Section title="Share the result">
+            <ResultCardShare match={match} />
+          </Section>
+          <RatedByProgress viewer={match.viewer} />
+        </>
       )}
       {!wideWeb && checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
