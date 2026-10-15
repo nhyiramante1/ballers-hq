@@ -20,6 +20,14 @@ async function ratedMatch(): Promise<MatchDetail> {
 }
 
 describe('rated-by progress under the Home result poster', () => {
+  it('renders the lead poster without the thumbnail strip or duplicate score copy', async () => {
+    const match = await ratedMatch();
+    const html = renderToStaticMarkup(<HomeResultBanner match={match} />);
+    expect(html).toContain('result-poster-marker');
+    expect(html).toContain('share-button-marker');
+    expect(html).toContain('aria-label="Open last match"');
+    expect(html).not.toContain('LAST TIME');
+  });
   it.each([false, true])('places the line below the poster and before actions (compact: %s)', async compact => {
     const match = await ratedMatch();
     expect(match.viewer.canRate).toBe(true);

@@ -38,9 +38,9 @@ describe("check-in rules", () => {
     );
   });
 
-  it("classifies kickoff itself as present and any later arrival as late", () => {
-    expect(decide({ now: kickoffAt }).attendance).toBe("present");
-    expect(decide({ now: new Date(kickoffAt.getTime() + 1) }).attendance).toBe("late");
+  it.each([[0, "present"], [1, "present"], [59_000, "present"], [59_999, "present"],
+    [60_000, "late"], [60_001, "late"]] as const)("classifies kickoff + %s ms as %s", (offset, expected) => {
+    expect(decide({ now: new Date(kickoffAt.getTime() + offset) }).attendance).toBe(expected);
   });
 
   it("uses the venue's own radius rather than a global default", () => {

@@ -1,5 +1,6 @@
 import type { PlayerSummary } from '@campus-ball/shared/contract';
 import { RELIABILITY_MIN_MATCHES } from '@campus-ball/shared/reliability';
+import { LATE_AFTER_MS } from '@campus-ball/shared/match-rules';
 
 export type PlayerBlockState = 'unknown' | 'blocked' | 'clear';
 
@@ -157,6 +158,6 @@ export function punctualityCopy(minutes: number | null): string {
   if (minutes === null) return 'No timing history';
   const rounded = Math.round(Math.abs(minutes));
   if (minutes < 0) return rounded === 0 ? 'Usually on time' : `Usually ${rounded} min early`;
-  if (minutes > 0) return `Usually ${rounded} min late`;
+  if (minutes * 60_000 >= LATE_AFTER_MS) return `Usually ${rounded} min late`;
   return 'Usually on time';
 }
