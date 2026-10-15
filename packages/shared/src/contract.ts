@@ -556,6 +556,8 @@ export const matchViewerSchema = z.object({
    * who has already rated simply finds the screen filled in.
    */
   hasRatedTeammates: z.boolean().optional(),
+  /** Count only during the open window. Never exposes identities or individual scores. */
+  ratingsReceivedCount: z.number().int().nonnegative().nullable().optional(),
   /**
    * Whether the server's viewer-safe projection contains somebody this viewer may rate.
    * Optional for old-server compatibility; clients treat absence as true so an older payload

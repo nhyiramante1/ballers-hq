@@ -1126,6 +1126,11 @@ export function createReviewFixtureState(anchor: Date = new Date()): MockState {
     arranged.minPlayers = 2;
 
     state.matches.push(upcoming, incoming, offApp, played, arranged);
+    // #235: two received ratings make the private count and one-more threshold visible in demo.
+    for (const rater of played.players.filter((row) => row.userId && row.userId !== state.currentUserId).slice(0, 2)) {
+      state.ratings.push({ matchId: played.id, raterId: rater.userId!, rateeId: state.currentUserId,
+        overall: 80, stars: 4 });
+    }
 
   }
   const pendingPlayer = discoveryPlayers[0];

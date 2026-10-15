@@ -23,6 +23,9 @@ import { retryPostgresDeadlock } from "../account/delete";
 import { lockRatingInteraction, usersBlockEachOther } from "../moderation/service";
 import { settleMatchMvp } from "../mvp/service";
 import { ratingWindowIsOpen } from "./window";
+import { attendanceWasClosed, everyoneSubmitted, playedRatingUserIds, submittedRatingUserIds } from "./participants";
+import { notifyRatingsRevealed } from "../push/rating-events";
+import { bestEffortApnsSender } from "../push/runtime";
 
 export { ratingWindowIsOpen } from "./window";
 
@@ -75,7 +78,7 @@ export async function submitRating(
    * REPEATABLE READ the waiter can instead abort with 40001, which the intentionally deadlock-only
    * retry wrapper does not handle; changing isolation requires revisiting this boundary.
    */
-  return retryPostgresDeadlock(() => db.transaction(async (tx) => {
+  const submission = await retryPostgresDeadlock(() => db.transaction(async (tx) => {
     // An explicit test clock is stable by contract. Production time is sampled again for every
     // transaction attempt so a deadlock retry cannot decide against a stale rating deadline.
     const now = args.now ?? new Date();
@@ -195,6 +198,21 @@ export async function submitRating(
 
     return { matchId: args.matchId, playerId: ratee.id, stars: args.input.stars };
   }));
+  // Submission has committed. Quorum is rechecked under the same match lock as scheduled reveal.
+  await maybeRevealRatingsEarly(db, args.matchId, args.now);
+  return submission;
+}
+
+export async function maybeRevealRatingsEarly(db: Db, matchId: string, now?: Date): Promise<void> {
+  try {
+    const outcome = await revealRatings(db, { matchId, now, onlyIfEveryoneRated: true });
+    if (outcome.status === "revealed") {
+      await notifyRatingsRevealed(db, bestEffortApnsSender(), matchId);
+    }
+  } catch (error) {
+    // Never turn a durable submission/attendance close into a false failure. The 24h job remains.
+    console.error("[rating] Early reveal failed", { matchId, error });
+  }
 }
 
 type Aggregate = { rateeId: string; score: number; raterCount: number; stdDev: number | null };
@@ -288,7 +306,7 @@ export function windowRatings(
 
 export async function revealRatings(
   db: Db,
-  args: { matchId: string; now?: Date },
+  args: { matchId: string; now?: Date; onlyIfEveryoneRated?: boolean },
 ): Promise<RatingRevealOutcome> {
   const now = args.now ?? new Date();
   return db.transaction(async (tx) => {
@@ -307,7 +325,15 @@ export async function revealRatings(
     if (decision === "already_revealed") {
       return { status: "already_revealed", updatedPlayers: 0 };
     }
-    if (decision === "not_due") {
+    if (args.onlyIfEveryoneRated) {
+      if (status !== "completed" || match.ratingsRevealAt === null ||
+          !await attendanceWasClosed(tx, args.matchId) ||
+          !everyoneSubmitted(await playedRatingUserIds(tx, args.matchId),
+            await submittedRatingUserIds(tx, args.matchId))) {
+        return { status: "skipped", updatedPlayers: 0 };
+      }
+    }
+    if (decision === "not_due" && !args.onlyIfEveryoneRated) {
       throw new ApiError("rsvp_closed", "Ratings cannot be revealed before the window closes");
     }
     if (decision === "ineligible") return { status: "skipped", updatedPlayers: 0 };

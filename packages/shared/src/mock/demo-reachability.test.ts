@@ -10,7 +10,8 @@ describe("running demo reachability", () => {
   it("offers a recent completed match that the viewer can rate", async () => {
     const api = createMockApi(createReviewFixtureState(ANCHOR));
     const matches = await api.listMatches();
-    const completed = matches.find((match) => match.status === "completed");
+    // The first completed match demonstrates revealed ratings; the separate open fixture is rateable.
+    const completed = matches.find((match) => match.status === "completed" && match.viewer.canRate);
 
     expect(completed).toBeDefined();
     expect(completed && showsInRecent(completed, ANCHOR)).toBe(true);
@@ -20,6 +21,7 @@ describe("running demo reachability", () => {
       canRate: true,
       hasRatedTeammates: false,
       hasCheckedIn: true,
+      ratingsReceivedCount: 2,
     });
 
     const detail = await api.getMatch(completed?.id ?? "");
@@ -114,6 +116,7 @@ describe("the demo's squads are not named after the app", () => {
     expect(completed && showsInRecent(completed, ANCHOR)).toBe(true);
 
     const detail = await api.getMatch(completed!.id);
+    expect(detail.viewer).toMatchObject({ canRate: false, ratingsReceivedCount: null });
     expect(detail.ratingReceived).toMatchObject({ status: "revealed" });
     if (detail.ratingReceived?.status !== "revealed") throw new Error("expected a revealed result");
     expect(detail.ratingReceived.raterNames).toHaveLength(3);

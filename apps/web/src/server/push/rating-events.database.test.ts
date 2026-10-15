@@ -1,6 +1,6 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import {
-  events, matchMvpAwards, matchPlayers, matches, profiles, pushTokens, ratingHistory,
+  accounts, events, matchMvpAwards, matchPlayers, matches, profiles, pushTokens, ratingHistory,
   squadMembers, squads, userBlocks, users, venues,
 } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
@@ -262,7 +262,7 @@ describe("rating reveal notifications against a real database", () => {
         tokens: ["token-MvpTeammate"],
         notification: {
           title: "Match MVP is ready",
-          body: "The match MVP result is now available. Tap to see the match.",
+          body: "Not enough teammates rated you this time. The match MVP result is now available.",
           slug: match.slug,
           mode: "playing",
         },
@@ -272,6 +272,21 @@ describe("rating reveal notifications against a real database", () => {
       `${notification.title} ${notification.body}`).join(" ");
     expect(lockScreenCopy).not.toContain("MvpWinner");
     expect(lockScreenCopy).not.toContain("3");
+  });
+
+  it("explains insufficient ratings personally, including zero, but respects Results opt-out", async () => {
+    const f = await seed();
+    await harness.db.insert(accounts).values([f.mvp, f.played].map((u) => ({
+      id: crypto.randomUUID(), userId: u.id, accountId: u.id, providerId: "google",
+    })));
+    await harness.db.delete(ratingHistory).where(eq(ratingHistory.matchId, f.match.id));
+    await harness.db.update(profiles).set({ resultsNotificationsEnabled: false }).where(eq(profiles.userId, f.mvp.id));
+    const { calls, sender } = recordingSender();
+    await notifyRatingsRevealed(harness.db, sender, f.match.id);
+    const personal = calls.find((call) => call.notification.body === "Not enough teammates rated you this time");
+    expect(personal?.tokens).toEqual(["token-Played"]);
+    expect(calls.flatMap((call) => call.tokens)).not.toContain("token-Maya Brooks");
+    expect(calls.filter((call) => call.tokens.includes("token-Played"))).toHaveLength(1);
   });
 
   it("names the voted MVP, not the top rating, once a vote is settled (#203)", async () => {
