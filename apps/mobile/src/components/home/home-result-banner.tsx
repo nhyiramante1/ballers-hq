@@ -27,7 +27,7 @@ export function HomeResultBanner({
 
   if (compact) {
     return (
-      <View style={styles.full}>
+      <View testID="home-result-banner" style={styles.full}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Open last result, ${resultHeadline(match)}, ${resultScore(match)}`}
@@ -58,7 +58,7 @@ export function HomeResultBanner({
   }
 
   return (
-    <View style={styles.full}>
+    <View testID="home-result-banner" style={styles.full}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open last match" onPress={open}>
         <ResultCardPoster slug={match.slug} version={resultCardVersion(match)} />
       </Pressable>

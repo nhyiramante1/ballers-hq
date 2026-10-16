@@ -41,15 +41,32 @@ describe('reviewed Option A server render parity', () => {
     expect(html.match(/<img/g)).toHaveLength(3);
     expect(html).not.toContain('<svg');
     expect(html).toContain('Jama Black Stars 3–1 Caucasian Invasion');
-    expect(html).toContain('ON THE DAY / 10 · CURRENT OVERALL / 10');
+    expect(html).toContain('ON THE DAY · CURRENT OVERALL');
     expect(html.match(/TOP RATED/g)).toHaveLength(2);
     expect(html).toContain('MVP VOTE');
-    expect(html).toContain('Current 7.3 / 10');
-    expect(html).not.toContain('Current 73');
+    expect(html).toContain('Current 73');
+    expect(html).toContain('>86<');
+    expect(html).not.toContain('/ 10');
     expect(html).toContain('THEO');
     expect(html).toContain('MARCUS');
     expect(html.indexOf('Theo Brandt')).toBeLessThan(html.indexOf('Marcus Hale'));
     expect(html.indexOf('Marcus Hale')).toBeLessThan(html.indexOf('Riley Chen'));
+  });
+  it('prints the full multiword nickname on the shirt and shrinks longer text instead of truncating', async () => {
+    const sources = await loadPodiumShirtSources(['black']);
+    const fullName = 'THE BIG MULTI WORD NICKNAME';
+    const renamed = { ...card, players: [{ ...card.players[0]!, name: 'BIG KOK', nickname: 'BIG KOK' }, { ...card.players[1]!, nickname: fullName }, card.players[2]!] };
+    const html = renderToStaticMarkup(<PodiumPoster card={renamed} theme="dark" shirtSources={sources} />);
+    expect(html.match(/BIG KOK/g)).toHaveLength(2);
+    expect(html).toContain(fullName);
+    expect(html).not.toContain('BIG…');
+    const response = new ImageResponse(<PodiumPoster card={renamed} theme="dark" shirtSources={sources} />, { width: 1080, height: 1350, fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }] });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    expect(bytes.readUInt32BE(16)).toBe(1080);
+    if (process.env.PODIUM_EVIDENCE_DIR) {
+      await mkdir(process.env.PODIUM_EVIDENCE_DIR, { recursive: true });
+      await writeFile(join(process.env.PODIUM_EVIDENCE_DIR, 'nickname-full.png'), bytes);
+    }
   });
   it('renders same-input reference PNGs for owner comparison in both themes', async () => {
     const sources = await loadPodiumShirtSources(['black']);

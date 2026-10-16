@@ -4,7 +4,7 @@ import { initialsFor } from "@campus-ball/shared/avatar";
 import { crestPlate } from "@campus-ball/shared/squad";
 import type { PublicMatch, SquadCrestChoice } from "@campus-ball/shared/contract";
 
-import { resultCardHeadline, type ResultCardData, type ResultCardSquad } from "@/server/match/result-card";
+import { resultCardHeadline, resultCardRating, type ResultCardData, type ResultCardSquad } from "@/server/match/result-card";
 
 export type ResultPosterFormat = "feed" | "story";
 export type ResultPosterTheme = "dark" | "light";
@@ -316,8 +316,8 @@ export function ResultPoster({
                   {card.mvp.voted ? "Voted by the squad" : `Top rating · ${card.mvp.raterCount} raters`}
                 </div>
               </div>
-              {card.mvp.score !== null ? (
-                <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{card.mvp.score}</div>
+              {resultCardRating(card.mvp) !== null ? (
+                <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{resultCardRating(card.mvp)}</div>
               ) : null}
             </div>
           ) : null}

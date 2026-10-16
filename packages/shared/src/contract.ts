@@ -715,6 +715,7 @@ export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
 export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
+  ratingsRevealedAt: isoDateTime.nullable().optional(),
   /** Public poster content fingerprint; absent on older servers, null before a result card exists. */
   resultCardVersion: z.string().nullable().optional(),
   /** Revealed public podium fingerprint; absent on older servers, null until reveal. */

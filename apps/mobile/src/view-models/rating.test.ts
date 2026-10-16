@@ -155,8 +155,8 @@ describe('starRefusal', () => {
    */
   it('refuses a precision the server would reject', () => {
     expect(starRefusal(3.25)).toBeNull();
-    expect(starRefusal(3.23)).toBe('Ratings go in steps of 0.1 out of 10.');
-    expect(starRefusal(4.375)).toBe('Ratings go in steps of 0.1 out of 10.');
+    expect(starRefusal(3.23)).toBe('Ratings go in whole points out of 100.');
+    expect(starRefusal(4.375)).toBe('Ratings go in whole points out of 100.');
   });
 
   it('refuses a missing value rather than sending NaN', () => {

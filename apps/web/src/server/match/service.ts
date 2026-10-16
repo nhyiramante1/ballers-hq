@@ -1080,6 +1080,7 @@ async function loadDetail(
       )
     : null;
   const detail: MatchDetail = {
+    ratingsRevealedAt: base.match.ratingsRevealedAt?.toISOString() ?? null,
     podiumCardVersion: base.match.ratingsRevealedAt !== null
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
     organizerTrail,
@@ -1263,6 +1264,7 @@ async function loadDetail(
 
 function summary(detail: MatchDetail): MatchSummary {
   return {
+    ratingsRevealedAt: detail.ratingsRevealedAt ?? null,
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,
     result: detail.result,

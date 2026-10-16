@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
-import { createRevealPreviewApi } from '@/lib/reveal-preview-api';
+import { createRevealedMatchApi } from '@/screen-tests/fixtures/revealed-match';
 import { insufficientRevealCopy, matchPodiumVersion, matchRevealAvailable, personalRevealData } from './match-reveal';
 
 let match: MatchDetail;
 let profile: MyProfile;
 beforeAll(async () => {
-  const api = createRevealPreviewApi();
+  const api = createRevealedMatchApi();
   [match] = await api.listMatches();
   profile = await api.me();
 });

@@ -8,6 +8,7 @@ import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
 
 export type PodiumCandidate = {
+  nickname?: string | null;
   id: string;
   name: string;
   number: number | null;
@@ -18,7 +19,7 @@ export type PodiumCandidate = {
   votes: number;
   visible: boolean;
 };
-export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'number' | 'colour' | 'dayRating' | 'currentRating'> & {
+export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'nickname' | 'number' | 'colour' | 'dayRating' | 'currentRating'> & {
   rank: number;
   source: 'MVP vote' | 'Top rated';
 };
@@ -51,7 +52,8 @@ export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awar
       if (index === 0 || value(player) !== value(ordered[index - 1]!)) rank = offset + index + 1;
       return { id: player.id, name: player.name, number: player.number, colour: player.colour,
         dayRating: player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
-        currentRating: player.currentRating, rank, source: kind, visible: player.visible };
+        currentRating: player.currentRating, rank, source: kind, visible: player.visible,
+        ...(player.nickname ? { nickname: player.nickname } : {}) };
     }).filter(player => player.visible).map(({ visible: _visible, ...player }) => player);
   };
   // Hidden vote places stay reserved: filling never promotes a runner-up or fabricates a new MVP.
@@ -60,7 +62,7 @@ export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awar
 
 /** The public render DTO alone defines the version; private ballots and individual ratings never enter it. */
 export function podiumCardVersion(card: Omit<PodiumCardData, 'version'>): string {
-  return `pd3-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
+  return `pd4-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
 }
 
 export async function loadPodiumCardData(db: Db, slug: string, now = new Date()): Promise<PodiumCardData | null> {
@@ -110,6 +112,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
     const contest = mvpContestKey(player, context);
     return {
       id: player.id,
+      nickname: profile?.nickname ?? null,
       name: player.userId === null ? player.guestName ?? 'Guest' : footballDisplayName({ displayName: profile?.displayName ?? 'Player', nickname: profile?.nickname ?? null }),
       number: player.userId === null ? player.guestJerseyNo : profile?.jerseyNo ?? null,
       colour: player.team === 'a' ? match.teamAColour : player.team === 'b' ? match.teamBColour : 'black',

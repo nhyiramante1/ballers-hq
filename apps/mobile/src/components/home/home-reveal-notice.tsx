@@ -1,0 +1,38 @@
+import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
+import { formatRating100 } from '@campus-ball/shared/rating';
+import { router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { Section } from '@/components/ui/section';
+import { ThemedText } from '@/components/themed-text';
+import { ActionButton } from '@/components/ui/action-button';
+import { Spacing } from '@/constants/theme';
+import { homeRevealMvp } from '@/view-models/home-reveal';
+import { insufficientRevealCopy, personalRevealData } from '@/view-models/match-reveal';
+import { matchTitle } from '@/view-models/match-title';
+
+export function HomeRevealNotice({ match, viewer }: { match: MatchDetail; viewer: MyProfile | null }) {
+  const data = personalRevealData(match, viewer?.id ?? null, viewer);
+  const played = match.ratingReceived != null || match.viewer.attendance === 'present' || match.viewer.attendance === 'late';
+  const mvp = homeRevealMvp(match);
+  const count = match.ratingReceived?.status === 'revealed' ? match.ratingReceived.raterNames.length : null;
+  return (
+    <View testID="home-reveal-notice">
+      <Section title={played ? 'Your rating is in' : 'Results are out'}>
+        <ThemedText type="smallBold">{match.title?.trim() || matchTitle(match)}</ThemedText>
+        {data ? <View style={styles.figure}>
+          <ThemedText type="scoreboard" themeColor="primary">{formatRating100(data.day, 'ten')}</ThemedText>
+          <View>
+            <ThemedText>On the day</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">From {count} teammates</ThemedText>
+          </View>
+        </View> : played && match.ratingReceived?.status === 'not_enough'
+          ? <ThemedText themeColor="textSecondary">{insufficientRevealCopy(match)}</ThemedText>
+          : <ThemedText themeColor="textSecondary">{played ? 'Your match ratings are ready.' : 'See the podium and match ratings.'}</ThemedText>}
+        {mvp ? <ThemedText type="smallBold">Match MVP · {mvp}</ThemedText> : null}
+        <ActionButton label={played ? 'See ratings' : 'See the podium'} accessibilityLabel={`See ratings and podium for ${match.title?.trim() || matchTitle(match)}`} onPress={() => router.push(`/match/${match.id}` as never)} />
+      </Section>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ figure: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three } });

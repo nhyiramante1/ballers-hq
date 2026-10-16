@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { APP_NAME } from '@campus-ball/shared/config';
 
@@ -38,6 +38,8 @@ import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { HomeResultBanner } from '@/components/home/home-result-banner';
 import { YourRunCard } from '@/components/home/your-run-card';
 import { latestHomeResult, yourRun } from '@/view-models/home-result-banner';
+import { HOME_REVEAL_WINDOW_MS, latestHomeReveal } from '@/view-models/home-reveal';
+import { HomeRevealNotice } from '@/components/home/home-reveal-notice';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -48,7 +50,7 @@ export default function FirstTab() {
   return useAppMode().appMode === 'organizing' ? <FixturesHome /> : <HomeScreen />;
 }
 
-export function HomeScreen({ revealPreview }: { revealPreview?: { controls: ReactNode; notice: ReactNode } } = {}) {
+export function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
   const { matches, viewer, viewerId, loading, error, refresh, setRsvp } = useMatches();
@@ -62,6 +64,15 @@ export function HomeScreen({ revealPreview }: { revealPreview?: { controls: Reac
   const awaitingRating = matchAwaitingRating(recent);
   const highlight = homeHighlight(viewer, matches, recent.length > 0);
   const homeResult = latestHomeResult(matches, Boolean(next));
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { setNow(new Date()); }, [matches]);
+  const homeReveal = latestHomeReveal(matches, now);
+  const revealExpiresAt = homeReveal?.ratingsRevealedAt ? Date.parse(homeReveal.ratingsRevealedAt) + HOME_REVEAL_WINDOW_MS : null;
+  useEffect(() => {
+    if (revealExpiresAt === null) return;
+    const timeout = setTimeout(() => setNow(new Date()), Math.max(0, revealExpiresAt - Date.now()));
+    return () => clearTimeout(timeout);
+  }, [revealExpiresAt]);
   const run = yourRun(viewer, matches);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
   /**
@@ -99,13 +110,6 @@ export function HomeScreen({ revealPreview }: { revealPreview?: { controls: Reac
         ? <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} />
         : homeResult && run ? <YourRunCard run={run} /> : undefined}>
       <PullIndicator stage={pull.stage} />
-      {revealPreview?.controls}
-      {revealPreview?.notice}
-      {typeof __DEV__ !== 'undefined' && __DEV__ && !revealPreview && <ActionButton label="Preview reveal designs" tone="secondary" onPress={() => router.push('/reveal-preview' as never)} />}
-      {state === 'ready' && matches.filter(match => match.status === 'completed' &&
-        checkInPrompt(match, new Date()) !== null).map(match => (
-        <HomeCheckInCall key={match.id} match={match} />
-      ))}
       <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
       <View style={styles.titleRow}>
         <ThemedText type="section" numberOfLines={1} style={styles.playerName}>
@@ -127,6 +131,12 @@ export function HomeScreen({ revealPreview }: { revealPreview?: { controls: Reac
           />
         )}
       </View>
+      {state === 'ready' && homeReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
+      {state === 'ready' && homeReveal && <HomeResultBanner match={homeReveal} />}
+      {state === 'ready' && matches.filter(match => match.status === 'completed' &&
+        checkInPrompt(match, new Date()) !== null).map(match => (
+        <HomeCheckInCall key={match.id} match={match} />
+      ))}
       {/*
         The third of three screens to get this, and the last. CV-13 answered it for the
         profile tab, CB-21's brief caught that squad and home were still offering a retry
@@ -179,10 +189,10 @@ export function HomeScreen({ revealPreview }: { revealPreview?: { controls: Reac
             <>
               {/* With no upcoming match this is Home's lead card, not a thumbnail strip.
                   Let the artwork use the whole main column on desktop as it does on phones. */}
-              <HomeResultBanner match={homeResult} />
+              {homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} />}
               {!wideWeb && run && <YourRunCard run={run} />}
             </>
-          ) : (
+          ) : !homeReveal ? (
             <>
               <ActionButton label="Call for a match" onPress={() => router.push('/create' as never)} />
           {/*
@@ -223,7 +233,7 @@ export function HomeScreen({ revealPreview }: { revealPreview?: { controls: Reac
             </View>
           )}
             </>
-          )}
+          ) : null}
         </View>
       )}
       {next && (
@@ -237,7 +247,7 @@ export function HomeScreen({ revealPreview }: { revealPreview?: { controls: Reac
             onRsvpChange={(input) => { void setRsvp(next.id, input); }}
             onPress={() => router.push(`/match/${next.id}` as never)}
           />
-          {homeResult && <HomeResultBanner match={homeResult} compact />}
+          {homeResult && homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}
         </View>

@@ -10,6 +10,7 @@ const metadata = { venueName: "Pitch", kickoffAt: "2026-10-15T12:00:00Z", timezo
 
 describe("complete public result-card version", () => {
   it("is stable across repeat reads, property order and an already-attached version", () => {
+    expect(resultCardVersion(card, metadata)).toMatch(/^rp3-/);
     expect(resultCardVersion({ ...card, version: "old" }, metadata)).toBe(resultCardVersion(card, metadata));
     expect(resultCardVersion({ ...card, home: { crest: null, name: "Home" } }, metadata)).toBe(resultCardVersion(card, metadata));
   });

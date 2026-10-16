@@ -1,6 +1,7 @@
 import { APP_NAME, LOCALE } from '@campus-ball/shared/config';
 import { initialsFor } from '@campus-ball/shared/avatar';
 import { floodlit, radii, spacing } from '@campus-ball/shared/theme';
+import { formatRating100 } from '@campus-ball/shared/rating';
 import type { TeamColour } from '@campus-ball/shared/contract';
 import type { PodiumCardData, PodiumPlayer } from '@/server/match/podium-card';
 
@@ -17,10 +18,11 @@ const shirtInk: Record<TeamColour, string> = { green: '#12331e', white: '#12331e
 function Shirt({ player, sources }: { player: PodiumPlayer; sources: PodiumShirtSources }) {
   const scale = PODIUM_OPTION_A.shirtScale;
   const ink = shirtInk[player.colour];
-  const nickname = short(player.name.split(/\s+/)[0] ?? player.name, 10).toUpperCase();
+  const nickname = (player.nickname ?? player.name.split(/\s+/)[0] ?? player.name).trim().replace(/\s+/g, ' ').toUpperCase();
+  const nicknameSize = Math.min(px(3.8 * scale), px(38 * scale) * 0.56 / Math.max(1, nickname.length));
   return <div style={{ display: 'flex', width: px(38 * scale), height: px(33 * scale), position: 'relative', alignItems: 'center', justifyContent: 'center' }}>
     <img src={sources[player.colour]} width={px(38 * scale)} height={px(33 * scale)} style={{ position: 'absolute', left: 0, top: 0, objectFit: 'contain' }} alt="" />
-    <div style={{ display: 'flex', position: 'absolute', top: px(5 * scale), width: '58%', justifyContent: 'center', color: ink, fontSize: px(3.8 * scale), lineHeight: 5 / 3.8 }}>{nickname}</div>
+    <div style={{ display: 'flex', position: 'absolute', top: px(5 * scale), width: '58%', justifyContent: 'center', color: ink, fontSize: nicknameSize, lineHeight: 5 / 3.8 }}>{nickname}</div>
     <div style={{ display: 'flex', justifyContent: 'center', color: ink, fontSize: px(13 * scale), lineHeight: 16 / 13, marginTop: px(2 * scale) }}>{player.number ?? initialsFor(player.name)}</div>
   </div>;
 }
@@ -60,15 +62,15 @@ export function PodiumPoster({ card, theme, shirtSources }: { card: PodiumCardDa
               <div style={{ display: 'flex', fontSize: px(24), lineHeight: 30 / 24 }}>{player ? `${player.rank}` : '—'}</div>
               <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14, textAlign: 'center' }}>{player ? short(player.name, 24) : 'Not enough data'}</div>
               {player && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(spacing.sm), width: '100%' }}>
-                <div style={{ display: 'flex', fontSize: px(28), lineHeight: 34 / 28 }}>{player.dayRating === null ? '—' : player.dayRating.toFixed(1)}</div>
-                <div style={{ ...caption, textAlign: 'center', color: secondary }}>ON THE DAY / 10</div>
-                <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>Current {player.currentRating === null ? '—' : (player.currentRating / 10).toFixed(1)} / 10</div>
+                <div style={{ display: 'flex', fontSize: px(28), lineHeight: 34 / 28 }}>{formatRating100(player.dayRating, 'ten')}</div>
+                <div style={{ ...caption, textAlign: 'center', color: secondary }}>ON THE DAY</div>
+                <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>Current {formatRating100(player.currentRating)}</div>
               </div>}
             </div>
           </div>;
         })}
       </div>
-      <div style={{ ...caption, color: colours.foregroundMuted }}>ON THE DAY / 10 · CURRENT OVERALL / 10</div>
+      <div style={{ ...caption, color: colours.foregroundMuted }}>ON THE DAY · CURRENT OVERALL</div>
     </div>
   </div>;
 }
