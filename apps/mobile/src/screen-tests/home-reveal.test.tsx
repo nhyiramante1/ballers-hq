@@ -22,7 +22,7 @@ vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: () =>
 vi.mock('@/components/home/home-wide-context', () => ({ HomeWideContext: () => null }));
 vi.mock('@/components/home/your-run-card', () => ({ YourRunCard: () => null }));
 vi.mock('@/components/organiser/fixtures-home', () => ({ FixturesHome: () => null }));
-vi.mock('@/components/squad/squad-next-match', () => ({ SquadNextMatch: () => 'upcoming-marker' }));
+vi.mock('@/components/squad/squad-next-match', () => ({ SquadNextMatch: ({ showTimeline }: { showTimeline?: boolean }) => showTimeline ? 'upcoming-marker-with-timeline' : 'upcoming-marker' }));
 vi.mock('@/components/ui/match-row-compact', () => ({ MatchRowCompact: () => null }));
 vi.mock('@/components/ui/action-button', () => ({ ActionButton: (props: { label: string; onPress: () => void }) => { seams.buttons.push(props); return props.label; } }));
 import { HomeScreen } from '@/app/(tabs)/index';
@@ -83,5 +83,18 @@ describe('actual Home after reveal', () => {
     const html = renderToStaticMarkup(<HomeScreen />);
     expect(html).not.toContain('Your rating is in');
     expect(html).toContain('result-banner-marker');
+  });
+  it.each([false, true])('retains the finished timeline while ratings are pending (upcoming: %s)', upcoming => {
+    render(false, {}, upcoming);
+    seams.matches[0] = { ...seams.matches[0], status: 'completed', ratingsRevealedAt: null, endedAt: new Date(Date.now() - 3600000).toISOString(),
+      ratingReceived: { status: 'pending' }, mvpResult: { status: 'pending' }, viewer: { ...seams.matches[0].viewer, canRate: true, hasRatedTeammates: false } };
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(html).toContain(`match-timeline-${match.id}`);
+    expect(html).toContain('RATINGS, current stage, Rate teammates');
+    expect(html.indexOf('MATCH TIMELINE')).toBeLessThan(html.indexOf('result-banner-marker'));
+    if (upcoming) {
+      expect(html).toContain('upcoming-marker-with-timeline');
+      expect(html.indexOf('upcoming-marker')).toBeLessThan(html.indexOf('MATCH TIMELINE'));
+    }
   });
 });

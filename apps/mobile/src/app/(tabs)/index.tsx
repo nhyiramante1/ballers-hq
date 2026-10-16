@@ -40,6 +40,9 @@ import { YourRunCard } from '@/components/home/your-run-card';
 import { latestHomeResult, yourRun } from '@/view-models/home-result-banner';
 import { HOME_REVEAL_WINDOW_MS, latestHomeReveal } from '@/view-models/home-reveal';
 import { HomeRevealNotice } from '@/components/home/home-reveal-notice';
+import { HomeMatchTimeline } from '@/components/home/home-match-timeline';
+import { homeTimelineNeedsRefresh, latestFinishedTimeline } from '@/view-models/home-match-timeline';
+import { useHomeTimelineClock } from '@/hooks/use-home-timeline-clock';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -65,6 +68,8 @@ export function HomeScreen() {
   const highlight = homeHighlight(viewer, matches, recent.length > 0);
   const homeResult = latestHomeResult(matches, Boolean(next));
   const [now, setNow] = useState(() => new Date());
+  const timelineNow = useHomeTimelineClock(refresh, homeTimelineNeedsRefresh(matches, now));
+  const finishedTimeline = latestFinishedTimeline(matches, timelineNow);
   useEffect(() => { setNow(new Date()); }, [matches]);
   const homeReveal = latestHomeReveal(matches, now);
   const revealExpiresAt = homeReveal?.ratingsRevealedAt ? Date.parse(homeReveal.ratingsRevealedAt) + HOME_REVEAL_WINDOW_MS : null;
@@ -179,6 +184,7 @@ export function HomeScreen() {
             out whether they are playing this week.
           */}
           {ratePrompt}
+          {finishedTimeline && <HomeMatchTimeline match={finishedTimeline} now={timelineNow} showMatch />}
           {homeReveal && <HomeResultBanner match={homeReveal} />}
           <ThemedText type="section">No matches upcoming</ThemedText>
           {/* No line over the result card (owner, 2026-10-14); the prompt stays for an empty Home. */}
@@ -244,9 +250,11 @@ export function HomeScreen() {
             match={next}
             viewerId={viewerId}
             wideHome={wideWeb}
+            showTimeline
             onRsvpChange={(input) => { void setRsvp(next.id, input); }}
             onPress={() => router.push(`/match/${next.id}` as never)}
           />
+          {finishedTimeline && <HomeMatchTimeline match={finishedTimeline} now={timelineNow} showMatch />}
           {homeReveal && <HomeResultBanner match={homeReveal} />}
           {homeResult && homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
