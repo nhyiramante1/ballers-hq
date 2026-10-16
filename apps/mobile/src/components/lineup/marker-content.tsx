@@ -94,10 +94,12 @@ export function LineupMarkerContent({
           </View>
         )}
       </View>
-      <ThemedText style={[styles.positionLabel, { left: px(2), top: px(27), fontSize: px(7), lineHeight: px(9) }]}>
+      <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
+        style={[styles.positionLabel, { left: px(8), width: px(30), top: px(27), fontSize: px(player.preferredPositions?.[0] ? 7 : 6), lineHeight: px(10) }]}>
         {compactPreferredPosition(player.preferredPositions?.[0] ?? null)}
       </ThemedText>
-      <ThemedText style={[styles.ratingText, { right: px(2), top: px(27), fontSize: px(7), lineHeight: px(9) }]}>
+      <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} maxFontSizeMultiplier={1.2}
+        style={[styles.ratingText, { right: px(12), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }]}>
         {player.rating ?? START_RATING}
       </ThemedText>
       <ThemedText
@@ -114,7 +116,7 @@ const styles = StyleSheet.create({
   positionLabel: { position: 'absolute', color: 'rgba(255,255,255,0.58)', fontWeight: '800' },
   jerseyWrap: { position: 'absolute' },
   playerName: { position: 'absolute', color: '#ffffff', fontWeight: '800', textAlign: 'center', textShadowColor: '#07180d' },
-  ratingText: { position: 'absolute', color: 'rgba(255,255,255,0.78)', fontWeight: '900' },
+  ratingText: { position: 'absolute', color: '#ffffff', fontWeight: '900', textAlign: 'right', textShadowColor: '#07180d' },
   viewerMark: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400' },
   viewerStar: { color: '#765d00', fontWeight: '900' },
 });

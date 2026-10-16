@@ -1,3 +1,23 @@
+# Current owner batch: Fri 2026-10-16 — review handoff
+
+- #247: New's accepted corrections are `codex-new/review-result-spacing @ f4140b5f`.
+- #249: OG author work is on `codex-og/formation-labels`, directly based on that accepted tip.
+  Position stays left, rating right; narrower label footprint and subtly stronger ratings.
+  Home rating has local ink padding/line-height fixes. Evidence: `docs/product/FORMATION_LABELS_EVIDENCE.md`.
+  Focused 22 tests, full mobile 149 files / 1,241 tests and mobile TypeScript passed.
+  Six actual Expo web captures cover flat/angled and Home, light/dark at 393 x 852.
+  Physical iPhone clipping/font scaling remains an owner device check.
+- #250: OG independently accepted Third's `codex-third/home-timeline @ 7a2a6dc1`.
+  Focused 46 tests and mobile TypeScript passed; see `docs/product/HOME_TIMELINE_OG_REVIEW.md`.
+- New reviews #249 next, fixing P2/P3 on its review branch and returning only P1.
+  Do not repeat the full release suite for review. Owner manually wakes seats; no wake sent.
+- OG then combines accepted #247/#249/#250 locally and runs the exact-tree integration gate.
+  No main merge or production publication without separate owner confirmation.
+
+Next owner: Codex New. Required reasoning: high. Immediate next action: independently review #249.
+Blocker before integration/publication: New acceptance, exact combined-tree gate, owner visuals/device
+acceptance where needed, and separate main/publication confirmation.
+
 # 🧽 POLISH FIRST — owner, 2026-09-25. **Every seat reads this before its block.**
 
 **The owner's order:** polish first, shipped to build 19 by EAS update wherever it can be; what cannot
