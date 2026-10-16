@@ -4,8 +4,10 @@ Author: Codex OG. Branch: `codex-og/formation-labels`.
 Base: New's accepted #247 corrections, `f4140b5f`.
 
 The position stays left of each shirt, the rating stays right, and the name stays below.
-The label footprint narrows from 68 to 52 logical points before perspective/density sizing:
-position inset 8, rating inset 12. Both side fields have bounded, one-line widths.
+The author's label footprint narrows from 68 to 52 logical points before perspective/density sizing:
+position inset 8, rating inset 12. #251's reviewer correction tightens it to 50 points with a
+14-point rating inset for the 360px five-midfielder boundary. See `FORMATION_LABELS_REVIEW.md`.
+Both side fields have bounded, one-line widths.
 The full `NO PREF` label uses 6-point text within a 30-point box instead of truncating on web.
 Ordinary position abbreviations retain 7-point text. Ratings are 8 rather than 7 points, still
 weight 900, with opaque white and a small dark shadow for separation from the pitch lines.

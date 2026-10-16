@@ -99,7 +99,7 @@ export function LineupMarkerContent({
         {compactPreferredPosition(player.preferredPositions?.[0] ?? null)}
       </ThemedText>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} maxFontSizeMultiplier={1.2}
-        style={[styles.ratingText, { right: px(12), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }]}>
+        style={[styles.ratingText, { right: px(14), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }]}>
         {player.rating ?? START_RATING}
       </ThemedText>
       <ThemedText
