@@ -18,7 +18,8 @@ vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wi
 vi.mock('@/hooks/use-pull-to-refresh', () => ({ usePullToRefresh: () => ({ scrollProps: {}, stage: 'idle' }) }));
 vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ browseAsGuest: vi.fn() }) }));
 vi.mock('@/components/ui/screen', () => ({ Screen: ({ children }: { children: import('react').ReactNode }) => children }));
-vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: () => 'result-banner-marker' }));
+vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: ({ timeline }: { timeline?: import('react').ReactNode }) => <>result-banner-marker{timeline}result-actions-marker</> }));
+vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: ({ match }: { match: MatchDetail }) => `share-current-${match.id}` }));
 vi.mock('@/components/home/home-wide-context', () => ({ HomeWideContext: () => null }));
 vi.mock('@/components/home/your-run-card', () => ({ YourRunCard: () => null }));
 vi.mock('@/components/organiser/fixtures-home', () => ({ FixturesHome: () => null }));
@@ -100,10 +101,22 @@ describe('actual Home after reveal', () => {
     const html = renderToStaticMarkup(<HomeScreen />);
     expect(html).toContain(`match-timeline-${match.id}`);
     expect(html).toContain('RATINGS, current stage, Rate teammates');
-    expect(html.indexOf('MATCH TIMELINE')).toBeLessThan(html.indexOf('result-banner-marker'));
+    expect(html.indexOf('result-banner-marker')).toBeLessThan(html.indexOf('MATCH TIMELINE'));
+    expect(html.indexOf('MATCH TIMELINE')).toBeLessThan(html.indexOf('result-actions-marker'));
+    expect(html.match(new RegExp(`match-timeline-${match.id}`, 'g'))).toHaveLength(1);
     if (upcoming) {
       expect(html).toContain('upcoming-marker-with-timeline');
       expect(html.indexOf('upcoming-marker')).toBeLessThan(html.indexOf('MATCH TIMELINE'));
     }
+  });
+  it.each([false, true])('keeps current match actions before previous-match artwork/actions (wide: %s)', wide => {
+    seams.wide = wide;
+    const html = render(false, {}, true);
+    expect(html).toContain('share-current-upcoming');
+    expect(html.indexOf('upcoming-marker')).toBeLessThan(html.indexOf('View match'));
+    expect(html.indexOf('View match')).toBeLessThan(html.indexOf('share-current-upcoming'));
+    expect(html.indexOf('share-current-upcoming')).toBeLessThan(html.indexOf('result-banner-marker'));
+    seams.buttons.find(button => button.label === 'View match')!.onPress();
+    expect(seams.push).toHaveBeenCalledWith('/match/upcoming');
   });
 });

@@ -1,3 +1,22 @@
+# #252 Home layout hotfix — Fri 2026-10-16
+
+Owner confirms previous batch published. New request: current match actions immediately
+follow current hero; completed timeline goes below its result artwork and above share actions.
+Branch `codex-og/home-action-order-hotfix`, base merged main `8ed9cd1d`.
+Only Home route/result-banner composition and regression tests change. Banner has an optional
+timeline slot outside its match-open press target; Home supplies only the same match's timeline.
+No lifecycle, destinations, sharing implementation, native configuration or dependency change.
+Focused Home/banner/timeline/reachability: 5 files / 54 tests; mobile TypeScript passes.
+Actual393px preview light/dark confirms both groups. Fictional result image unavailable in
+this adapter; its correct-size reserved artwork box remains visible (not claimed as image QA).
+Evidence/captures: `docs/product/HOME_ORDER_HOTFIX.md` and `assets/home-order-hotfix`.
+Owner explicitly requests publish BEFORE independent review for this small hotfix; that
+overrides the usual pre-publish review sequence for #252 only. New's review must wait for
+owner's publish confirmation. No seat wake; owner manually wakes seats.
+Next owner: owner. Required reasoning: normal. Immediate next action: approve main push once
+local hotfix gates/runtime pass, then publish app. Blocker: separate main-push confirmation;
+EAS publication remains owner-controlled. Post-publish reviewer: Codex New, high.
+
 # Current owner batch: Fri 2026-10-16 — accepted, integration gate passed
 
 Owner explicitly approved main merge after checks; owner will publish the app afterward.

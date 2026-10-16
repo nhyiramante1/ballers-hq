@@ -20,6 +20,12 @@ async function ratedMatch(): Promise<MatchDetail> {
 }
 
 describe('rated-by progress under the Home result poster', () => {
+  it.each([false, true])('places the supplied timeline after artwork and before share actions (compact: %s)', async compact => {
+    const html = renderToStaticMarkup(<HomeResultBanner match={await ratedMatch()} compact={compact} actions timeline="finished-timeline-marker" />);
+    expect(html.indexOf('result-poster-marker')).toBeLessThan(html.indexOf('finished-timeline-marker'));
+    expect(html.indexOf('finished-timeline-marker')).toBeLessThan(html.indexOf('share-button-marker'));
+    expect(html.match(/finished-timeline-marker/g)).toHaveLength(1);
+  });
   it('renders the lead poster without the thumbnail strip or duplicate score copy', async () => {
     const match = await ratedMatch();
     const html = renderToStaticMarkup(<HomeResultBanner match={match} />);

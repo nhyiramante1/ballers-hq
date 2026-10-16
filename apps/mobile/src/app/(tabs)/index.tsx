@@ -70,6 +70,8 @@ export function HomeScreen() {
   const [now, setNow] = useState(() => new Date());
   const timelineNow = useHomeTimelineClock(refresh, homeTimelineNeedsRefresh(matches, now));
   const finishedTimeline = latestFinishedTimeline(matches, timelineNow);
+  const resultTimeline = (matchId: string) => finishedTimeline?.id === matchId
+    ? <HomeMatchTimeline match={finishedTimeline} now={timelineNow} showMatch /> : undefined;
   useEffect(() => { setNow(new Date()); }, [matches]);
   const homeReveal = latestHomeReveal(matches, now);
   const revealExpiresAt = homeReveal?.ratingsRevealedAt ? Date.parse(homeReveal.ratingsRevealedAt) + HOME_REVEAL_WINDOW_MS : null;
@@ -184,8 +186,7 @@ export function HomeScreen() {
             out whether they are playing this week.
           */}
           {ratePrompt}
-          {finishedTimeline && <HomeMatchTimeline match={finishedTimeline} now={timelineNow} showMatch />}
-          {homeReveal && <HomeResultBanner match={homeReveal} />}
+          {homeReveal && <HomeResultBanner match={homeReveal} timeline={resultTimeline(homeReveal.id)} />}
           <ThemedText type="section">No matches upcoming</ThemedText>
           {/* No line over the result card (owner, 2026-10-14); the prompt stays for an empty Home. */}
           {!homeResult && (
@@ -195,7 +196,7 @@ export function HomeScreen() {
             <>
               {/* With no upcoming match this is Home's lead card, not a thumbnail strip.
                   Let the artwork use the whole main column on desktop as it does on phones. */}
-              {homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} />}
+              {homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} timeline={resultTimeline(homeResult.id)} />}
               {!wideWeb && run && <YourRunCard run={run} />}
             </>
           ) : !homeReveal ? (
@@ -254,11 +255,10 @@ export function HomeScreen() {
             onRsvpChange={(input) => { void setRsvp(next.id, input); }}
             onPress={() => router.push(`/match/${next.id}` as never)}
           />
-          {finishedTimeline && <HomeMatchTimeline match={finishedTimeline} now={timelineNow} showMatch />}
-          {homeReveal && <HomeResultBanner match={homeReveal} />}
-          {homeResult && homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}
+          {homeReveal && <HomeResultBanner match={homeReveal} timeline={resultTimeline(homeReveal.id)} />}
+          {homeResult && homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} compact timeline={resultTimeline(homeResult.id)} />}
         </View>
       )}
       {rest.length > 0 && (

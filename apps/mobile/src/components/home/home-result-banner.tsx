@@ -1,6 +1,7 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
 
 import { ResultCardPoster, ShareResultButton } from '@/components/match/result-card-share';
 import { RatedByProgress } from '@/components/rating/rating-progress';
@@ -15,12 +16,15 @@ export function HomeResultBanner({
   compact = false,
   actions = false,
   posterWidth = 92,
+  timeline,
 }: {
   match: MatchDetail;
   compact?: boolean;
   actions?: boolean;
   /** The thumbnail's width in the strip; wide web's empty Home has room for a readable card. */
   posterWidth?: number;
+  /** Finished-match timeline belongs below its artwork, outside the match-open target. */
+  timeline?: ReactNode;
 }) {
   const theme = useTheme();
   const open = () => router.push(`/match/${match.id}` as never);
@@ -52,6 +56,7 @@ export function HomeResultBanner({
           </View>
         </Pressable>
         <RatedByProgress viewer={match.viewer} />
+        {timeline}
         {actions && <ResultActions match={match} />}
       </View>
     );
@@ -63,6 +68,7 @@ export function HomeResultBanner({
         <ResultCardPoster slug={match.slug} version={resultCardVersion(match)} />
       </Pressable>
       <RatedByProgress viewer={match.viewer} />
+      {timeline}
       <ResultActions match={match} />
     </View>
   );
