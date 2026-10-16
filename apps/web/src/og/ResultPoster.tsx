@@ -25,8 +25,8 @@ export type ResultPosterProps = {
   appIconSrc?: string;
 };
 
-export function resultPosterSize(format: ResultPosterFormat): { width: 1080; height: 1350 | 1920 } {
-  return format === "story" ? { width: 1080, height: 1920 } : { width: 1080, height: 1350 };
+export function resultPosterSize(format: ResultPosterFormat): { width: 1080; height: 1120 | 1920 } {
+  return format === "story" ? { width: 1080, height: 1920 } : { width: 1080, height: 1120 };
 }
 
 function squadColour(crest: SquadCrestChoice | null, fallback: string): string {
@@ -352,7 +352,7 @@ export function ResultPoster({
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", flexGrow: 1 }} />
+        <div style={{ display: "flex", flexGrow: story ? 1 : 0, minHeight: story ? 0 : 36 }} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: `2px solid ${divider}`, paddingTop: story ? 34 : 26 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
             {appIconSrc ? <img src={appIconSrc} width={story ? 66 : 54} height={story ? 66 : 54} style={{ borderRadius: 14 }} alt="" /> : null}

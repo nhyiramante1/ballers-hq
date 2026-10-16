@@ -16,7 +16,7 @@ export function resultCardVersion(card: ResultCardData, metadata: {
   ratingsRevealedAt: string | null;
 }): string {
   const { version: _ignored, ...renderData } = card;
-  return `rp3-${createHash("sha256").update(JSON.stringify(canonical({ renderData, metadata }))).digest("hex")}`;
+  return `rp4-${createHash("sha256").update(JSON.stringify(canonical({ renderData, metadata }))).digest("hex")}`;
 }
 
 /** Explicit CDN headers survive Vercel's stripping of s-maxage from browser Cache-Control. */

@@ -10,7 +10,7 @@ export function matchMetadata({
   slug: string;
   venueName: string;
   confirmedCount: number;
-  /** A finished match previews as the 1080x1350 result Poster rather than the 1200x630 fixture card. */
+  /** A finished match previews as the compact result poster. */
   resultPoster?: boolean;
   /** Set once a finished match has attendance: the preview says who played, not who confirmed. */
   playedCount?: number | null;
@@ -22,7 +22,7 @@ export function matchMetadata({
   const image = {
     url: `/api/og/match/${slug}`,
     width: resultPoster ? 1080 : 1200,
-    height: resultPoster ? 1350 : 630,
+    height: resultPoster ? 1120 : 630,
     alt: resultPoster ? `${venueName} match result` : `${venueName} match poster`,
   };
 

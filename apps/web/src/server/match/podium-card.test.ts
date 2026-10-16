@@ -65,7 +65,7 @@ describe('podium image fingerprint', () => {
     ...selectPodiumPlayers([candidate('a')], false) };
   it('is stable and changes for every render input, including current overall rating', () => {
     const version = podiumCardVersion(card);
-    expect(version).toMatch(/^pd4-[a-f0-9]{64}$/);
+    expect(version).toMatch(/^pd5-[a-f0-9]{64}$/);
     expect(podiumCardVersion(structuredClone(card))).toBe(version);
     expect(podiumCardVersion({ ...card, players: [{ ...card.players[0]!, nickname: 'BIG KOK' }] })).not.toBe(version);
     for (const patch of [{ title: 'Renamed' }, { matchup: 'New v Away' }, { venue: 'Other pitch' }, { source: 'MVP vote' as const },

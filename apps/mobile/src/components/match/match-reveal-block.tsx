@@ -56,5 +56,5 @@ export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; view
 
 const styles = StyleSheet.create({
   stack: { gap: Spacing.two },
-  poster: { width: '100%', aspectRatio: 1080 / 1350, borderRadius: Radius.md },
+  poster: { width: '100%', aspectRatio: 1080 / 1040, borderRadius: Radius.md },
 });

@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   const theme = query.get('theme') === 'light' ? 'light' : 'dark';
   const shirtSources = await loadPodiumShirtSources(card.players.map(player => player.colour));
   return new ImageResponse(<PodiumPoster card={card} theme={theme} shirtSources={shirtSources} />, {
-    width: 1080, height: 1350,
+    width: 1080, height: 1040,
     fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }],
     headers: resultCardCacheHeaders(query.get('v'), card.version),
   });

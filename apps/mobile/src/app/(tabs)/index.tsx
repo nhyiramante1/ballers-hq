@@ -132,7 +132,6 @@ export function HomeScreen() {
         )}
       </View>
       {state === 'ready' && homeReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
-      {state === 'ready' && homeReveal && <HomeResultBanner match={homeReveal} />}
       {state === 'ready' && matches.filter(match => match.status === 'completed' &&
         checkInPrompt(match, new Date()) !== null).map(match => (
         <HomeCheckInCall key={match.id} match={match} />
@@ -180,6 +179,7 @@ export function HomeScreen() {
             out whether they are playing this week.
           */}
           {ratePrompt}
+          {homeReveal && <HomeResultBanner match={homeReveal} />}
           <ThemedText type="section">No matches upcoming</ThemedText>
           {/* No line over the result card (owner, 2026-10-14); the prompt stays for an empty Home. */}
           {!homeResult && (
@@ -247,6 +247,7 @@ export function HomeScreen() {
             onRsvpChange={(input) => { void setRsvp(next.id, input); }}
             onPress={() => router.push(`/match/${next.id}` as never)}
           />
+          {homeReveal && <HomeResultBanner match={homeReveal} />}
           {homeResult && homeResult.id !== homeReveal?.id && <HomeResultBanner match={homeResult} compact />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}

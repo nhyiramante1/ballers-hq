@@ -111,7 +111,7 @@ describe("match OG route", () => {
       element: { props: { card: { mvp: unknown }; format: string } };
       options: { width: number; height: number };
     };
-    expect(rendered.options).toMatchObject({ width: 1080, height: 1350 });
+    expect(rendered.options).toMatchObject({ width: 1080, height: 1120 });
     expect(rendered.element.props.card.mvp).toBeNull();
   });
 });

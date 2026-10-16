@@ -46,12 +46,13 @@ function render(nonPlayer = false, extra: Partial<MatchDetail> = {}, upcoming = 
 }
 
 describe('actual Home after reveal', () => {
-  it.each([false, true])('leads with See ratings then one result card (wide: %s)', wide => {
+  it.each([false, true])('leads with See ratings, the filling match, then one result card (wide: %s)', wide => {
     seams.wide = wide;
     const html = render(false, {}, true);
     expect(html.indexOf('Your rating is in')).toBeLessThan(html.indexOf('result-banner-marker'));
     expect(html.indexOf('See ratings')).toBeLessThan(html.indexOf('result-banner-marker'));
-    expect(html.indexOf('result-banner-marker')).toBeLessThan(html.indexOf('upcoming-marker'));
+    expect(html.indexOf('See ratings')).toBeLessThan(html.indexOf('upcoming-marker'));
+    expect(html.indexOf('upcoming-marker')).toBeLessThan(html.indexOf('result-banner-marker'));
     for (const text of ['74', 'From 4 teammates', 'Match winner']) expect(html).toContain(text);
     expect(html).not.toContain('/ 10');
     expect(html.match(/result-banner-marker/g)).toHaveLength(1);
