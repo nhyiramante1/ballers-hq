@@ -8,8 +8,8 @@ describe('Home lead result width', () => {
     const start = home.indexOf("{state === 'ready' && !next");
     const nextMatch = home.indexOf('{next && (', start);
     const emptyHome = home.slice(start, nextMatch);
-    expect(emptyHome).toContain('<HomeResultBanner match={homeResult} />');
+    expect(emptyHome).toContain('<HomeResultBanner match={homeResult} timeline={resultTimeline(homeResult.id)} />');
     expect(emptyHome).not.toMatch(/<HomeResultBanner[^>]*(?:compact|posterWidth)/);
-    expect(home.slice(nextMatch)).toContain('<HomeResultBanner match={homeResult} compact />');
+    expect(home.slice(nextMatch)).toContain('<HomeResultBanner match={homeResult} compact timeline={resultTimeline(homeResult.id)} />');
   });
 });

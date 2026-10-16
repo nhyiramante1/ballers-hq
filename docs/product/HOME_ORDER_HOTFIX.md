@@ -9,7 +9,8 @@ Home supplies the timeline only to the banner with the same match id. The slot i
 the artwork's match-open press target. Full and compact banner variants preserve that order.
 No timeline lifecycle, refresh hook, match destination, share behavior or image size changed.
 
-Focused 5 files / 54 tests and mobile TypeScript pass; diff hygiene passes. Regression tests
+Focused 5 files / 54 tests, plus the existing web source-wiring guard (1 test), and all four
+workspace TypeScript checks pass; collection parity422; diff hygiene passes. Regression tests
 cover phone/wide current actions, View match destination, pending finished timeline with/without
 upcoming, no duplicate timeline, and full/compact artwork-before-timeline-before-sharing order.
 
@@ -23,6 +24,12 @@ Owner explicitly requests hotfix publication followed by independent review. Cod
 after owner confirms publication, correcting any missed issue as a follow-up hotfix. No wake sent.
 No new native dependency/configuration; native runtime must remain exact build20 `0b4273df…`,
 resolved with the normal release checkout's OWN Expo Updates executable (not borrowed preview CLI).
+Measured candidate runtime: `0b4273df76854eac2dc3fe993d7ef03aaaf4836d` in
+`C:\Users\nhyir\Experiments\campus-ball-merge-b20\apps\mobile`. Production-mode iOS export
+passed: 2276 modules, 93 assets, Hermes6.3MB; output sibling `work/home-order-hotfix-ios`.
+The first full merge gate passed4062 tests and caught one stale literal source guard; its
+expected full/compact wiring was updated to include the slot and independently passed.
+Final full-gate result and candidate tip are recorded on board252 before main confirmation.
 
 Next owner: owner. Required reasoning: normal. Immediate next action: approve main push after
 local validation, then publish app. Blocker: separate main-push confirmation and owner-controlled
