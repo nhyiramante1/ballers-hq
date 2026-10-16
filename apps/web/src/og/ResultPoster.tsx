@@ -135,6 +135,9 @@ export function ResultPoster({
   const primary = dark ? "#77d787" : "#1d7635";
   const homeColour = bandColour(card.home.crest, "#1d7635");
   const awayColour = away ? bandColour(away.crest, "#1a56db") : homeColour;
+  // The compact feed has a finite report budget. Wrapped headlines/names get a little
+  // more report space; keep the owner-approved short-card proportions unchanged.
+  const denseFeed = !story && (headline.length > 44 || (card.mvp?.name.length ?? 0) > 20);
 
   return (
     <div style={{
@@ -148,7 +151,7 @@ export function ResultPoster({
       fontWeight: 700,
     }}>
       <div style={{
-        height: story ? 940 : 650,
+        height: story ? 940 : denseFeed ? 550 : 650,
         display: "flex",
         position: "relative",
         overflow: "hidden",
@@ -244,7 +247,7 @@ export function ResultPoster({
         padding: story ? "58px 72px 60px" : "34px 62px 38px",
       }}>
         <div style={{ display: "flex", color: primary, fontSize: 21, letterSpacing: 4 }}>MATCH REPORT</div>
-        <div style={{ display: "flex", fontSize: story ? 94 : 66, lineHeight: 0.96, letterSpacing: -3, marginTop: 20, maxWidth: 940 }}>
+        <div style={{ display: story ? "flex" : "block", ...(!story ? { lineClamp: 2 } : {}), fontSize: story ? 94 : 66, lineHeight: 0.96, letterSpacing: -3, marginTop: 20, maxWidth: 940 }}>
           {headline}
         </div>
         <div style={{
@@ -301,6 +304,7 @@ export function ResultPoster({
               <div style={{
                 width: story ? 64 : 54,
                 height: story ? 64 : 54,
+                flexShrink: 0,
                 borderRadius: 999,
                 display: "flex",
                 alignItems: "center",
@@ -309,15 +313,15 @@ export function ResultPoster({
                 color: primary,
                 fontSize: story ? 30 : 25,
               }}>★</div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+              <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, gap: 7 }}>
                 <div style={{ display: "flex", color: primary, fontSize: 17, letterSpacing: 3 }}>MATCH MVP</div>
-                <div style={{ display: "flex", fontSize: story ? 37 : 31 }}>{card.mvp.name}</div>
+                <div style={{ display: story ? "flex" : "block", ...(!story ? { lineClamp: 2 } : {}), fontSize: story ? 37 : 31 }}>{card.mvp.name}</div>
                 <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>
                   {card.mvp.voted ? "Voted by the squad" : `Top rating · ${card.mvp.raterCount} raters`}
                 </div>
               </div>
               {resultCardRating(card.mvp) !== null ? (
-                <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{resultCardRating(card.mvp)}</div>
+                <div style={{ display: "flex", flexShrink: 0, marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{resultCardRating(card.mvp)}</div>
               ) : null}
             </div>
           ) : null}
@@ -334,6 +338,7 @@ export function ResultPoster({
             <div style={{
               width: story ? 64 : 54,
               height: story ? 64 : 54,
+              flexShrink: 0,
               borderRadius: 999,
               display: "flex",
               alignItems: "center",
@@ -342,12 +347,12 @@ export function ResultPoster({
               color: muted,
               fontSize: story ? 30 : 25,
             }}>✓</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, gap: 7 }}>
               <div style={{ display: "flex", color: muted, fontSize: 17, letterSpacing: 3 }}>PLAYED</div>
               <div style={{ display: "flex", fontSize: story ? 29 : 25 }}>Players took part</div>
               <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>Checked in or vouched for</div>
             </div>
-            <div style={{ display: "flex", marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>
+            <div style={{ display: "flex", flexShrink: 0, marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>
               {card.playedCount > 0 ? card.playedCount : "-"}
             </div>
           </div>

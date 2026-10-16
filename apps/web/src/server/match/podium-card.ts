@@ -62,7 +62,7 @@ export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awar
 
 /** The public render DTO alone defines the version; private ballots and individual ratings never enter it. */
 export function podiumCardVersion(card: Omit<PodiumCardData, 'version'>): string {
-  return `pd5-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
+  return `pd6-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
 }
 
 export async function loadPodiumCardData(db: Db, slug: string, now = new Date()): Promise<PodiumCardData | null> {

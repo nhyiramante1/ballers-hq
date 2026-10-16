@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createRevealedMatchApi } from '@/screen-tests/fixtures/revealed-match';
 
-vi.mock('expo-image', () => ({ Image: ({ source }: { source: { uri?: string } }) => createElement('img', { src: source?.uri, alt: 'podium' }) }));
+vi.mock('expo-image', () => ({ Image: ({ source, style }: { source: { uri?: string }; style: { aspectRatio?: number } }) => createElement('img', { src: source?.uri, alt: 'podium', 'data-aspect-ratio': style.aspectRatio }) }));
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ me: vi.fn() }) }));
@@ -29,12 +29,13 @@ describe('tonight finished-match reveal', () => {
     expect(html).not.toContain('Share my rating');
     expect(html).not.toContain('Share my rating share card');
   });
-  it('uses the pd4 server podium directly, so app places, source captions and scales cannot drift', async () => {
+  it('uses the versioned server podium directly with the compact canvas ratio', async () => {
     const [match] = await createRevealedMatchApi().listMatches();
     const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, podiumCardVersion: 'pd4-filled-hundred' }} viewerId={null} />);
     expect(html.match(/<img/g)).toHaveLength(1);
     expect(html).toContain('/podium?theme=dark');
     expect(html).toContain('v=pd4-filled-hundred');
+    expect(html).toContain(`data-aspect-ratio="${1080 / 1040}"`);
     expect(html).not.toContain('Not enough data');
     expect(html).not.toContain('Theo Brandt');
   });

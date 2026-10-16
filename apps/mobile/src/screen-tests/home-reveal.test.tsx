@@ -68,6 +68,15 @@ describe('actual Home after reveal', () => {
     expect(html).not.toContain('Your rating is in');
     expect(html).not.toContain('From 4 teammates');
     expect(html.indexOf('See the podium')).toBeLessThan(html.indexOf('result-banner-marker'));
+    expect(html.match(/result-banner-marker/g)).toHaveLength(1);
+    expect(html).not.toContain('upcoming-marker');
+  });
+  it.each([false, true])('shows one result without an upcoming match for a player (wide: %s)', wide => {
+    seams.wide = wide;
+    const html = render();
+    expect(html).toContain('See ratings');
+    expect(html.match(/result-banner-marker/g)).toHaveLength(1);
+    expect(html).not.toContain('upcoming-marker');
   });
   it('shows insufficient-raters copy and the MVP without exposing a personal score', () => {
     const html = render(false, { ratingReceived: { status: 'not_enough' }, viewer: { ...match.viewer, ratingsReceivedCount: 2 } });

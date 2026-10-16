@@ -8,7 +8,7 @@ Base: `origin/main` at `e3f6c966`.
 - The podium fills the preview width instead of sitting inside a second framed card on a large empty canvas. Its PNG is now 1080 x 1040, and the app reserves that same ratio.
 - The feed result poster is now 1080 x 1120 rather than 1080 x 1350. The expanding blank spacer before the brand footer is replaced with a 36-pixel gap. This moves Share result, Share match link and Call next one upward while retaining bottom padding. The 1080 x 1920 story format is retained.
 - Home places the upcoming match after the ratings notice/prompt and before the recently revealed result. The no-upcoming path still shows the result once.
-- Renderer namespaces are bumped to `pd5` and `rp4`, and public match metadata declares the new feed size.
+- Author renderer namespaces were bumped to `pd5` and `rp4`; the #248 reviewer corrections advance them to `pd6` and `rp5`. Public match metadata declares the new feed size. See `RESULT_SPACING_REVIEW.md` for the consolidated verdict and correction evidence.
 
 ## Validation
 

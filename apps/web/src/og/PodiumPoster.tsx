@@ -40,9 +40,10 @@ export function PodiumPoster({ card, theme, shirtSources }: { card: PodiumCardDa
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', boxSizing: 'border-box', padding: px(spacing.lg), gap: px(spacing.sm), backgroundColor: colours.panel }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: px(spacing.xs) }}>
         <div style={{ ...caption, color: colours.primary }}>{APP_NAME.toUpperCase()} · MATCH PODIUM</div>
-        <div style={{ display: 'flex', fontSize: px(24), lineHeight: 30 / 24 }}>{short(card.title, 54)}</div>
-        <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>{short(matchup, 68)}</div>
-        <div style={{ ...caption, color: colours.foregroundMuted }}>{`${date} · ${short(card.venue, 42)}`.toUpperCase()}</div>
+        {/* Bound the header within the compact canvas, including unbroken titles. */}
+        <div style={{ display: 'block', lineClamp: card.title.length > 32 ? 2 : 1, wordBreak: 'break-word', fontSize: px(card.title.length > 32 ? 16 : 24), lineHeight: 30 / 24 }}>{short(card.title, 54)}</div>
+        <div style={{ display: 'block', lineClamp: 2, wordBreak: 'break-word', fontSize: px(14), lineHeight: 20 / 14 }}>{short(matchup, 68)}</div>
+        <div style={{ ...caption, display: 'block', lineClamp: 1, color: colours.foregroundMuted }}>{`${date} · ${short(card.venue, 42)}`.toUpperCase()}</div>
       </div>
       <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14, color: colours.primary }}>{card.source}</div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: px(spacing.sm), marginTop: px(spacing.lg) }}>
