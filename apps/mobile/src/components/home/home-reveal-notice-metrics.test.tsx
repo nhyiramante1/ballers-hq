@@ -5,6 +5,9 @@ vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 import { HomeRevealNotice } from './home-reveal-notice';
 import { createRevealedMatchApi } from '@/screen-tests/fixtures/revealed-match';
+import { Section } from '@/components/ui/section';
+import { ActionButton } from '@/components/ui/action-button';
+import { Spacing } from '@/constants/theme';
 
 type Node = ReactElement<{ children?: ReactNode; type?: string; style?: TextStyle; allowFontScaling?: boolean }>;
 function nodes(node: ReactNode): Node[] {
@@ -16,6 +19,15 @@ function nodes(node: ReactNode): Node[] {
 }
 
 describe('Home revealed rating local ink metrics', () => {
+  it('reduces only local card spacing, leaving the primary button and text unconstrained', async () => {
+    const api = createRevealedMatchApi();
+    const [match] = await api.listMatches();
+    const elements = nodes(HomeRevealNotice({ match, viewer: await api.me() }));
+    const section = elements.find(element => element.type === Section)!;
+    expect(StyleSheet.flatten(section.props.style)).toEqual({ paddingVertical: Spacing.compact, gap: Spacing.one });
+    const button = elements.find(element => element.type === ActionButton)!;
+    expect(button.props.style).toBeUndefined();
+  });
   // React Native glyph rasterisation/scaled text still requires a physical-device check.
   it.each([[1, '20'], [3.8, '76'], [5, '100']] as const)('keeps the scoreboard and its ink room at %s stars', async (averageStars, display) => {
     const api = createRevealedMatchApi();
@@ -33,6 +45,8 @@ describe('Home revealed rating local ink metrics', () => {
     expect(style).not.toHaveProperty('fontSize'); // Do not shrink the shared scoreboard to hide clipping.
     const figure = elements.find(element => Children.toArray(element.props.children)
       .some(child => isValidElement<{ type?: string }>(child) && child.props.type === 'scoreboard'));
-    expect(StyleSheet.flatten(figure?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    expect(StyleSheet.flatten(figure?.props.style)).toMatchObject({ alignItems: 'center', minWidth: 120, flexShrink: 0 });
+    const columns = elements.find(element => StyleSheet.flatten(element.props.style)?.flexWrap === 'wrap');
+    expect(StyleSheet.flatten(columns?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
   });
 });

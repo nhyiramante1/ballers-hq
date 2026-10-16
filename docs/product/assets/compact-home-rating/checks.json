@@ -1,0 +1,86 @@
+{
+  "passed": true,
+  "fixturesOnly": true,
+  "actualApp": true,
+  "errors": [],
+  "checks": [
+    {
+      "width": 360,
+      "theme": "dark",
+      "cardHeight": 206,
+      "scoreOnRight": true,
+      "ratingHeight": 84,
+      "buttonAtLeast48": true,
+      "hotfixOrderPreserved": true
+    },
+    {
+      "width": 360,
+      "theme": "light",
+      "cardHeight": 206,
+      "scoreOnRight": true,
+      "ratingHeight": 84,
+      "buttonAtLeast48": true,
+      "hotfixOrderPreserved": true
+    },
+    {
+      "width": 393,
+      "theme": "dark",
+      "cardHeight": 206,
+      "scoreOnRight": true,
+      "ratingHeight": 84,
+      "buttonAtLeast48": true,
+      "hotfixOrderPreserved": true
+    },
+    {
+      "width": 393,
+      "theme": "light",
+      "cardHeight": 206,
+      "scoreOnRight": true,
+      "ratingHeight": 84,
+      "buttonAtLeast48": true,
+      "hotfixOrderPreserved": true
+    },
+    {
+      "width": 1440,
+      "theme": "dark",
+      "cardHeight": 206,
+      "scoreOnRight": true,
+      "ratingHeight": 84,
+      "buttonAtLeast48": true,
+      "hotfixOrderPreserved": true
+    },
+    {
+      "width": 1440,
+      "theme": "light",
+      "cardHeight": 206,
+      "scoreOnRight": true,
+      "ratingHeight": 84,
+      "buttonAtLeast48": true,
+      "hotfixOrderPreserved": true
+    },
+    {
+      "kind": "100",
+      "width": 393,
+      "theme": "light",
+      "wrapAndTapTarget": true
+    },
+    {
+      "kind": "under",
+      "width": 393,
+      "theme": "light",
+      "wrapAndTapTarget": true
+    },
+    {
+      "kind": "non-player",
+      "width": 393,
+      "theme": "light",
+      "wrapAndTapTarget": true
+    },
+    {
+      "kind": "mvp",
+      "width": 393,
+      "theme": "light",
+      "wrapAndTapTarget": true
+    }
+  ]
+}
