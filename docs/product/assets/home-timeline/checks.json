@@ -1,0 +1,59 @@
+{
+  "passed": true,
+  "fixturesOnly": true,
+  "actualApp": true,
+  "transitionsWithoutNavigation": true,
+  "errors": [],
+  "checks": [
+    {
+      "theme": "dark",
+      "stage": "check-in",
+      "width": 393
+    },
+    {
+      "theme": "dark",
+      "stage": "check-in",
+      "width": 1440
+    },
+    {
+      "theme": "dark",
+      "stage": "live",
+      "width": 393
+    },
+    {
+      "theme": "dark",
+      "stage": "completed",
+      "width": 393
+    },
+    {
+      "theme": "dark",
+      "stage": "revealed",
+      "width": 393
+    },
+    {
+      "theme": "light",
+      "stage": "check-in",
+      "width": 393
+    },
+    {
+      "theme": "light",
+      "stage": "check-in",
+      "width": 1440
+    },
+    {
+      "theme": "light",
+      "stage": "live",
+      "width": 393
+    },
+    {
+      "theme": "light",
+      "stage": "completed",
+      "width": 393
+    },
+    {
+      "theme": "light",
+      "stage": "revealed",
+      "width": 393
+    }
+  ]
+}
