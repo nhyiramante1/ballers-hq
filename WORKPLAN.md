@@ -1,4 +1,21 @@
-# Current owner batch: Fri 2026-10-16 — review handoff
+# Current owner batch: Fri 2026-10-16 — accepted, integration gate passed
+
+Owner explicitly approved main merge after checks; owner will publish the app afterward.
+All three accepted tips are combined: #247 `f4140b5f`, #249 New's corrected `9ec93092`,
+#250 `7a2a6dc1`. Conflict-free integration `54283d1c` passed collection parity 422,
+full Vitest 422 files / 4,059 tests (including database/concurrency), all four workspace
+typechecks, and diff hygiene. Initial sandbox run could not execute tests because of
+Windows temp-file rename EPERM; the successful run used the required permissions.
+Compiled actual Expo preview at 8123 verified final 14-point inset at 360px, flat/angled
+labels without text overflow, Home 76 and both named five-slot timelines. Fresh captures:
+`docs/product/assets/ui-batch-integration`. Physical-device clipping/scaling remains an
+owner acceptance check, not a claimed browser result. No dependency/native/schema change.
+
+The historical author/review handoff below is complete. New #251 accepted with one
+narrow-phone inset fix. No new reviewer-owned fix needs another review under the repo rule.
+Next owner: owner. Required reasoning: normal. Immediate next action: publish the reviewed
+app from this merged code after checking the preview/device. Blocker: owner-controlled app
+publication; OG must not publish an EAS update. Main merge is separately authorized above.
 
 - #247: New's accepted corrections are `codex-new/review-result-spacing @ f4140b5f`.
 - #249: OG author work is on `codex-og/formation-labels`, directly based on that accepted tip.
