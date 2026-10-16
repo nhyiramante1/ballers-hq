@@ -470,6 +470,7 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('See who rated you');
+    expect(markup).toMatch(/>90</);
     const entry = actionSeams.buttons.find((button) => button.label === 'See who rated you');
     expect(entry).toBeDefined();
     const push = vi.fn();
@@ -483,15 +484,13 @@ describe('mobile screen composition', () => {
     }
   });
 
-  it('renders revealed rater names and the anonymity disclosure without the aggregate score', async () => {
+  it('renders the 0–100 aggregate above rater names without pairing individual scores', async () => {
     ratingSeams.inputs = [];
     const summary = (await api.listMatches())[0];
     const loaded = await api.getMatch(summary.id);
     const ratingReceived = {
       status: 'revealed' as const,
-      get averageStars(): number {
-        throw new Error('Ratings Received must not read the aggregate score');
-      },
+      averageStars: 3.7,
       raterNames: ['Ada Keeper', 'Grace Striker', 'Lin Midfielder'],
     };
     const match: MatchDetail = {
@@ -507,11 +506,18 @@ describe('mobile screen composition', () => {
     });
 
     expect(markup).toContain('Ada Keeper');
+    expect(markup).toContain('74');
+    expect(markup).not.toContain('/ 10');
     expect(markup).toContain('Grace Striker');
     expect(markup).toContain('Lin Midfielder');
     expect(markup).toContain('Scores stay anonymous. This list does not show who gave which rating.');
     expect(ratingSeams.inputs).toHaveLength(1);
     expect(ratingSeams.inputs[0]).toBe(ratingReceived);
+    const belowQuorum = renderStaticScreen(RatingsReceivedScreen, {
+      api, params: { id: match.id },
+      state: [{ ...match, ratingReceived: { status: 'revealed', averageStars: 4.9, raterNames: ['Ada Keeper'] } }, false, null],
+    });
+    expect(belowQuorum).not.toMatch(/>98</);
   });
 
   it('renders the seeded off-app opponent on both its demo card and match screen', async () => {
@@ -648,16 +654,20 @@ describe('mobile screen composition', () => {
     const detail = await reviewApi.getMatch(match.id);
     const opponent = detail.players.find((player) =>
       player.squadId === detail.awaySquad?.id && player.showAsRatingCandidateToViewer === true)!;
-    const render = (loaded: MatchDetail) => renderStaticScreen(RateMatchScreen, {
+    const render = (loaded: MatchDetail, saved: Record<string, number> = {}) => renderStaticScreen(RateMatchScreen, {
       api: reviewApi,
       params: { id: loaded.id },
       pathname: `/rate/${loaded.id}`,
-      state: [loaded, state.currentUserId, {}, null, null, false, {}, null, false],
+      state: [loaded, state.currentUserId, saved, null, null, false, {}, null, false],
     });
 
     const offered = render(detail);
     expect(offered).toContain('Northgate Athletic');
     expect(offered).toContain(opponent.displayName);
+    expect(offered).toContain('rating out of 100');
+    expect(offered).toContain('placeholder="87"');
+    expect(offered).not.toContain('rating out of 10"');
+    expect(render(detail, { [opponent.id]: 4.35 })).toContain('Recorded · 87');
     expect(offered).not.toContain('players appear here if they allow cross-squad ratings.');
 
     const privateOpponent = {

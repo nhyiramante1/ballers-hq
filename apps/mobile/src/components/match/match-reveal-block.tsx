@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { RevealPersonalCard } from './reveal-designs';
+import { PersonalRatingCard } from './personal-rating-card';
 import { SharePodiumButton } from './share-podium-button';
 import { Section } from '@/components/ui/section';
 import { ActionButton } from '@/components/ui/action-button';
@@ -45,7 +45,7 @@ export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; view
       </Section>
       {data ? <>
         <ThemedText type="section">Your rating</ThemedText>
-        <RevealPersonalCard design="a" data={data} />
+        <PersonalRatingCard data={data} />
         <ActionButton label="See who rated you" tone="secondary" onPress={() => router.push(`/ratings-received/${match.id}` as never)} />
       </> : match.ratingReceived?.status === 'not_enough' ? <Section title="Your rating">
         <ThemedText themeColor="textSecondary">{insufficientRevealCopy(match)}</ThemedText>

@@ -1,6 +1,7 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ApiClientError } from '@campus-ball/shared/mock';
+import { formatRating100 } from '@campus-ball/shared/rating';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -26,9 +27,7 @@ import {
   ratingsAlreadyGiven,
   ratingStoredNotice,
   starRefusal,
-  starsAsTenScale,
-  tenScaleRefusal,
-  starsLabel,
+  hundredScaleRefusal,
 } from '@/view-models/rating';
 
 const BACK = <BackButton />;
@@ -147,13 +146,13 @@ export default function RateMatchScreen() {
   }, [api, id]);
 
   /**
-   * Reads the typed ten-point figure and stores it as stars. Silent when the box is untouched or
+   * Reads the typed 0–100 figure and stores it as stars. Silent when the box is untouched or
    * unchanged, so tabbing past a field nobody edited never writes and never scolds.
    */
   const submitTyped = useCallback(async (playerId: string) => {
     const raw = draft[playerId];
     if (raw === undefined) return;
-    const parsed = tenScaleRefusal(raw);
+    const parsed = hundredScaleRefusal(raw);
     if ('message' in parsed) { setError(parsed.message); return; }
     setDraft((current) => { const next = { ...current }; delete next[playerId]; return next; });
     if (saved[playerId] === parsed.stars) return;
@@ -350,7 +349,7 @@ export default function RateMatchScreen() {
                   <Pressable
                     key={stars}
                     accessibilityRole="button"
-                    accessibilityLabel={`Rate ${player.displayName} ${stars} ${stars === 1 ? 'star' : 'stars'}`}
+                    accessibilityLabel={`Rate ${player.displayName} ${formatRating100(stars, 'stars')} out of 100`}
                     accessibilityState={{ selected: filled, disabled: pending === player.id }}
                     disabled={pending === player.id}
                     onPress={() => { void rate(player.id, stars); }}
@@ -364,16 +363,9 @@ export default function RateMatchScreen() {
               })}
             </View>
             {/*
-              **The typed ten-point rating — CV-130, owner 2026-08-25.** It replaces the ±0.1
-              stepper, which the owner judged insufficient: *"it should be a box where I can type
-              in the rating like 8.7 … as an alternative to the star clicking."*
-
-              **Units, not a second opinion.** Ten-scale halves to stars, so 5★ and 10.0 are the
-              same number reaching the server — the owner's condition, in as many words: *"the
-              same looking rating on both surfaces must be applied the same in the backend."*
-              `ratings.overall` was widened from `integer` and stars from tenths to 0.05 in the
-              same pass, precisely so an odd figure like 8.7 survives storage instead of coming
-              back as 8.6.
+              **The typed 0–100 rating — owner, 2026-10-15.** Each whole point maps to 0.05
+              internal stars, so typing 87 saves the same 4.35 stars as the former 8.7 entry.
+              The backend contract and the quick star choices remain unchanged.
 
               **Available before any rating exists**, unlike the stepper it replaces. A stepper
               had nothing to adjust until a star was tapped; a box is the alternative path in, so
@@ -391,20 +383,20 @@ export default function RateMatchScreen() {
             <View style={styles.tenScale}>
               <ThemedText type="small" themeColor="textSecondary">or type</ThemedText>
               <TextInput
-                accessibilityLabel={`Type ${player.displayName}'s rating out of 10`}
-                keyboardType="decimal-pad"
-                inputMode="decimal"
-                maxLength={4}
+                accessibilityLabel={`Type ${player.displayName}'s rating out of 100`}
+                keyboardType="number-pad"
+                inputMode="numeric"
+                maxLength={3}
                 editable={pending !== player.id}
-                placeholder="8.7"
+                placeholder="87"
                 placeholderTextColor={theme.border}
-                value={draft[player.id] ?? (isRated ? starsAsTenScale(given).toFixed(1) : '')}
+                value={draft[player.id] ?? (isRated ? formatRating100(given, 'stars') : '')}
                 onChangeText={(text) => setDraft((current) => ({ ...current, [player.id]: text }))}
                 onSubmitEditing={() => { void submitTyped(player.id); }}
                 onBlur={() => { void submitTyped(player.id); }}
                 style={[styles.tenInput, { borderColor: theme.border, color: theme.text }]}
               />
-              <ThemedText type="small" themeColor="textSecondary">/ 10</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">/ 100</ThemedText>
             </View>
 
             {/*
@@ -413,12 +405,11 @@ export default function RateMatchScreen() {
               switches to the affirming primary colour the moment one is given, which is the
               nudge to keep going down the list rather than a report card.
 
-              `starsLabel` so a stepped 4.3 reads as itself while a plain tap stays "4" — a
-              trailing zero would make the fast path look like a measurement.
+              The shared formatter keeps the saved acknowledgement on the same 0–100 scale.
             */}
             <ThemedText type="caption" themeColor={isRated ? 'primary' : 'textSecondary'}>
               {isRated
-                ? `Recorded · ${starsLabel(given)} ${given === 1 ? 'star' : 'stars'}`
+                ? `Recorded · ${formatRating100(given, 'stars')}`
                 : 'Not rated yet'}
             </ThemedText>
           </View>

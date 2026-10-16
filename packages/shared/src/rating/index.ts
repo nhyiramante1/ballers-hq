@@ -13,6 +13,13 @@ import {
 import type { ReceivedRatingResult } from "../contract";
 import type { Attendance } from "../types";
 
+export function formatRating100(value: number | null | undefined, source: 'overall' | 'stars' | 'ten' = 'overall'): string {
+  if (value == null || !Number.isFinite(value)) return '—';
+  const points = value * (source === 'stars' ? 20 : source === 'ten' ? 10 : 1);
+  const bounded = Math.min(100, Math.max(0, points));
+  return String(source === 'overall' ? displayRating(bounded) : Math.round(bounded));
+}
+
 export type MatchRatingAggregate = {
   /** Arithmetic mean of the engine-scale ratings received in one match. */
   score: number;

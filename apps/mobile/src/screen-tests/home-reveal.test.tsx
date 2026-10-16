@@ -1,0 +1,86 @@
+import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { createRevealedMatchApi } from './fixtures/revealed-match';
+
+const seams = vi.hoisted(() => ({ matches: [] as MatchDetail[], viewer: null as MyProfile | null, wide: false, push: vi.fn(), buttons: [] as { label: string; onPress: () => void }[] }));
+vi.mock('expo-router', () => ({ router: { push: seams.push }, useFocusEffect: vi.fn() }));
+vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
+vi.mock('expo-image', () => ({ Image: () => null }));
+vi.mock('@/providers/app-mode-provider', () => ({ useAppMode: () => ({ appMode: 'playing' }) }));
+vi.mock('@/components/match/home-check-in-call', () => ({ HomeCheckInCall: () => null }));
+vi.mock('@/components/ui/loading-ball', () => ({ CenteredLoadingScreen: () => null }));
+vi.mock('@/components/ui/pull-indicator', () => ({ PullIndicator: () => null }));
+vi.mock('@/components/ui/how-it-works', () => ({ HowItWorks: () => null }));
+vi.mock('@/components/ui/new-player-guide', () => ({ NewPlayerGuide: () => null }));
+vi.mock('@/hooks/use-matches', () => ({ useMatches: () => ({ matches: seams.matches, viewer: seams.viewer, viewerId: seams.viewer?.id, loading: false, error: null, refresh: vi.fn(), setRsvp: vi.fn() }) }));
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wide }));
+vi.mock('@/hooks/use-pull-to-refresh', () => ({ usePullToRefresh: () => ({ scrollProps: {}, stage: 'idle' }) }));
+vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ browseAsGuest: vi.fn() }) }));
+vi.mock('@/components/ui/screen', () => ({ Screen: ({ children }: { children: import('react').ReactNode }) => children }));
+vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: () => 'result-banner-marker' }));
+vi.mock('@/components/home/home-wide-context', () => ({ HomeWideContext: () => null }));
+vi.mock('@/components/home/your-run-card', () => ({ YourRunCard: () => null }));
+vi.mock('@/components/organiser/fixtures-home', () => ({ FixturesHome: () => null }));
+vi.mock('@/components/squad/squad-next-match', () => ({ SquadNextMatch: () => 'upcoming-marker' }));
+vi.mock('@/components/ui/match-row-compact', () => ({ MatchRowCompact: () => null }));
+vi.mock('@/components/ui/action-button', () => ({ ActionButton: (props: { label: string; onPress: () => void }) => { seams.buttons.push(props); return props.label; } }));
+import { HomeScreen } from '@/app/(tabs)/index';
+
+let match: MatchDetail;
+beforeAll(async () => {
+  const api = createRevealedMatchApi();
+  [match] = await api.listMatches();
+  seams.viewer = await api.me();
+});
+afterEach(() => { vi.useRealTimers(); });
+
+function render(nonPlayer = false, extra: Partial<MatchDetail> = {}, upcoming = false) {
+  const revealed: MatchDetail = { ...match, ...extra, ratingsRevealedAt: new Date().toISOString(),
+    ...(nonPlayer ? { ratingReceived: null, viewer: { ...match.viewer, attendance: 'unknown' } } : {}),
+    mvpResult: { status: 'revealed', contests: [{ squad: null, outcome: { status: 'awarded', winners: [{ playerId: 'mvp', userId: 'mvp-user', displayName: 'Match winner', avatarUrl: null }] } }] },
+  };
+  seams.matches = [revealed, ...(upcoming ? [{ ...match, id: 'upcoming', status: 'filling' as const, ratingsRevealedAt: null, kickoffAt: new Date(Date.now() + 86400000).toISOString() }] : [])];
+  seams.buttons = [];
+  return renderToStaticMarkup(<HomeScreen />);
+}
+
+describe('actual Home after reveal', () => {
+  it.each([false, true])('leads with See ratings then one result card (wide: %s)', wide => {
+    seams.wide = wide;
+    const html = render(false, {}, true);
+    expect(html.indexOf('Your rating is in')).toBeLessThan(html.indexOf('result-banner-marker'));
+    expect(html.indexOf('See ratings')).toBeLessThan(html.indexOf('result-banner-marker'));
+    expect(html.indexOf('result-banner-marker')).toBeLessThan(html.indexOf('upcoming-marker'));
+    for (const text of ['74', 'From 4 teammates', 'Match winner']) expect(html).toContain(text);
+    expect(html).not.toContain('/ 10');
+    expect(html.match(/result-banner-marker/g)).toHaveLength(1);
+    expect(html).not.toContain('Preview reveal designs');
+    seams.buttons.find(button => button.label === 'See ratings')!.onPress();
+    expect(seams.push).toHaveBeenCalledWith(`/match/${match.id}`);
+  });
+  it.each([false, true])('gives non-players a podium action without a personal figure (wide: %s)', wide => {
+    seams.wide = wide;
+    const html = render(true);
+    expect(html).toContain('Results are out');
+    expect(html).toContain('See the podium');
+    expect(html).not.toContain('Your rating is in');
+    expect(html).not.toContain('From 4 teammates');
+    expect(html.indexOf('See the podium')).toBeLessThan(html.indexOf('result-banner-marker'));
+  });
+  it('shows insufficient-raters copy and the MVP without exposing a personal score', () => {
+    const html = render(false, { ratingReceived: { status: 'not_enough' }, viewer: { ...match.viewer, ratingsReceivedCount: 2 } });
+    expect(html).toContain('Not enough teammates rated you this time (2 of 3 needed)');
+    expect(html).toContain('Match winner');
+    expect(html).not.toContain('>74<');
+  });
+  it('hides the notice at expiry but keeps the result poster', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-15T23:00:00Z'));
+    render();
+    vi.setSystemTime(new Date('2026-10-17T23:00:00Z'));
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(html).not.toContain('Your rating is in');
+    expect(html).toContain('result-banner-marker');
+  });
+});

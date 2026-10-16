@@ -765,6 +765,7 @@ function recompute(
         : role;
     }),
     lineup: { ...match.lineup, isStale: lineupIsStale },
+    ratingsRevealedAt: revealedAt[match.id] ?? null,
     ratingReceived: receivedRatingResult({
       eligible: ratingResultEligible,
       /**
@@ -880,6 +881,7 @@ function summary(match: MatchDetail): MatchSummary {
   // Explicit like the HTTP server: a destructuring rest would silently start returning the
   // next detail-only field added to MatchDetail because TypeScript does not strip properties.
   return {
+    ratingsRevealedAt: match.ratingsRevealedAt ?? null,
     title: match.title ?? null,
     result: match.result ?? null,
     id: match.id,

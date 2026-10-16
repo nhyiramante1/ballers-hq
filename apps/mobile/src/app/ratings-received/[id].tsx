@@ -1,4 +1,5 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
+import { MIN_RATERS_TO_APPLY } from '@campus-ball/shared';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -13,14 +14,15 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { playedOnLabel } from '@/view-models/match';
 import { raterCountCopy, revealedRaterNames } from '@/view-models/received-rating';
+import { formatRating100 } from '@campus-ball/shared/rating';
 
 /**
  * CV-161. The per-match list of people who participated in this viewer's revealed rating.
  * Scores never appear per row: the contract severs that pairing before the client receives it.
  */
-export default function RatingsReceivedScreen({ previewMatchId }: { previewMatchId?: string } = {}) {
+export default function RatingsReceivedScreen() {
   const params = useLocalSearchParams<{ id: string }>();
-  const matchId = previewMatchId ?? (typeof params.id === 'string' ? params.id : '');
+  const matchId = typeof params.id === 'string' ? params.id : '';
   const api = useMatchApi();
   const [match, setMatch] = useState<MatchDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,6 +71,10 @@ export default function RatingsReceivedScreen({ previewMatchId }: { previewMatch
           {match.venue.name} · {playedOnLabel(match.kickoffAt, match.squad.timezone)}
         </ThemedText>
         <ThemedText themeColor="textSecondary">{raterCountCopy(names)}</ThemedText>
+        {match.ratingReceived?.status === 'revealed' && names.length >= MIN_RATERS_TO_APPLY && <>
+          <ThemedText type="scoreboard" themeColor="primary">{formatRating100(match.ratingReceived.averageStars, 'stars')}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">On the day</ThemedText>
+        </>}
       </View>
       <Section title="Teammates">
         {names.map((name, index) => (

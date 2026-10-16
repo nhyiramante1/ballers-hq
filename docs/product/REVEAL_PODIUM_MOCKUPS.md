@@ -1,5 +1,6 @@
-Historical design/preview record. **The current implementation and tonight's reduced scope
-are documented in `REVEAL_PODIUM_TONIGHT.md`.** In particular, the native capture dependencies
+Historical design/preview record. **The current implementation is documented in
+`AFTER_REVEAL_EVIDENCE.md` (#245); the playground routes and mockup scripts are removed.** The earlier reduced scope
+is recorded in `REVEAL_PODIUM_TONIGHT.md`. In particular, the native capture dependencies
 and personal-card sharing described below have been removed. Do not use this history as the
 current merge/publish checklist.
 
