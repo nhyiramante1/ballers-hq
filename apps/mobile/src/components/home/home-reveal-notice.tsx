@@ -20,8 +20,8 @@ export function HomeRevealNotice({ match, viewer }: { match: MatchDetail; viewer
       <Section title={played ? 'Your rating is in' : 'Results are out'}>
         <ThemedText type="smallBold">{match.title?.trim() || matchTitle(match)}</ThemedText>
         {data ? <View style={styles.figure}>
-          <ThemedText type="scoreboard" themeColor="primary">{formatRating100(data.day, 'ten')}</ThemedText>
-          <View>
+          <ThemedText type="scoreboard" themeColor="primary" style={styles.rating}>{formatRating100(data.day, 'ten')}</ThemedText>
+          <View style={styles.figureCopy}>
             <ThemedText>On the day</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">From {count} teammates</ThemedText>
           </View>
@@ -35,4 +35,9 @@ export function HomeRevealNotice({ match, viewer }: { match: MatchDetail; viewer
   );
 }
 
-const styles = StyleSheet.create({ figure: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three } });
+const styles = StyleSheet.create({
+  figure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.three },
+  // Leave room for native font ascenders, descenders and side bearings at weight 900.
+  rating: { lineHeight: 80, letterSpacing: 0, paddingVertical: Spacing.half, paddingHorizontal: Spacing.one, flexShrink: 0, includeFontPadding: true },
+  figureCopy: { flexShrink: 1 },
+});

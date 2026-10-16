@@ -1,3 +1,40 @@
+# Current owner batch: Fri 2026-10-16 — accepted, integration gate passed
+
+Owner explicitly approved main merge after checks; owner will publish the app afterward.
+All three accepted tips are combined: #247 `f4140b5f`, #249 New's corrected `9ec93092`,
+#250 `7a2a6dc1`. Conflict-free integration `54283d1c` passed collection parity 422,
+full Vitest 422 files / 4,059 tests (including database/concurrency), all four workspace
+typechecks, and diff hygiene. Initial sandbox run could not execute tests because of
+Windows temp-file rename EPERM; the successful run used the required permissions.
+Compiled actual Expo preview at 8123 verified final 14-point inset at 360px, flat/angled
+labels without text overflow, Home 76 and both named five-slot timelines. Fresh captures:
+`docs/product/assets/ui-batch-integration`. Physical-device clipping/scaling remains an
+owner acceptance check, not a claimed browser result. No dependency/native/schema change.
+
+The historical author/review handoff below is complete. New #251 accepted with one
+narrow-phone inset fix. No new reviewer-owned fix needs another review under the repo rule.
+Next owner: owner. Required reasoning: normal. Immediate next action: publish the reviewed
+app from this merged code after checking the preview/device. Blocker: owner-controlled app
+publication; OG must not publish an EAS update. Main merge is separately authorized above.
+
+- #247: New's accepted corrections are `codex-new/review-result-spacing @ f4140b5f`.
+- #249: OG author work is on `codex-og/formation-labels`, directly based on that accepted tip.
+  Position stays left, rating right; narrower label footprint and subtly stronger ratings.
+  Home rating has local ink padding/line-height fixes. Evidence: `docs/product/FORMATION_LABELS_EVIDENCE.md`.
+  Focused 22 tests, full mobile 149 files / 1,241 tests and mobile TypeScript passed.
+  Six actual Expo web captures cover flat/angled and Home, light/dark at 393 x 852.
+  Physical iPhone clipping/font scaling remains an owner device check.
+- #250: OG independently accepted Third's `codex-third/home-timeline @ 7a2a6dc1`.
+  Focused 46 tests and mobile TypeScript passed; see `docs/product/HOME_TIMELINE_OG_REVIEW.md`.
+- New reviews #249 next, fixing P2/P3 on its review branch and returning only P1.
+  Do not repeat the full release suite for review. Owner manually wakes seats; no wake sent.
+- OG then combines accepted #247/#249/#250 locally and runs the exact-tree integration gate.
+  No main merge or production publication without separate owner confirmation.
+
+Next owner: Codex New. Required reasoning: high. Immediate next action: independently review #249.
+Blocker before integration/publication: New acceptance, exact combined-tree gate, owner visuals/device
+acceptance where needed, and separate main/publication confirmation.
+
 # 🧽 POLISH FIRST — owner, 2026-09-25. **Every seat reads this before its block.**
 
 **The owner's order:** polish first, shipped to build 19 by EAS update wherever it can be; what cannot

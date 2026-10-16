@@ -97,7 +97,7 @@ describe('podium reveal, public data and actual image route', () => {
     await harness.db.insert(matchMvpVotes).values(indices.map((candidate, i) => ({ matchId: f.match.id, voterId: f.people[i + 3]!.id, candidateMatchPlayerId: f.players[candidate]!.id })));
     await harness.db.insert(matchMvpAwards).values((count === 3 ? [0, 1, 2] : [0]).map(i => ({ matchId: f.match.id, candidateMatchPlayerId: f.players[i]!.id, voteCount: indices.filter(index => index === i).length, awardedAt: f.now })));
     const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
-    expect(card.version).toMatch(/^pd4-/);
+    expect(card.version).toMatch(/^pd6-/);
     expect(card.source).toBe('MVP vote');
     expect(card.players).toHaveLength(3);
     expect(new Set(card.players.map(player => player.id)).size).toBe(3);
@@ -162,7 +162,7 @@ describe('podium reveal, public data and actual image route', () => {
     await harness.db.update(squads).set({ suspendedAt: new Date() }).where(eq(squads.id, f.squad.id));
     expect((await get(f.match.slug)).status).toBe(404);
   });
-  it('renders real 1080x1350 PNGs for both themes, with exact/stale/unversioned CDN policies', async () => {
+  it('renders real 1080x1040 PNGs for both themes, with exact/stale/unversioned CDN policies', async () => {
     const f = await seed();
     await harness.db.insert(matchMvpVotes).values(f.people.slice(3).map(person => ({ matchId: f.match.id, voterId: person.id, candidateMatchPlayerId: f.players[0]!.id })));
     await harness.db.insert(matchMvpAwards).values({ matchId: f.match.id, candidateMatchPlayerId: f.players[0]!.id, voteCount: 3, awardedAt: f.now });
@@ -177,7 +177,7 @@ describe('podium reveal, public data and actual image route', () => {
       const bytes = Buffer.from(await response.arrayBuffer());
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
       expect(bytes.readUInt32BE(16)).toBe(1080);
-      expect(bytes.readUInt32BE(20)).toBe(1350);
+      expect(bytes.readUInt32BE(20)).toBe(1040);
       if (process.env.PODIUM_EVIDENCE_DIR) {
         await mkdir(process.env.PODIUM_EVIDENCE_DIR, { recursive: true });
         await writeFile(join(process.env.PODIUM_EVIDENCE_DIR, `podium-${theme}.png`), bytes);

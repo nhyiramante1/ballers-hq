@@ -15,7 +15,7 @@ describe("match link-preview metadata", () => {
     expect(metadata.twitter).toMatchObject({ card: "summary_large_image", images: [card] });
   });
 
-  it("previews a finished match as the 1080x1350 result Poster", () => {
+  it("previews a finished match as the compact result poster", () => {
     const metadata = matchMetadata({
       slug: "sat-4pm",
       venueName: "Phi Chi Field",
@@ -23,7 +23,7 @@ describe("match link-preview metadata", () => {
       resultPoster: true,
     });
 
-    const poster = { url: "/api/og/match/sat-4pm", width: 1080, height: 1350, alt: "Phi Chi Field match result" };
+    const poster = { url: "/api/og/match/sat-4pm", width: 1080, height: 1120, alt: "Phi Chi Field match result" };
     expect(metadata.openGraph).toMatchObject({ images: [poster] });
     expect(metadata.twitter).toMatchObject({ images: [poster] });
   });

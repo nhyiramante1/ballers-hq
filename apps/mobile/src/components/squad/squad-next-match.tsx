@@ -1,4 +1,3 @@
-import { CHECKIN_OPENS_MINUTES_BEFORE } from '@campus-ball/shared';
 import { LOCALE } from '@campus-ball/shared/config';
 import type { MatchCounts, MatchDetail, RsvpInput } from '@campus-ball/shared/contract';
 import { acceptsMatchActions } from '@campus-ball/shared/match-rules';
@@ -18,12 +17,12 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePitchStyle } from '@/hooks/use-pitch-style';
 import { invitationSide } from '@/view-models/invitation-banner';
-import { checkInPrompt } from '@/view-models/check-in-prompt';
 import { lineupView, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { matchTitle } from '@/view-models/match-title';
 import { lineupGraceNotice } from '@/view-models/live-match';
 import { mapsUrl } from '@/view-models/venues';
 import { homeMatchUsesColumns } from '@/view-models/web-wide-layout';
+import { HomeMatchTimeline } from '@/components/home/home-match-timeline';
 
 export function SquadNextMatch({
   match,
@@ -31,6 +30,7 @@ export function SquadNextMatch({
   onPress,
   onRsvpChange,
   wideHome = false,
+  showTimeline = false,
 }: {
   match: MatchDetail;
   viewerId: string | null;
@@ -38,6 +38,7 @@ export function SquadNextMatch({
   onRsvpChange?: (input: RsvpInput) => void;
   /** Home alone opts into the wide side-by-side card; Squad and every phone keep the current stack. */
   wideHome?: boolean;
+  showTimeline?: boolean;
 }) {
   const theme = useTheme();
   const generated = match.lineup.generatedAt !== null;
@@ -90,20 +91,16 @@ export function SquadNextMatch({
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={openLabel}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.card,
-        { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-        pressed && styles.pressed,
-      ]}>
-      <MatchHeading match={match} viewerId={viewerId} />
-      <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
-      <MatchPitch match={match} viewerId={viewerId} generated={generated} />
+    <View style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={openLabel} onPress={onPress}
+        style={({ pressed }) => [styles.phoneMatchTap, pressed && styles.pressed]}>
+        <MatchHeading match={match} viewerId={viewerId} />
+        <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} />
+        <MatchPitch match={match} viewerId={viewerId} generated={generated} />
+      </Pressable>
+      {showTimeline && <HomeMatchTimeline match={match} now={now} />}
       {trailingNotices}
-    </Pressable>
+    </View>
   );
 }
 
@@ -218,17 +215,6 @@ function answerCopy(rsvp: MatchDetail['viewer']['rsvp']): string {
   return "You haven't answered";
 }
 
-function checkInCopy(match: MatchDetail, now: Date): string {
-  if (match.viewer.hasCheckedIn) return `${match.counts.checkedIn} checked in · You're checked in`;
-  if (match.viewer.canCheckIn || checkInPrompt(match, now) !== null) {
-    return `${match.counts.checkedIn} checked in · Check-in is open`;
-  }
-  if (match.status === 'completed' || match.status === 'settled' || match.status === 'cancelled') return 'Check-in is closed';
-  const opensAt = new Date(match.kickoffAt).getTime() - CHECKIN_OPENS_MINUTES_BEFORE * 60_000;
-  const minutes = Math.max(1, Math.ceil((opensAt - now.getTime()) / 60_000));
-  return opensAt > now.getTime() ? `Check-in opens in ${minutes} min` : 'Check-in opens at the pitch';
-}
-
 function readinessCopy(match: MatchDetail): { label: string; value: string } {
   if (match.status === 'filling') {
     const needed = Math.max(0, match.minPlayers - match.counts.confirmed);
@@ -339,55 +325,6 @@ function HomeMatchBrief({
   );
 }
 
-type TimelineState = 'done' | 'now' | 'next';
-
-function TimelineStep({ label, detail, state }: { label: string; detail: string; state: TimelineState }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.timelineStep}>
-      <View
-        style={[
-          styles.timelineDot,
-          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-          state === 'done' && { backgroundColor: theme.primary, borderColor: theme.primary },
-          state === 'now' && { borderColor: theme.primary },
-        ]}
-      />
-      <ThemedText type="caption" themeColor={state === 'next' ? 'textSecondary' : undefined} style={styles.timelineLabel}>{label}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.timelineDetail}>{detail}</ThemedText>
-    </View>
-  );
-}
-
-function HomeMatchTimeline({ match, now }: { match: MatchDetail; now: Date }) {
-  const theme = useTheme();
-  const answered = match.viewer.rsvp !== null;
-  const locked = ['locked', 'at_risk', 'live', 'completed', 'settled'].includes(match.status);
-  const checkInOpen = match.viewer.canCheckIn || checkInPrompt(match, now) !== null;
-  const checkedIn = match.viewer.hasCheckedIn;
-  const kickoffReached = now.getTime() >= new Date(match.kickoffAt).getTime()
-    || ['live', 'completed', 'settled'].includes(match.status);
-  const ended = match.status === 'completed' || match.status === 'settled';
-  const end = new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
-  const time = (value: Date) => new Intl.DateTimeFormat(LOCALE, {
-    hour: 'numeric', minute: '2-digit', hour12: true, timeZone: match.squad.timezone,
-  }).format(value);
-  const state = (done: boolean, current: boolean): TimelineState => done ? 'done' : current ? 'now' : 'next';
-  return (
-    <View style={[styles.timeline, { borderColor: theme.border }]} accessibilityLabel="Match timeline">
-      <ThemedText type="caption" themeColor="primary">MATCH TIMELINE</ThemedText>
-      <View style={styles.timelineTrack}>
-        <View style={[styles.timelineLine, { backgroundColor: theme.border }]} />
-        <TimelineStep label="ANSWER" detail={answered ? answerCopy(match.viewer.rsvp) : 'Needed'} state={state(answered, !answered)} />
-        <TimelineStep label="LOCK" detail={locked ? `${match.counts.confirmed} confirmed` : readinessCopy(match).label} state={state(locked, answered && !locked)} />
-        <TimelineStep label="CHECK-IN" detail={checkedIn ? 'Checked in' : checkInOpen ? 'Open now' : checkInCopy(match, now)} state={state(checkedIn, checkInOpen && !checkedIn)} />
-        <TimelineStep label="KICKOFF" detail={kickoffReached ? 'Started' : countdownCopy(match.kickoffAt, now).replace('Kickoff ', '')} state={state(kickoffReached, locked && !checkInOpen && !kickoffReached)} />
-        <TimelineStep label="FULL TIME" detail={ended ? 'Complete' : time(end)} state={state(ended, kickoffReached && !ended)} />
-      </View>
-    </View>
-  );
-}
-
 function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts; minPlayers: number; filling: boolean }) {
   const theme = useTheme();
   const likely = counts.expectedTurnout === null ? null : Math.round(counts.expectedTurnout);
@@ -427,6 +364,7 @@ const styles = StyleSheet.create({
   widePitch: { width: '100%', alignSelf: 'center' },
   widePitchFlat: { width: '100%', maxWidth: 300, alignSelf: 'center' },
   card: { gap: Spacing.three, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.three, overflow: 'hidden' },
+  phoneMatchTap: { gap: Spacing.three },
   topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   squadLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   squadName: { flexShrink: 1, minWidth: 0 },
@@ -451,12 +389,5 @@ const styles = StyleSheet.create({
   briefStatLabel: { fontSize: 9, lineHeight: 11 },
   answerChoices: { flexDirection: 'row', gap: Spacing.one },
   answerChoice: { minHeight: 34, minWidth: 44, borderRadius: Radius.sm, paddingHorizontal: Spacing.one, paddingVertical: Spacing.one },
-  timeline: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
-  timelineTrack: { position: 'relative', flexDirection: 'row', alignItems: 'flex-start' },
-  timelineLine: { position: 'absolute', top: 9, left: '10%', right: '10%', height: 2 },
-  timelineStep: { flex: 1, minWidth: 0, alignItems: 'center', gap: Spacing.half },
-  timelineDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2 },
-  timelineLabel: { fontSize: 9, lineHeight: 11, textAlign: 'center' },
-  timelineDetail: { fontSize: 10, lineHeight: 12, textAlign: 'center' },
   pressed: { opacity: 0.82 },
 });

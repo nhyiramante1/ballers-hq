@@ -13,7 +13,7 @@ describe('result poster client cache boundary', () => {
     expect(poster.props.cachePolicy).toBe('memory-disk');
     expect(poster.props.source.uri).toBe(resultCardUrl('card', 'feed', 'light', 'rp1-current'));
     expect(poster.props.recyclingKey).toBe(poster.props.source.uri);
-    expect(poster.props.style[0]).toMatchObject({ width: '100%', aspectRatio: 1080 / 1350 });
+    expect(poster.props.style[0]).toMatchObject({ width: '100%', aspectRatio: 1080 / 1120 });
     expect(poster.props.style[1]).toEqual({ backgroundColor: '#243028' });
   });
   it('does not trust the old partial key or persist an unversioned fallback', () => {

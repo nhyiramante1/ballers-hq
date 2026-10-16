@@ -22,7 +22,7 @@ vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: () =>
 vi.mock('@/components/home/home-wide-context', () => ({ HomeWideContext: () => null }));
 vi.mock('@/components/home/your-run-card', () => ({ YourRunCard: () => null }));
 vi.mock('@/components/organiser/fixtures-home', () => ({ FixturesHome: () => null }));
-vi.mock('@/components/squad/squad-next-match', () => ({ SquadNextMatch: () => 'upcoming-marker' }));
+vi.mock('@/components/squad/squad-next-match', () => ({ SquadNextMatch: ({ showTimeline }: { showTimeline?: boolean }) => showTimeline ? 'upcoming-marker-with-timeline' : 'upcoming-marker' }));
 vi.mock('@/components/ui/match-row-compact', () => ({ MatchRowCompact: () => null }));
 vi.mock('@/components/ui/action-button', () => ({ ActionButton: (props: { label: string; onPress: () => void }) => { seams.buttons.push(props); return props.label; } }));
 import { HomeScreen } from '@/app/(tabs)/index';
@@ -46,12 +46,13 @@ function render(nonPlayer = false, extra: Partial<MatchDetail> = {}, upcoming = 
 }
 
 describe('actual Home after reveal', () => {
-  it.each([false, true])('leads with See ratings then one result card (wide: %s)', wide => {
+  it.each([false, true])('leads with See ratings, the filling match, then one result card (wide: %s)', wide => {
     seams.wide = wide;
     const html = render(false, {}, true);
     expect(html.indexOf('Your rating is in')).toBeLessThan(html.indexOf('result-banner-marker'));
     expect(html.indexOf('See ratings')).toBeLessThan(html.indexOf('result-banner-marker'));
-    expect(html.indexOf('result-banner-marker')).toBeLessThan(html.indexOf('upcoming-marker'));
+    expect(html.indexOf('See ratings')).toBeLessThan(html.indexOf('upcoming-marker'));
+    expect(html.indexOf('upcoming-marker')).toBeLessThan(html.indexOf('result-banner-marker'));
     for (const text of ['74', 'From 4 teammates', 'Match winner']) expect(html).toContain(text);
     expect(html).not.toContain('/ 10');
     expect(html.match(/result-banner-marker/g)).toHaveLength(1);
@@ -67,6 +68,15 @@ describe('actual Home after reveal', () => {
     expect(html).not.toContain('Your rating is in');
     expect(html).not.toContain('From 4 teammates');
     expect(html.indexOf('See the podium')).toBeLessThan(html.indexOf('result-banner-marker'));
+    expect(html.match(/result-banner-marker/g)).toHaveLength(1);
+    expect(html).not.toContain('upcoming-marker');
+  });
+  it.each([false, true])('shows one result without an upcoming match for a player (wide: %s)', wide => {
+    seams.wide = wide;
+    const html = render();
+    expect(html).toContain('See ratings');
+    expect(html.match(/result-banner-marker/g)).toHaveLength(1);
+    expect(html).not.toContain('upcoming-marker');
   });
   it('shows insufficient-raters copy and the MVP without exposing a personal score', () => {
     const html = render(false, { ratingReceived: { status: 'not_enough' }, viewer: { ...match.viewer, ratingsReceivedCount: 2 } });
@@ -82,5 +92,18 @@ describe('actual Home after reveal', () => {
     const html = renderToStaticMarkup(<HomeScreen />);
     expect(html).not.toContain('Your rating is in');
     expect(html).toContain('result-banner-marker');
+  });
+  it.each([false, true])('retains the finished timeline while ratings are pending (upcoming: %s)', upcoming => {
+    render(false, {}, upcoming);
+    seams.matches[0] = { ...seams.matches[0], status: 'completed', ratingsRevealedAt: null, endedAt: new Date(Date.now() - 3600000).toISOString(),
+      ratingReceived: { status: 'pending' }, mvpResult: { status: 'pending' }, viewer: { ...seams.matches[0].viewer, canRate: true, hasRatedTeammates: false } };
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(html).toContain(`match-timeline-${match.id}`);
+    expect(html).toContain('RATINGS, current stage, Rate teammates');
+    expect(html.indexOf('MATCH TIMELINE')).toBeLessThan(html.indexOf('result-banner-marker'));
+    if (upcoming) {
+      expect(html).toContain('upcoming-marker-with-timeline');
+      expect(html.indexOf('upcoming-marker')).toBeLessThan(html.indexOf('MATCH TIMELINE'));
+    }
   });
 });

@@ -37,7 +37,7 @@ describe('reviewed Option A server render parity', () => {
     const sources = await loadPodiumShirtSources(['black']);
     expect(sources.black).toMatch(/^data:image\/png;base64,/);
     const html = renderToStaticMarkup(<PodiumPoster card={card} theme="dark" shirtSources={sources} />);
-    for (const colour of [floodlit.dark.background, floodlit.dark.panel, floodlit.dark.panelRaised, floodlit.dark.primary, floodlit.dark.border]) expect(html).toContain(colour);
+    for (const colour of [floodlit.dark.panel, floodlit.dark.panelRaised, floodlit.dark.primary, floodlit.dark.border]) expect(html).toContain(colour);
     expect(html.match(/<img/g)).toHaveLength(3);
     expect(html).not.toContain('<svg');
     expect(html).toContain('Jama Black Stars 3–1 Caucasian Invasion');
@@ -60,7 +60,7 @@ describe('reviewed Option A server render parity', () => {
     expect(html.match(/BIG KOK/g)).toHaveLength(2);
     expect(html).toContain(fullName);
     expect(html).not.toContain('BIG…');
-    const response = new ImageResponse(<PodiumPoster card={renamed} theme="dark" shirtSources={sources} />, { width: 1080, height: 1350, fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }] });
+    const response = new ImageResponse(<PodiumPoster card={renamed} theme="dark" shirtSources={sources} />, { width: 1080, height: 1040, fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }] });
     const bytes = Buffer.from(await response.arrayBuffer());
     expect(bytes.readUInt32BE(16)).toBe(1080);
     if (process.env.PODIUM_EVIDENCE_DIR) {
@@ -72,11 +72,11 @@ describe('reviewed Option A server render parity', () => {
     const sources = await loadPodiumShirtSources(['black']);
     for (const theme of ['dark', 'light'] as const) {
       const response = new ImageResponse(<PodiumPoster card={card} theme={theme} shirtSources={sources} />, {
-        width: 1080, height: 1350, fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }],
+        width: 1080, height: 1040, fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }],
       });
       const bytes = Buffer.from(await response.arrayBuffer());
       expect(bytes.readUInt32BE(16)).toBe(1080);
-      expect(bytes.readUInt32BE(20)).toBe(1350);
+      expect(bytes.readUInt32BE(20)).toBe(1040);
       if (process.env.PODIUM_EVIDENCE_DIR) {
         await mkdir(process.env.PODIUM_EVIDENCE_DIR, { recursive: true });
         await writeFile(join(process.env.PODIUM_EVIDENCE_DIR, `approved-option-a-${theme}.png`), bytes);

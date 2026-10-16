@@ -128,5 +128,5 @@ export function ResultCardShare({ match }: { match: MatchDetail }) {
 
 const styles = StyleSheet.create({
   stack: { gap: Spacing.two },
-  poster: { width: '100%', aspectRatio: 1080 / 1350, borderRadius: Radius.lg },
+  poster: { width: '100%', aspectRatio: 1080 / 1120, borderRadius: Radius.lg },
 });
