@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { matchPlayers, matches, profiles, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { matchPlayers, matches, profiles, ratingHistory, ratings, squadMembers, squads, users, venues } from "@campus-ball/db";
+import { ratingStarsToEngineScore } from "@campus-ball/shared/rating";
 import { eq } from "drizzle-orm";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
@@ -60,6 +61,29 @@ describe("public poster version against a real database", () => {
     await undoAttendanceVouch(harness.db, { matchId: f.match.id, playerId: f.player.id, reporterId: f.host.id });
     expect(warm).toHaveBeenCalledTimes(2);
     expect((await loadResultCardData(harness.db, f.match.slug))?.version).toBe(before?.version);
+  });
+
+  it("exposes the persisted reveal time, and only quorum day averages on the app's /10 scale", async () => {
+    const fixture = await seed();
+    const service = createMatchService(harness.db);
+    expect((await service.get(fixture.match.id, fixture.host.id)).ratingsRevealedAt).toBeNull();
+    const voters = await harness.db.insert(users).values(Array.from({ length: 3 }, () => ({ id: crypto.randomUUID(), name: 'Voter', email: `${crypto.randomUUID()}@example.com` }))).returning();
+    await harness.db.insert(ratings).values(voters.map(voter => ({ matchId: fixture.match.id, raterId: voter.id, rateeId: fixture.host.id, overall: ratingStarsToEngineScore(4.9) })));
+    await harness.db.insert(ratingHistory).values({ matchId: fixture.match.id, userId: fixture.host.id, before: 73, after: 76, matchScore: 98, raterCount: 3 });
+    const future = new Date(Date.now() + 60_000);
+    await harness.db.update(matches).set({ ratingsRevealedAt: future }).where(eq(matches.id, fixture.match.id));
+    expect((await loadResultCardData(harness.db, fixture.match.slug))?.mvp).toBeNull();
+    const actual = new Date(Date.now() - 1000);
+    await harness.db.update(matches).set({ ratingsRevealedAt: actual }).where(eq(matches.id, fixture.match.id));
+    expect((await service.get(fixture.match.id, fixture.host.id)).ratingsRevealedAt).toBe(actual.toISOString());
+    expect((await service.list(fixture.host.id)).find(row => row.id === fixture.match.id)?.ratingsRevealedAt).toBe(actual.toISOString());
+    const card = await loadResultCardData(harness.db, fixture.match.slug);
+    expect(card?.mvp).toMatchObject({ score: 98, dayRating: 9.8, raterCount: 3 });
+    const previousVersion = card?.version;
+    await harness.db.delete(ratings).where(eq(ratings.raterId, voters[0]!.id));
+    const under = await loadResultCardData(harness.db, fixture.match.slug);
+    expect(under?.mvp?.dayRating).toBeNull();
+    expect(under?.version).not.toBe(previousVersion);
   });
 
   it("changes after actual result reporting/correction, rename and rating reveal", async () => {

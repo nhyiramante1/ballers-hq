@@ -41,7 +41,7 @@ const card: ResultCardData = {
   score: { home: 5, away: 1, pending: true },
   playedCount: 7,
   ratingsRevealed: true,
-  mvp: { name: "Maya Brooks", score: 86, raterCount: 4, voted: false },
+  mvp: { name: "Maya Brooks", score: 86, dayRating: 8.6, raterCount: 4, voted: false },
 };
 
 async function main() {

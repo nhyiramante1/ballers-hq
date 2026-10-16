@@ -1,5 +1,8 @@
 # #242: TONIGHT handoff
 
+Historical #242 handoff. #245 (`AFTER_REVEAL_EVIDENCE.md`) now adds the Home notice,
+clarifies scales and removes the playground routes and preview injection paths.
+
 Codex Third, medium. Branch `codex-third/reveal-podium`. Reviewer: Claude OG.
 The 2026-10-15 TONIGHT comment on #242 supersedes the original scope and the historical
 mockup/native-capture notes in `REVEAL_PODIUM_MOCKUPS.md`. No merge, release, or deployment

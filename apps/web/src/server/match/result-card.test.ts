@@ -1,4 +1,5 @@
 import { MIN_RATERS_TO_APPLY } from "@campus-ball/shared";
+import { ratingStarsToEngineScore } from "@campus-ball/shared/rating";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -6,6 +7,7 @@ import {
   resultCardHeadline,
   resultCardScore,
   withRating,
+  resultCardDayRating,
   selectResultCardMvp,
   type ResultCardMvpCandidate,
 } from "./result-card";
@@ -67,7 +69,7 @@ describe("result-card headlines", () => {
     awayName: "Eastside",
     result: { status: "final", outcome: "home_win", forfeitedSide: null, homeScore: 3, awayScore: 2 } as const,
     attendance: 18,
-    mvp: { name: "Maya", score: 86, raterCount: 4, voted: false },
+    mvp: { name: "Maya", score: 86, dayRating: 8.6, raterCount: 4, voted: false },
   };
 
   it("is deterministic for the same match", () => {
@@ -119,9 +121,18 @@ describe("withRating", () => {
   it("uses the article the number is spoken with", () => {
     expect(withRating(86)).toBe("an 86");
     expect(withRating(80)).toBe("an 80");
-    expect(withRating(11)).toBe("an 11");
-    expect(withRating(18)).toBe("an 18");
+    expect(withRating(100)).toBe("a 100");
     expect(withRating(75)).toBe("a 75");
-    expect(withRating(91)).toBe("a 91");
+    expect(withRating(98)).toBe("a 98");
+  });
+});
+
+describe("public day-rating scale", () => {
+  it("uses the same individual star conversion and mean rounding as the app", () => {
+    expect(resultCardDayRating(Array(3).fill(ratingStarsToEngineScore(4.9)))).toBe(9.8);
+    expect(resultCardDayRating(Array(3).fill(ratingStarsToEngineScore(1)))).toBe(2);
+    expect(resultCardDayRating(Array(3).fill(ratingStarsToEngineScore(5)))).toBe(10);
+    expect(resultCardDayRating([1, 5, 5].map(ratingStarsToEngineScore))).toBe(7.4);
+    expect(resultCardDayRating([99, 99])).toBeNull();
   });
 });

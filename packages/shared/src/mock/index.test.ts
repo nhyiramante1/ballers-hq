@@ -20,6 +20,17 @@ async function expectCode(promise: Promise<unknown>, code: ApiClientError["code"
 }
 
 describe("mock match API", () => {
+  it("carries only the persisted reveal timestamp through detail and summary", async () => {
+    const state = createReviewFixtureState(new Date('2030-03-01T12:00:00Z'));
+    const match = state.matches.find(row => row.slug === 'review-squad-completed')!;
+    const api = createMockApi(state);
+    expect((await api.getMatch(match.id)).ratingsRevealedAt).toBeNull();
+    const actual = '2030-03-01T11:59:37Z';
+    state.ratingsRevealedAt[match.id] = actual;
+    const revealedApi = createMockApi(state);
+    expect((await revealedApi.getMatch(match.id)).ratingsRevealedAt).toBe(actual);
+    expect((await revealedApi.listMatches()).find(row => row.id === match.id)?.ratingsRevealedAt).toBe(actual);
+  });
   it.each([[0, "present"], [59_000, "present"], [59_999, "present"], [60_000, "late"]] as const)(
     "classifies a mock check-in at kickoff + %s ms as %s", async (offset, attendance) => {
       const state = createFixtureState();

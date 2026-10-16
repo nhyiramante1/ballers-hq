@@ -19,7 +19,6 @@ import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ResultCardShare } from '@/components/match/result-card-share';
-import { RevealDesignBlock, type RevealDesignPreview } from '@/components/match/reveal-designs';
 import { MatchRevealBlock } from '@/components/match/match-reveal-block';
 import { matchRevealAvailable } from '@/view-models/match-reveal';
 import { ThemedText } from '@/components/themed-text';
@@ -46,14 +45,14 @@ import { useTheme } from '@/hooks/use-theme';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { starsAsTenScale } from '@/view-models/rating';
+import { formatRating100 } from '@campus-ball/shared/rating';
 import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress, viewerCanManageGuests } from '@/view-models/match';
 
-export default function MatchDetailScreen({ revealPreview }: { revealPreview?: RevealDesignPreview } = {}) {
+export default function MatchDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
-  const matchId = revealPreview?.matchId ?? (typeof params.id === 'string' ? params.id : '');
+  const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
   const wideWeb = useWideWebLayout();
   const api = useMatchApi();
@@ -408,7 +407,6 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
-      {revealPreview?.controls}
       {promoteRating && !matchRevealAvailable(match) && ratingPanel}
       {confirmingFullTime && (
         <AlertDialog
@@ -431,10 +429,10 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
       {finished && (
         <>
-          {revealPreview ? <RevealDesignBlock preview={revealPreview} /> : matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
+          {matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />
           </Section>}
-          {!revealPreview && !matchRevealAvailable(match) && <RatedByProgress viewer={match.viewer} />}
+          {!matchRevealAvailable(match) && <RatedByProgress viewer={match.viewer} />}
         </>
       )}
       {!wideWeb && checkInCall && (
@@ -863,7 +861,7 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
         and building one would undo the anonymity the whole rating design is built on. CV-161 moves
         that list behind an explicit tap so ten names do not become a paragraph in this long screen.
       */}
-      {!revealPreview && !matchRevealAvailable(match) && match.ratingReceived && (
+      {!matchRevealAvailable(match) && match.ratingReceived && (
         <Section title="Your ratings">
           {match.ratingReceived.status === 'pending' && (
             <ThemedText themeColor="textSecondary">
@@ -877,7 +875,7 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
           )}
           {match.ratingReceived.status === 'revealed' && (
             <>
-              <ThemedText type="title">{starsAsTenScale(match.ratingReceived.averageStars).toFixed(1)} / 10</ThemedText>
+              <ThemedText type="title">{formatRating100(match.ratingReceived.averageStars, 'stars')}</ThemedText>
               <ThemedText themeColor="textSecondary">
                 {raterCountCopy(match.ratingReceived.raterNames)}
               </ThemedText>
@@ -890,7 +888,7 @@ export default function MatchDetailScreen({ revealPreview }: { revealPreview?: R
           )}
         </Section>
       )}
-      {!revealPreview && !matchRevealAvailable(match) && match.mvpResult?.status === 'revealed' && (
+      {!matchRevealAvailable(match) && match.mvpResult?.status === 'revealed' && (
         <Section title="Match MVP">
           {match.mvpResult.contests.map((contest, index) => (
             <View key={contest.squad?.id ?? `overall:${index}`} style={styles.mvpResult}>

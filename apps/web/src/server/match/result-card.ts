@@ -5,6 +5,7 @@ import {
   matches,
   profiles,
   ratingHistory,
+  ratings,
   squads,
   userBlocks,
   venues,
@@ -13,10 +14,12 @@ import {
 import { MIN_RATERS_TO_APPLY, type MatchStatus } from "@campus-ball/shared";
 import type { PublicMatchResult, SquadCrestChoice } from "@campus-ball/shared/contract";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
+import { engineScoreToRatingStars, formatRating100 } from "@campus-ball/shared/rating";
 import { squadCrest } from "@campus-ball/shared/squad";
 import { resultCardVersion } from "./result-card-version";
 
 export type ResultCardMvpCandidate = {
+  dayRating?: number | null;
   userId: string;
   name: string;
   score: number;
@@ -31,6 +34,7 @@ export type ResultCardMvpCandidate = {
  * revealed match rating when they have one (null for joint winners or an unrated winner).
  */
 export type ResultCardMvp = {
+  dayRating?: number | null;
   name: string;
   score: number | null;
   raterCount: number;
@@ -102,7 +106,8 @@ export function selectResultCardMvp(
       left.userId.localeCompare(right.userId))[0];
 
   return winner
-    ? { name: winner.name, score: Math.round(winner.score), raterCount: winner.raterCount, voted: false }
+    ? { name: winner.name, score: Math.round(winner.score), raterCount: winner.raterCount, voted: false,
+      ...(winner.dayRating !== undefined ? { dayRating: winner.dayRating } : {}) }
     : null;
 }
 
@@ -115,11 +120,21 @@ function stableIndex(seed: string, length: number): number {
   return (hash >>> 0) % length;
 }
 
-/** "an 86", "an 80", "an 11", "an 18", otherwise "a 75": the article follows how the number is said. */
+export function resultCardDayRating(scores: readonly number[]): number | null {
+  if (scores.length < MIN_RATERS_TO_APPLY) return null;
+  const average = scores.reduce((total, score) => total + engineScoreToRatingStars(score), 0) / scores.length;
+  return Math.round(average * 10) / 5;
+}
+
 export function withRating(score: number): string {
-  const spoken = String(score);
-  const an = spoken.startsWith("8") || spoken === "11" || spoken === "18";
-  return `${an ? "an" : "a"} ${score}`;
+  const spoken = formatRating100(score);
+  const an = spoken.startsWith('8') || spoken === '11' || spoken === '18';
+  return `${an ? 'an' : 'a'} ${spoken}`;
+}
+
+export function resultCardRating(mvp: ResultCardMvp): string | null {
+  if (mvp.dayRating === null || (mvp.dayRating === undefined && mvp.score === null)) return null;
+  return mvp.dayRating === undefined ? formatRating100(mvp.score) : formatRating100(mvp.dayRating, 'ten');
 }
 
 export function resultCardHeadline(args: {
@@ -142,9 +157,10 @@ export function resultCardHeadline(args: {
 
   if (args.mvp) {
     if (args.mvp.name.includes(" & ")) return `${args.mvp.name} share MVP.`;
-    return args.mvp.score === null
+    const rating = resultCardRating(args.mvp);
+    return rating === null
       ? `${args.mvp.name} is the squad's MVP.`
-      : `${args.mvp.name} steals the show with ${withRating(args.mvp.score)}.`;
+      : `${args.mvp.name} steals the show with ${withRating(Number(rating))}.`;
   }
   // A known score always leads: "Full time" lines are only for matches without one (owner, 2026-10-14).
   if (scored && args.awayName) {
@@ -221,7 +237,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
         crestSecondary: squads.crestSecondary,
       }).from(squads).where(and(eq(squads.id, row.awaySquadId), isNull(squads.suspendedAt)));
 
-  const ratingsRevealed = row.ratingsRevealedAt !== null;
+  const ratingsRevealed = row.ratingsRevealedAt !== null && row.ratingsRevealedAt <= now;
   const attendanceRows = await db.select({
     userId: matchPlayers.userId,
     checkedInAt: matchPlayers.checkedInAt,
@@ -251,6 +267,10 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       ))
       .orderBy(desc(ratingHistory.matchScore), desc(ratingHistory.raterCount), asc(profiles.displayName));
     const candidateIds = candidateRows.map((candidate) => candidate.userId);
+    const dayRows = candidateIds.length === 0 ? [] : await db.select({ userId: ratings.rateeId, score: ratings.overall })
+      .from(ratings).where(and(eq(ratings.matchId, row.id), inArray(ratings.rateeId, candidateIds)));
+    const dayRatings = new Map(candidateIds.map(userId => [userId,
+      resultCardDayRating(dayRows.filter(rating => rating.userId === userId).map(rating => rating.score))]));
     const blockRows = candidateIds.length === 0 || participantIds.length === 0
       ? []
       : await db.select({
@@ -273,6 +293,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       userId: candidate.userId,
       name: footballDisplayName({ displayName: candidate.displayName, nickname: candidate.nickname }),
       score: candidate.score,
+      dayRating: dayRatings.get(candidate.userId) ?? null,
       raterCount: candidate.raterCount,
       publiclyVisible: candidate.visibility === "public",
       hasParticipantBlock: blockedCandidates.has(candidate.userId),
@@ -313,6 +334,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       mvp = shown.length === 0 ? null : {
         name: shown.map((winner) => winner.name).join(" & "),
         score: rated ? Math.round(rated.score) : null,
+        dayRating: rated ? dayRatings.get(rated.userId) ?? null : null,
         raterCount: rated?.raterCount ?? 0,
         voted: true,
       };

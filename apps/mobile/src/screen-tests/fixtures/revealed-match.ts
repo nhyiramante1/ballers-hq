@@ -1,7 +1,7 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
 
-export function createRevealPreviewApi() {
+export function createRevealedMatchApi() {
   const state = createReviewFixtureState(new Date());
   const viewer = state.players.find(player => player.id === state.currentUserId);
   if (viewer) {

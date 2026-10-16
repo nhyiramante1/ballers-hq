@@ -145,10 +145,9 @@ export function opponentRatingConsentNotice(
  */
 export function starRefusal(stars: number): string | null {
   if (!Number.isFinite(stars)) return 'Pick a rating.';
-  if (stars < 1 || stars > 5) return 'A rating is between 1 and 5 stars.';
-  // 0.05 since 2026-08-25, so the typed ten-point value (which halves to stars) always lands on
-  // a legal figure. `Math.round` first because 8.7 / 2 is 4.35 only approximately in binary.
-  if (Math.round(stars * 1000) % 50 !== 0) return 'Ratings go in steps of 0.1 out of 10.';
+  if (stars < 1 || stars > 5) return 'A rating is between 20 and 100.';
+  // A whole 0–100 point maps to 0.05 internal stars. Round before checking binary precision.
+  if (Math.round(stars * 1000) % 50 !== 0) return 'Ratings go in whole points out of 100.';
   return null;
 }
 
@@ -179,6 +178,17 @@ export function tenScaleRefusal(raw: string): { stars: number } | { message: str
     return { message: `A rating is between ${(STARS_MIN * 2).toFixed(1)} and ${(STARS_MAX * 2).toFixed(1)}.` };
   }
   const stars = Math.round((ten / 2) * 100) / 100;
+  const refusal = starRefusal(stars);
+  return refusal ? { message: refusal } : { stars };
+}
+
+export function hundredScaleRefusal(raw: string): { stars: number } | { message: string } {
+  const trimmed = raw.trim();
+  if (trimmed === '') return { message: 'Type a rating out of 100.' };
+  if (!/^\d{1,3}$/.test(trimmed)) return { message: 'Use a whole number like 87.' };
+  const points = Number(trimmed);
+  if (points < STARS_MIN * 20 || points > STARS_MAX * 20) return { message: `A rating is between ${STARS_MIN * 20} and ${STARS_MAX * 20}.` };
+  const stars = Math.round(points * 5) / 100;
   const refusal = starRefusal(stars);
   return refusal ? { message: refusal } : { stars };
 }

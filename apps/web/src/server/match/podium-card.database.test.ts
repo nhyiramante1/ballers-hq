@@ -40,6 +40,16 @@ describe('podium reveal, public data and actual image route', () => {
   }
   const get = (slug: string, query = '') => GET(new Request(`http://localhost/api/og/match/${slug}/podium${query}`), { params: Promise.resolve({ slug }) });
 
+  it('passes the full nickname through the public DTO and invalidates the image version', async () => {
+    const fixture = await seed();
+    const before = (await loadPodiumCardData(harness.db, fixture.match.slug))!;
+    await harness.db.update(profiles).set({ nickname: 'BIG KOK' }).where(eq(profiles.userId, fixture.people[0]!.id));
+    const renamed = (await loadPodiumCardData(harness.db, fixture.match.slug))!;
+    expect(renamed.players.find(player => player.id === fixture.players[0]!.id)?.nickname).toBe('BIG KOK');
+    expect(renamed.version).not.toBe(before.version);
+    await harness.db.update(profiles).set({ visibility: 'private' }).where(eq(profiles.userId, fixture.people[0]!.id));
+    expect(JSON.stringify(await loadPodiumCardData(harness.db, fixture.match.slug))).not.toContain('BIG KOK');
+  });
   it('returns 404 before actual reveal, including guessed versions and a future reveal marker', async () => {
     const f = await seed(false);
     for (const query of ['', '?v=guessed&theme=light']) {
@@ -87,7 +97,7 @@ describe('podium reveal, public data and actual image route', () => {
     await harness.db.insert(matchMvpVotes).values(indices.map((candidate, i) => ({ matchId: f.match.id, voterId: f.people[i + 3]!.id, candidateMatchPlayerId: f.players[candidate]!.id })));
     await harness.db.insert(matchMvpAwards).values((count === 3 ? [0, 1, 2] : [0]).map(i => ({ matchId: f.match.id, candidateMatchPlayerId: f.players[i]!.id, voteCount: indices.filter(index => index === i).length, awardedAt: f.now })));
     const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
-    expect(card.version).toMatch(/^pd3-/);
+    expect(card.version).toMatch(/^pd4-/);
     expect(card.source).toBe('MVP vote');
     expect(card.players).toHaveLength(3);
     expect(new Set(card.players.map(player => player.id)).size).toBe(3);

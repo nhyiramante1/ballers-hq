@@ -31,7 +31,7 @@ import { describe, expect, it } from "vitest";
  */
 const SCREEN = join(process.cwd(), "apps", "mobile", "src", "app", "rate", "[id].tsx");
 
-describe("the rating screen's decimal control", () => {
+describe("the rating screen's 0–100 control", () => {
   /**
    * The ±0.1 stepper this guarded was replaced by a typed ten-point box on 2026-08-25 — the owner
    * judged the stepper insufficient. The guard's point is unchanged and is the reason it exists:
@@ -42,7 +42,7 @@ describe("the rating screen's decimal control", () => {
   it("delegates the typed rating to the rule rather than converting it itself", () => {
     const source = readFileSync(SCREEN, "utf8");
 
-    expect(source).toContain("tenScaleRefusal(");
+    expect(source).toContain("hundredScaleRefusal(");
     expect(source).not.toContain("/ 2)");
   });
 
