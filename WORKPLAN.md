@@ -1,3 +1,101 @@
+# #256–#258 Squad-vs-squad with overlapping members — Sat 2026-10-17
+
+**Owner is calling a squad-vs-squad match for 17:00 today between two squads whose membership
+overlaps, and wants it called by 13:00.** Claude OG is out until 18:00; Claude New holds the merge
+seat until then. Merge seat does not publish and does not push `main` without separate owner
+confirmation.
+
+## What is actually broken, measured on `origin/main` @ `a41b7962`
+
+**The server side of this is complete and correct.** `resolveSquadRosterSide`
+(`packages/shared/src/match-rules/index.ts:224`) returns `ambiguous` when more than one side is
+available and no side was requested; `resolveRosterSideOrThrow`
+(`apps/web/src/server/match/squad-side.ts:76`) turns that into
+`validation_failed: "Choose which squad side this player represents"`. `rsvpInput`,
+`guestTapInInput` and `addPlayerInput` all already carry an optional `squadId`, and
+`matchViewerSchema` already carries `sideSelectionNeeded`. A dual member also cannot land on both
+sides: `uniqueIndex("match_players_match_user_idx")` on `(match_id, user_id)` is one row per
+person per match, and `squad_id` on that row is the side.
+
+**Every failure is a client that never sends the side it is being asked for.** `sideSelectionNeeded`
+is read in exactly one place — `match-result-panel.tsx:109`, for reporting a result. Three write
+paths ask the question and no client answers it:
+
+- **Mobile RSVP.** `rsvp-control.tsx:152` calls `onChange({ rsvp: option.rsvp })`. A member of both
+  squads tapping "I'm in" gets the validation error and has no way through. **This is the blocker
+  for today's match.**
+- **Public poster guest tap-in.** `guest.ts:472` passes `[home, away]` as available whenever the
+  opponent has accepted, and `guest-tap-in-form.tsx` has no side field. **This fails for every
+  guest, not only overlapping ones** — a shipped bug on the surface the owner is relying on for
+  reach, and `page.tsx:62` gates the form on status alone, so it is offered and then refuses.
+- **Web signed-in RSVP.** `rsvp-controls.tsx:96` posts `{ rsvp }` only. Same failure as mobile.
+
+Not broken, checked: `remindSquad` resolves one side server-side and the client passes
+`viewer.remindSquadId` (`match/[id].tsx:372`), so the owner's manual-ping fallback is intact.
+Check-in needs no side — the roster row already carries it.
+
+## Three slices, no file overlap, no server or contract change
+
+All three are client-only. No migration, no new route or field, no dependency, no native change.
+Each seat bases on `origin/main` @ `a41b7962` and returns its own branch.
+
+### #256 — Mobile RSVP side choice. **Codex New, high.**
+
+`codex-new/svs-rsvp-side-choice`. Files: `apps/mobile/src/components/match/rsvp-control.tsx`,
+`apps/mobile/src/app/match/[id].tsx`, a new side view-model, their tests. Reuse the house
+`AlertDialog` — CV-181 chose it for exactly this and its docblock names squad-vs-squad.
+Side is required when `viewer.sideSelectionNeeded === true && viewer.viewerSquadId == null &&
+match.awaySquad != null`; then `setRsvp({ rsvp, squadId })`. **Required on any first answer,
+including "out"** — `rsvp.ts:124` resolves from `existing?.squadId ?? args.squadId`, so a first
+"out" with no row is ambiguous too. **The copy must say the choice is final**: the server refuses
+a later change with `"An existing roster side cannot be changed"` (`rsvp.ts:113`).
+
+### #257 — Public poster guest side choice. **Codex Third, high.**
+
+`codex-third/svs-guest-side-choice`. Files: `apps/web/src/components/public-match/guest-tap-in-form.tsx`
+and its test. **Reproduce the current refusal first**, then fix. Opponent accepted → a required
+choice between the two named squads, no default. Pending or declined → home only, no picker; the
+server already restricts to home there. Confirm the public projection exposes both squads before
+adding a field for one it does not.
+
+### #258 — Web signed-in RSVP side choice. **Codex OG, high.**
+
+`codex-og/svs-web-rsvp-side-choice`. Files: `apps/web/src/components/match/rsvp-controls.tsx` and
+its test; `defaultSubmit` gains `squadId`. Same rule as #256 in the web idiom.
+
+## Merge seat
+
+Claude New integrates the three accepted tips on `integration/svs-overlap`, runs the exact-tree
+gate (collection parity, fast, database, all four workspace typechecks) and reports. No `main`
+push and no publication without separate owner confirmation.
+
+**Build line: `main`, and two notes below this block are stale.** Owner confirms the fleet is
+essentially all on build 20, with at most a handful left on 19 — so `release/19` is historical and
+is not where this lands. The 2026-09-25 live-update section and the Oct-1 runtime note (`main`
+resolves to `78f18b0c…`, not build 20's `0b4273df…`, because `SUPPORT_EMAIL` changed on `main`
+only) have both expired: `origin/feature/matchday` @ `5b7c54a7` is now **19 behind `main` and 0
+ahead**, a strict ancestor, and both lines carry the same `SUPPORT_EMAIL`. The measurement that
+settles it is OG's own on #252 — `e7d78564`, based on merged `main` `8ed9cd1d`, measured runtime
+**exactly `0b4273df76854eac2dc3fe993d7ef03aaaf4836d`**, which is build 20's. **`main`-based app
+code reaches build 20 phones.**
+
+**That is a reason to base on `main`, not a licence to skip the measurement.** #256 keeps the
+standing discipline: `src/`-only, no dependency and no native-config change, and the fingerprint
+**measured** with the seat's own Expo CLI in a normal publish checkout before any publish claim —
+never inferred from this paragraph. #257 and #258 are web and deploy through Vercel from `main`,
+so no fingerprint applies to them at all.
+
+**Zero-code fallback if the slices do not land by 13:00**, in preference order: call it as an
+ordinary in-squad match in the larger squad and let the other squad's members join that squad
+(immediate, search is global) — the overlap question disappears entirely. Failing that, an
+overlapping member can leave the squad they are not playing for, answer, and rejoin; CV-67 means
+the legacy squad cannot be left, so this only works for the non-legacy side. Host-adding an
+overlapping member by name with an explicit side works but costs them check-in and rating.
+
+Next owner: owner. Required reasoning: high for all three seats. Immediate next action: answer the
+build-line question, then wake the three seats. Blocker: owner-controlled seat wake; separate
+confirmation for the `main` push and for any publication.
+
 # #252 Home layout hotfix — Fri 2026-10-16
 
 Owner confirms previous batch published. New request: current match actions immediately
