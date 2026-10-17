@@ -26,6 +26,7 @@ export function GuestTapInForm({
   const [snapHandle, setSnapHandle] = useState("");
   const [jerseyNo, setJerseyNo] = useState("");
   const [preferredPosition, setPreferredPosition] = useState<Position | "">("");
+  const [squadId, setSquadId] = useState("");
   const [errors, setErrors] = useState<GuestFieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -35,16 +36,22 @@ export function GuestTapInForm({
     guestsPending: match.counts.guestsPending,
   });
   const guard = useRef(createSubmissionGuard());
+  const squadChoices = match.guestSquadChoices ?? [];
+  const needsSquadChoice = squadChoices.length > 1;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const input: GuestTapInInput = {
       name,
+      ...(needsSquadChoice ? { squadId } : squadChoices[0] ? { squadId: squadChoices[0].id } : {}),
       ...(snapHandle.trim() ? { snapHandle } : {}),
       ...(jerseyNo.trim() ? { jerseyNo: Number(jerseyNo) } : {}),
       ...(preferredPosition ? { preferredPosition } : {}),
     };
     const nextErrors = validateGuestTapIn(input);
+    if (needsSquadChoice && !squadChoices.some((squad) => squad.id === squadId)) {
+      nextErrors.squadId = "Choose which squad you are tapping in for.";
+    }
     setErrors(nextErrors);
     setServerError(null);
     if (Object.keys(nextErrors).length > 0) return;
@@ -90,10 +97,31 @@ export function GuestTapInForm({
         <h2 className="label-caps">Not on the app?</h2>
         <p className="text-lg text-foreground">Tap in as a guest.</p>
         <p className="text-sm text-foreground-muted">
-          The host must approve you before you count as confirmed. Only your name is required.
+          The host must approve you before you count as confirmed. {needsSquadChoice
+            ? "Your name and squad are required."
+            : "Only your name is required."}
         </p>
       </div>
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+        {needsSquadChoice ? (
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Your squad
+            <select
+              className="min-h-12 rounded-lg border border-border bg-panel px-3 py-2"
+              value={squadId}
+              onChange={(event) => setSquadId(event.target.value)}
+              required
+              aria-invalid={Boolean(errors.squadId)}
+              aria-describedby={errors.squadId ? "guest-squad-error" : undefined}
+            >
+              <option value="">Choose your squad</option>
+              {squadChoices.map((squad) => (
+                <option key={squad.id} value={squad.id}>{squad.name}</option>
+              ))}
+            </select>
+            {errors.squadId ? <span id="guest-squad-error" className="text-sm text-warning">{errors.squadId}</span> : null}
+          </label>
+        ) : null}
         <label className="flex flex-col gap-1 text-sm font-semibold">
           Name
           <input className="min-h-12 rounded-lg border border-border bg-panel px-3 py-2" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "guest-name-error" : undefined} />
