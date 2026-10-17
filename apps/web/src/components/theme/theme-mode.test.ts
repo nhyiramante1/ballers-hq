@@ -32,8 +32,8 @@ describe("the site's light/dark switch", () => {
     expect(css).toContain('[data-mode="light"]');
   });
 
-  it("is in both home headers", () => {
+  it("is in the shared marketing header", () => {
     const page = readFileSync("apps/web/src/app/page.tsx", "utf8");
-    expect(page.match(/<ThemeModeToggle \/>/g)).toHaveLength(2);
+    expect(page.match(/<ThemeModeToggle \/>/g)).toHaveLength(1);
   });
 });
