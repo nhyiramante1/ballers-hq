@@ -85,7 +85,14 @@ export function AuthedMatchView({ match, viewerId }: {
           // A client island inside a server component, the same seam `PublicMatchView` uses
           // for its guest form. The page stays server-rendered; only the control that needs
           // state is shipped to the browser.
-          <RsvpControls matchId={match.id} current={match.viewer.rsvp} />
+          <RsvpControls match={{
+            id: match.id, squad: match.squad, awaySquad: match.awaySquad,
+            viewer: {
+              rsvp: match.viewer.rsvp,
+              sideSelectionNeeded: match.viewer.sideSelectionNeeded,
+              viewerSquadId: match.viewer.viewerSquadId,
+            },
+          }} />
         ) : (
           <p className="text-foreground-muted">{summary.closedReason}</p>
         )}

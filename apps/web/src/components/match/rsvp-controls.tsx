@@ -3,7 +3,7 @@
 import { routes } from "@campus-ball/shared/contract";
 import type { MatchDetail, RsvpInput } from "@campus-ball/shared/contract";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -24,43 +24,79 @@ const CHOICES: { value: RsvpInput['rsvp']; label: string; hint: string }[] = [
   { value: "out", label: "I'm out", hint: "Frees your place" },
 ];
 
-export function RsvpControls({
-  matchId,
-  current,
-  submit = defaultSubmit,
-}: {
-  matchId: string;
-  /**
-   * Wider than what can be chosen, deliberately. `waitlist` is a state the server
-   * *assigns* when a match is full — it is never a button, but it is an answer the
-   * viewer currently holds, so the control has to be able to say so rather than
-   * rendering as though they had not answered at all.
-   */
-  current: MatchDetail['viewer']['rsvp'];
+type RsvpControlsProps = {
+  match: Pick<MatchDetail, "id" | "squad" | "awaySquad"> & {
+    viewer: Pick<MatchDetail["viewer"], "rsvp" | "sideSelectionNeeded" | "viewerSquadId">;
+  };
   /** Injected in tests so the choice logic is assertable without a network. */
-  submit?: (matchId: string, rsvp: RsvpInput['rsvp']) => Promise<void>;
-}) {
+  submit?: (matchId: string, rsvp: RsvpInput['rsvp'], squadId?: string) => Promise<void>;
+};
+
+export function RsvpControls(props: RsvpControlsProps) {
+  // Route refresh preserves client state; another match must not inherit a side choice.
+  return <RsvpChoices key={props.match.id} {...props} />;
+}
+
+function RsvpChoices({ match, submit = defaultSubmit }: RsvpControlsProps) {
+  const { id: matchId, viewer, squad, awaySquad } = match;
+  const current = viewer.rsvp;
   const router = useRouter();
   const [pending, setPending] = useState<RsvpInput['rsvp'] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chosenSquadId, setChosenSquadId] = useState<string | null>(null);
+  const [committedSquadId, setCommittedSquadId] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const sideNeeded = viewer.sideSelectionNeeded === true && viewer.viewerSquadId == null && awaySquad != null;
+  const fixedSquadId = viewer.viewerSquadId ?? committedSquadId;
+  const selectedSquadId = fixedSquadId ?? chosenSquadId;
+  const validSide = selectedSquadId === squad.id || (awaySquad != null && selectedSquadId === awaySquad.id);
+  const fixedSquad = [squad, awaySquad].find((side) => side?.id === fixedSquadId);
 
   async function choose(rsvp: RsvpInput['rsvp']) {
+    if (submitting.current) return;
     setError(null);
+    if (sideNeeded && !validSide) {
+      setError("Choose your squad before answering.");
+      return;
+    }
+    const squadId = sideNeeded && selectedSquadId ? selectedSquadId : undefined;
+    submitting.current = true;
     setPending(rsvp);
     try {
-      await submit(matchId, rsvp);
+      await submit(matchId, rsvp, squadId);
+      if (squadId) setCommittedSquadId(squadId);
       router.refresh();
     } catch (cause) {
       // The server's message is more specific than anything this control could invent —
       // `rsvp_closed` and `match_full` both say something a person can act on.
       setError(cause instanceof Error ? cause.message : "Could not save your answer.");
     } finally {
+      submitting.current = false;
       setPending(null);
     }
   }
 
   return (
     <div className="flex flex-col gap-3">
+      {sideNeeded && !fixedSquadId && awaySquad && (
+        <fieldset disabled={pending !== null} className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-semibold text-foreground">Choose your squad</legend>
+          <p className="text-sm text-foreground-muted">Your side cannot be changed for this match.</p>
+          <div className="flex flex-wrap gap-2">
+            {[squad, awaySquad].map((side) => (
+              <label key={side.id} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm text-foreground">
+                <input type="radio" name={`rsvp-side-${matchId}`} value={side.id}
+                  checked={selectedSquadId === side.id}
+                  onChange={() => { setChosenSquadId(side.id); setError(null); }} />
+                {side.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {awaySquad && fixedSquad && (
+        <p className="text-sm text-foreground-muted">Representing {fixedSquad.name}. Your side cannot be changed for this match.</p>
+      )}
       <div className="flex flex-wrap gap-2">
         {CHOICES.map((choice) => {
           const selected = current === choice.value;
@@ -72,7 +108,7 @@ export function RsvpControls({
               // whose current answer was distinguishable only by colour, and this is the
               // same control on another surface.
               aria-pressed={selected}
-              disabled={pending !== null}
+              disabled={pending !== null || (sideNeeded && !validSide)}
               onClick={() => void choose(choice.value)}
             >
               {pending === choice.value ? "Saving…" : choice.label}
@@ -85,16 +121,16 @@ export function RsvpControls({
           ? "You are on the waitlist. A place frees up and you are in."
           : CHOICES.find((choice) => choice.value === current)?.hint ?? "You have not answered yet."}
       </p>
-      {error && <p className="text-sm text-warning">{error}</p>}
+      {error && <p role="alert" className="text-sm text-warning">{error}</p>}
     </div>
   );
 }
 
-async function defaultSubmit(matchId: string, rsvp: RsvpInput['rsvp']): Promise<void> {
+export async function defaultSubmit(matchId: string, rsvp: RsvpInput['rsvp'], squadId?: string): Promise<void> {
   const response = await fetch(routes.rsvp(encodeURIComponent(matchId)), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ rsvp }),
+    body: JSON.stringify({ rsvp, ...(squadId ? { squadId } : {}) }),
   });
   if (!response.ok) {
     const body: { message?: string } | null = await response.json().catch(() => null);
