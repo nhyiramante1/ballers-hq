@@ -15,6 +15,9 @@ import {
 import { matchTitle } from "@campus-ball/shared/match-title";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tapInAsGuest } from "../match/guest";
+import { createMatchService } from "../match/service";
+import * as qstashClient from "../qstash/client";
+import * as qstashService from "../qstash/service";
 import * as runtime from "./runtime";
 import type { ApnsSender, PushNotification } from "./apns";
 import {
@@ -54,7 +57,7 @@ describe("transactional match notifications against a real database", () => {
   });
 
   afterAll(async () => harness?.close());
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
   function sender() {
     const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
@@ -331,6 +334,101 @@ describe("transactional match notifications against a real database", () => {
       tokens: ["token-Host"],
       notification: { mode: "playing" },
     });
+  });
+
+  async function creationWorld() {
+    vi.stubEnv("QSTASH_TOKEN", "");
+    const base = await seededMatch();
+    const awayOwner = await player("CreationAwayOwner");
+    const awayMember = await player("CreationAwayMember");
+    const [away] = await harness.db.insert(squads).values({
+      name: "Creation Away", normalizedHandle: `creation-away-${crypto.randomUUID().slice(0, 8)}`,
+      createdBy: awayOwner.id, visibility: "public",
+    }).returning();
+    if (!away) throw new Error("Missing away squad");
+    await harness.db.update(squads).set({ visibility: "public" }).where(eq(squads.id, base.squad.id));
+    await harness.db.insert(squadMembers).values([
+      { squadId: away.id, userId: awayOwner.id, role: "owner" },
+      { squadId: away.id, userId: awayMember.id, role: "member" },
+      { squadId: away.id, userId: base.audience.id, role: "member" },
+    ]);
+    return { ...base, away, awayOwner, awayMember, input: {
+      homeSquadId: base.squad.id, awaySquadId: away.id, venueId: base.venue.id,
+      kickoffAt: new Date(Date.now() + 86_400_000).toISOString(), durationMin: 90,
+      homeMinPlayers: 2, maxPlayers: 12, teamMode: "none" as const, requiredRoles: [], notes: null,
+    } };
+  }
+
+  it("announces a committed squad call to home members, including overlap, but not away-only members or creator", async () => {
+    const world = await creationWorld();
+    const transaction = vi.spyOn(harness.db, "transaction");
+    const fake = sender();
+    const committed: boolean[] = [];
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(async (tokens, notification) => {
+      committed.push(transaction.mock.settledResults[0]?.type === "fulfilled");
+      return fake.send(tokens, notification);
+    });
+    const created = await createMatchService(harness.db).createSquadMatch(world.input, world.host.id);
+    expect(created.opponentResponse?.status).toBe("pending");
+    expect(committed.every(Boolean)).toBe(true);
+    const calls = fake.calls.filter(call => call.notification.title === "New ball called");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      tokens: ["token-Audience"], notification: { slug: created.slug, mode: "playing" },
+    });
+    expect(calls[0]?.notification.body).toContain("Squad vs Creation Away");
+    expect(fake.calls.filter(call => call.notification.title === "Squad match invitation"))
+      .toHaveLength(1);
+  });
+
+  it("honors the match_calls category switch for home creation traffic", async () => {
+    const world = await creationWorld();
+    await harness.db.update(profiles).set({ matchCallsNotificationsEnabled: false })
+      .where(eq(profiles.userId, world.audience.id));
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    await createMatchService(harness.db).createSquadMatch(world.input, world.host.id);
+    expect(fake.calls.filter(call => call.notification.title === "New ball called")).toHaveLength(0);
+  });
+
+  it("does not announce neutral organizer drafts but does announce a carried-acceptance fixture to home", async () => {
+    const world = await creationWorld();
+    const organizer = await player("CreationOrganizer");
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    const input = { ...world.input, asOrganizer: true };
+    const draft = await createMatchService(harness.db).createSquadMatch(input, organizer.id);
+    expect(draft.status).toBe("draft");
+    expect(fake.calls.filter(call => call.notification.title === "New ball called")).toHaveLength(0);
+    fake.calls.length = 0;
+    const [competition] = await harness.db.insert(competitions).values({
+      organizerUserId: organizer.id, name: "Creation Competition", format: "league",
+    }).returning();
+    const fixture = await createMatchService(harness.db).createSquadMatch(input, organizer.id, {
+      competitionId: competition!.id, round: 1,
+      homeResponse: { at: new Date(), by: world.host.id },
+      awayResponse: { at: new Date(), by: world.awayOwner.id },
+    });
+    expect(fixture.status).toBe("filling");
+    expect(fake.calls).toHaveLength(1);
+    expect([...fake.calls[0]!.tokens].sort()).toEqual(["token-Host", "token-Audience"].sort());
+    expect(fake.calls[0]?.notification.title).toBe("New ball called");
+  });
+
+  it("does not announce a call deleted by failed scheduling and preserves creation on delivery failure", async () => {
+    const world = await creationWorld();
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    const client = vi.spyOn(qstashClient, "qstashClientFromEnv").mockReturnValue({} as NonNullable<ReturnType<typeof qstashClient.qstashClientFromEnv>>);
+    vi.spyOn(qstashService, "scheduleMatchReminders").mockRejectedValue(new Error("scheduling failed"));
+    await expect(createMatchService(harness.db).createSquadMatch(world.input, world.host.id)).rejects.toThrow("scheduling failed");
+    expect(fake.calls).toHaveLength(0);
+    expect(await harness.db.select().from(matches)).toHaveLength(1); // Only the original seed remains.
+    client.mockReturnValue(null);
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(async () => { throw new Error("APNs failed"); });
+    const created = await createMatchService(harness.db).createSquadMatch(world.input, world.host.id);
+    expect(created.status).toBe("filling");
+    expect(await harness.db.select().from(matches).where(eq(matches.id, created.id))).toHaveLength(1);
   });
 
   it("sends a squad invitation only to away controllers and names the caller", async () => {
