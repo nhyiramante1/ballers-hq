@@ -40,8 +40,16 @@ export function RsvpControl({ value, disabled, onChange, host, sideChoice }: {
   host?: HostHandoff | null;
   sideChoice?: RsvpSideChoice | null;
 }) {
-  if (sideChoice) {
-    return <AlertDialog
+  /**
+   * **A sibling of the controls, never a replacement for them — merge-seat P2, 2026-10-17.**
+   *
+   * This returned early, so asking the side question unmounted the whole control: the three RSVP
+   * buttons vanished behind the dialog and remounted on cancel. `AlertDialog` is a `Modal` and
+   * draws over whatever is beneath it, so there was never anything to gain by removing the thing
+   * it covers — only a flicker to pay for on every dismissal.
+   */
+  const sideDialog = sideChoice ? (
+    <AlertDialog
       title="Which squad are you representing?"
       message={`You belong to both squads. Choose a side to send your answer: ${sideChoice.rsvp === 'in' ? "I'm in" : sideChoice.rsvp === 'conditional' ? 'In if it locks' : "I'm out"}. This choice is final for this match; you can change your RSVP later, but not your side.`}
       onDismiss={sideChoice.onCancel}
@@ -52,8 +60,8 @@ export function RsvpControl({ value, disabled, onChange, host, sideChoice }: {
         })),
         { label: 'Cancel', onPress: sideChoice.onCancel },
       ]}
-    />;
-  }
+    />
+  ) : null;
   if (host?.choosing) {
     return (
       <View accessibilityLabel="Choose who takes over as host" style={styles.controls}>
@@ -159,7 +167,9 @@ export function RsvpControl({ value, disabled, onChange, host, sideChoice }: {
   // Colour and the explicit Selected marker must state the same thing. Giving green to the
   // re-join action while "I'm out" carried the marker made both options look selected.
   return (
-    <View accessibilityLabel={`Current RSVP: ${value ?? 'none'}`} style={styles.controls}>
+    <>
+      {sideDialog}
+      <View accessibilityLabel={`Current RSVP: ${value ?? 'none'}`} style={styles.controls}>
       {options.map((option) => {
         const selected = value === option.rsvp;
         // A host's drop-out opens the successor step; every other tap is unchanged and
@@ -177,7 +187,8 @@ export function RsvpControl({ value, disabled, onChange, host, sideChoice }: {
           />
         );
       })}
-    </View>
+      </View>
+    </>
   );
 }
 

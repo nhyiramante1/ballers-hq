@@ -9,12 +9,24 @@ vi.mock('@/components/ui/alert-dialog', () => ({ AlertDialog: () => null }));
 import { RsvpControl, type HostHandoff } from './rsvp-control';
 import { AlertDialog, type AlertDialogProps } from '@/components/ui/alert-dialog';
 
+/**
+ * The dialog is the **first child of a fragment whose second child is the controls**, not the
+ * root element — merge-seat P2, 2026-10-17. Reaching for it through here rather than asserting on
+ * the root is what lets `keeps the RSVP controls mounted behind the dialog` below be a real check:
+ * an implementation that went back to returning the dialog alone would fail that test instead of
+ * quietly passing this one.
+ */
+function sideDialogOf(result: ReturnType<typeof RsvpControl>): ReactElement<AlertDialogProps> {
+  const children = (result as ReactElement<{ children: unknown[] }>).props.children;
+  return children[0] as ReactElement<AlertDialogProps>;
+}
+
 describe('RSVP side dialog', () => {
   it('names both squads, explains finality, and only submits a deliberate choice', () => {
     const onChoose = vi.fn(), onCancel = vi.fn(), onChange = vi.fn();
-    const dialog = RsvpControl({ value: null, disabled: false, onChange,
+    const dialog = sideDialogOf(RsvpControl({ value: null, disabled: false, onChange,
       sideChoice: { rsvp: 'out', sides: [{ id: 'home', name: 'Riverside' }, { id: 'away', name: 'City' }], onChoose, onCancel },
-    }) as ReactElement<AlertDialogProps>;
+    }));
     expect(dialog.type).toBe(AlertDialog);
     expect(dialog.props.message).toContain('final for this match');
     expect(dialog.props.actions?.map(action => action.label)).toEqual(['Riverside', 'City', 'Cancel']);
@@ -28,11 +40,23 @@ describe('RSVP side dialog', () => {
   });
   it('refuses a side submission while disabled', () => {
     const onChoose = vi.fn();
-    const dialog = RsvpControl({ value: null, disabled: true, onChange: vi.fn(),
+    const dialog = sideDialogOf(RsvpControl({ value: null, disabled: true, onChange: vi.fn(),
       sideChoice: { rsvp: 'in', sides: [{ id: 'home', name: 'Riverside' }], onChoose, onCancel: vi.fn() },
-    }) as ReactElement<AlertDialogProps>;
+    }));
     dialog.props.actions![0]!.onPress();
     expect(onChoose).not.toHaveBeenCalled();
+  });
+  /**
+   * The P2 itself. Asking the side question used to `return` the dialog, which unmounted the three
+   * RSVP buttons and remounted them on cancel — a flicker paid on every dismissal for no gain,
+   * since `AlertDialog` is a `Modal` and already draws over what is beneath it.
+   */
+  it('keeps the RSVP controls mounted behind the dialog', () => {
+    const result = RsvpControl({ value: 'in', disabled: false, onChange: vi.fn(),
+      sideChoice: { rsvp: 'in', sides: [{ id: 'home', name: 'Riverside' }], onChoose: vi.fn(), onCancel: vi.fn() },
+    }) as ReactElement<{ children: ReactElement<{ accessibilityLabel?: string }>[] }>;
+    const controls = result.props.children[1];
+    expect(controls?.props.accessibilityLabel).toBe('Current RSVP: in');
   });
 });
 
