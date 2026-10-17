@@ -476,6 +476,7 @@ describe("transactional match notifications against a real database", () => {
     vi.spyOn(harness.db, "select").mockImplementation(() => { throw new Error("lookup failed"); });
     expect(await notifySquadMatchAccepted(harness.db, fake.send, world.match.id, world.awayOwner.id)).toEqual({ sent: 0, failed: 1, retired: 0 });
     expect(fake.calls).toHaveLength(0);
+  });
   async function creationWorld() {
     vi.stubEnv("QSTASH_TOKEN", "");
     const base = await seededMatch();
