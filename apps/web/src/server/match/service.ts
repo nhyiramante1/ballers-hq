@@ -1783,6 +1783,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
             throw error;
           }
         }
+        // Carried acceptances make this a published fixture, not a neutral draft.
+        await notifyMatchCreated(db, bestEffortApnsSender(), id, userId);
         // The notifier itself also verifies carried acceptance, keeping direct callers safe.
         await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
         return loadDetail(db, id, userId);
@@ -1884,6 +1886,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
           throw error;
         }
       }
+      // Neutral drafts cannot take RSVPs yet; #259 announces them when both sides accept.
+      // Ordinary calls are playable by home members immediately, even with away pending.
+      if (!asOrganizer) await notifyMatchCreated(db, bestEffortApnsSender(), id, userId);
       await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
       return loadDetail(db, id, userId);
     },
