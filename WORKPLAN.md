@@ -1,3 +1,57 @@
+# ✅ #256–#261 MERGED TO MAIN @ `022610bd` — Sat 2026-10-17, owner approved the main deploy
+
+Squad-vs-squad with overlapping members, five of six cards. **Owner publishes; no EAS update was
+published from this seat.**
+
+**Exact-tree gate on `022610bd`:** collection parity 426 files · `test:release` 426 files / 4,110
+tests · all four workspace typechecks (0 errors). Both exit codes read from the logs rather than
+taken from a task wrapper — see the failure note below for why that matters.
+
+| Card | Tip | Surface | Reaches |
+|---|---|---|---|
+| #256 mobile RSVP side choice (+ merge-seat P2) | `4152585e` | app | **no phone until the owner publishes** |
+| #257 poster guest side choice | `5356193f` | web | Vercel, every build |
+| #259 away-accept push | `a5dd5d67` | server | Vercel, every build |
+| #260 web root sign-in gate | `114132d3` | web | Vercel, every build |
+| #261 home creation push | `3403cc89` | server | Vercel, every build |
+
+**#258 web RSVP side choice is deliberately NOT in.** `codex-og/svs-web-rsvp-side-choice` is still
+`7ae94ebd` with its P1 open — `sideNeeded` has no acceptance gate, so on a *pending* squad match the
+web control offers both sides and the server refuses the away one. Merging it would have put that
+trap into the web app on the day the owner is running a squad-vs-squad match. It now needs rebasing
+on `022610bd` and the one-condition fix Codex New landed on #256.
+
+**#256 still needs its fingerprint measured.** `src/`-only, no dependency or native-config change,
+so it should hold at build 20's `0b4273df76854eac2dc3fe993d7ef03aaaf4836d` — but no build ran in the
+merge seat's session, so that is an expectation, not a measurement. Take it in a normal publish
+checkout before publishing.
+
+## Two mistakes this round, both the merge seat's, recorded because the shortcuts were reasonable
+
+**Skipping `test:release` while the trees were client-only was right until it wasn't.** #259 and #261
+are server-side, and the first tree carrying them failed `test:release` and `typecheck` on a file that
+did not parse — after `test:fast` had passed 3,334 tests on the earlier tree. **Once server code is in
+the tree, the full gate is the gate.**
+
+**Conflict resolution by concatenation is not resolution.** Keeping both sides of the #259/#261
+conflict in `match-events.database.test.ts` dropped one `});`: the `=======` marker fell *inside*
+#259's last `it()` body, so the single trailing closer after the block closed #261's test and left
+#259's open. Brace counting located it; the full gate caught it. Also: merges were chained in a shell
+loop without checking each result, so #261's conflict left a dirty tree that later merges and a
+cherry-pick then ran against. **One merge at a time, check each.**
+
+**A premise error of the merge seat's propagated into two cards.** #259's card asserted that an
+overlap member had already had "New ball called" at creation as a home member. False —
+`notifyMatchCreated` has one non-test caller, `service.ts:1732`, inside ordinary `create()`;
+`createSquadMatch` only ever called `notifySquadMatchInvited`. Codex New checked rather than
+following it, flagged it in its evidence doc, and that became #261. The same wrong premise ("away
+members must NOT be included") is still wrong for competition fixtures, where
+`competition-fixture.ts:76-77` carries both acceptances at creation — now #262.
+
+Next owner: owner. Required reasoning: normal. Immediate next action: Vercel green check, then decide
+on the #256 EAS publish after measuring the fingerprint. Blocker: owner-controlled publication; #258
+awaits Codex OG; #262 awaits Codex Third.
+
 # #256–#259 Squad-vs-squad with overlapping members — Sat 2026-10-17
 
 **Owner is calling a squad-vs-squad match for 17:00 today between two squads whose membership
