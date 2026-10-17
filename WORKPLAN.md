@@ -1,4 +1,4 @@
-# #256–#258 Squad-vs-squad with overlapping members — Sat 2026-10-17
+# #256–#259 Squad-vs-squad with overlapping members — Sat 2026-10-17
 
 **Owner is calling a squad-vs-squad match for 17:00 today between two squads whose membership
 overlaps, and wants it called by 13:00.** Claude OG is out until 18:00; Claude New holds the merge
@@ -63,11 +63,48 @@ adding a field for one it does not.
 `codex-og/svs-web-rsvp-side-choice`. Files: `apps/web/src/components/match/rsvp-controls.tsx` and
 its test; `defaultSubmit` gains `squadId`. Same rule as #256 in the web idiom.
 
+### #259 — Tell the away squad's members when their squad accepts. **Codex New, high.**
+
+`codex-new/svs-away-accept-push`. **The reach gap, and the only one of the four that moves it.**
+`notifyMatchCreated` (`push/match-events.ts:137`) pushes only to members of `facts.squadId`, i.e.
+home. `notifySquadMatchInvited` (`:163`) pushes only to the away squad's **owners and managers**
+via `controllerUserIds`, never its members. `acceptSquadMatch` (`match/service.ts:1938`) then fires
+only `notifyMatchLocked` and `notifyLineupFinalized`, both conditional on the match locking — so on
+acceptance nobody on the away squad is told. They cannot see it earlier either:
+`visibleToViewer` (`service.ts:472`) gates away members on `isNotNull(matches.awaySquadAcceptedAt)`.
+The away half of the audience currently finds the match only by opening the app.
+
+Add a notify function in `push/match-events.ts` and one best-effort call in `acceptSquadMatch`,
+following the existing `bestEffort` + `sendMatchNotification` + `{ category: "match_calls", matchId }`
+pattern so notification settings are honoured. **Do not double-notify the overlap:** the two squads
+share members and an overlap member already got "New ball called" at creation as a home member, so
+exclude current home-squad members and the acceptor — one person, one push, one game. Handle the
+organizer branch deliberately rather than assuming the away side: `notifySquadMatchInvited` already
+branches on `organizerUserId === null`, a competition fixture carries both entries' acceptances, and
+`sendFixtureAware` exists. **Flag, do not build:** there is no "the away squad accepted" push back to
+the host or home controllers — only `notifySquadMatchDeclined` exists.
+
+**Ships by Vercel deploy from `main`.** Server-side push logic in `apps/web`: no EAS update, no
+runtime fingerprint, and it reaches **every build, including the handful still on 19.** No contract
+change, no migration, no app change.
+
 ## Merge seat
 
-Claude New integrates the three accepted tips on `integration/svs-overlap`, runs the exact-tree
+Claude New integrates the four accepted tips on `integration/svs-overlap`, runs the exact-tree
 gate (collection parity, fast, database, all four workspace typechecks) and reports. No `main`
-push and no publication without separate owner confirmation.
+push and no publication without separate owner confirmation. **A monitor is armed on the four seat
+branches** and reports each push to `origin` as it lands, so integration starts from what the seats
+actually pushed rather than from a claim in a comment.
+
+**Codex New holds two cards: #256 first, then #259.** #256 is the blocker — without it the overlap
+members cannot answer at all — and #259 only widens reach for a match they can already answer.
+They touch different halves of the repo (`apps/mobile` vs `apps/web`), so either order is
+conflict-free; the order is about which failure hurts tonight.
+
+**Four cards, three deploy surfaces, deliberately:** #256 is an EAS live update from `main` and
+needs the measured fingerprint; #257, #258 and #259 are Vercel deploys from `main` and need no
+fingerprint at all. #259 is the only one that reaches the handful still on build 19 *as a fix for
+them*, since server-side push does not care what build a phone runs.
 
 **Build line: `main`, and two notes below this block are stale.** Owner confirms the fleet is
 essentially all on build 20, with at most a handful left on 19 — so `release/19` is historical and
@@ -92,9 +129,10 @@ overlapping member can leave the squad they are not playing for, answer, and rej
 the legacy squad cannot be left, so this only works for the non-legacy side. Host-adding an
 overlapping member by name with an explicit side works but costs them check-in and rating.
 
-Next owner: owner. Required reasoning: high for all three seats. Immediate next action: answer the
-build-line question, then wake the three seats. Blocker: owner-controlled seat wake; separate
-confirmation for the `main` push and for any publication.
+Next owner: owner. Required reasoning: high for all four cards. Build line answered by the owner
+(`main`). Immediate next action: wake Codex New (#256 then #259), Codex Third (#257) and Codex OG
+(#258). Blocker: owner-controlled seat wake; separate confirmation for the `main` push and for any
+publication.
 
 # #252 Home layout hotfix — Fri 2026-10-16
 
