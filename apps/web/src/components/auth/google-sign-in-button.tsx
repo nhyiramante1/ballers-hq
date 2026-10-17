@@ -13,7 +13,7 @@ import { signIn } from "@/lib/auth-client";
  * live again for the instant before the page is replaced — and a second click in that
  * window starts a competing OAuth flow whose `state` cookie overwrites the first.
  */
-export function GoogleSignInButton({ callbackURL = "/" }: { callbackURL?: string }) {
+export function GoogleSignInButton({ callbackURL = "/app" }: { callbackURL?: string }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

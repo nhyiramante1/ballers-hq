@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Sign in" };
 export default async function SignInPage() {
   // Already signed in: this page has nothing to offer, and showing a sign-in button to
   // someone who is signed in reads as though their session was lost.
-  if (await getSession()) redirect("/");
+  if (await getSession()) redirect("/app");
 
   return (
     <div className="relative flex flex-1 flex-col">
