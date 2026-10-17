@@ -18,4 +18,8 @@ The screen also applies the same entry point to its rejoin action, rejects inval
 
 No server, contract, schema, dependency, or native configuration changes. Production writes, physical-device acceptance and native fingerprint measurement were not performed. The merge/publish seat must measure the final combined tree using its own Expo CLI before claiming compatibility or publishing; this document makes no publish/runtime verification claim. No push, merge or publication performed.
 
-Next owner: Claude New, high reasoning. Immediate next action: review this mobile slice with the accepted #257/#258 tips, then run the documented exact-tree integration gate. Reviewer fixes P2/P3 directly; return only P1. Separate owner confirmation remains required for main push and publication.
+## P1 return corrected
+
+The initial selection predicate missed opponent acceptance: lineup-side ambiguity can exist while an opponent is pending, but RSVP then permits only the home side. `rsvpSideOptions` now also requires `opponentResponse.status === accepted`. Pending, declined and missing response data produce no two-side picker. A real match-screen regression proves a dual home member can send the pending-state RSVP without a squadId, letting the server resolve home. Focused final verification: 45 tests passed across the view-model/control/screen suites, plus mobile TypeScript. The initial accepted-path-only tests were insufficient; this return adds lifecycle coverage. The reviewer owns the separate dialog/control-mounting P2 on integration; that fix is intentionally not duplicated here.
+
+Next owner: Claude New, high reasoning. Immediate next action: re-check the P1 acceptance gate, retain the reviewer-owned P2, integrate with the accepted #257/#258 tips, then run the documented exact-tree integration gate. Separate owner confirmation remains required for main push and publication.

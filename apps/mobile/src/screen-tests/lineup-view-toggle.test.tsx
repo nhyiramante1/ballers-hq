@@ -153,6 +153,16 @@ async function squadMatch(): Promise<MatchDetail> {
 }
 
 describe('mobile RSVP side choice on the match screen', () => {
+  it('lets a dual home member answer pending matches without offering an unavailable away side', async () => {
+    const base = await squadMatch();
+    seams.match = { ...base, opponentResponse: { status: 'pending', respondedAt: null },
+      viewer: { ...base.viewer, rsvp: null, isHost: false, sideSelectionNeeded: true, viewerSquadId: null } };
+    seams.setRsvp.mockClear();
+    renderStaticScreen(MatchScreen, { api: createMockApi() });
+    expect(seams.rsvpProps!.sideChoice).toBeNull();
+    seams.rsvpProps!.onChange({ rsvp: 'in' });
+    expect(seams.setRsvp).toHaveBeenCalledExactlyOnceWith({ rsvp: 'in' });
+  });
   it.each(['in', 'conditional', 'out'] as const)('sends the chosen squad with a first %s answer', async rsvp => {
     const base = await squadMatch();
     const match = { ...base, viewer: { ...base.viewer, rsvp: null, isHost: false, sideSelectionNeeded: true, viewerSquadId: null } };
