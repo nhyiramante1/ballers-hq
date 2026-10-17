@@ -15,6 +15,7 @@ import {
 import { matchTitle } from "@campus-ball/shared/match-title";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tapInAsGuest } from "../match/guest";
+import { createMatchService } from "../match/service";
 import * as runtime from "./runtime";
 import type { ApnsSender, PushNotification } from "./apns";
 import {
@@ -26,6 +27,7 @@ import {
   notifyMatchCreated,
   notifyMatchLocked,
   notifySquadMatchDeclined,
+  notifySquadMatchAccepted,
   notifySquadMatchInvited,
 } from "./match-events";
 import { eligibleNotificationUserIds, flushPendingModeNotifications } from "./transactional";
@@ -331,6 +333,147 @@ describe("transactional match notifications against a real database", () => {
       tokens: ["token-Host"],
       notification: { mode: "playing" },
     });
+  });
+
+  async function acceptingWorld(organizer = false) {
+    const base = await seededMatch();
+    const awayOwner = await player("AcceptanceOwner");
+    const awayOnly = await player("AcceptanceMember");
+    const awayQuiet = await player("AcceptanceQuiet", false);
+    const categoryQuiet = await player("AcceptanceCategoryQuiet");
+    await harness.db.update(profiles).set({ matchCallsNotificationsEnabled: false })
+      .where(eq(profiles.userId, categoryQuiet.id));
+    const [away] = await harness.db.insert(squads).values({
+      name: "Away United", normalizedHandle: `accept-away-${crypto.randomUUID().slice(0, 8)}`, createdBy: awayOwner.id,
+    }).returning();
+    if (!away) throw new Error("Missing away squad");
+    await harness.db.insert(squadMembers).values([
+      { squadId: away.id, userId: awayOwner.id, role: "owner" },
+      { squadId: away.id, userId: awayOnly.id, role: "member" },
+      { squadId: away.id, userId: awayQuiet.id, role: "member" },
+      { squadId: away.id, userId: categoryQuiet.id, role: "member" },
+      { squadId: away.id, userId: base.audience.id, role: "member" },
+    ]);
+    await harness.db.update(squadMembers).set({ role: "owner" }).where(and(
+      eq(squadMembers.squadId, base.squad.id), eq(squadMembers.userId, base.host.id),
+    ));
+    const neutral = organizer ? await player("NeutralOrganizer") : null;
+    await harness.db.update(matches).set({
+      status: organizer ? "draft" : "filling", lockedAt: null, awaySquadId: away.id,
+      organizerUserId: neutral?.id ?? null, homeMinPlayers: organizer ? null : 2,
+      homeSharesLineup: organizer ? null : true, awaySharesLineup: organizer ? null : true,
+      homeSquadAcceptedAt: null, awaySquadAcceptedAt: null,
+    }).where(eq(matches.id, base.match.id));
+    return { ...base, away, awayOwner, awayOnly, neutral };
+  }
+
+  it("announces a committed ordinary acceptance only to away-only members, once, honoring preferences", async () => {
+    const world = await acceptingWorld();
+    const transaction = vi.spyOn(harness.db, "transaction");
+    const fake = sender();
+    const observations: boolean[] = [];
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(async (tokens, notification) => {
+      const committed = transaction.mock.settledResults[0]?.type === "fulfilled";
+      observations.push(committed);
+      if (committed) {
+        const [saved] = await harness.db.select().from(matches).where(eq(matches.id, world.match.id));
+        observations.push(saved?.awaySquadAcceptedAt !== null);
+      }
+      return fake.send(tokens, notification);
+    });
+    const service = createMatchService(harness.db);
+    const accepted = await service.acceptSquadMatch(world.match.id, world.awayOwner.id, { awayMinPlayers: 2 });
+    expect(accepted.status).toBe("filling"); // Announcement does not depend on locking.
+    expect(observations).toEqual([true, true]);
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({
+      tokens: ["token-AcceptanceMember"],
+      notification: { title: "New ball called", slug: world.match.slug, mode: "playing" },
+    });
+    expect(fake.calls[0]?.notification.body).toContain("Squad vs Away United needs players");
+    await expect(service.acceptSquadMatch(world.match.id, world.awayOwner.id, { awayMinPlayers: 2 }))
+      .rejects.toMatchObject({ code: "validation_failed" });
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it.each(["home", "away"] as const)("announces both squads once when organizer fixture publishes, %s accepts first", async first => {
+    const world = await acceptingWorld(true);
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    const service = createMatchService(harness.db);
+    const sides = {
+      home: { actor: world.host.id, squad: world.squad.id },
+      away: { actor: world.awayOwner.id, squad: world.away.id },
+    };
+    const last = first === "home" ? "away" : "home";
+    const initial = await service.acceptSquadMatch(world.match.id, sides[first].actor, {
+      actingSquadId: sides[first].squad, minPlayers: 2,
+    });
+    expect(initial.status).toBe("draft");
+    expect(fake.calls).toHaveLength(0);
+    await service.acceptSquadMatch(world.match.id, sides[last].actor, {
+      actingSquadId: sides[last].squad, minPlayers: 2,
+    });
+    const tokens = fake.calls.flatMap(call => [...call.tokens]);
+    expect(tokens.sort()).toEqual(["token-Audience", "token-AcceptanceMember",
+      first === "home" ? "token-Host" : "token-AcceptanceOwner"].sort());
+    expect(tokens.filter(token => token === "token-Audience")).toHaveLength(1);
+    expect(tokens).not.toContain("token-NeutralOrganizer");
+    expect(fake.calls.every(call => call.notification.mode === "playing")).toBe(true);
+  });
+
+  it("does not announce failed acceptance and does not undo acceptance when delivery fails", async () => {
+    const world = await acceptingWorld();
+    const send = vi.fn<ApnsSender>().mockRejectedValue(new Error("APNs unavailable"));
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(send);
+    const service = createMatchService(harness.db);
+    await expect(service.acceptSquadMatch(world.match.id, world.awayOnly.id, { awayMinPlayers: 2 }))
+      .rejects.toMatchObject({ code: "forbidden" });
+    expect(send).not.toHaveBeenCalled();
+    const accepted = await service.acceptSquadMatch(world.match.id, world.awayOwner.id, { awayMinPlayers: 2 });
+    expect(accepted.opponentResponse?.status).toBe("accepted");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not re-announce home members after an already-published call gains an organizer", async () => {
+    const world = await acceptingWorld(true);
+    await harness.db.update(matches).set({
+      status: "filling", homeSquadAcceptedAt: new Date(), homeMinPlayers: 2, homeSharesLineup: true,
+    }).where(eq(matches.id, world.match.id));
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    await createMatchService(harness.db).acceptSquadMatch(world.match.id, world.awayOwner.id, {
+      actingSquadId: world.away.id, minPlayers: 2,
+    });
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]?.tokens).toEqual(["token-AcceptanceMember"]);
+  });
+
+  it("refuses a carried-acceptance fixture without announcing it again", async () => {
+    const world = await acceptingWorld(true);
+    await harness.db.update(matches).set({
+      status: "filling", homeSquadAcceptedAt: new Date(), awaySquadAcceptedAt: new Date(),
+      homeMinPlayers: 2, awayMinPlayers: 2, homeSharesLineup: true, awaySharesLineup: true,
+    }).where(eq(matches.id, world.match.id));
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    await expect(createMatchService(harness.db).acceptSquadMatch(world.match.id, world.awayOwner.id, {
+      actingSquadId: world.away.id, minPlayers: 2,
+    })).rejects.toMatchObject({ code: "validation_failed" });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("ignores an absent opponent, incomplete organizer acceptance, and lookup failures", async () => {
+    const { match, host } = await seededMatch();
+    const fake = sender();
+    expect(await notifySquadMatchAccepted(harness.db, fake.send, match.id, host.id)).toEqual({ sent: 0, failed: 0, retired: 0 });
+    await harness.reset();
+    const world = await acceptingWorld(true);
+    await harness.db.update(matches).set({ awaySquadAcceptedAt: new Date() }).where(eq(matches.id, world.match.id));
+    expect(await notifySquadMatchAccepted(harness.db, fake.send, world.match.id, world.awayOwner.id)).toEqual({ sent: 0, failed: 0, retired: 0 });
+    vi.spyOn(harness.db, "select").mockImplementation(() => { throw new Error("lookup failed"); });
+    expect(await notifySquadMatchAccepted(harness.db, fake.send, world.match.id, world.awayOwner.id)).toEqual({ sent: 0, failed: 1, retired: 0 });
+    expect(fake.calls).toHaveLength(0);
   });
 
   it("sends a squad invitation only to away controllers and names the caller", async () => {

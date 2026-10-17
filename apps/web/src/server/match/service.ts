@@ -75,6 +75,7 @@ import {
   notifyMatchCreated,
   notifyMatchLocked,
   notifySquadMatchDeclined,
+  notifySquadMatchAccepted,
   notifySquadMatchInvited,
 } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
@@ -1378,7 +1379,7 @@ async function requireSquadController(
 async function writeOpponentResponse(
   db: Db,
   args: { matchId: string; userId: string; response: "accepted" | "declined"; now?: Date; input?: AcceptSquadMatchInput },
-): Promise<MatchEffect[]> {
+): Promise<{ effects: MatchEffect[]; published: boolean; announceBothSquads: boolean }> {
   return db.transaction(async (tx) => {
     const before = await loadMatchForUpdate(tx, args.matchId);
     const now = args.now ?? new Date();
@@ -1482,7 +1483,12 @@ async function writeOpponentResponse(
       after,
       now,
     });
-    return effectsOfTransition(statusBefore, statusAfter);
+    return {
+      effects: effectsOfTransition(statusBefore, statusAfter),
+      published: args.response === "accepted" && otherAccepted,
+      // Capture under the row lock: a previously published call may gain an organizer later.
+      announceBothSquads: match.organizerUserId !== null && match.status === "draft",
+    };
   });
 }
 
@@ -1936,7 +1942,8 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async acceptSquadMatch(matchId, userId, input = {}) {
-      const effects = await writeOpponentResponse(db, { matchId, userId, response: "accepted", input });
+      const { effects, published, announceBothSquads } = await writeOpponentResponse(db, { matchId, userId, response: "accepted", input });
+      if (published) await notifySquadMatchAccepted(db, bestEffortApnsSender(), matchId, userId, announceBothSquads);
       if (isLockEffect(effects)) {
         await notifyMatchLocked(db, bestEffortApnsSender(), matchId);
         await notifyLineupFinalized(db, bestEffortApnsSender(), matchId);

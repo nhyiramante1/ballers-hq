@@ -218,6 +218,38 @@ export async function notifySquadMatchDeclined(
   });
 }
 
+/** Called after the publishing acceptance commits; scope comes from its pre-write state. */
+export async function notifySquadMatchAccepted(
+  db: Db,
+  sender: ApnsSender | null,
+  matchId: string,
+  actorId: string,
+  announceBothSquads = false,
+): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const facts = await matchFacts(db, matchId);
+    if (!facts?.awaySquadId) return nothing();
+    const [accepted] = await db.select({
+      home: matches.homeSquadAcceptedAt,
+      away: matches.awaySquadAcceptedAt,
+    }).from(matches).where(eq(matches.id, matchId));
+    if (!accepted?.away || (facts.organizerUserId !== null && !accepted.home)) return nothing();
+    const members = await db.select({ userId: squadMembers.userId, squadId: squadMembers.squadId })
+      .from(squadMembers).where(inArray(squadMembers.squadId, [facts.squadId, facts.awaySquadId]));
+    const homeMembers = new Set(members.filter(member => member.squadId === facts.squadId).map(member => member.userId));
+    // Home members are excluded from ordinary-call acceptance traffic. Neutral drafts announce
+    // both squads when their second acceptance publishes them, deduplicating the overlap.
+    const recipients = members.filter(member => (announceBothSquads && facts.organizerUserId !== null) ||
+      (member.squadId === facts.awaySquadId && !homeMembers.has(member.userId)))
+      .map(member => member.userId).filter(userId => userId !== actorId);
+    return sendFixtureAware(db, sender, facts, matchId, recipients, {
+      title: "New ball called",
+      body: `${facts.title} needs players. Tap to RSVP.`,
+      slug: facts.slug,
+    }, "match_calls");
+  });
+}
+
 export async function notifyMatchResultReported(
   db: Db,
   sender: ApnsSender | null,
