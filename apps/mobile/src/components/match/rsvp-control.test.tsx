@@ -4,8 +4,37 @@ import { describe, expect, it, vi } from 'vitest';
 // `expo-symbols` reads React Native's `__DEV__` at module load, which vitest does not define.
 // Stubbed with a marker so tests can also assert its presence — CV-101c uses this file.
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
+vi.mock('@/components/ui/alert-dialog', () => ({ AlertDialog: () => null }));
 
 import { RsvpControl, type HostHandoff } from './rsvp-control';
+import { AlertDialog, type AlertDialogProps } from '@/components/ui/alert-dialog';
+
+describe('RSVP side dialog', () => {
+  it('names both squads, explains finality, and only submits a deliberate choice', () => {
+    const onChoose = vi.fn(), onCancel = vi.fn(), onChange = vi.fn();
+    const dialog = RsvpControl({ value: null, disabled: false, onChange,
+      sideChoice: { rsvp: 'out', sides: [{ id: 'home', name: 'Riverside' }, { id: 'away', name: 'City' }], onChoose, onCancel },
+    }) as ReactElement<AlertDialogProps>;
+    expect(dialog.type).toBe(AlertDialog);
+    expect(dialog.props.message).toContain('final for this match');
+    expect(dialog.props.actions?.map(action => action.label)).toEqual(['Riverside', 'City', 'Cancel']);
+    expect(onChoose).not.toHaveBeenCalled();
+    dialog.props.actions![1]!.onPress();
+    expect(onChoose).toHaveBeenCalledWith('away');
+    expect(onChange).not.toHaveBeenCalled();
+    dialog.props.actions![2]!.onPress();
+    dialog.props.onDismiss!();
+    expect(onCancel).toHaveBeenCalledTimes(2);
+  });
+  it('refuses a side submission while disabled', () => {
+    const onChoose = vi.fn();
+    const dialog = RsvpControl({ value: null, disabled: true, onChange: vi.fn(),
+      sideChoice: { rsvp: 'in', sides: [{ id: 'home', name: 'Riverside' }], onChoose, onCancel: vi.fn() },
+    }) as ReactElement<AlertDialogProps>;
+    dialog.props.actions![0]!.onPress();
+    expect(onChoose).not.toHaveBeenCalled();
+  });
+});
 
 type ButtonElement = ReactElement<{
   label: string;

@@ -1,4 +1,4 @@
-import type { SquadMember } from '@campus-ball/shared/contract';
+import type { RsvpInput, SquadMember } from '@campus-ball/shared/contract';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import type { TeamMode } from '@campus-ball/shared';
 import { APP_NAME } from '@campus-ball/shared/config';
@@ -17,6 +17,7 @@ import { CheckInCallout } from '@/components/match/check-in-callout';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
+import { rsvpSideOptions } from '@/view-models/rsvp-side';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ResultCardShare } from '@/components/match/result-card-share';
 import { MatchRevealBlock } from '@/components/match/match-reveal-block';
@@ -122,6 +123,7 @@ export default function MatchDetailScreen() {
     const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
+  const [sideAnswer, setSideAnswer] = useState<{ matchId: string; input: RsvpInput } | null>(null);
 
   if (loading) return <CenteredLoadingScreen label="Loading match…" />;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
@@ -319,6 +321,22 @@ export default function MatchDetailScreen() {
 
   // Owner, 2026-09-29: check-in is what makes a match count, so it is asked first while it is open.
   const checkInCall = checkInPrompt(match, now);
+  const rsvpSides = rsvpSideOptions(match);
+  const requestRsvp = (input: RsvpInput) => {
+    if (pending || !open) return;
+    if (rsvpSides) setSideAnswer({ matchId: match.id, input });
+    else void setRsvp(input);
+  };
+  const sideChoice = rsvpSides && sideAnswer?.matchId === match.id ? {
+    sides: rsvpSides,
+    rsvp: sideAnswer.input.rsvp,
+    onCancel: () => setSideAnswer(null),
+    onChoose: (squadId: string) => {
+      if (pending || !open || !rsvpSides.some(side => side.id === squadId)) return;
+      setSideAnswer(null);
+      void setRsvp({ ...sideAnswer.input, squadId });
+    },
+  } : null;
   const rsvpPanel = finished ? null : (
     <Section title={live ? 'Your RSVP' : null}>
       {dropOutTerms && <ThemedText themeColor={dropOutTerms.tone === 'warning' ? 'warning' : 'textSecondary'}>{dropOutTerms.text}</ThemedText>}
@@ -327,7 +345,8 @@ export default function MatchDetailScreen() {
       {open && <RsvpControl
         value={match.viewer.rsvp}
         disabled={pending}
-        onChange={setRsvp}
+        onChange={requestRsvp}
+        sideChoice={sideChoice}
         host={match.viewer.isHost ? {
           choosing: handingOff,
           candidates: hostHandoffCandidates(match, viewerId),
@@ -627,7 +646,7 @@ export default function MatchDetailScreen() {
             label="I'm in — back in the match"
             accessibilityLabel="Re-join this match"
             disabled={pending}
-            onPress={() => setRsvp({ rsvp: 'in' })}
+            onPress={() => requestRsvp({ rsvp: 'in' })}
           />
         </View>
       )}
