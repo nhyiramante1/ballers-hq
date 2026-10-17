@@ -3,7 +3,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { AlertDialog } from '@/components/ui/alert-dialog';
 import { Spacing } from '@/constants/theme';
+import type { RsvpSide } from '@/view-models/rsvp-side';
 
 export type HandoffCandidate = { userId: string; displayName: string };
 
@@ -24,12 +26,34 @@ export type HostHandoff = {
   onHandOff: (nomineeId: string | null) => void;
 };
 
-export function RsvpControl({ value, disabled, onChange, host }: {
+export type RsvpSideChoice = {
+  sides: readonly RsvpSide[];
+  rsvp: RsvpInput['rsvp'];
+  onChoose: (squadId: string) => void;
+  onCancel: () => void;
+};
+
+export function RsvpControl({ value, disabled, onChange, host, sideChoice }: {
   value: string | null;
   disabled: boolean;
   onChange: (input: RsvpInput) => void;
   host?: HostHandoff | null;
+  sideChoice?: RsvpSideChoice | null;
 }) {
+  if (sideChoice) {
+    return <AlertDialog
+      title="Which squad are you representing?"
+      message={`You belong to both squads. Choose a side to send your answer: ${sideChoice.rsvp === 'in' ? "I'm in" : sideChoice.rsvp === 'conditional' ? 'In if it locks' : "I'm out"}. This choice is final for this match; you can change your RSVP later, but not your side.`}
+      onDismiss={sideChoice.onCancel}
+      actions={[
+        ...sideChoice.sides.map(side => ({
+          label: side.name,
+          onPress: () => { if (!disabled) sideChoice.onChoose(side.id); },
+        })),
+        { label: 'Cancel', onPress: sideChoice.onCancel },
+      ]}
+    />;
+  }
   if (host?.choosing) {
     return (
       <View accessibilityLabel="Choose who takes over as host" style={styles.controls}>

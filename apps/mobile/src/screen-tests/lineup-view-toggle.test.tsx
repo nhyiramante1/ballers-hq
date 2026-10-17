@@ -14,7 +14,7 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
 import { resolveSquadLineupView } from '@campus-ball/shared/squad';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const seams = vi.hoisted(() => ({
@@ -28,6 +28,9 @@ const seams = vi.hoisted(() => ({
   screenProps: null as null | Record<string, unknown>,
   statusPills: 0,
   rsvpControls: 0,
+  rsvpProps: null as ComponentProps<typeof import('@/components/match/rsvp-control')['RsvpControl']> | null,
+  setRsvp: vi.fn(),
+  stateUpdates: [] as unknown[],
   roleRows: 0,
   shareControls: 0,
 }));
@@ -36,6 +39,16 @@ const { passThrough, nothing } = vi.hoisted(() => ({
   passThrough: ({ children }: { children?: unknown }) => children ?? null,
   nothing: () => null,
 }));
+
+vi.mock('react', async importOriginal => {
+  const actual = await importOriginal<typeof import('react')>();
+  const { takeStaticScreenState } = await import('@/test-support/static-screen-state');
+  const useState = ((initial: unknown) => {
+    const next = takeStaticScreenState();
+    return next.overridden ? [next.value, (value: unknown) => { seams.stateUpdates.push(value); }] : actual.useState(initial);
+  }) as typeof actual.useState;
+  return { ...actual, useState };
+});
 
 vi.mock('expo-image', () => ({ Image: () => null }));
 vi.mock('@/components/ui/loading-ball', () => ({
@@ -82,7 +95,7 @@ vi.mock('@/components/match/match-lock-progress', () => ({ MatchLockProgress: no
 vi.mock('@/components/match/attendance-row', () => ({ AttendanceRow: nothing }));
 vi.mock('@/components/match/roster-row', () => ({ RosterRow: nothing }));
 vi.mock('@/components/match/rsvp-control', () => ({
-  RsvpControl: () => { seams.rsvpControls += 1; return null; },
+  RsvpControl: (props: ComponentProps<typeof import('@/components/match/rsvp-control')['RsvpControl']>) => { seams.rsvpProps = props; seams.rsvpControls += 1; return null; },
 }));
 vi.mock('@/components/match/share-match-button', () => ({
   ShareMatchButton: () => { seams.shareControls += 1; return null; },
@@ -114,10 +127,11 @@ vi.mock('@/hooks/use-match', () => ({
     error: null,
     setLineupView: (input: unknown) => { (seams.setLineupView as (i: unknown) => void)(input); },
     remindSquad: seams.remindSquad,
+    setRsvp: seams.setRsvp,
   }, { get: (target, key) => (key in target ? target[key as keyof typeof target] : key === 'then' ? undefined : vi.fn()) }),
 }));
 
-import { renderStaticScreen } from '@/test-support/screen-render';
+import { renderStaticScreen, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 import { RoleRow } from '@/components/match/role-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
 import { ShareMatchButton } from '@/components/match/share-match-button';
@@ -137,6 +151,45 @@ async function squadMatch(): Promise<MatchDetail> {
   const api = createMockApi(state);
   return api.getMatchBySlug('review-squad-upcoming');
 }
+
+describe('mobile RSVP side choice on the match screen', () => {
+  it.each(['in', 'conditional', 'out'] as const)('sends the chosen squad with a first %s answer', async rsvp => {
+    const base = await squadMatch();
+    const match = { ...base, viewer: { ...base.viewer, rsvp: null, isHost: false, sideSelectionNeeded: true, viewerSquadId: null } };
+    seams.match = match;
+    seams.setRsvp.mockClear();
+    renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id },
+      state: [...Array(15).fill(USE_INITIAL_SCREEN_STATE), { matchId: match.id, input: { rsvp } }],
+    });
+    const choice = seams.rsvpProps!.sideChoice!;
+    choice.onCancel();
+    expect(seams.setRsvp).not.toHaveBeenCalled();
+    expect(seams.stateUpdates.at(-1)).toBeNull();
+    expect(choice.sides.map((side: { id: string }) => side.id)).toEqual([match.squad.id, match.awaySquad!.id]);
+    choice.onChoose('unrelated-squad');
+    expect(seams.setRsvp).not.toHaveBeenCalled();
+    choice.onChoose(match.awaySquad!.id);
+    expect(seams.setRsvp).toHaveBeenCalledExactlyOnceWith({ rsvp, squadId: match.awaySquad!.id });
+  });
+  it.each(['in', 'conditional', 'out'] as const)('waits for a side instead of sending an ambiguous first %s RSVP', async rsvp => {
+    const base = await squadMatch();
+    seams.match = { ...base, viewer: { ...base.viewer, rsvp: null, isHost: false, sideSelectionNeeded: true, viewerSquadId: null } };
+    seams.setRsvp.mockClear();
+    renderStaticScreen(MatchScreen, { api: createMockApi(), state: [...Array(15).fill(USE_INITIAL_SCREEN_STATE), null] });
+    seams.rsvpProps!.onChange({ rsvp });
+    expect(seams.setRsvp).not.toHaveBeenCalled();
+    expect(seams.stateUpdates.at(-1)).toEqual({ matchId: base.id, input: { rsvp } });
+  });
+  it('keeps the established-side one-tap flow and ignores stale dialog state', async () => {
+    const base = await squadMatch();
+    seams.match = { ...base, viewer: { ...base.viewer, viewerSquadId: base.squad.id, sideSelectionNeeded: true } };
+    seams.setRsvp.mockClear();
+    renderStaticScreen(MatchScreen, { api: createMockApi(), state: [...Array(15).fill(USE_INITIAL_SCREEN_STATE), { matchId: 'other-match', input: { rsvp: 'out' } }] });
+    expect(seams.rsvpProps!.sideChoice).toBeNull();
+    seams.rsvpProps!.onChange({ rsvp: 'conditional' });
+    expect(seams.setRsvp).toHaveBeenCalledExactlyOnceWith({ rsvp: 'conditional' });
+  });
+});
 
 function withView(match: MatchDetail, viewerSquadId: string, awayShares: boolean, mode: 'both' | 'ours') {
   const homeId = match.squad.id;
