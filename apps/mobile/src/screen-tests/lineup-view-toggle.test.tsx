@@ -259,7 +259,7 @@ describe('the lineup view toggle on the real match screen', () => {
       expect(seams.sections).not.toContain('Match MVP');
       expect(seams.sections).not.toContain('Match roles');
       expect(seams.sections).not.toContain('Match result');
-      for (const copy of ['matchup-marker', 'EZ DUB🤷‍♂️', 'Caucasian Invasion isn&#x27;t on Ballers HQ', 'There is nothing left to answer or claim']) {
+      for (const copy of ['matchup-marker', 'Caucasian Invasion isn&#x27;t on Ballers HQ', 'There is nothing left to answer or claim']) {
         expect(shown.markup).not.toContain(copy);
       }
       expect(shown.markup).toContain('You have rated.');
@@ -283,7 +283,7 @@ describe('the lineup view toggle on the real match screen', () => {
         viewer: { ...finished.viewer, canRate: true, hasRatedTeammates: false, ratingsGiven: [] },
       });
       expect(seams.sections[0]).toBe('Match Podium');
-      expect(seams.sections.indexOf('Rate players')).toBeGreaterThan(seams.sections.indexOf('Match Podium'));
+      expect(seams.buttons.some(button => button.label === 'Rate players')).toBe(true);
 
       const upcoming = render({ ...finished, status: 'filling', viewer: { ...finished.viewer, canRate: false } });
       expect(upcoming.markup).toContain('matchup-marker');
@@ -295,7 +295,7 @@ describe('the lineup view toggle on the real match screen', () => {
     }
   });
 
-  it.each([false, true])('shows rated-by progress immediately after the result card (wide: %s)', async wide => {
+  it.each([false, true])('shows one rated card immediately above the result poster (wide: %s)', async wide => {
     seams.wideWeb = wide;
     try {
       const base = await squadMatch();
@@ -305,7 +305,7 @@ describe('the lineup view toggle on the real match screen', () => {
       const shown = render(match);
       const progress = 'One more needed for your rating to lock.';
       expect(shown.markup).toContain(progress);
-      expect(shown.markup.indexOf('result-card-marker')).toBeLessThan(shown.markup.indexOf(progress));
+      expect(shown.markup.indexOf(progress)).toBeLessThan(shown.markup.indexOf('result-card-marker'));
       expect(shown.markup.indexOf(progress)).toBeLessThan(shown.markup.indexOf(match.venue.name));
       expect(shown.markup.split('You have rated.')).toHaveLength(2);
       expect(seams.sections[0]).toBe('Finished match');
@@ -315,7 +315,6 @@ describe('the lineup view toggle on the real match screen', () => {
       expect(legacy.markup).toContain(progress);
       for (const viewer of [
         { ...match.viewer, canRate: false },
-        { ...match.viewer, ratingsReceivedCount: null },
         { ...match.viewer, hasRatedTeammates: false, ratingsGiven: [] },
       ]) {
         expect(render({ ...match, viewer }).markup).not.toContain('You have rated.');
@@ -333,8 +332,9 @@ describe('the lineup view toggle on the real match screen', () => {
         ...base.viewer, canRate: true, hasRatedTeammates: false, ratingsGiven: [], ratingsReceivedCount: 2,
       } };
       const shown = render(match);
-      expect(seams.sections.slice(0, 2)).toEqual(['Rate players', 'Finished match']);
-      expect(seams.sections.filter(section => section === 'Rate players')).toHaveLength(1);
+      expect(seams.sections[0]).toBe('Finished match');
+      expect(shown.markup.match(/data-testid="match-rating-card"/g)).toHaveLength(1);
+      expect(shown.markup.indexOf('match-rating-card')).toBeLessThan(shown.markup.indexOf('result-card-marker'));
       expect(shown.markup).toContain('2 teammates have rated you so far');
       expect(shown.markup).toContain('One more needed for your rating to lock');
       expect(seams.buttons.find(button => button.label === 'Rate players')?.tone).not.toBe('secondary');
@@ -343,10 +343,11 @@ describe('the lineup view toggle on the real match screen', () => {
         { ...match.viewer, hasRatedTeammates: true },
         { ...match.viewer, hasRatedTeammates: undefined, ratingsGiven: [{ playerId: base.players[0]!.id, stars: 4 }] },
       ]) {
-        render({ ...match, viewer });
+        const rated = render({ ...match, viewer });
         expect(seams.sections[0]).toBe('Finished match');
-        expect(seams.sections.indexOf('Rate players')).toBeGreaterThan(seams.sections.indexOf('Lineup'));
-        expect(seams.sections.filter(section => section === 'Rate players')).toHaveLength(1);
+        expect(rated.markup.match(/data-testid="match-rating-card"/g)).toHaveLength(1);
+        expect(rated.markup.indexOf('match-rating-card')).toBeLessThan(rated.markup.indexOf('result-card-marker'));
+        expect(seams.buttons.some(button => button.label === 'Change ratings')).toBe(true);
       }
 
       render({ ...match, viewer: { ...match.viewer, canRate: false } });

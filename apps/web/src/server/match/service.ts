@@ -15,6 +15,7 @@ import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
   attended,
+  newPlayersToRate,
   engineScoreToRatingStars,
   receivedRatingResult,
   showAsRatingCandidateToViewer,
@@ -669,7 +670,7 @@ async function loadDetail(
    * fetched everybody's would be a leak waiting for a careless render.
    */
   const viewerRatings = await db
-    .select({ rateeId: ratings.rateeId, overall: ratings.overall })
+    .select({ rateeId: ratings.rateeId, overall: ratings.overall, createdAt: ratings.createdAt })
     .from(ratings)
     .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, userId), ne(ratings.raterId, ratings.rateeId)));
   const [viewerMvpVote] = await db
@@ -866,6 +867,13 @@ async function loadDetail(
     activeSquadMember: ratingMember?.activeSquadMember === true,
     now,
   });
+  // The append-only submission event advances on edits too; rating.createdAt does not.
+  // Never read another viewer's submissions or expose the timestamps to the client.
+  const viewerSubmissionEvents = !viewerRatingWindowOpen || viewerRatings.length === 0 ? [] : await db.select({ createdAt: events.createdAt }).from(events)
+    .where(and(eq(events.matchId, matchId), eq(events.userId, userId), eq(events.kind, 'rating.submitted')));
+  const lastRatingAt = viewerRatings.length === 0 ? null : Math.max(...(
+    viewerSubmissionEvents.length > 0 ? viewerSubmissionEvents : viewerRatings
+  ).map(row => row.createdAt.getTime()));
   const rosterUserIds = viewerRatingWindowOpen
     ? [...new Set(players.flatMap((player) => player.userId ? [player.userId] : []))]
     : [];
@@ -1296,6 +1304,17 @@ async function loadDetail(
        * serve it because the prompt reads summaries, not details.
        */
       hasRatedTeammates: viewerRatings.length > 0,
+      newPlayersToRate: viewerRatingWindowOpen ? newPlayersToRate({
+        lastSubmittedAt: lastRatingAt,
+        ratedUserIds: new Set(viewerRatings.map(row => row.rateeId)),
+        candidates: projectedPlayers.map(player => ({
+          userId: player.userId,
+          eligible: player.showAsRatingCandidateToViewer === true,
+          addedAt: playerViewById.get(player.id)?.matchPlayer.createdAt.getTime() ?? null,
+          presentAt: player.checkedInAt ? Date.parse(player.checkedInAt)
+            : player.attendanceVouchedBy ? Date.parse(player.attendanceVouchedBy.at) : null,
+        })),
+      }) : 0,
       ratingsReceivedCount: viewerRatingWindowOpen && viewerPlayer && attended(viewerPlayer)
         ? new Set(receivedWhileOpen.map((row) => row.raterId)).size : null,
       hasRatingCandidates: projectedPlayers.some((player) =>

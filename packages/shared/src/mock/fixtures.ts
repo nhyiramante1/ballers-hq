@@ -54,6 +54,7 @@ export type MockPushToken = {
 
 /** A private mock-side row; the engine score is never returned by the submission route. */
 export type MockRating = {
+  submittedAt?: string;
   matchId: string;
   raterId: string;
   rateeId: string;

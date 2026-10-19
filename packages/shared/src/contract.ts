@@ -568,6 +568,8 @@ export const matchViewerSchema = z.object({
    * who has already rated simply finds the screen filled in.
    */
   hasRatedTeammates: z.boolean().optional(),
+  /** Viewer-only count of unrated candidates added/made present after their last submission. */
+  newPlayersToRate: z.number().int().nonnegative().optional(),
   /** Count only during the open window. Never exposes identities or individual scores. */
   ratingsReceivedCount: z.number().int().nonnegative().nullable().optional(),
   /**

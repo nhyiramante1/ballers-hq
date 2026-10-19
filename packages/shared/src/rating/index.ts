@@ -273,3 +273,5 @@ export function revealedDayScore(result: ReceivedRatingResult | null | undefined
   if (result?.status !== 'revealed' || result.raterNames.length < MIN_RATERS_TO_APPLY) return null;
   return result.adjustment?.adjustedDayScore ?? result.averageStars * 20;
 }
+
+export { newPlayersToRate } from './new-players';

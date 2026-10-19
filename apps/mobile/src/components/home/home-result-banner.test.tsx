@@ -20,7 +20,7 @@ async function ratedMatch(): Promise<MatchDetail> {
   return { ...match, viewer: { ...match.viewer, hasRatedTeammates: true } };
 }
 
-describe('rated-by progress under the Home result poster', () => {
+describe('shared rating card above the Home result poster', () => {
   it.each([false, true])('places the supplied timeline after artwork and before share actions (compact: %s)', async compact => {
     const html = renderToStaticMarkup(<HomeResultBanner match={await ratedMatch()} compact={compact} actions timeline="finished-timeline-marker" />);
     expect(html.indexOf('result-poster-marker')).toBeLessThan(html.indexOf('finished-timeline-marker'));
@@ -35,7 +35,7 @@ describe('rated-by progress under the Home result poster', () => {
     expect(html).toContain('aria-label="Open last match"');
     expect(html).not.toContain('LAST TIME');
   });
-  it.each([false, true])('places the line below the poster and before actions (compact: %s)', async compact => {
+  it.each([false, true])('places progress above the poster and before actions (compact: %s)', async compact => {
     const match = await ratedMatch();
     expect(match.viewer.canRate).toBe(true);
     for (const count of [0, 1, 2, 4]) {
@@ -43,7 +43,7 @@ describe('rated-by progress under the Home result poster', () => {
         match={{ ...match, viewer: { ...match.viewer, ratingsReceivedCount: count } }} compact={compact} actions />);
       const progress = `${count} ${count === 1 ? 'teammate has' : 'teammates have'} rated you so far.`;
       expect(html).toContain(progress);
-      expect(html.indexOf('result-poster-marker')).toBeLessThan(html.indexOf(progress));
+      expect(html.indexOf(progress)).toBeLessThan(html.indexOf('result-poster-marker'));
       expect(html.indexOf(progress)).toBeLessThan(html.indexOf('share-button-marker'));
       expect(html.split('You have rated.')).toHaveLength(2);
       if (count < 3) expect(html).toContain(`${['Zero', 'One', 'Two', 'Three'][3 - count]} more needed for your rating to lock.`);
@@ -51,13 +51,11 @@ describe('rated-by progress under the Home result poster', () => {
     }
   });
 
-  it.each([false, true])('hides the line before rating, after reveal or without a count (compact: %s)', async compact => {
+  it.each([false, true])('omits the rated heading before submission or after window close (compact: %s)', async compact => {
     const match = await ratedMatch();
     for (const viewer of [
       { ...match.viewer, canRate: false },
       { ...match.viewer, hasRatedTeammates: false, ratingsGiven: [] },
-      { ...match.viewer, ratingsReceivedCount: null },
-      { ...match.viewer, ratingsReceivedCount: undefined },
     ]) {
       const html = renderToStaticMarkup(<HomeResultBanner match={{ ...match, viewer }} compact={compact} actions />);
       expect(html).not.toContain('You have rated.');
