@@ -2,6 +2,8 @@ import * as Notifications from 'expo-notifications';
 import {
   MATCH_CHECK_IN_NOTIFICATION_ACTION,
   MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
+  MATCH_NOT_COMING_NOTIFICATION_ACTION,
+  MATCH_ON_MY_WAY_NOTIFICATION_ACTION,
 } from '@campus-ball/shared/reminders';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
@@ -64,16 +66,53 @@ export function NotificationRuntime() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
 
-    void Notifications.setNotificationCategoryAsync(MATCH_CHECK_IN_NOTIFICATION_CATEGORY, [{
-      identifier: MATCH_CHECK_IN_NOTIFICATION_ACTION,
-      buttonTitle: "I'm here",
-      options: {
-        opensAppToForeground: true,
-        isAuthenticationRequired: false,
-        isDestructive: false,
+    /**
+     * **Three answers, in the order a person reads them — #273.**
+     *
+     * "I'm here" stays first because it is both the oldest action and the commonest answer, and
+     * because the arrival nudge's body now asks "on your way?" rather than telling anybody to
+     * check in — somebody already at the pitch is served by this button and no longer by the
+     * sentence.
+     *
+     * **"Not coming" is last and `isDestructive`.** After kickoff it falls inside the late-drop
+     * window and records a no-show, so it is the one answer here that costs the person
+     * something. iOS renders a destructive action in red, which is the honest colour for it; the
+     * app then states the cost and asks again rather than acting on the single tap.
+     *
+     * All three open the app. None of them writes anything from the notification itself: a
+     * background action would need its own authenticated path to the server, and the three
+     * screens these land on already exist.
+     */
+    void Notifications.setNotificationCategoryAsync(MATCH_CHECK_IN_NOTIFICATION_CATEGORY, [
+      {
+        identifier: MATCH_CHECK_IN_NOTIFICATION_ACTION,
+        buttonTitle: "I'm here",
+        options: {
+          opensAppToForeground: true,
+          isAuthenticationRequired: false,
+          isDestructive: false,
+        },
       },
-    }]).catch((cause: unknown) => {
-      console.info('[notifications] could not register check-in action', { cause });
+      {
+        identifier: MATCH_ON_MY_WAY_NOTIFICATION_ACTION,
+        buttonTitle: 'On my way',
+        options: {
+          opensAppToForeground: true,
+          isAuthenticationRequired: false,
+          isDestructive: false,
+        },
+      },
+      {
+        identifier: MATCH_NOT_COMING_NOTIFICATION_ACTION,
+        buttonTitle: 'Not coming',
+        options: {
+          opensAppToForeground: true,
+          isAuthenticationRequired: false,
+          isDestructive: true,
+        },
+      },
+    ]).catch((cause: unknown) => {
+      console.info('[notifications] could not register check-in actions', { cause });
     });
 
     const initial = Notifications.getLastNotificationResponse();

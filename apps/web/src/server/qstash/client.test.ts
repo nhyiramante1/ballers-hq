@@ -9,6 +9,13 @@ describe("QStash client", () => {
       reconfirm_2h: new Date("2026-08-14T18:00:00Z"),
       final_20m: new Date("2026-08-14T19:40:00Z"),
       checkin_nudge: new Date("2026-08-14T20:10:00Z"),
+      // #273. The arrival series re-exported through the client, so the drift guard this test
+      // exists for still covers the whole vocabulary rather than the pre-#273 six.
+      arrival_nudge_15: new Date("2026-08-14T20:15:00Z"),
+      arrival_nudge_20: new Date("2026-08-14T20:20:00Z"),
+      arrival_nudge_30: new Date("2026-08-14T20:30:00Z"),
+      arrival_nudge_40: new Date("2026-08-14T20:40:00Z"),
+      arrival_nudge_50: new Date("2026-08-14T20:50:00Z"),
       attendance_close: new Date("2026-08-14T21:35:00Z"),
     });
   });

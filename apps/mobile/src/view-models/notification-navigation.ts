@@ -1,4 +1,10 @@
-import { MATCH_CHECK_IN_NOTIFICATION_ACTION } from '@campus-ball/shared/reminders';
+import {
+  MATCH_CHECK_IN_NOTIFICATION_ACTION,
+  MATCH_NOT_COMING_NOTIFICATION_ACTION,
+  MATCH_ON_MY_WAY_NOTIFICATION_ACTION,
+  isMatchCheckInAction,
+  type MatchCheckInAction,
+} from '@campus-ball/shared/reminders';
 
 /**
  * The only routes a remote notification may ask the app to open.
@@ -45,15 +51,33 @@ export function notificationDestination(
   return refreshFocusedMatch(slug) ? null : route;
 }
 
-/** The interactive action always opens the resolver; it must not be swallowed by in-place refresh. */
+/**
+ * Which answer the player tapped, and where that answer is given.
+ *
+ * **Every interactive action opens the resolver and must not be swallowed by in-place refresh** —
+ * the original reason this function exists. #273 adds two more answers to the same category, and
+ * they follow the established shape exactly: the match route plus a query flag the screen reads,
+ * so the notification layer stays free of any knowledge about check-in, ETAs or dropping out.
+ *
+ * **The map is a `Record` over the action ids**, so an action registered on the category without
+ * a destination here is a compile error rather than a tap that opens the match screen and leaves
+ * the person wondering which button they pressed.
+ */
+const ACTION_FLAG: Record<MatchCheckInAction, string> = {
+  [MATCH_CHECK_IN_NOTIFICATION_ACTION]: 'checkin=1',
+  [MATCH_ON_MY_WAY_NOTIFICATION_ACTION]: 'omw=1',
+  [MATCH_NOT_COMING_NOTIFICATION_ACTION]: 'notcoming=1',
+};
+
 export function notificationResponseDestination(
   data: unknown,
   actionIdentifier: string,
   refreshFocusedMatch: (slug: string) => boolean,
 ): NotificationDestination | null {
   const route = notificationRoute(data);
-  if (actionIdentifier === MATCH_CHECK_IN_NOTIFICATION_ACTION) {
-    return route?.startsWith('/m/') ? `${route as `/m/${string}`}?checkin=1` : null;
+  if (isMatchCheckInAction(actionIdentifier)) {
+    const flag = ACTION_FLAG[actionIdentifier];
+    return route?.startsWith('/m/') ? `${route as `/m/${string}`}?${flag}` : null;
   }
   return notificationDestination(data, refreshFocusedMatch);
 }

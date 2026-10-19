@@ -15,6 +15,9 @@ import {
   ratingRevealWasScheduled,
 } from "../rating/service";
 import {
+  arrivalNudgeSchedule,
+  isArrivalNudge,
+  isReminderKind,
   qstashCallbackUrl,
   qstashRatingRevealUrl,
   qstashRatingReminderUrl,
@@ -105,7 +108,10 @@ export async function publishReminderPair(client: Pick<QStashClient, "publish" |
     ...unansweredReminderSchedule(args.kickoffAt, now),
     { kind: "reconfirm_2h", at: times.reconfirm_2h },
     { kind: "final_20m", at: times.final_20m },
-    { kind: "checkin_nudge", at: times.checkin_nudge },
+    // #273. Six messages rather than one, spread the same way the unanswered family is: each
+    // has its own kind, so each gets its own deduplication id and QStash cannot collapse the
+    // series into a single push.
+    ...arrivalNudgeSchedule(args.kickoffAt),
     { kind: "attendance_close", at: times.attendance_close },
   ];
   const scheduled: Scheduled[] = [];
@@ -424,11 +430,12 @@ export function parseReminderBody(body: string): ReminderDelivery {
   } catch {
     throw new ApiError("validation_failed", "Invalid reminder payload");
   }
+  // #273. Checked against `REMINDER_KINDS` rather than a literal list. The list version was
+  // already six names out of a possible six, so it looked complete and was only correct by
+  // coincidence: every kind added after it would arrive here from QStash and be refused as an
+  // invalid payload, which is a reminder that is scheduled, delivered and then thrown away.
   if (!value || typeof value !== "object" || !("matchId" in value) || !("kind" in value) ||
-      typeof value.matchId !== "string" ||
-      (value.kind !== "reconfirm_2h" && value.kind !== "final_20m" &&
-        value.kind !== "checkin_nudge" && value.kind !== "attendance_close" &&
-        value.kind !== "no_answer_5h" && value.kind !== "no_answer_short_2h")) {
+      typeof value.matchId !== "string" || !isReminderKind(value.kind)) {
     throw new ApiError("validation_failed", "Invalid reminder payload");
   }
   const scheduledFor = "scheduledFor" in value ? value.scheduledFor : undefined;
@@ -449,7 +456,11 @@ export function reminderDisposition(kind: ReminderKind, status: string): "due" |
   if (kind === "attendance_close") {
     return status === "completed" || status === "settled" ? "due" : "skipped";
   }
-  if (kind === "checkin_nudge") return status === "live" ? "due" : "skipped";
+  // #273. Every nudge in the arrival series is due only while the match is actually live:
+  // before kickoff there is nobody to chase, and once it is completed or cancelled the
+  // question is moot. Generalised from the single `checkin_nudge` so adding a nudge to the
+  // series does not silently inherit the default clause below, which fires while `filling`.
+  if (isArrivalNudge(kind)) return status === "live" ? "due" : "skipped";
   if (kind === "no_answer_short_2h") {
     return status === "filling" || status === "at_risk" ? "due" : "skipped";
   }
