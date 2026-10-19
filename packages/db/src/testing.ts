@@ -49,24 +49,6 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
   // Temporary test bridge for the migration number the release owner will assign.
   await client.exec("alter table matches add column if not exists organizer_offer_user_id uuid references users(id)");
-  /**
-   * #273's "on my way". Bridged rather than migrated because WORKPLAN §5 reserves the migration
-   * number for the merge seat — Claude New must not pick `0040` — and the owner applies it as a
-   * separate reviewed step. The constraint is included so the tests exercise the real rule and
-   * not a laxer version of it; if the assigned migration ever disagrees with these three lines,
-   * the tests were passing against a schema production does not have, which is the whole failure
-   * this bridge is a stand-in for.
-   */
-  await client.exec(
-    "alter table match_players add column if not exists on_my_way_at timestamptz, " +
-    "add column if not exists on_my_way_eta_min integer",
-  );
-  await client.exec(
-    "alter table match_players drop constraint if exists match_players_on_my_way_complete, " +
-    "add constraint match_players_on_my_way_complete check " +
-    "((on_my_way_at is null and on_my_way_eta_min is null) or " +
-    "(on_my_way_at is not null and on_my_way_eta_min in (5, 10, 20)))",
-  );
   return {
     db: db as unknown as Db,
     async reset() {

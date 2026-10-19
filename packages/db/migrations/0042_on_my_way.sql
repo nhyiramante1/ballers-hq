@@ -1,0 +1,3 @@
+ALTER TABLE "match_players" ADD COLUMN "on_my_way_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "match_players" ADD COLUMN "on_my_way_eta_min" integer;--> statement-breakpoint
+ALTER TABLE "match_players" ADD CONSTRAINT "match_players_on_my_way_complete" CHECK (("match_players"."on_my_way_at" is null and "match_players"."on_my_way_eta_min" is null) or ("match_players"."on_my_way_at" is not null and "match_players"."on_my_way_eta_min" in (5, 10, 20)));
