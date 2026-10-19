@@ -10,6 +10,8 @@ import { checkAndApplyLaunchUpdate } from '@/lib/app-updates';
 import { launchSplash } from '@/lib/launch-splash';
 import { createLaunchUpdateController, safeForegroundUpdate, updatesAllowed, type UpdateLaunchPhase } from '@/lib/launch-update-controller';
 import { nativeSecureStore } from '@/lib/secure-store';
+import { createUpdateBannerController, type UpdateBannerState } from '@/lib/update-banner';
+import { UpdateBannerContext } from '@/providers/update-banner-context';
 
 const ATTEMPT_KEY = 'ballers-update-reload-attempt';
 
@@ -21,11 +23,31 @@ export function LaunchUpdateGate({ children }: { children: ReactNode }) {
   const interacted = useRef(false);
   const [phase, setPhase] = useState<UpdateLaunchPhase>(enabled ? 'checking' : 'ready');
   const [opened, setOpened] = useState(!enabled);
+  const [banner, setBanner] = useState<UpdateBannerState>(null);
+  const bannerController = useRef<ReturnType<typeof createUpdateBannerController> | null>(null);
 
   useEffect(() => {
     console.info('[launch-update] mounted', { enabled, platform: Platform.OS, development: __DEV__,
       nativeEnabled: Updates.isEnabled, channel: Updates.channel, state: AppState.currentState,
       runtimeVersion: Updates.runtimeVersion, updateId: Updates.updateId });
+    const attemptStore = {
+      async get() {
+        const store = nativeSecureStore();
+        if (!store) throw new Error('Update attempt storage unavailable');
+        return store.getItemAsync(ATTEMPT_KEY);
+      },
+      async set(target: string) {
+        const store = nativeSecureStore();
+        if (!store) throw new Error('Update attempt storage unavailable');
+        await store.setItemAsync(ATTEMPT_KEY, target);
+      },
+    };
+    const updates = createUpdateBannerController({ client: Updates, attemptStore, onChange: setBanner,
+      isSafe: () => AppState.currentState === 'active' && safeForegroundUpdate(
+        currentPath.current, appMutationPending(), Boolean(TextInput.State.currentlyFocusedInput()),
+      ),
+    });
+    bannerController.current = updates;
     const controller = createLaunchUpdateController({
       enabled,
       foregroundAllowed: () => !interacted.current && safeForegroundUpdate(
@@ -39,49 +61,39 @@ export function LaunchUpdateGate({ children }: { children: ReactNode }) {
         setPhase(next);
       },
       run: async options => {
+        if (updates.hasPending()) return 'deferred';
         const startedAt = Date.now();
         console.info('[launch-update] check started', { budgetMs: options.budgetMs, state: AppState.currentState });
-        const result = await checkAndApplyLaunchUpdate(Updates, {
-          ...options,
-          attemptStore: {
-            async get() {
-              const store = nativeSecureStore();
-              if (!store) throw new Error('Update attempt storage unavailable');
-              return store.getItemAsync(ATTEMPT_KEY);
-            },
-            async set(target) {
-              const store = nativeSecureStore();
-              if (!store) throw new Error('Update attempt storage unavailable');
-              await store.setItemAsync(ATTEMPT_KEY, target);
-            },
-          },
-        });
+        const result = await checkAndApplyLaunchUpdate(updates.client, { ...options, attemptStore });
         console.info('[launch-update] check finished', { result, elapsedMs: Date.now() - startedAt });
+        updates.automaticResult(result);
         return result;
       },
     });
     const subscription = enabled ? AppState.addEventListener('change', controller.appState) : undefined;
     controller.start();
-    return () => { subscription?.remove(); controller.stop(); };
+    return () => { subscription?.remove(); controller.stop(); updates.stop(); bannerController.current = null; };
   }, [enabled]);
 
-  return <UpdateGateSurface phase={phase} opened={opened} onInteraction={() => { interacted.current = true; }}>
-    {children}
-  </UpdateGateSurface>;
+  return <UpdateBannerContext.Provider value={{ state: enabled && phase === 'ready' ? banner : null,
+    restart: () => { void bannerController.current?.restart(); }, dismiss: () => bannerController.current?.dismiss() }}>
+    <UpdateGateSurface phase={phase} opened={opened} restarting={banner?.status === 'restarting'}
+      onInteraction={() => { interacted.current = true; }}>{children}</UpdateGateSurface>
+  </UpdateBannerContext.Provider>;
 }
 
-export function UpdateGateSurface({ children, phase, opened, onInteraction }: {
-  children: ReactNode; phase: UpdateLaunchPhase; opened: boolean; onInteraction: () => void;
+export function UpdateGateSurface({ children, phase, opened, onInteraction, restarting = false }: {
+  children: ReactNode; phase: UpdateLaunchPhase; opened: boolean; onInteraction: () => void; restarting?: boolean;
 }) {
   const theme = useTheme();
-  const blocked = phase !== 'ready';
+  const blocked = phase !== 'ready' || restarting;
   return <View style={styles.fill} onTouchStart={onInteraction}>
     {opened && <View style={[styles.fill, { pointerEvents: blocked ? 'none' : 'auto' }]}
       aria-hidden={blocked} accessibilityElementsHidden={blocked} importantForAccessibility={blocked ? 'no-hide-descendants' : 'auto'}>
       {children}
     </View>}
-    {phase !== 'ready' && phase !== 'covered' && <View style={[styles.overlay, { backgroundColor: theme.background }]}>
-      <LoadingBall label={phase === 'downloading' ? 'Downloading update…' : 'Checking for updates…'} />
+    {(restarting || (phase !== 'ready' && phase !== 'covered')) && <View style={[styles.overlay, { backgroundColor: theme.background }]}>
+      <LoadingBall label={restarting ? 'Restarting…' : phase === 'downloading' ? 'Downloading update…' : 'Checking for updates…'} />
     </View>}
   </View>;
 }

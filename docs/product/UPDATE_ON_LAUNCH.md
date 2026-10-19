@@ -13,6 +13,8 @@
 
 The deadline prevents late JS reload requests. Once `Updates.reloadAsync()` has been dispatched, the native request cannot be cancelled by JS; its normal successful behaviour replaces the runtime. If it rejects or never replaces the runtime, the gate releases by the original deadline and the persistent marker prevents repeated attempts.
 
+Follow-up #294 adds a non-blocking banner for a download that outlasts this hold. It observes readiness without restoring automatic reload permission; the user may dismiss it or explicitly restart from idle Home. See [Deferred update banner](UPDATE_READY_BANNER.md) for safety, session dismissal and the #295 integration handoff.
+
 ## Compatibility
 
 No dependencies, package/lock files, native configuration, runtime policy or channel changed. The actual SDK 57 resolver (normal frozen hoisted install, no fingerprint override) returns:

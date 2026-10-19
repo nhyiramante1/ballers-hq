@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
+import { UpdateReadyBanner } from '@/components/update-ready-banner';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { BottomTabInset, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -149,6 +150,7 @@ export function Screen({
       `top` stays: the owner asked for the toggle's band back, not for content under the notch.
     */
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
+      {!presentedAsModal && <UpdateReadyBanner />}
       {/*
         **A chip, not a banner — owner's call 2026-08-26.**
 
