@@ -26,6 +26,7 @@ import { matchRevealAvailable } from '@/view-models/match-reveal';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { ActionButton } from '@/components/ui/action-button';
+import { ARRIVAL_ETA_MINUTES } from '@campus-ball/shared/reminders';
 import { AlertDialog } from '@/components/ui/alert-dialog';
 import { BackButton } from '@/components/ui/back-button';
 import { Section } from '@/components/ui/section';
@@ -53,7 +54,7 @@ import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfi
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress, viewerCanManageGuests } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; omw?: string; notcoming?: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
   const wideWeb = useWideWebLayout();
@@ -64,7 +65,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, sayOnMyWay, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -134,6 +135,13 @@ export default function MatchDetailScreen() {
   const [undoCandidate, setUndoCandidate] = useState<{ id: string; name: string } | null>(null);
   const [undoNotice, setUndoNotice] = useState<{ id: string; name: string } | null>(null);
   const [confirmingFullTimeUndo, setConfirmingFullTimeUndo] = useState(false);
+  /**
+   * #273. Seeded from the query flag the arrival nudge's actions arrive with, and only on mount:
+   * a `useState` initialiser runs once, so dismissing the sheet cannot be undone by the next
+   * re-render re-reading a param that is still in the URL.
+   */
+  const [choosingEta, setChoosingEta] = useState(params.omw === '1');
+  const [confirmingNotComing, setConfirmingNotComing] = useState(params.notcoming === '1');
   const [confirmingNotPlayed, setConfirmingNotPlayed] = useState(false);
 
   if (loading) return <CenteredLoadingScreen label="Loading match…" />;
@@ -458,6 +466,45 @@ export default function MatchDetailScreen() {
         {canUndoFullTime && <ActionButton label="Undo Full time" tone="secondary" disabled={pending}
           onPress={() => setConfirmingFullTimeUndo(true)} />}
       </Section>}
+      {/*
+        **The two answers that are not "I'm here" — #273.**
+
+        Both arrive from a notification action, and both are a sentence and a tap rather than a
+        screen: "On my way" needs one number, "Not coming" needs one confirmation. The house
+        dialog is what CV-181 chose for exactly this.
+      */}
+      {choosingEta && <AlertDialog
+        title="How long until you're there?"
+        message="Your squad sees this on the match, and we stop asking until then."
+        onDismiss={() => setChoosingEta(false)}
+        actions={[
+          ...ARRIVAL_ETA_MINUTES.map((minutes) => ({
+            label: `${minutes} min`,
+            onPress: () => { setChoosingEta(false); void sayOnMyWay({ etaMinutes: minutes }); },
+          })),
+          { label: 'Cancel', onPress: () => setChoosingEta(false) },
+        ]} />}
+      {/*
+        **The cost is stated, and it is `dropOutNotice`'s own words rather than new ones.**
+
+        That rule already decides whether dropping out is free or counts, and its warning form
+        says both halves of the truth — "Dropping out now counts as a no-show. Still worth doing —
+        it opens a pitch place for the bench." Writing a second sentence here would have been a
+        second copy of a rule that changes with the clock, and a kinder-sounding one would have
+        made the destructive action read as free.
+      */}
+      {confirmingNotComing && <AlertDialog
+        title="Not coming today?"
+        message={dropOutTerms?.text ?? 'Your place opens up for someone on the bench.'}
+        onDismiss={() => setConfirmingNotComing(false)}
+        actions={[
+          { label: 'Never mind', onPress: () => setConfirmingNotComing(false) },
+          {
+            label: "I'm out",
+            emphasis: 'destructive',
+            onPress: () => { setConfirmingNotComing(false); void setRsvp({ rsvp: 'out' }); },
+          },
+        ]} />}
       {confirmingFullTimeUndo && <AlertDialog title="Resume the match?"
         message="The match returns to live and its attendance and ratings deadlines move back to the open-ended schedule."
         onDismiss={() => setConfirmingFullTimeUndo(false)} actions={[
@@ -789,6 +836,9 @@ export default function MatchDetailScreen() {
           // Angled or flat, the viewer's saved choice (owner, 2026-09-30); the switch sits above it.
           <OneSidePitch
             players={ownSidePlayers(match, viewerId)}
+            // #273. Same gate as the two-sided pitch below: fade only while the match is live,
+            // which is exactly when the server is asking these players where they are.
+            showArrival={match.status === 'live'}
             opponentName={offAppOpponent ? match.opponentName : null}
             squadName={viewedSquadId(match, viewerId) === match.squad.id
               ? match.squad.name
@@ -810,6 +860,16 @@ export default function MatchDetailScreen() {
             generated={match.lineup.generatedAt !== null}
             editing={match.lockedAt === null}
             teamColours={match.lineup.teamColours}
+            /*
+              **#273. `status === 'live'`, which is deliberately not the `live` flag above.**
+              That one is `showsPreMatchSections` — "is this match still ahead of us" — and would
+              turn every marker grey on a lineup for a match nobody has travelled to yet.
+
+              This is the same condition the server nudges on: `reminderDisposition` only marks an
+              arrival nudge due while the match is live. So the pitch fades exactly the players
+              who are being asked where they are, and stops the moment the asking stops.
+            */
+            showArrival={match.status === 'live'}
           />
         )}
         {/*
@@ -1046,13 +1106,13 @@ export default function MatchDetailScreen() {
       */}
       {live && rosterSections(match, roster.verified).map((section) => (
         <Section key={section.key} title={section.title}>
-          {section.players.map((player) => <RosterRow key={player.id} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
+          {section.players.map((player) => <RosterRow key={player.id} now={now} player={player} squadRole={player.userId ? squadRoles.get(player.userId) : undefined} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
             onRemove={canRemovePlayer({ status: match.status, isHost: match.viewer.isHost, source: player.source })
               ? () => { void removePlayer(player.id); }
               : undefined} />)}
         </Section>
       ))}
-      {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
+      {roster.pendingGuests.length > 0 && <Section title={`Pending guests · ${roster.pendingGuests.length}`}>{roster.pendingGuests.map((player) => <RosterRow key={player.id} now={now} player={player} blocked={player.userId ? blocked.ids.has(player.userId) : false} disabled={pending}
         onApprove={canApproveGuest(match.status, viewerCanManageGuests(match.viewer), player, {
           maxPlayers: match.maxPlayers,
           confirmed: match.counts.confirmed,

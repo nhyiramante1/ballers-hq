@@ -291,10 +291,17 @@ export type ArrivablePlayer = { checkedInAt: unknown; attendance: Attendance };
 /**
  * **Whether this player has turned up, by either of the two ways that can be true — #273.**
  *
- * Checking in writes `checked_in_at`. **A vouch does not** — it sets `attendance` to `present`
- * and leaves the timestamp null. #273 was filed partly because the arrival-nudge filter tested
- * only the timestamp, so a player the squad had already vouched for kept being asked where they
+ * Checking in writes `checked_in_at`. **A vouch written before #271 did not** — it set
+ * `attendance` to `present` and left the timestamp null, which is why the arrival-nudge filter,
+ * testing only the timestamp, kept asking players the squad had already vouched for where they
  * were every ten minutes.
+ *
+ * **#271 has since landed and a vouch now writes `checked_in_at` too**, so for anything vouched
+ * from here the timestamp alone would do. The `attendance` half stays because the rows written
+ * before that change still have a null timestamp — `repair-vouch-arrivals` backfills the ones it
+ * can reach, and a predicate that depends on a repair having run is a predicate that fails
+ * quietly on whatever the repair missed. Undoing a vouch sets `no_show` and clears the timestamp,
+ * so both halves agree that the player is not here and the nudges correctly resume.
  *
  * `late` counts as arrived: it is the attendance value for somebody who came after kickoff, which
  * makes them the *most* likely to still be receiving nudges.

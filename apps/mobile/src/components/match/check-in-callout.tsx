@@ -14,7 +14,21 @@ const PIN_ICON = { ios: 'mappin.and.ellipse', android: 'location_on', web: 'loca
  * A filled card in the pitch green, a pin that breathes, and one big "I'm here" that goes straight
  * into the location check. The whole card is the button, so a thumb on the touchline cannot miss it.
  */
-export function CheckInCallout({ prompt, onCheckIn }: { prompt: CheckInPrompt; onCheckIn: () => void }) {
+export function CheckInCallout({ prompt, onCheckIn, onOnMyWay, onNotComing }: {
+  prompt: CheckInPrompt;
+  onCheckIn: () => void;
+  /**
+   * #273. The other two answers to the arrival nudge, offered here as well so the choice is the
+   * same whether somebody reaches it from a notification or by opening the app.
+   *
+   * **Rendered below the card, never inside it.** The whole card is one press target — the
+   * owner's "a thumb on the touchline cannot miss it" — and nesting buttons in a Pressable is
+   * the tap-stealing shape `nested-form-scroll-taps` exists to catch. Keeping them outside
+   * leaves the inviting card exactly as designed and still gives the quieter answers a home.
+   */
+  onOnMyWay?: () => void;
+  onNotComing?: () => void;
+}) {
   const theme = useTheme();
   const pulse = useRef(new Animated.Value(0)).current;
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
@@ -48,7 +62,9 @@ export function CheckInCallout({ prompt, onCheckIn }: { prompt: CheckInPrompt; o
     return () => loop.stop();
   }, [pulse, reduceMotion]);
 
+  const secondary = prompt.phase !== 'ended' && (onOnMyWay || onNotComing);
   return (
+    <View style={styles.stack}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${prompt.title}. ${prompt.line}`}
@@ -87,10 +103,31 @@ export function CheckInCallout({ prompt, onCheckIn }: { prompt: CheckInPrompt; o
         <ThemedText type="smallBold" style={[styles.buttonLabel, { color: theme.primary }]}>I’m here · Check in</ThemedText>
       </View>
     </Pressable>
+    {secondary && (
+      <View style={styles.secondaryRow}>
+        {onOnMyWay && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Say you are on your way"
+            onPress={onOnMyWay} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <ThemedText type="smallBold" themeColor="primary">On my way</ThemedText>
+          </Pressable>
+        )}
+        {onNotComing && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Say you are not coming"
+            onPress={onNotComing} style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+            <ThemedText type="smallBold" themeColor="textSecondary">Not coming</ThemedText>
+          </Pressable>
+        )}
+      </View>
+    )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  stack: { gap: Spacing.two },
+  /** A plain row of words, not two more filled buttons: these are the quieter answers. */
+  secondaryRow: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.four },
+  secondary: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.two },
   card: { borderRadius: Radius.lg, padding: Spacing.three, gap: Spacing.three },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },

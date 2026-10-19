@@ -105,15 +105,29 @@ export function LineupMarkerContent({
   const px = (value: number) => value * f;
   const awaited = showArrival && !playerHasArrived(player);
   return (
-    <View style={[styles.content, markerBox(f), awaited && styles.awaited]}>
+    /*
+      Spread rather than `awaited && styles.awaited`: that leaves a literal `false` in the style
+      array, and `angled-formation-pitch.test.tsx` introspects these entries with `'transform' in
+      style`, which throws on anything that is not an object. React Native tolerates falsy entries;
+      code that reads the array does not, so the array stays objects-only.
+    */
+    <View style={[styles.content, markerBox(f)]}>
+      {/*
+        **The clock sits outside the fade, and that is the whole point of it.**
+
+        It began as a child of the faded wrapper, so the badge compensating for the 45% opacity
+        was itself drawn at 45% — a grey smudge on a dim shirt, which is the exact failure the
+        badge exists to prevent. Opacity multiplies down a subtree and cannot be undone by a
+        child, so the fade now wraps the player and the flag is its sibling.
+      */}
       {awaited && (
         <ThemedText
           accessibilityLabel={`${player.displayName} has not arrived yet`}
-          style={[styles.awaitedClock, { left: px(2), top: px(1), fontSize: px(11), lineHeight: px(13) }]}>
+          style={[styles.awaitedClock, { left: px(2), top: px(1), fontSize: px(12), lineHeight: px(14) }]}>
           🕐
         </ThemedText>
       )}
-      <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }]}>
+      <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }, ...(awaited ? [styles.awaited] : [])]}>
         <PlayerJersey colour={colour} number={player.jerseyNo} scale={f} />
         {isViewer && (
           <View
@@ -124,16 +138,16 @@ export function LineupMarkerContent({
         )}
       </View>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
-        style={[styles.positionLabel, { left: px(8), width: px(30), top: px(27), fontSize: px(player.preferredPositions?.[0] ? 7 : 6), lineHeight: px(10) }]}>
+        style={[styles.positionLabel, { left: px(8), width: px(30), top: px(27), fontSize: px(player.preferredPositions?.[0] ? 7 : 6), lineHeight: px(10) }, ...(awaited ? [styles.awaited] : [])]}>
         {compactPreferredPosition(player.preferredPositions?.[0] ?? null)}
       </ThemedText>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} maxFontSizeMultiplier={1.2}
-        style={[styles.ratingText, { right: px(14), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }]}>
+        style={[styles.ratingText, { right: px(14), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }, ...(awaited ? [styles.awaited] : [])]}>
         {player.rating ?? START_RATING}
       </ThemedText>
       <ThemedText
         numberOfLines={1}
-        style={[styles.playerName, { left: px(1), right: px(1), top: px(36), fontSize: px(10), lineHeight: px(12), textShadowRadius: px(3) }]}>
+        style={[styles.playerName, { left: px(1), right: px(1), top: px(36), fontSize: px(10), lineHeight: px(12), textShadowRadius: px(3) }, ...(awaited ? [styles.awaited] : [])]}>
         {compactLineupName(player.displayName)}
       </ThemedText>
     </View>
