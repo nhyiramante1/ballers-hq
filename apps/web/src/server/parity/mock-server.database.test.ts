@@ -475,8 +475,8 @@ describe("mock/server parity probe for historically divergent operations", () =>
       matchId: match.id, playerId: subject.id, reporterId: match.hostId, now: NOW,
     })).toBe("vouch");
     const serverDetail = await createMatchService(harness.db).get(match.id, match.hostId);
-    expect(mockDetail.players.find(player => player.id === subject.id)?.attendance).toBe("present");
-    expect(serverDetail.players.find(player => player.id === subject.id)?.attendance).toBe("present");
+    expect(mockDetail.players.find(player => player.id === subject.id)).toMatchObject({ attendance: "late", checkedInAt: NOW.toISOString() });
+    expect(serverDetail.players.find(player => player.id === subject.id)).toMatchObject({ attendance: "late", checkedInAt: NOW.toISOString() });
   });
 
   it("keeps account and per-match lineup view writes in squad-match parity", async () => {

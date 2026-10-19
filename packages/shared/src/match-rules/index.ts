@@ -379,9 +379,10 @@ export function addPlayerAvailability(args: {
   maxPlayers: number | null;
   confirmed: number;
   usesWaitlist?: boolean;
+  attendanceOpen?: boolean;
 }): AddPlayerAvailability | null {
   if (!args.isHost) return null;
-  if (!acceptsMatchActions(args.status)) return null;
+  if (!acceptsMatchActions(args.status) && !(args.status === "completed" && args.attendanceOpen === true)) return null;
   const pastPitchMax = args.maxPlayers !== null && args.confirmed >= args.maxPlayers;
   return {
     willWaitlist: false,
