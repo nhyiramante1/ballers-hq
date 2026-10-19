@@ -11,7 +11,7 @@ import {
   venues,
   type Db,
 } from "@campus-ball/db";
-import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import { acceptsMatchActions, countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { Rsvp } from "@campus-ball/shared";
 import type { ApnsSender } from "../push/apns";
 import { sendAppNotification } from "../push/transactional";
@@ -19,6 +19,7 @@ import { loadSquadMatchAuthority } from "./authority";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, matchFactsFromRow, recordEvent, type DbLike } from "./repository";
 import { deriveStatus } from "./state";
+import { activeMembershipSquadIds } from "./squad-side";
 
 const FINAL_GAP_MS = 20 * 60_000;
 const REMIND_COOLDOWN_MS = 30 * 60_000;
@@ -223,10 +224,15 @@ async function controlledSideIds(
   now: Date,
 ): Promise<string[]> {
   const authority = await loadSquadMatchAuthority(db, match, userId, now);
-  return [
+  if (authority.isOrganizer) return [];
+  const memberships = await activeMembershipSquadIds(db, userId, match);
+  return [...new Set([
     ...(authority.controlsHome ? [match.squadId] : []),
     ...(authority.controlsAway && match.awaySquadId ? [match.awaySquadId] : []),
-  ];
+    ...memberships,
+  ])].filter(squadId => squadId === match.squadId
+    ? match.organizerUserId === null || match.homeSquadAcceptedAt !== null
+    : match.awaySquadAcceptedAt !== null);
 }
 
 /** Plain-read button state; the write repeats every check under the match lock. */
@@ -241,15 +247,8 @@ export async function squadReminderAvailability(
   const hasPreferredSide = args.preferredSquadId !== undefined && args.preferredSquadId !== null;
   const squadId = hasPreferredSide
     ? controlled.includes(args.preferredSquadId!) ? args.preferredSquadId! : null
-    : controlled.length === 1 ? controlled[0]! : null;
-  if (!squadId || deriveStatus(loaded.facts, loaded.players, loaded.roles, now) !== "filling" ||
-      now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
-    return { canRemind: false, canPingMember: false, squadId, nextAvailableAt: null };
-  }
-  const sides = await db.select({ id: squads.id, name: squads.name }).from(squads)
-    .where(inArray(squads.id, [match.squadId, ...(match.awaySquadId ? [match.awaySquadId] : [])]));
-  const progress = sideProgress(match, loaded.players, new Map(sides.map((side) => [side.id, side.name])), squadId);
-  if (progress.remaining === 0) {
+    : controlled[0] ?? null;
+  if (!squadId || !acceptsMatchActions(deriveStatus(loaded.facts, loaded.players, loaded.roles, now))) {
     return { canRemind: false, canPingMember: false, squadId, nextAvailableAt: null };
   }
   const recent = await db.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
@@ -281,20 +280,16 @@ export async function remindSquad(
     const controlled = await controlledSideIds(tx, match, args.userId, now);
     const squadId = args.squadId !== undefined && args.squadId !== null
       ? controlled.includes(args.squadId) ? args.squadId : null
-      : controlled.length === 1 ? controlled[0]! : null;
+      : controlled[0] ?? null;
     if (!squadId) throw new ApiError("forbidden", "Only the caller or a squad owner or admin can remind this squad");
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    if (match.lockedAt !== null || (status !== "filling" && status !== "locked")) {
-      throw new ApiError("rsvp_closed", "Squad reminders are only available while the match is filling");
-    }
-    if (now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
-      throw new ApiError("rsvp_closed", "Squad reminders close 20 minutes before kickoff");
+    if (!acceptsMatchActions(status)) {
+      throw new ApiError("rsvp_closed", "Squad reminders close when the match ends");
     }
     const sideRows = await tx.select({ id: squads.id, name: squads.name, timezone: squads.timezone })
       .from(squads).where(inArray(squads.id, [match.squadId, ...(match.awaySquadId ? [match.awaySquadId] : [])]));
     const names = new Map(sideRows.map((side) => [side.id, side.name]));
     const progress = sideProgress(match, loaded.players, names, squadId);
-    if (progress.remaining === 0) throw new ApiError("validation_failed", "This squad is no longer short");
     const recent = await tx.select({ createdAt: events.createdAt, payload: events.payload }).from(events)
       .where(and(eq(events.matchId, args.matchId), eq(events.kind, MANUAL_EVENT)))
       .orderBy(desc(events.createdAt));
@@ -332,7 +327,9 @@ export async function remindSquad(
     slug: notice.slug,
     sourceUserId: notice.sourceUserId,
     progress: notice.progress,
-    title: `${notice.actorName} is asking: ${notice.progress.squadName} needs ${notice.progress.remaining} more`,
+    title: notice.progress.remaining > 0
+      ? `${notice.actorName} is asking: ${notice.progress.squadName} needs ${notice.progress.remaining} more`
+      : `${notice.actorName} is asking: are you in for ${notice.progress.squadName}?`,
     body: `${notice.venueName}, ${time}. Are you in?`,
   }).catch(() => undefined);
   return { nextAvailableAt: new Date(now.getTime() + REMIND_COOLDOWN_MS) };
@@ -354,11 +351,8 @@ export async function pingSquadMember(
       throw new ApiError("forbidden", "Only the caller or a squad owner or admin can ping this squad");
     }
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    if (match.lockedAt !== null || status !== "filling") {
-      throw new ApiError("rsvp_closed", "Player pings are only available while the match is filling");
-    }
-    if (now.getTime() >= match.kickoffAt.getTime() - FINAL_GAP_MS) {
-      throw new ApiError("rsvp_closed", "Player pings close 20 minutes before kickoff");
+    if (!acceptsMatchActions(status)) {
+      throw new ApiError("rsvp_closed", "Player pings close when the match ends");
     }
     const sideRows = await tx.select({ id: squads.id, name: squads.name, timezone: squads.timezone })
       .from(squads).where(inArray(squads.id, [match.squadId, ...(match.awaySquadId ? [match.awaySquadId] : [])]));
@@ -368,7 +362,6 @@ export async function pingSquadMember(
       new Map(sideRows.map((side) => [side.id, side.name])),
       args.squadId,
     );
-    if (progress.remaining === 0) throw new ApiError("validation_failed", "This squad is no longer short");
     const eligible = await eligibleUnansweredUserIds(tx, {
       matchId: args.matchId,
       squadId: args.squadId,

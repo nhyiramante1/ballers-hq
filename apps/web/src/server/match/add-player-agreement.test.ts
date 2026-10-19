@@ -30,6 +30,17 @@ const allows = (status: (typeof MATCH_STATUS)[number], isHost: boolean, isFull: 
 };
 
 describe("addPlayerAvailability agrees with decideAddPlayer", () => {
+  it.each([false, true])("agrees on the post-full-time attendance window (open=%s)", attendanceOpen => {
+    const control = addPlayerAvailability({ status: "completed", isHost: true, maxPlayers: null, confirmed: 0, attendanceOpen });
+    if (attendanceOpen) {
+      expect(decideAddPlayer({ status: "completed", isHost: true, isFull: false, attendanceOpen })).toEqual({ rsvp: "in" });
+      expect(control).not.toBeNull();
+    } else {
+      expect(() => decideAddPlayer({ status: "completed", isHost: true, isFull: false, attendanceOpen })).toThrow();
+      expect(control).toBeNull();
+    }
+  });
+
   it.each(MATCH_STATUS)("shows the control on a %s match exactly when the server allows it", (status) => {
     const control = addPlayerAvailability({ status, isHost: true, maxPlayers: null, confirmed: 0 });
 

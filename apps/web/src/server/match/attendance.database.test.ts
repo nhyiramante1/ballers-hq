@@ -18,6 +18,8 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { submitRating } from "../rating/service";
 import { adjudicateNoShows, undoAttendanceVouch, vouchAttendance } from "./attendance";
 import { createMatchService } from "./service";
+import { addPlayer } from "./add-player";
+import { repairVouchArrivals } from "./vouch-arrival-repair";
 
 const NOW = new Date("2026-09-29T22:00:00.000Z");
 const KICKOFF = new Date("2026-09-29T20:00:00.000Z");
@@ -303,7 +305,7 @@ describe("played never-locked attendance against a real database", () => {
 
     await expect(harness.db.select({ attendance: matchPlayers.attendance })
       .from(matchPlayers).where(eq(matchPlayers.id, teammate.row.id)))
-      .resolves.toEqual([{ attendance: "present" }]);
+      .resolves.toEqual([{ attendance: "late" }]);
   });
 
   it("never lets somebody vouch for themselves", async () => {
@@ -368,6 +370,90 @@ describe("played never-locked attendance against a real database", () => {
     await expect(vouchAttendance(harness.db, {
       matchId: world.match.id, playerId: world.absent.id, reporterId: awayVoucher.id, now: NOW,
     })).resolves.toBe("vouch");
+  });
+
+  it.each([false, true])("adds a newly joined member as attended during/after the match (ended=%s), without duplicate roster rows", async (ended) => {
+    const world = await seedMatch();
+    const now = new Date();
+    const kickoffAt = new Date(now.getTime() - 10 * 60_000);
+    await harness.db.update(matches).set({ kickoffAt, durationMin: 90, endedAt: ended ? new Date(now.getTime() - 60_000) : null }).where(eq(matches.id, world.match.id));
+    const newcomer = await seedUser("NewMember");
+    await harness.db.insert(squadMembers).values({ squadId: world.squad.id, userId: newcomer.id });
+    await addPlayer(harness.db, { matchId: world.match.id, hostId: world.host.id, userId: newcomer.id, now });
+    await addPlayer(harness.db, { matchId: world.match.id, hostId: world.host.id, userId: newcomer.id, now: new Date(now.getTime() + 1000) });
+    const rows = await harness.db.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, world.match.id), eq(matchPlayers.userId, newcomer.id)));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ source: "app", rsvp: "in", attendance: "late", checkedInAt: now });
+    if (ended) {
+      await expect(submitRating(harness.db, { matchId: world.match.id, playerId: world.absent.id, raterId: newcomer.id, input: { stars: 4 }, now }))
+        .rejects.toMatchObject({ code: "forbidden" });
+      await addPlayer(harness.db, { matchId: world.match.id, hostId: world.host.id, userId: world.player.id, now });
+      await expect(submitRating(harness.db, { matchId: world.match.id, playerId: world.absent.id, raterId: newcomer.id, input: { stars: 4 }, now }))
+        .resolves.toMatchObject({ playerId: world.absent.id });
+      await expect(submitRating(harness.db, { matchId: world.match.id, playerId: rows[0]!.id, raterId: world.host.id, input: { stars: 4 }, now }))
+        .resolves.toMatchObject({ playerId: rows[0]!.id });
+    }
+    await expect(addPlayer(harness.db, { matchId: world.match.id, hostId: world.host.id, name: "Closed Guest", now: new Date(now.getTime() + 120 * 60_000) }))
+      .rejects.toMatchObject({ code: "rsvp_closed" });
+  });
+
+  it.each(["owner", "manager"] as const)("lets a squad %s add arrivals but refuses a non-member target", async role => {
+    const world = await seedMatch();
+    const now = new Date();
+    await harness.db.update(matches).set({ kickoffAt: new Date(now.getTime() - 10 * 60_000), durationMin: 90 }).where(eq(matches.id, world.match.id));
+    await harness.db.update(squadMembers).set({ role }).where(and(eq(squadMembers.squadId, world.squad.id), eq(squadMembers.userId, world.player.id)));
+    await addPlayer(harness.db, { matchId: world.match.id, hostId: world.player.id, name: "Walk-on Guest", now });
+    await expect(addPlayer(harness.db, { matchId: world.match.id, hostId: world.player.id, userId: world.player.id, now }))
+      .rejects.toMatchObject({ code: "forbidden" });
+    const outsider = await seedUser("Outsider");
+    await expect(addPlayer(harness.db, { matchId: world.match.id, hostId: world.player.id, userId: outsider.id, now }))
+      .rejects.toMatchObject({ code: "forbidden" });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.guestName, "Walk-on Guest")))[0])
+      .toMatchObject({ attendance: "late", checkedInAt: now, source: "host_added" });
+    expect((await createMatchService(harness.db).get(world.match.id, world.player.id)).viewer.canAddPlayer).toBe(true);
+  });
+
+  it("repairs only four explicitly selected legacy vouches on the approved match, dry run first", async () => {
+    const world = await seedMatch();
+    await harness.db.update(matches).set({ kickoffAt: new Date("2026-10-18T21:00:00.000Z") }).where(eq(matches.id, world.match.id));
+    const selected = [world.absent.id];
+    for (let index = 0; index < 3; index += 1) {
+      const user = await seedUser(`Repair${index}`);
+      const [row] = await harness.db.insert(matchPlayers).values({ matchId: world.match.id, userId: user.id, rsvp: "in", isVerified: true }).returning();
+      selected.push(row!.id);
+    }
+    await harness.db.update(matchPlayers).set({ attendance: "present", checkedInAt: null }).where(inArray(matchPlayers.id, selected));
+    await harness.db.insert(events).values(selected.map(playerId => ({ matchId: world.match.id, kind: "attendance.vouched", createdAt: new Date("2026-10-18T22:00:00.000Z"), payload: { playerId, reporterId: world.host.id } })));
+    const options = { matchId: world.match.id, playerIds: selected };
+    const report = await repairVouchArrivals(harness.db, options);
+    expect((await repairVouchArrivals(harness.db, { matchId: world.match.id })).rows).toHaveLength(4);
+    expect(report.changed).toBe(0);
+    expect(report.rows.every(row => row.minutesLate === 60 && row.attendance === "late")).toBe(true);
+    expect((await harness.db.select().from(matchPlayers).where(inArray(matchPlayers.id, selected))).every(row => row.checkedInAt === null)).toBe(true);
+    await expect(repairVouchArrivals(harness.db, { ...options, apply: true })).rejects.toThrow("fingerprint");
+    expect((await repairVouchArrivals(harness.db, { ...options, apply: true, expectedFingerprint: report.fingerprint })).changed).toBe(4);
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, world.absent.id)))[0])
+      .toMatchObject({ checkedInAt: new Date("2026-10-18T22:00:00.000Z"), attendance: "late" });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.userId, world.host.id)))[0]?.checkedInAt).toEqual(KICKOFF);
+    await expect(repairVouchArrivals(harness.db, options)).rejects.toThrow("legacy vouch");
+    expect((await repairVouchArrivals(harness.db, { matchId: world.match.id })).rows).toHaveLength(0);
+  });
+
+  it("records each arrival, clears it on undo, and preserves host redo indefinitely", async () => {
+    const world = await seedMatch();
+    for (let iteration = 0; iteration < 3; iteration += 1) {
+      const now = new Date(NOW.getTime() + iteration * 60_000);
+      await vouchAttendance(harness.db, { matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now });
+      expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, world.absent.id)))
+        .toMatchObject([{ attendance: "late", checkedInAt: now }]);
+      expect((await createMatchService(harness.db).get(world.match.id, world.host.id)).players.find(player => player.id === world.absent.id))
+        .toMatchObject({ canUndoAttendanceVouch: true });
+      await undoAttendanceVouch(harness.db, { matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now });
+      expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, world.absent.id)))
+        .toMatchObject([{ attendance: "no_show", checkedInAt: null }]);
+      expect((await createMatchService(harness.db).get(world.match.id, world.host.id)).players.find(player => player.id === world.absent.id))
+        .toMatchObject({ canVouchAttendance: true });
+    }
   });
 
   it("keeps the vouch author and lets the host restore the no-show during review", async () => {

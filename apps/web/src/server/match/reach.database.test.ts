@@ -93,7 +93,7 @@ describe("match reach against a real database", () => {
     };
   }
 
-  it.each(["host", "owner", "manager"] as const)("lets the %s remind the short squad", async (actor) => {
+  it.each(["host", "owner", "manager", "member"] as const)("lets the %s remind the short squad", async (actor) => {
     const seeded = await world();
     const fake = sender();
     const result = await remindSquad(harness.db, fake.send, {
@@ -109,7 +109,7 @@ describe("match reach against a real database", () => {
     });
   });
 
-  it.each(["member", "outsider"] as const)("refuses a %s without side authority", async (actor) => {
+  it.each(["outsider"] as const)("refuses a %s without side membership", async (actor) => {
     const seeded = await world();
     await expect(remindSquad(harness.db, sender().send, {
       matchId: seeded.match.id,
@@ -298,7 +298,7 @@ describe("match reach against a real database", () => {
     })).rejects.toMatchObject({ code: "rsvp_closed" });
   });
 
-  it("refuses when the squad is full, the match locked, or kickoff is inside twenty minutes", async () => {
+  it.each(["full", "locked", "near-kickoff", "live"] as const)("keeps manual reach available when %s, with the shared side cooldown", async (phase) => {
     const seeded = await world();
     for (const name of ["Two", "Three", "Four"]) {
       const player = await user(name);
@@ -306,18 +306,14 @@ describe("match reach against a real database", () => {
         matchId: seeded.match.id, userId: player.id, rsvp: "in", source: "app", isVerified: true,
       });
     }
+    if (phase === "locked") await harness.db.update(matches).set({ lockedAt: new Date() }).where(eq(matches.id, seeded.match.id));
+    if (phase === "near-kickoff" || phase === "live") await harness.db.update(matches).set({ kickoffAt: new Date(Date.now() + (phase === "live" ? -1 : 19) * 60_000) }).where(eq(matches.id, seeded.match.id));
+    expect((await squadReminderAvailability(harness.db, { matchId: seeded.match.id, userId: seeded.member.id })).canRemind).toBe(true);
     await expect(remindSquad(harness.db, sender().send, {
-      matchId: seeded.match.id, userId: seeded.host.id, squadId: seeded.home.id,
-    })).rejects.toMatchObject({ code: "validation_failed" });
-    await harness.db.update(matches).set({ lockedAt: new Date() }).where(eq(matches.id, seeded.match.id));
-    await expect(remindSquad(harness.db, sender().send, {
-      matchId: seeded.match.id, userId: seeded.host.id, squadId: seeded.home.id,
-    })).rejects.toMatchObject({ code: "rsvp_closed" });
-    await harness.db.update(matches).set({ lockedAt: null, kickoffAt: new Date(Date.now() + 19 * 60_000) })
-      .where(eq(matches.id, seeded.match.id));
-    await expect(remindSquad(harness.db, sender().send, {
-      matchId: seeded.match.id, userId: seeded.host.id, squadId: seeded.home.id,
-    })).rejects.toMatchObject({ code: "rsvp_closed" });
+      matchId: seeded.match.id, userId: seeded.member.id, squadId: seeded.home.id,
+    })).resolves.toHaveProperty("nextAvailableAt");
+    await expect(remindSquad(harness.db, sender().send, { matchId: seeded.match.id, userId: seeded.host.id, squadId: seeded.home.id }))
+      .rejects.toMatchObject({ code: "rate_limited" });
   });
 
   it("announces two-to-go and one-to-go once each", async () => {

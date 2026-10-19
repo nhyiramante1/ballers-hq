@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
-import { matchPlayers, matches, type Db } from "@campus-ball/db";
-import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
+import { and, eq, isNull } from "drizzle-orm";
+import { matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
+import { acceptsMatchActions, checkInAttendance } from "@campus-ball/shared/match-rules";
 import { addPlayerInput, type AddPlayerInput, type MatchStatus } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
@@ -12,6 +12,7 @@ import { applyStatusTransition } from "./transition";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlledRosterSquadIds, resolveRosterSideOrThrow } from "./squad-side";
 import { promoteFromWaitlist } from "./rsvp";
+import { attendanceClosesAt } from "./attendance-window";
 
 /**
  * A host adding somebody who is not on the app.
@@ -49,6 +50,7 @@ export function decideAddPlayer(args: {
   status: MatchStatus;
   isFull: boolean;
   usesWaitlist?: boolean;
+  attendanceOpen?: boolean;
 }): AddPlayerDecision {
   // `not_found` rather than `forbidden` would be the wrong trade here: the caller already
   // knows the match exists — they are looking at it — so hiding it says nothing and costs a
@@ -57,7 +59,7 @@ export function decideAddPlayer(args: {
   if (args.status === "cancelled") {
     throw new ApiError("match_cancelled", "This match was cancelled");
   }
-  if (!acceptsMatchActions(args.status)) {
+  if (!acceptsMatchActions(args.status) && !(args.status === "completed" && args.attendanceOpen === true)) {
     throw new ApiError("rsvp_closed", "This match is no longer taking changes");
   }
   return { rsvp: "in" };
@@ -120,29 +122,46 @@ export async function addPlayer(
         : controlledRosterSquadIds(match, authority),
     });
     const decision = decideAddPlayer({
-      isHost: match.awaySquadId === null ? match.hostId === args.hostId : authority.canManageRoster,
+      isHost: authority.canManageRoster,
       status: statusBefore,
       isFull: false,
       usesWaitlist: false,
+      attendanceOpen: now < await attendanceClosesAt(tx, { id: args.matchId, ...loaded.facts }),
     });
 
-    await tx.insert(matchPlayers).values({
-      matchId: args.matchId,
-      userId: null,
-      // `guestName` and no `guestSnap`. That absence is load-bearing rather than incidental:
-      // `claimShadowProfiles` attaches a `web_guest` row to a real account by matching on
-      // the snap handle, so a row without one can never be claimed by anybody — which is
-      // precisely why `adjudicateNoShows` must exclude this source rather than excluding
-      // every row with no account.
-      guestName: name,
-      guestJerseyNo: input.jerseyNo,
-      guestPreferredPosition: input.preferredPosition,
-      rsvp: decision.rsvp,
-      rsvpAt: now,
-      source: "host_added",
-      isVerified: true,
-      squadId: rosterSquadId,
-    });
+    const isArrival = now >= match.kickoffAt;
+    if (isArrival && now >= await attendanceClosesAt(tx, { id: args.matchId, ...loaded.facts })) {
+      throw new ApiError("rsvp_closed", "Attendance has closed. Use attendance repair for existing players.");
+    }
+    if (input.userId) {
+      if (isArrival && input.userId === args.hostId) throw new ApiError("forbidden", "Use check-in to record your own arrival");
+      const [member] = await tx.select({ userId: squadMembers.userId }).from(squadMembers)
+        .innerJoin(profiles, eq(profiles.userId, squadMembers.userId))
+        .where(and(eq(squadMembers.userId, input.userId), eq(squadMembers.squadId, rosterSquadId ?? match.squadId), isNull(profiles.suspendedAt)));
+      if (!member) throw new ApiError("forbidden", "Choose an active member of this squad");
+      const [existing] = await tx.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, args.matchId), eq(matchPlayers.userId, input.userId)));
+      if (existing && existing.squadId !== rosterSquadId) throw new ApiError("validation_failed", "An existing roster side cannot be changed");
+      const arrival = isArrival ? { checkedInAt: existing?.checkedInAt ?? now, attendance: existing?.checkedInAt ? existing.attendance : checkInAttendance(match.kickoffAt, now) } : {};
+      if (existing) {
+        await tx.update(matchPlayers).set({ rsvp: "in", isVerified: true, ...arrival, updatedAt: now }).where(eq(matchPlayers.id, existing.id));
+      } else {
+        await tx.insert(matchPlayers).values({ matchId: args.matchId, userId: input.userId, source: "app", rsvp: "in", rsvpAt: now, isVerified: true, squadId: rosterSquadId, ...arrival });
+      }
+    } else {
+      await tx.insert(matchPlayers).values({
+        matchId: args.matchId,
+        userId: null,
+        guestName: name,
+        guestJerseyNo: input.jerseyNo,
+        guestPreferredPosition: input.preferredPosition,
+        rsvp: decision.rsvp,
+        rsvpAt: now,
+        source: "host_added",
+        isVerified: true,
+        squadId: rosterSquadId,
+        ...(isArrival ? { checkedInAt: now, attendance: checkInAttendance(match.kickoffAt, now) } : {}),
+      });
+    }
     await recordEvent(tx, {
       kind: "player.host_added",
       matchId: args.matchId,
@@ -153,6 +172,7 @@ export async function addPlayer(
         preferredPosition: input.preferredPosition ?? null,
         rsvp: decision.rsvp,
         squadId: rosterSquadId,
+        userId: input.userId ?? null,
       },
     });
 

@@ -6,6 +6,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { prefetchResultCards } from '@/lib/prefetch-result-cards';
 import { subscribeToFocusedMatchRefresh } from '@/hooks/match-notification-refresh';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import { createMatchMutationGuard } from '@/hooks/match-mutation-guard';
 import {
   requestAutomaticCheckInScan,
   subscribeToAutomaticCheckInCompleted,
@@ -38,6 +39,7 @@ export function useMatch(matchId: string) {
   // made the signed-out branch unreachable for it. See `view-models/load-failure.ts`.
   const [error, setError] = useState<unknown>(null);
   const refreshTracker = useRef(createRefreshTracker());
+  const mutationGuard = useRef(createMatchMutationGuard());
 
   const refreshMatch = useCallback(async (source: Exclude<LiveLineupRevisionSource, 'mutation'>) => {
     const token = refreshTracker.current.begin();
@@ -113,7 +115,7 @@ export function useMatch(matchId: string) {
     });
   }, [match?.slug, matchId, refreshMatch]));
 
-  const mutate = useCallback(async (operation: () => Promise<MatchDetail>) => {
+  const mutate = useCallback(async (operation: () => Promise<MatchDetail>) => mutationGuard.current(async () => {
     // A refresh that began before this write must not overwrite the mutation's result.
     refreshTracker.current.invalidate();
     setRefreshing(false);
@@ -121,6 +123,7 @@ export function useMatch(matchId: string) {
     setError(null);
     try {
       const updated = await operation();
+      refreshTracker.current.invalidate();
       lineupRevisionTracker.current.observe('mutation', updated.lineup.revision);
       setMatch(updated);
       prefetchResultCards([updated]);
@@ -134,9 +137,9 @@ export function useMatch(matchId: string) {
     } finally {
       setPending(false);
     }
-  }, []);
+  }), []);
 
-  const remindSquad = useCallback(async (input: RemindSquadInput) => {
+  const remindSquad = useCallback(async (input: RemindSquadInput) => mutationGuard.current(async () => {
     setPending(true);
     setError(null);
     try {
@@ -149,7 +152,7 @@ export function useMatch(matchId: string) {
     } finally {
       setPending(false);
     }
-  }, [api, matchId, refreshMatch]);
+  }), [api, matchId, refreshMatch]);
 
   return {
     match,
