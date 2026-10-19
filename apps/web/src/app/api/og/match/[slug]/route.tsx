@@ -2,6 +2,7 @@ import { getDb } from "@campus-ball/db";
 import { publicMatchSchema, type PublicMatch } from "@campus-ball/shared/contract";
 import { APP_NAME, LOCALE } from "@campus-ball/shared/config";
 import { ImageResponse } from "next/og";
+import { loadPodiumShirtSources } from '@/og/podium-assets.server';
 
 import {
   MatchCard,
@@ -113,16 +114,18 @@ export async function GET(
     if (card) {
       const options = resultPosterOptions(request);
       const size = resultPosterSize(options.format);
-      const [crestSources, appIconSrc, boldFont] = await Promise.all([
-        loadResultPosterCrestSources([card.home.crest, card.away?.crest]),
+      const [crestSources, appIconSrc, boldFont, shirtSources] = await Promise.all([
+        loadResultPosterCrestSources([card.squad?.crest, card.home.crest, card.away?.crest]),
         resultPosterAppIcon,
         resultPosterBoldFont,
+        loadPodiumShirtSources([card.home.kit,card.away?.kit].filter((colour): colour is NonNullable<typeof colour> => Boolean(colour))),
       ]);
       return new ImageResponse(
         <ResultPoster
           match={match}
           card={{ ...card, result: match.result ?? null }}
           crestSources={crestSources}
+          shirtSources={shirtSources}
           appIconSrc={appIconSrc}
           {...formatKickoff(match.kickoffAt, match.timezone)}
           {...options}

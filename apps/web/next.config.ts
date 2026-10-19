@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   // Shirt paths are selected at runtime. Bundle every reviewed kit for this Node route,
   // rather than relying on the tracer to infer the interpolated colour filename.
   outputFileTracingIncludes: {
+    '/api/og/match/*': ['./assets/result-card/jersey/*.webp'],
     '/api/og/match/*/podium': ['./assets/result-card/jersey/*.webp', './assets/result-card/Inter-Bold.ttf', './assets/result-card/app-icon.png'],
   },
   async headers() {

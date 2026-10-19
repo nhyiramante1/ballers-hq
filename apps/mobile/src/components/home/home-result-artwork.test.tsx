@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
+vi.mock('react-native', async original => ({ ...await original<typeof import('react-native')>(), Image: ({accessibilityLabel}:{accessibilityLabel:string}) => <img alt={accessibilityLabel} /> }));
 vi.mock('@/components/squad/squad-crest', () => ({ SquadCrestMark: () => null }));
 vi.mock('@/components/ui/match-card', () => ({ kickoffLabel: () => 'Sun, Oct 18' }));
 import { HomeResultArtwork } from './home-result-artwork';
@@ -16,6 +17,23 @@ it('keeps a disputed score off the artwork, while showing an undisputed pending 
   expect(pending).toContain('PENDING');
 });
 describe('single-squad identity', () => {
+  it('renders a summary safely before lineup detail arrives, without inventing kit colours', async () => {
+    const match = await api.getMatchBySlug('review-squad-completed');
+    const html = renderToStaticMarkup(<HomeResultArtwork match={{ ...match, lineup: undefined, awaySquad: null, opponentName: null }} />);
+    expect(html).toContain(match.squad.name);
+    expect(html).toContain('home-result-artwork');
+    expect(html).not.toContain('kit shirt');
+  });
+  it.each(['kit','pending','no-score','squad','off-app'] as const)('retains owning squad identity and facts for %s', async kind => {
+    const match=await api.getMatchBySlug('review-squad-completed');
+    const html=renderToStaticMarkup(<HomeResultArtwork match={{...match,title:'Jama Boys vs Black Stars',squad:{...match.squad,name:'Jama Boys'},
+      venue:{...match.venue,name:'Phi Chi Field'},awaySquad:kind==='squad'?{...match.squad,name:'Black Stars'}:null,opponentName:kind==='off-app'?'Visitors United':null,
+      result:kind==='no-score'?null:{...match.result!,status:kind==='pending'?'pending':'final',outcome:'draw',homeScore:9,awayScore:9},lineup:{...match.lineup,teamColours:{a:'black',b:'white'}}}} />);
+    expect(html).toContain('data-testid="home-result-squad"');expect(html).toContain('Jama Boys');expect(html).toContain('Phi Chi Field');
+    expect(html.includes('9:9')).toBe(kind!=='no-score');expect(html.includes('PENDING')).toBe(kind==='pending');
+    expect((html.match(/kit shirt/g)??[]).length).toBe(kind==='kit'||kind==='pending'?2:0);
+    expect(html).toContain('home-result-title'); // Computed centring is checked in the browser matrix.
+  });
   it('uses a full-width single-line long title for crest and scored kit layouts', async () => {
     const match = await api.getMatchBySlug('review-squad-completed');
     for (const score of [null, { ...match.result!, status: 'final' as const, outcome: 'draw' as const, forfeitedSide: null, homeScore: 9, awayScore: 9 }]) {

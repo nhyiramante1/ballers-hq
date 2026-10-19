@@ -5,6 +5,7 @@ import { ImageResponse } from 'next/og';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadResultPosterCrestSources, resultPosterBoldFont, resultPosterAppIcon } from './result-poster-assets.server';
+import { loadPodiumShirtSources } from './podium-assets.server';
 import type { PublicMatch } from '@campus-ball/shared/contract';
 import type { ResultCardData } from '@/server/match/result-card';
 
@@ -69,8 +70,9 @@ describe('#305 rendered headline stages and long full-width titles', () => {
   ];
   it.each(cases)('renders %s with factual copy in both themes', async (name, fixture) => {
     const crestSources = await loadResultPosterCrestSources([fixture.home.crest, fixture.away?.crest]);
+    const shirtSources = await loadPodiumShirtSources(['black','white']);
     for (const theme of ['light', 'dark'] as const) {
-      const element = <ResultPoster match={{ ...match, venueName: 'Phi Chi Field' }} card={fixture} format="feed" theme={theme} crestSources={crestSources} appIconSrc={await resultPosterAppIcon} dayLabel="Sun, Oct 18" kickoffTime="5:00 PM" />;
+      const element = <ResultPoster match={{ ...match, venueName: 'Phi Chi Field' }} card={fixture} format="feed" theme={theme} crestSources={crestSources} shirtSources={shirtSources} appIconSrc={await resultPosterAppIcon} dayLabel="Sun, Oct 18" kickoffTime="5:00 PM" />;
       const html = renderToStaticMarkup(element);
       if (name === 'crest' || name === 'kits') { expect(html).toContain('Jama Boys vs Black Stars'); expect(html).toContain('white-space:nowrap'); }
       const response = new ImageResponse(element, { ...resultPosterSize('feed'), fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }] });
