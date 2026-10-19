@@ -10,7 +10,7 @@ import { loadPodiumCardData } from "./podium-card";
 import { loadRecapRatings } from "./recap-ratings";
 import { latestClockEvent, manualFullTimeUndoUntil } from "./clock-record";
 import { notPlayedState, NOT_PLAYED_UNDO_MS } from "./not-played-state";
-import { lineupClosesAt } from "@campus-ball/shared/match-rules";
+import { lineupClosesAt, controllerLineupClosesAt } from "@campus-ball/shared/match-rules";
 import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
@@ -1009,14 +1009,20 @@ async function loadDetail(
   });
   const lineupEvents = base.match.lineupGeneratedAt === null
     ? []
-    : await db.select({ kind: events.kind, payload: events.payload })
+    : await db.select({ kind: events.kind, payload: events.payload, createdAt: events.createdAt,
+        actorName: users.name, displayName: profiles.displayName, nickname: profiles.nickname, suspendedAt: profiles.suspendedAt })
         .from(events)
+        .leftJoin(users, eq(users.id, events.userId))
+        .leftJoin(profiles, eq(profiles.userId, events.userId))
         .where(and(
           eq(events.matchId, matchId),
           inArray(events.kind, ["lineup.generated", "lineup.updated"]),
         ));
   const currentLineupEvent = lineupEvents.find((event) =>
     (event.payload as { revision?: unknown } | null)?.revision === base.match.lineupRevision);
+  const afterFullTimeEdit = lineupEvents.filter(event =>
+    (event.payload as { afterFullTime?: unknown } | null)?.afterFullTime === true)
+    .sort((a, b) => Number((b.payload as { revision: number }).revision) - Number((a.payload as { revision: number }).revision))[0];
 
   const context = await lineupContext(db, base.match, userId, "read", options.sideSquadId, now);
   const reminderAvailability = await squadReminderAvailability(db, {
@@ -1219,6 +1225,12 @@ async function loadDetail(
       revision: base.match.lineupRevision,
       generatedAt: base.match.lineupGeneratedAt?.toISOString() ?? null,
       updatedAt: base.match.lineupUpdatedAt?.toISOString() ?? null,
+      controllerEditingClosesAt: controllerLineupClosesAt({ ...base.match, status })?.toISOString() ?? null,
+      afterFullTimeEdit: afterFullTimeEdit ? {
+        at: afterFullTimeEdit.createdAt.toISOString(),
+        displayName: afterFullTimeEdit.suspendedAt ? "Unavailable player"
+          : footballDisplayName({ displayName: afterFullTimeEdit.displayName ?? afterFullTimeEdit.actorName ?? "Match controller", nickname: afterFullTimeEdit.nickname }),
+      } : null,
       generated: currentLineupEvent?.kind === "lineup.generated",
       isStale: base.match.lineupGeneratedAt !== null &&
         lineupRosterIsStale(eligibleLineupIds, assignedLineupIds),

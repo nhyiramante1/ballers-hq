@@ -211,6 +211,15 @@ export function isPastLineupClose(
   return now >= lineupClosesAt(kickoffAt, durationMin, endedAt);
 }
 
+/** #296: a controller may correct the recorded sides until the rating deadline, never after reveal. */
+export function controllerLineupClosesAt(match: {
+  kickoffAt: Date; durationMin: number; endedAt?: Date | null;
+  ratingsRevealAt?: Date | null; ratingsRevealedAt?: Date | null; status: string;
+}): Date | null {
+  if (["draft", "cancelled", "settled"].includes(match.status) || match.ratingsRevealedAt) return null;
+  return match.ratingsRevealAt ?? new Date((match.endedAt ?? matchScheduledEnd(match.kickoffAt, match.durationMin)).getTime() + 24 * 60 * 60_000);
+}
+
 export function acceptsMatchActions(status: MatchStatus): boolean {
   return !CLOSED_STATUSES.includes(status);
 }

@@ -4,7 +4,7 @@ import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSi
 import { mergeAutomaticSquadAssignments } from "@campus-ball/shared/squad";
 import { lineupContext } from "./context";
 import { fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "@campus-ball/shared/lineup";
-import { countsAsConfirmed, isPastLineupClose, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
+import { countsAsConfirmed, controllerLineupClosesAt, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
 import { assertMatchSquadsAvailable, recordEvent, type DbLike } from "../match/repository";
@@ -33,15 +33,9 @@ async function assertWriteAllowed(tx: DbLike, match: MatchRow, actorId: string, 
   if (match.awaySquadId !== null && match.awaySquadAcceptedAt === null && sideSquadId !== match.squadId) {
     throw new ApiError("rsvp_closed", "The opponent must accept before setting a squad lineup");
   }
-  /**
-   * **The lineup stays editable through the match — owner 2026-08-25.** It used to close at
-   * kickoff, which is wrong about football: teams get rearranged after the whistle, and the
-   * person doing the rearranging is exactly the host this guard is protecting the lineup for.
-   *
-   * Lineup, attendance, and check-in share the twenty-minute post-match grace window.
-   */
-  if (isPastLineupClose(now, match.kickoffAt, match.durationMin, match.endedAt)) {
-    throw new ApiError("rsvp_closed", "The lineup closes 20 minutes after full time");
+  const closes = controllerLineupClosesAt(match);
+  if (!closes || now >= closes) {
+    throw new ApiError("rsvp_closed", "The lineup is closed after ratings reveal");
   }
 }
 
@@ -178,6 +172,8 @@ function lineupNotificationKind(
   firstRelease: boolean,
   userIds: readonly string[],
 ): LineupNotificationKind {
+  // A historical correction must not summon people back to their playing positions.
+  if (isPastScheduledEnd(now, match.kickoffAt, match.durationMin, match.endedAt)) return null;
   if (userIds.length === 0) return null;
   if (now >= match.kickoffAt) return "changed_in_play";
   if (match.lockedAt === null) return null;
@@ -207,6 +203,7 @@ async function storeAssignments(
   teamColours?: SaveLineupInput["teamColours"],
   sideSquadId?: string,
   preserveUnstartedSources = false,
+  actorId?: string,
 ): Promise<number> {
   const scope = sideSquadId === undefined ? eq(matchPlayers.matchId, match.id)
     : and(eq(matchPlayers.matchId, match.id), eq(matchPlayers.squadId, sideSquadId));
@@ -262,8 +259,12 @@ async function storeAssignments(
   await recordEvent(tx, {
     kind: generated ? "lineup.generated" : "lineup.updated",
     matchId: match.id,
+    userId: actorId,
+    createdAt: now,
     payload: {
       revision,
+      ...(actorId && isPastScheduledEnd(now, match.kickoffAt, match.durationMin, match.endedAt)
+        ? { afterFullTime: true } : {}),
       ...(benchPlayerIds.length > 0
         ? { benchPlayerIds }
         : {}),
@@ -442,7 +443,7 @@ export async function generateLineup(
     const firstRelease = sideFirstRelease(match, sideSquadId);
     const inPlay = now >= match.kickoffAt;
     const userIds = lineupNotificationUserIds(rows, assignments, args.hostId, firstRelease || inPlay);
-    const revision = await storeAssignments(tx, match, assignments, now, true, undefined, sideSquadId);
+    const revision = await storeAssignments(tx, match, assignments, now, true, undefined, sideSquadId, false, args.hostId);
     return { revision, userIds, notification: lineupNotificationKind(match, now, firstRelease, userIds) };
   });
   await sendLineupNotification(db, sender, args.matchId, outcome.notification, outcome.userIds);
@@ -505,6 +506,8 @@ export async function saveLineup(
       false,
       args.input.teamColours,
       sideSquadId,
+      false,
+      args.hostId,
     );
     return { revision, userIds, notification: lineupNotificationKind(match, now, firstRelease, userIds) };
   });
@@ -534,7 +537,7 @@ async function writeSideLineup(db: Db, args: {
     const firstRelease = sideFirstRelease(match, side);
     const inPlay = now >= match.kickoffAt;
     const userIds = lineupNotificationUserIds(rows, assignments, args.actorId, firstRelease || inPlay);
-    const revision = await storeAssignments(tx, match, assignments, now, generated, undefined, side);
+    const revision = await storeAssignments(tx, match, assignments, now, generated, undefined, side, false, args.actorId);
     return { revision, userIds, notification: lineupNotificationKind(match, now, firstRelease, userIds) };
   });
   await sendLineupNotification(db, sender, args.matchId, outcome.notification, outcome.userIds);

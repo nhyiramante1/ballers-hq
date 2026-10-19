@@ -358,12 +358,12 @@ describe('the lineup view toggle on the real match screen', () => {
     }
   });
 
-  it.each(['home', 'away'] as const)('keeps the %s chair edit action and lineup through grace', async side => {
+  it.each(['home', 'away'] as const)('keeps the %s chair edit action and lineup through grace on older payloads', async side => {
     const base = await squadMatch();
     const detail = withView(base, side === 'home' ? base.squad.id : base.awaySquad!.id, true, 'both');
     const grace = { ...detail, status: 'completed' as const,
       kickoffAt: new Date(Date.now() - (detail.durationMin + 19) * 60_000).toISOString(),
-      lineup: { ...detail.lineup, generatedAt: new Date().toISOString() },
+      lineup: { ...detail.lineup, generatedAt: new Date().toISOString(), controllerEditingClosesAt: undefined },
       viewer: { ...detail.viewer, canEditLineup: true } };
     const shown = render(grace);
     expect(seams.sections).toContain('Lineup');
@@ -371,6 +371,25 @@ describe('the lineup view toggle on the real match screen', () => {
     expect(shown.markup).toContain('Running over? Lineup stays open until');
     render({ ...grace, kickoffAt: new Date(Date.now() - (detail.durationMin + 20) * 60_000).toISOString() });
     expect(seams.buttons.some(button => button.label === 'Edit lineup')).toBe(false);
+  });
+  it.each([false, true])('offers a finished in-squad split and edit audit until reveal (wide %s)', async wide => {
+    seams.wideWeb = wide;
+    try {
+      const base = await squadMatch();
+      const detail = { ...base, awaySquad: null, opponentName: null, status: 'completed' as const,
+        endedAt: new Date(Date.now() - 3600000).toISOString(), ratingsRevealedAt: null,
+        players: base.players.map(player => ({ ...player, team: null, lineupSlot: null })),
+        lineup: { ...base.lineup, generatedAt: null, controllerEditingClosesAt: new Date(Date.now() + 3600000).toISOString(),
+          afterFullTimeEdit: { at: new Date().toISOString(), displayName: 'Mante' } },
+        viewer: { ...base.viewer, canEditLineup: true } };
+      const shown = render(detail);
+      expect(shown.markup).toContain('Edited after full time by Mante');
+      expect(seams.buttons.some(button => button.label === 'Split into Team A / Team B')).toBe(true);
+      render({ ...detail, ratingsRevealedAt: new Date().toISOString() });
+      expect(seams.buttons.some(button => button.label === 'Split into Team A / Team B')).toBe(false);
+      render({ ...detail, viewer: { ...detail.viewer, canEditLineup: false, isHost: false } });
+      expect(seams.buttons.some(button => button.label === 'Split into Team A / Team B')).toBe(false);
+    } finally { seams.wideWeb = false; }
   });
   it('gives the eligible controller one reminder button at narrow and wide widths', async () => {
     const base = await squadMatch();

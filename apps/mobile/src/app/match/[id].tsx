@@ -891,6 +891,16 @@ export default function MatchDetailScreen() {
           );
         })()}
         {graceNotice && <ThemedText type="small" themeColor="textSecondary">{graceNotice}</ThemedText>}
+        {match.lineup.afterFullTimeEdit && <ThemedText type="small" themeColor="textSecondary">
+          {`Edited after full time by ${match.lineup.afterFullTimeEdit.displayName}`}
+        </ThemedText>}
+        {lineupOpen && canEditLineup && match.status === 'completed' && !match.awaySquad && !offAppOpponent
+          && !(lineupPlayers.some(player => player.team === 'a') && lineupPlayers.some(player => player.team === 'b')) && (
+          <View style={styles.lineupActions}>
+            <ThemedText type="small">Split the players into the two kits so the score matches who played on each side.</ThemedText>
+            <ActionButton label="Split into Team A / Team B" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />
+          </View>
+        )}
         {lineupOpen && canEditLineup && match.lockedAt === null && match.lineup.generatedAt === null && (
           <View style={[styles.lineupChoice, { backgroundColor: theme.backgroundSelected, borderColor: theme.border }]}>
             <ThemedText type="label">Start a provisional lineup</ThemedText>

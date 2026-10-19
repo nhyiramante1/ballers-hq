@@ -1,7 +1,7 @@
 import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
 import { arrivalAttendance, arrivalCommitment, comingLater, validArrangedArrival } from "../arrivals";
 import { recapRatingsForMatch } from "../rating/recap";
-import { checkInAttendance, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS, playerHasArrived } from "../match-rules";
+import { checkInAttendance, controllerLineupClosesAt, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS, playerHasArrived } from "../match-rules";
 import type {
   AddPlayerInput,
   FeedbackReceipt,
@@ -118,7 +118,6 @@ import {
   confirmedCount,
   countsAsConfirmed,
   isPastScheduledEnd,
-  isPastLineupClose,
   lineupClosesAt,
   rsvpCountsAsConfirmed,
 } from "../match-rules";
@@ -831,7 +830,13 @@ function recompute(
         ? { ...role, claimedBy: { ...role.claimedBy, displayName: footballDisplayName(profile) } }
         : role;
     }),
-    lineup: { ...match.lineup, isStale: lineupIsStale },
+    lineup: { ...match.lineup, isStale: lineupIsStale,
+      afterFullTimeEdit: match.lineup.afterFullTimeEdit ?? null,
+      controllerEditingClosesAt: controllerLineupClosesAt({ ...match,
+        kickoffAt: new Date(match.kickoffAt), endedAt: match.endedAt ? new Date(match.endedAt) : null,
+        ratingsRevealedAt: revealedAt[match.id] ? new Date(revealedAt[match.id]!) : null,
+      })?.toISOString() ?? null,
+    },
     ratingsRevealedAt: revealedAt[match.id] ?? null,
     recapRatings: recapRatingsForMatch({ ...match, ratingsRevealedAt: revealedAt[match.id] ?? null },
       ratings.filter(rating => rating.matchId === match.id).map(rating => ({
@@ -1969,13 +1974,11 @@ export function createMockApi(
     if (match.awaySquad && match.opponentResponse?.status !== "accepted" && sideSquadId !== match.squad.id) {
       throw new ApiClientError("rsvp_closed", "The opponent must accept before setting a squad lineup");
     }
-    if (isPastLineupClose(
-      state.now,
-      new Date(match.kickoffAt),
-      match.durationMin,
-      match.endedAt ? new Date(match.endedAt) : null,
-    )) {
-      throw new ApiClientError("rsvp_closed", "The lineup closes 20 minutes after full time");
+    const closes = controllerLineupClosesAt({ ...match, kickoffAt: new Date(match.kickoffAt),
+      endedAt: match.endedAt ? new Date(match.endedAt) : null,
+      ratingsRevealedAt: state.ratingsRevealedAt[match.id] ? new Date(state.ratingsRevealedAt[match.id]!) : null });
+    if (!closes || state.now >= closes) {
+      throw new ApiClientError("rsvp_closed", "The lineup is closed after ratings reveal");
     }
   }
 
@@ -2046,6 +2049,7 @@ export function createMockApi(
     assignments: SaveLineupInput["assignments"],
     sideSquadId?: string,
   ): void {
+    if (state.now >= mockMatchEndsAt(match)) return;
     const firstRelease = sideFirstRelease(match, sideSquadId);
     const inPlay = state.now >= new Date(match.kickoffAt);
     const rows = eligibleLineupPlayers(match).filter((player) =>
@@ -2088,6 +2092,9 @@ export function createMockApi(
       generated,
       isStale: false,
       teamColours: teamColours ?? match.lineup.teamColours,
+      afterFullTimeEdit: state.now >= mockMatchEndsAt(match) ? {
+        at: now, displayName: footballDisplayName(state.players.find(player => player.id === state.currentUserId) ?? { displayName: "Match controller", nickname: null }),
+      } : match.lineup.afterFullTimeEdit ?? null,
       ...(match.squadMatchSettings ? { sideSources: {
         home: sideSquadId === match.awaySquad?.id ? match.lineup.sideSources?.home ?? null
           : generated && preserveUnstartedSources && match.lineup.sideSources?.home == null ? null

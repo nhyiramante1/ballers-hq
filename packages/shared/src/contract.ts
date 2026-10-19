@@ -907,6 +907,9 @@ export const matchDetailSchema = matchSummarySchema.extend({
     revision: z.number().int().nonnegative(),
     generatedAt: isoDateTime.nullable(),
     updatedAt: isoDateTime.nullable(),
+    /** Controller-only extension; absent on older servers, null once closed/revealed. */
+    controllerEditingClosesAt: isoDateTime.nullable().optional(),
+    afterFullTimeEdit: z.object({ at: isoDateTime, displayName: z.string() }).nullable().optional(),
     /** Whether the current saved lineup came from the balancing engine rather than an edit. */
     generated: z.boolean(),
     /** True when the confirmed roster no longer matches the roster last saved. */

@@ -17,6 +17,16 @@ const match = (over: Partial<{
 });
 
 describe('liveRefreshMs', () => {
+  it('extends only controllers with a new-server deadline, never after actual reveal', () => {
+    const ended = { ...match({ status: 'completed', endedAt: '2026-09-22T18:42:00Z' }),
+      viewer: { canEditLineup: true }, lineup: { controllerEditingClosesAt: '2026-09-23T18:42:00Z' } };
+    expect(lineupEditingOpen(ended, new Date('2026-09-22T21:00:00Z'))).toBe(true);
+    expect(lineupEditingOpen(ended, new Date('2026-09-23T18:42:00Z'))).toBe(false);
+    expect(lineupEditingOpen({ ...ended, viewer: { canEditLineup: false } }, new Date('2026-09-22T21:00:00Z'))).toBe(false);
+    expect(lineupEditingOpen({ ...ended, ratingsRevealedAt: '2026-09-22T18:43:00Z' }, new Date('2026-09-22T18:44:00Z'))).toBe(false);
+    expect(lineupEditingOpen({ ...ended, lineup: {} }, new Date('2026-09-22T21:00:00Z'))).toBe(false);
+    expect(lineupGraceNotice({ ...ended, squad: { timezone: 'UTC' } }, new Date('2026-09-22T21:00:00Z'))).toContain('until ratings reveal');
+  });
   it('sits still before kickoff', () => {
     expect(liveRefreshMs(match(), new Date('2026-09-22T17:59:59.000Z'))).toBeNull();
   });

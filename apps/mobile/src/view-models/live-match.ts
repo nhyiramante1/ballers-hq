@@ -46,6 +46,9 @@ type LiveMatch = {
   durationMin: number;
   endedAt?: string | null;
   status: string;
+  ratingsRevealedAt?: string | null;
+  viewer?: { canEditLineup?: boolean; isHost?: boolean };
+  lineup?: { controllerEditingClosesAt?: string | null };
 };
 
 function actualEnd(match: LiveMatch): Date | null {
@@ -64,6 +67,10 @@ export function liveRefreshMs(match: LiveMatch, now: Date): number | null {
 
 /** Editor time gate, independent of completed status and the attendance window. */
 export function lineupEditingOpen(match: LiveMatch, now: Date): boolean {
+  if (['cancelled', 'draft', 'settled'].includes(match.status) || match.ratingsRevealedAt) return false;
+  if ((match.viewer?.canEditLineup ?? match.viewer?.isHost) && match.lineup?.controllerEditingClosesAt !== undefined) {
+    return match.lineup.controllerEditingClosesAt !== null && now < new Date(match.lineup.controllerEditingClosesAt);
+  }
   return match.status !== 'cancelled' && match.status !== 'draft' &&
     now < lineupClosesAt(new Date(match.kickoffAt), match.durationMin, actualEnd(match));
 }
@@ -73,6 +80,9 @@ export function lineupGraceNotice(match: LiveMatch & { squad: { timezone: string
   const recordedEnd = actualEnd(match);
   const end = recordedEnd ?? matchScheduledEnd(kickoff, match.durationMin);
   if (!lineupEditingOpen(match, now) || now < end) return null;
+  if ((match.viewer?.canEditLineup ?? match.viewer?.isHost) && match.lineup?.controllerEditingClosesAt) {
+    return 'Controllers can correct the lineup until ratings reveal. Check-in still closes 20 minutes after full time.';
+  }
   const until = new Intl.DateTimeFormat('en-US', {
     hour: 'numeric', minute: '2-digit', timeZone: match.squad.timezone,
   }).format(lineupClosesAt(kickoff, match.durationMin, recordedEnd));
