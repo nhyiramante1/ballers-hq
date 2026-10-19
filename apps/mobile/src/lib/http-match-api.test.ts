@@ -784,3 +784,15 @@ describe('targeted player ping transport', () => {
     );
   });
 });
+
+describe('Full time undo transport', () => {
+  it('posts to the undo endpoint and parses the returned match', async () => {
+    const mock = createMockApi(createFixtureState());
+    const [match] = await mock.listMatches(); const detail = await mock.getMatch(match!.id);
+    const fetcher = vi.fn(async () => Response.json(detail));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    await expect(api.undoFullTime(detail.id)).resolves.toMatchObject({ id: detail.id });
+    expect(fetcher).toHaveBeenCalledWith(`https://ball.example/api/matches/${detail.id}/full-time/undo`,
+      expect.objectContaining({ method: 'POST', body: '{}' }));
+  });
+});

@@ -1,4 +1,5 @@
 import type { RsvpInput, SquadMember } from '@campus-ball/shared/contract';
+import { fullTimeAttribution } from '@campus-ball/shared/match-rules';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import type { TeamMode } from '@campus-ball/shared';
 import { APP_NAME } from '@campus-ball/shared/config';
@@ -63,7 +64,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -132,6 +133,7 @@ export default function MatchDetailScreen() {
   const [sideAnswer, setSideAnswer] = useState<{ matchId: string; input: RsvpInput } | null>(null);
   const [undoCandidate, setUndoCandidate] = useState<{ id: string; name: string } | null>(null);
   const [undoNotice, setUndoNotice] = useState<{ id: string; name: string } | null>(null);
+  const [confirmingFullTimeUndo, setConfirmingFullTimeUndo] = useState(false);
 
   if (loading) return <CenteredLoadingScreen label="Loading match…" />;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
@@ -142,6 +144,8 @@ export default function MatchDetailScreen() {
    */
   const live = showsPreMatchSections(match.status);
   const finished = match.status === 'completed' || match.status === 'settled';
+  const endedLabel = fullTimeAttribution(match);
+  const canUndoFullTime = match.viewer.canUndoFullTime === true && !!match.fullTimeUndoUntil && now < new Date(match.fullTimeUndoUntil);
   const lineupOpen = lineupEditingOpen(match, now);
   const graceNotice = lineupGraceNotice(match, now);
   const cancellation = cancelledMatchPresentation(match.status);
@@ -438,6 +442,17 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {endedLabel && <Section title="Full time">
+        <ThemedText themeColor="textSecondary">{endedLabel}</ThemedText>
+        {canUndoFullTime && <ActionButton label="Undo Full time" tone="secondary" disabled={pending}
+          onPress={() => setConfirmingFullTimeUndo(true)} />}
+      </Section>}
+      {confirmingFullTimeUndo && <AlertDialog title="Resume the match?"
+        message="The match returns to live and its attendance and ratings deadlines move back to the open-ended schedule."
+        onDismiss={() => setConfirmingFullTimeUndo(false)} actions={[
+          { label: 'Keep ended', onPress: () => setConfirmingFullTimeUndo(false) },
+          { label: 'Undo Full time', onPress: () => { setConfirmingFullTimeUndo(false); void undoFullTime(); } },
+        ]} />}
       {promoteRating && !matchRevealAvailable(match) && ratingPanel}
       {confirmingFullTime && (
         <AlertDialog

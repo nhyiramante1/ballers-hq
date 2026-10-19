@@ -209,7 +209,7 @@ describe("full time against a real database", () => {
     expect(cancel).toHaveBeenCalledWith("scheduled-close");
     expect(publish).toHaveBeenCalledWith(expect.objectContaining({
       notBefore: new Date("2026-10-14T21:12:00.000Z"),
-      deduplicationId: `${match.id}_attendance_close_full_time`,
+      deduplicationId: expect.stringMatching(new RegExp(`^${match.id}_attendance_close_clock_`)),
     }));
   });
 
