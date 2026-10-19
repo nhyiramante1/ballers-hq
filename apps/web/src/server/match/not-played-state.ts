@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { events } from "@campus-ball/db";
 import type { DbLike } from "./repository";
 
-export const NOT_PLAYED_UNDO_MS = 72 * 60 * 60_000;
+export { NOT_PLAYED_UNDO_MS } from "@campus-ball/shared/history-visibility";
 
 /** Ordinary cancellations cannot be undone here: the timestamp must match our durable snapshot. */
 export async function notPlayedState(db: DbLike, match: { id: string; cancelledAt: Date | null }) {

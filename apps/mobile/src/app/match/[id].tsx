@@ -1,3 +1,4 @@
+import { RemoveHistoryControl } from '@/components/match/remove-history-control';
 import type { RsvpInput, SquadMember } from '@campus-ball/shared/contract';
 import { fullTimeAttribution } from '@campus-ball/shared/match-rules';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
@@ -66,7 +67,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, sayOnMyWay, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, removeFromHistory, updateDetails, setRsvp, sayOnMyWay, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -195,14 +196,15 @@ export default function MatchDetailScreen() {
           <ThemedText>{match.venue.name}</ThemedText>
           <ThemedText themeColor="textSecondary">{match.notPlayedAt ? 'Attendance and results do not count.' : cancellation.body}</ThemedText>
         </View>
-        {match.viewer.canUndoNotPlayed && <ActionButton label="Undo not played" tone="secondary"
+        <RemoveHistoryControl match={match} now={now} pending={pending} onRemove={removeFromHistory} />
+        {match.viewer.canUndoNotPlayed && (!match.viewer.historyRemovalAvailableAt || now < new Date(match.viewer.historyRemovalAvailableAt)) && <ActionButton label="Undo not played" tone="secondary"
           disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />}
         {confirmingNotPlayed && <AlertDialog title="Restore this match?" message="Restore its recorded attendance and results."
           onDismiss={() => setConfirmingNotPlayed(false)} actions={[
             { label: 'Keep as is', onPress: () => setConfirmingNotPlayed(false) },
             { label: 'Confirm', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(true); } },
           ]} />}
-        {error != null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not restore this match.')}</ThemedText>}
+        {error != null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not update this match.')}</ThemedText>}
       </Screen>
     );
   }

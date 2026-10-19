@@ -1,3 +1,4 @@
+import { RemoveHistoryControl } from "./remove-history-control";
 import { revealedDayScore, latenessSummary, latenessDetails } from "@campus-ball/shared/rating";
 import { arrivalLabel, comingLater } from "@campus-ball/shared/arrivals";
 import type { MatchDetail } from "@campus-ball/shared/contract";
@@ -70,6 +71,8 @@ export function AuthedMatchView({ match, viewerId }: {
         <p>{endedLabel}</p>
         {match.viewer.canUndoFullTime && match.fullTimeUndoUntil && <UndoFullTimeButton matchId={match.id} until={match.fullTimeUndoUntil} />}
       </section>}
+      <RemoveHistoryControl matchId={match.id} cancelled={match.status === 'cancelled'} hiddenAt={match.hiddenFromHistoryAt}
+        availableAt={match.viewer.historyRemovalAvailableAt} />
       <NotPlayedControl matchId={match.id} notPlayedAt={match.notPlayedAt} attendanceUnrecorded={match.attendanceUnrecorded}
         canMarkNotPlayed={match.viewer.canMarkNotPlayed} canUndoNotPlayed={match.viewer.canUndoNotPlayed} />
       <section aria-label="Turnout" className="flex flex-wrap items-baseline gap-x-6 gap-y-1">

@@ -1,5 +1,6 @@
 "use client";
 
+import { NOT_PLAYED_UNDO_MS } from '@campus-ball/shared/history-visibility';
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { routes } from "@campus-ball/shared";
@@ -26,7 +27,13 @@ export function NotPlayedControl({ matchId, notPlayedAt, attendanceUnrecorded, c
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const undo = canUndoNotPlayed === true;
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!canUndoNotPlayed || !notPlayedAt) return;
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, [canUndoNotPlayed, notPlayedAt]);
+  const undo = canUndoNotPlayed === true && (!notPlayedAt || now.getTime() < Date.parse(notPlayedAt) + NOT_PLAYED_UNDO_MS);
   const allowed = undo || canMarkNotPlayed === true;
   useEffect(() => {
     if (confirming) dialog.current?.showModal();

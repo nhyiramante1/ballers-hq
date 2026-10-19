@@ -1,3 +1,4 @@
+import { canRemoveFromHistory, historyRemovalAvailableAt, NOT_PLAYED_UNDO_MS } from '../history-visibility';
 import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
 import { arrivalAttendance, arrivalCommitment, comingLater, validArrangedArrival } from "../arrivals";
 import { recapRatingsForMatch } from "../rating/recap";
@@ -229,6 +230,7 @@ export interface MatchApi {
   /** Records the actual final whistle for a live match. */
   endMatch(matchId: string): Promise<MatchDetail>;
   undoFullTime(matchId: string): Promise<MatchDetail>;
+  removeFromHistory(matchId: string): Promise<MatchDetail>;
   setMatchNotPlayed(matchId: string, undo?: boolean): Promise<MatchDetail>;
   disputeMatchResult(matchId: string, input: ReviseMatchResultInput): Promise<MatchDetail>;
   withdrawMatchResultDispute(matchId: string, input: ReviseMatchResultInput): Promise<MatchDetail>;
@@ -371,6 +373,7 @@ export interface MatchApi {
 }
 
 export interface MockMatchApi extends MatchApi {
+  listHistoryRemovals(): { matchId: string; userId: string; at: string }[];
   advanceTo(date: Date): void;
   /** Mock scheduler seam, mirroring the server reveal transaction. */
   revealRatings(matchId: string): Promise<void>;
@@ -879,7 +882,7 @@ function recompute(
         !["draft", "cancelled"].includes(match.status) && now >= new Date(match.kickoffAt),
       canUndoNotPlayed: (isOrganizer || (match.organizerId == null &&
         (controlsHome || (responseStatus === "accepted" && controlsAway)))) && !!match.notPlayedAt &&
-        now.getTime() < Date.parse(match.notPlayedAt) + 72 * 60 * 60_000,
+        now.getTime() < Date.parse(match.notPlayedAt) + NOT_PLAYED_UNDO_MS,
       isOrganizer,
       canOfferOrganizer: match.organizerId == null && match.awaySquad != null &&
         match.status !== "cancelled" && activeResultSides &&
@@ -1127,6 +1130,7 @@ export function createMockApi(
   const state = cloneState(seed);
   const fullTimeRestored = new Set<string>();
   const latenessAudits = new Map<string,Record<string,LatenessRatingAudit>>();
+  const historyRemovals: { matchId: string; userId: string; at: string }[] = [];
   const notPlayedSnapshots = new Map<string, { match: MatchDetail; revealedAt?: string; markedAt: string;
     histories: { userId: string; outcomes: MockPlayerFixture["history"] }[] }>();
   const notPlayedRestored = new Set<string>();
@@ -1770,6 +1774,10 @@ export function createMockApi(
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
         : null,
       viewer: { ...match.viewer,
+        historyRemovalAvailableAt: canonical.status === 'cancelled' && controlsMatch(canonical) && !canonical.hiddenFromHistoryAt
+          ? historyRemovalAvailableAt(canonical.notPlayedAt ?? state.now, canonical.notPlayedAt).toISOString() : null,
+        canRemoveFromHistory: canRemoveFromHistory({ cancelled: canonical.status === 'cancelled', controller: controlsMatch(canonical),
+          hiddenAt: canonical.hiddenFromHistoryAt, availableAt: historyRemovalAvailableAt(canonical.notPlayedAt ?? state.now, canonical.notPlayedAt), now: state.now }),
         canRate: windowOpen,
         newPlayersToRate: windowOpen ? newPlayersToRate({
           lastSubmittedAt: state.ratings.some(r => r.matchId === match.id && r.raterId === state.currentUserId && r.submittedAt)
@@ -2163,6 +2171,7 @@ export function createMockApi(
   }
 
   return {
+    listHistoryRemovals() { return copy(historyRemovals); },
     advanceTo(date) {
       state.now = new Date(date);
     },
@@ -2202,7 +2211,7 @@ export function createMockApi(
             ? match.organizerId === state.currentUserId
             : match.organizerId == null || match.organizerId !== state.currentUserId || match.players.some(candidate =>
                 candidate.userId === state.currentUserId && countsAsConfirmed(candidate));
-          return Boolean(home && home.suspendedAt == null && visibleToCurrentUser(match) && modeVisible);
+          return Boolean(!match.hiddenFromHistoryAt && home && home.suspendedAt == null && visibleToCurrentUser(match) && modeVisible);
         }).map((match) =>
           summary(detailForCurrentViewer(recompute(
             match, state.players, state.squads, state.currentUserId, state.now, state.ratings,
@@ -3554,14 +3563,29 @@ export function createMockApi(
       return updated(match);
     },
 
+    async removeFromHistory(matchId) {
+      const match = findMatch(matchId);
+      assertMatchSquadsAvailable(match);
+      if (!controlsMatch(match)) throw new ApiClientError('forbidden', 'Only a match controller can remove it from history');
+      if (match.hiddenFromHistoryAt) return detailForCurrentViewer(match);
+      const availableAt = historyRemovalAvailableAt(match.notPlayedAt ?? state.now, match.notPlayedAt);
+      if (!canRemoveFromHistory({ cancelled: match.status === 'cancelled', controller: true, availableAt, now: state.now })) {
+        throw new ApiClientError('rsvp_closed', 'Only cancelled matches whose undo window has closed can be removed from history');
+      }
+      match.hiddenFromHistoryAt = state.now.toISOString();
+      historyRemovals.push({ matchId, userId: state.currentUserId, at: match.hiddenFromHistoryAt });
+      return updated(match);
+    },
+
     async setMatchNotPlayed(matchId, undo = false) {
       const match = findMatch(matchId);
       assertMatchSquadsAvailable(match);
       if (!controlsMatch(match)) throw new ApiClientError("forbidden", "Only a match controller can change whether this match happened");
       const prior = notPlayedSnapshots.get(matchId);
       if (undo) {
+        if (match.hiddenFromHistoryAt) throw new ApiClientError('rsvp_closed', 'This match has been removed from history');
         if (!prior && notPlayedRestored.has(matchId) && match.status !== "cancelled") return detailForCurrentViewer(match);
-        if (!prior || state.now.getTime() >= Date.parse(prior.markedAt) + 72 * 60 * 60_000) {
+        if (!prior || state.now.getTime() >= Date.parse(prior.markedAt) + NOT_PLAYED_UNDO_MS) {
           throw new ApiClientError("rsvp_closed", "The 72-hour undo window is not open");
         }
         Object.assign(match, copy(prior.match));

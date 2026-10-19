@@ -1,3 +1,4 @@
+import { hiddenHistoryState } from "./history-visibility";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { events, matches, matchPlayers, profiles, ratingHistory, type Db } from "@campus-ball/db";
 import { computePlayerRating } from "@campus-ball/shared/rating";
@@ -54,6 +55,7 @@ export async function setMatchNotPlayed(db: Db, args: { matchId: string; actorId
     if (!authority.canManageMatch) throw new ApiError("forbidden", "Only a match controller can change whether this match happened");
     const prior = await notPlayedState(tx, match);
     if (args.undo) {
+      if (await hiddenHistoryState(tx, match.id)) throw new ApiError('rsvp_closed', 'This match has been removed from history');
       if (!prior) {
         const [undone] = await tx.select({ id: events.id }).from(events).where(and(
           eq(events.matchId, match.id), eq(events.kind, "match.not_played_undone"),

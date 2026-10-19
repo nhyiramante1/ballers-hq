@@ -824,3 +824,17 @@ describe('not played transport', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ undo }) }));
   });
 });
+
+describe('cancelled history removal transport', () => {
+  it('posts to the dedicated removal route and parses the retained record', async () => {
+    const mock = createMockApi(createFixtureState());
+    const first = (await mock.listMatches())[0];
+    if (!first) throw new Error('Missing fixture');
+    const detail = await mock.getMatch(first.id);
+    const fetcher = vi.fn(async () => Response.json({...detail,hiddenFromHistoryAt:new Date().toISOString()}));
+    const api = createHttpMatchApi({baseUrl:'https://ball.example',fetcher});
+    await expect(api.removeFromHistory(detail.id)).resolves.toMatchObject({id:detail.id,hiddenFromHistoryAt:expect.any(String)});
+    expect(fetcher).toHaveBeenCalledWith(`https://ball.example/api/matches/${detail.id}/remove-from-history`,
+      expect.objectContaining({method:'POST',body:'{}'}));
+  });
+});
