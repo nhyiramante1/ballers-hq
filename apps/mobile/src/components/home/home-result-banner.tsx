@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { HomeResultArtwork } from '@/components/home/home-result-artwork';
 import { ResultCardPoster, ShareResultButton } from '@/components/match/result-card-share';
-import { RatedByProgress } from '@/components/rating/rating-progress';
+import { MatchRatingCard } from '@/components/rating/match-rating-card';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { Radius, Spacing } from '@/constants/theme';
@@ -33,6 +33,7 @@ export function HomeResultBanner({
   if (compact) {
     return (
       <View testID="home-result-banner" style={styles.full}>
+        <MatchRatingCard match={match} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Open last result, ${resultHeadline(match)}, ${resultScore(match)}`}
@@ -56,7 +57,6 @@ export function HomeResultBanner({
             </View>
           </View>
         </Pressable>
-        <RatedByProgress viewer={match.viewer} />
         {timeline}
         {actions && <ResultActions match={match} />}
       </View>
@@ -65,10 +65,10 @@ export function HomeResultBanner({
 
   return (
     <View testID="home-result-banner" style={styles.full}>
+      <MatchRatingCard match={match} />
       <Pressable accessibilityRole="button" accessibilityLabel="Open last match" onPress={open}>
         <HomeResultArtwork match={match} />
       </Pressable>
-      <RatedByProgress viewer={match.viewer} />
       {timeline}
       <ResultActions match={match} />
     </View>

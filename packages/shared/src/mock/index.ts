@@ -121,6 +121,7 @@ import {
 } from "../match-rules";
 import {
   attended,
+  newPlayersToRate,
   canRate,
   engineScoreToRatingStars,
   ratingStarsToEngineScore,
@@ -1744,6 +1745,14 @@ export function createMockApi(
         : null,
       viewer: { ...match.viewer,
         canRate: windowOpen,
+        newPlayersToRate: windowOpen ? newPlayersToRate({
+          lastSubmittedAt: state.ratings.some(r => r.matchId === match.id && r.raterId === state.currentUserId && r.submittedAt)
+            ? Math.max(...state.ratings.filter(r => r.matchId === match.id && r.raterId === state.currentUserId && r.submittedAt).map(r => Date.parse(r.submittedAt!))) : null,
+          ratedUserIds: new Set(state.ratings.filter(r => r.matchId === match.id && r.raterId === state.currentUserId).map(r => r.rateeId)),
+          candidates: players.map(player => ({ userId: player.userId, eligible: player.showAsRatingCandidateToViewer === true,
+            addedAt: null, presentAt: player.checkedInAt ? Date.parse(player.checkedInAt)
+              : player.attendanceVouchedBy?.at ? Date.parse(player.attendanceVouchedBy.at) : null })),
+        }) : 0,
         canOfferOrganizer: match.viewer.canOfferOrganizer === true &&
           (organizerOffers[match.id] == null || !organizerCandidateAvailable(organizerOffers[match.id]!)),
         canAcceptOrganizerOffer: organizerOffers[match.id] === state.currentUserId &&
@@ -3973,6 +3982,7 @@ export function createMockApi(
       if (!rateeId) throw new Error("Rating eligibility admitted an accountless player");
 
       const stored: MockRating = {
+        submittedAt: state.now.toISOString(),
         matchId,
         raterId: state.currentUserId,
         rateeId,
@@ -5017,7 +5027,7 @@ export function createMockApi(
     },
 
     listRatings() {
-      return copy(state.ratings);
+      return copy(state.ratings.map(({ submittedAt: _submittedAt, ...row }) => row));
     },
 
     listLineupNotifications() {

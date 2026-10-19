@@ -19,7 +19,10 @@ vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wi
 vi.mock('@/hooks/use-pull-to-refresh', () => ({ usePullToRefresh: () => ({ scrollProps: {}, stage: 'idle' }) }));
 vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ browseAsGuest: vi.fn() }) }));
 vi.mock('@/components/ui/screen', () => ({ Screen: ({ children, wideContext }: { children: import('react').ReactNode; wideContext?: import('react').ReactNode }) => <>{seams.wide && wideContext}{children}</> }));
-vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: ({ match, timeline }: { match: MatchDetail; timeline?: import('react').ReactNode }) => <>result-banner-marker{`result-for-${match.id}`}{timeline}result-actions-marker</> }));
+vi.mock('@/components/home/home-result-banner', async () => {
+  const { MatchRatingCard } = await import('@/components/rating/match-rating-card');
+  return { HomeResultBanner: ({ match, timeline }: { match: MatchDetail; timeline?: import('react').ReactNode }) => <><MatchRatingCard match={match} />result-banner-marker{`result-for-${match.id}`}{timeline}result-actions-marker</> };
+});
 vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: ({ match }: { match: MatchDetail }) => `share-current-${match.id}` }));
 vi.mock('@/components/home/home-wide-context', () => ({ HomeWideContext: () => null }));
 vi.mock('@/components/home/your-run-card', () => ({ YourRunCard: () => null }));
@@ -57,8 +60,8 @@ describe('actual Home after reveal', () => {
         hasRatingCandidates: true, hasCheckedIn: false, attendance: 'unknown', rsvp: null, ratingsGiven: [] },
     }];
     const html = renderToStaticMarkup(<HomeScreen />);
-    expect(html).toContain('home-rate-prompt');
-    expect(html).toContain('Rate the players from');
+    expect(html).toContain('match-rating-card');
+    expect(html).toContain('Rate your teammates from');
     expect(html).not.toContain('Your rating is in');
   });
   it.each([false, true])('leads with See ratings, the filling match, then one result card (wide: %s)', wide => {
@@ -164,11 +167,28 @@ describe('#268 one latest result, independent of the reveal', () => {
   });
 });
 
-it.each([false, true])('puts an available rating action ahead of the current match (wide %s)', wide => {
+it.each([false, true])('does not show an older rating prompt when latest played is closed (wide %s)', wide => {
+  seams.wide = wide;
+  const latest = { ...match, id: 'latest-closed', status: 'completed' as const,
+    kickoffAt: new Date(Date.now() - 3 * 3600000).toISOString(), endedAt: new Date(Date.now() - 3600000).toISOString(),
+    viewer: { ...match.viewer, canRate: false } };
+  const older = { ...match, id: 'older-open', status: 'completed' as const,
+    kickoffAt: new Date(Date.now() - 10 * 3600000).toISOString(), endedAt: new Date(Date.now() - 8 * 3600000).toISOString(),
+    viewer: { ...match.viewer, canRate: true, hasRatedTeammates: false, ratingsGiven: [] } };
+  seams.matches = [older, latest];
+  const html = renderToStaticMarkup(<HomeScreen />);
+  expect(html).toContain('result-for-latest-closed');
+  expect(html).not.toContain('result-for-older-open');
+  expect(html).not.toContain('match-rating-card');
+});
+
+it.each([false, true])('puts the only rating action on latest-played above its poster, not above the current match (wide %s)', wide => {
   seams.wide = wide;
   render(false, { viewer: { ...match.viewer, canRate: true, hasRatingCandidates: true, hasRatedTeammates: false, hasVotedMvp: false } }, true);
   const html = renderToStaticMarkup(<HomeScreen />);
-  expect(html).toContain('home-rate-prompt');
-  expect(html.indexOf('home-rate-prompt')).toBeLessThan(html.indexOf('upcoming-marker'));
+  expect(html).not.toContain('home-rate-prompt');
+  expect(html).toContain('match-rating-card');
+  expect(html.indexOf('upcoming-marker')).toBeLessThan(html.indexOf('match-rating-card'));
+  expect(html.indexOf('match-rating-card')).toBeLessThan(html.indexOf('result-banner-marker'));
   expect(html).toContain('Rate players');
 });

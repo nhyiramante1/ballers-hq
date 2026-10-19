@@ -192,6 +192,7 @@ export async function submitRating(
       matchId: args.matchId,
       userId: args.raterId,
       payload: { playerId: ratee.id },
+      createdAt: eligibilityNow,
     });
 
     return { matchId: args.matchId, playerId: ratee.id, stars: args.input.stars };

@@ -51,6 +51,23 @@ function completedSquadMatch() {
 }
 
 describe("ratePlayer", () => {
+  it('counts a newly vouched peer, not an existing present peer deliberately skipped', async () => {
+    const { seed, match, ratee } = completedWithCheckedInPeers();
+    const later = match.players.find(p => p.userId && p.userId !== seed.currentUserId && p.id !== ratee.id)!;
+    later.checkedInAt = null;
+    later.attendance = 'unknown';
+    later.rsvp = 'in';
+    later.isVerified = true;
+    const api = createMockApi(seed);
+    await api.ratePlayer(match.id, ratee.id, { stars: 4 });
+    expect((await api.getMatch(match.id)).viewer.newPlayersToRate).toBe(0);
+    api.advanceTo(new Date(seed.now.getTime() + 1000));
+    await api.vouchForPlayer(match.id, later.id);
+    expect((await api.getMatch(match.id)).viewer.newPlayersToRate).toBe(1);
+    expect((await api.listMatches()).find(m => m.id === match.id)?.viewer.newPlayersToRate).toBe(1);
+    await api.ratePlayer(match.id, later.id, { stars: 4 });
+    expect((await api.getMatch(match.id)).viewer.newPlayersToRate).toBe(0);
+  });
   it("stores one optional peer rating and maps stars to the engine scale", async () => {
     const { seed, match, ratee } = completedWithCheckedInPeers();
     const api = createMockApi(seed);

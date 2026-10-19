@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { matchTitle } from '@/view-models/match-title';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { APP_NAME } from '@campus-ball/shared/config';
 
 import { ThemedText } from '@/components/themed-text';
@@ -14,13 +13,12 @@ import { SquadNextMatch } from '@/components/squad/squad-next-match';
 import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
 import { Screen } from '@/components/ui/screen';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
-import { orderMatches, playedOnLabel } from '@/view-models/match';
-import { matchAwaitingRating } from '@/view-models/rating';
+import { orderMatches } from '@/view-models/match';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { FixturesHome } from '@/components/organiser/fixtures-home';
 import { useAppMode } from '@/providers/app-mode-provider';
@@ -79,7 +77,6 @@ export function HomeScreen() {
   const next = ordered[0];
   const rest = ordered.slice(1);
   const recent = homeHistory(matches);
-  const awaitingRating = matchAwaitingRating(recent.filter(hasPlayedEvidence));
   const highlight = homeHighlight(viewer, matches, recent.length > 0);
   const [now, setNow] = useState(() => new Date());
   const timelineNow = useHomeTimelineClock(refresh, homeTimelineNeedsRefresh(matches, now));
@@ -97,33 +94,13 @@ export function HomeScreen() {
   }, [revealExpiresAt]);
   const run = yourRun(viewer, matches);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
-  /**
-   * **Near the top, not under Recent (owner, 2026-10-13: "rate players shouldn't be that low").**
-   * The rating window is only open for a day and it feeds the result card and the reveal, so the
-   * prompt sits under the check-in call (the one live action) and above everything else.
-   */
-  const ratePrompt = awaitingRating ? (
-    <Pressable testID="home-rate-prompt" accessibilityRole="button"
-      accessibilityLabel={`Rate the players from ${matchTitle(awaitingRating)}`}
-      onPress={() => router.push(`/rate/${awaitingRating.id}` as never)}
-      style={[styles.ratePrompt, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
-      <View style={styles.promptCopy}>
-        <ThemedText type="smallBold">Rate the players from {matchTitle(awaitingRating)}</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-          {playedOnLabel(awaitingRating.kickoffAt, awaitingRating.squad.timezone)} · {awaitingRating.venue.name}
-        </ThemedText>
-      </View>
-      <ThemedText type="smallBold" themeColor="primary">Rate players ›</ThemedText>
-    </Pressable>
-  ) : null;
-
+  // #285 keeps rating on the latest-played result, rather than creating a second prompt here.
   if (state === 'loading') return <CenteredLoadingScreen label="Loading matches…" />;
 
   const prompts = <View style={styles.hero}>
     {next && <HomeCheckInCall match={next} />}
     {matches.filter(match => match.status === 'completed' && checkInPrompt(match, timelineNow) !== null)
       .map(match => <HomeCheckInCall key={match.id} match={match} />)}
-    {ratePrompt}
     {homeReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
   </View>;
 
@@ -194,6 +171,4 @@ const styles = StyleSheet.create({
   upcoming: { gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   playerName: { flex: 1, minWidth: 0 },
-  ratePrompt: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.compact, minHeight: 64 },
-  promptCopy: { flex: 1, minWidth: 0, gap: Spacing.half },
 });

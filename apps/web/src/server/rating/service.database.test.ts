@@ -15,7 +15,7 @@ import {
   venues,
 } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LEGACY_SQUAD_HANDLE, LEGACY_SQUAD_NAME } from "@campus-ball/shared/squad";
 import { computePlayerRating } from "@campus-ball/shared/rating";
 
@@ -34,10 +34,12 @@ import { notifyRatingPrompt } from "../push/rating-prompts";
 import { scheduleRatingReminder } from "../qstash/service";
 import type { ApnsSender, PushNotification } from "../push/apns";
 import { pushTokens } from "@campus-ball/db";
-import { adjudicateNoShows } from "../match/attendance";
+import { adjudicateNoShows, vouchAttendance } from "../match/attendance";
+import { addPlayer } from "../match/add-player";
 
 const NOW = new Date("2026-08-17T18:00:00.000Z");
 const KICKOFF = new Date("2026-08-16T16:00:00.000Z");
+afterEach(() => vi.useRealTimers());
 
 describe("rating write and reveal against a real database", () => {
   let harness: TestDatabase;
@@ -136,6 +138,44 @@ describe("rating write and reveal against a real database", () => {
       .where(eq(matchPlayers.matchId, world.match.id));
     await harness.db.insert(events).values({ matchId: world.match.id, kind: "attendance.close.adjudicated" });
   }
+
+  it('counts only new unrated players after this viewer submitted, on detail and Home summaries', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW.getTime() + 3000));
+    const world = await seedWorld();
+    await harness.db.update(matchPlayers).set({ createdAt: KICKOFF }).where(eq(matchPlayers.matchId, world.match.id));
+    await submitRating(harness.db, { matchId: world.match.id, raterId: world.rater.id, playerId: world.rateePlayer.id, input: { stars: 4 }, now: NOW });
+    const service = createMatchService(harness.db);
+    // Second and Third were present already. Skipping them must not manufacture a new-player notice.
+    expect((await service.get(world.match.id, world.rater.id)).viewer.newPlayersToRate).toBe(0);
+    const newcomer = await seedUser('Newcomer');
+    await harness.db.insert(squadMembers).values({ squadId: world.squad.id, userId: newcomer.id });
+    await addPlayer(harness.db, { matchId: world.match.id, hostId: world.rater.id, userId: newcomer.id, name: 'Newcomer', now: new Date(NOW.getTime() + 1000) });
+    await harness.db.update(matchPlayers).set({ createdAt: new Date(NOW.getTime() + 1000) })
+      .where(and(eq(matchPlayers.matchId, world.match.id), eq(matchPlayers.userId, newcomer.id)));
+    expect((await service.get(world.match.id, world.rater.id)).viewer.newPlayersToRate).toBe(1);
+    expect((await service.list(world.rater.id)).find(m => m.id === world.match.id)?.viewer.newPlayersToRate).toBe(1);
+    // Another viewer who has never submitted does not inherit this viewer's notice.
+    expect((await service.get(world.match.id, world.secondRater.id)).viewer.newPlayersToRate).toBe(0);
+    const [newRow] = await harness.db.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, world.match.id), eq(matchPlayers.userId, newcomer.id)));
+    await submitRating(harness.db, { matchId: world.match.id, raterId: world.rater.id, playerId: newRow!.id, input: { stars: 4 }, now: new Date(NOW.getTime() + 4000) });
+    expect((await service.get(world.match.id, world.rater.id)).viewer.newPlayersToRate).toBe(0);
+  });
+
+  it('counts a pre-existing row newly vouched present, and advances the last-submission time on edits', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(NOW.getTime() + 3000));
+    const world = await seedWorld();
+    await harness.db.update(matchPlayers).set({ createdAt: KICKOFF }).where(eq(matchPlayers.matchId, world.match.id));
+    await harness.db.update(matchPlayers).set({ checkedInAt: null, attendance: 'unknown' }).where(eq(matchPlayers.id, world.thirdPlayer.id));
+    await submitRating(harness.db, { matchId: world.match.id, raterId: world.rater.id, playerId: world.rateePlayer.id, input: { stars: 4 }, now: NOW });
+    await vouchAttendance(harness.db, { matchId: world.match.id, reporterId: world.rater.id, playerId: world.thirdPlayer.id, now: new Date(NOW.getTime() + 1000) });
+    const service = createMatchService(harness.db);
+    expect((await service.get(world.match.id, world.rater.id)).viewer.newPlayersToRate).toBe(1);
+    // Editing an existing rating is a new submission, not the row's original created_at.
+    await submitRating(harness.db, { matchId: world.match.id, raterId: world.rater.id, playerId: world.rateePlayer.id, input: { stars: 4.5 }, now: new Date(NOW.getTime() + 2000) });
+    expect((await service.get(world.match.id, world.rater.id)).viewer.newPlayersToRate).toBe(0);
+  });
 
   it("lets three non-playing squad members count at full weight without creating roster rows", async () => {
     const world = await seedWorld(new Date(Date.now() + 60 * 60_000));

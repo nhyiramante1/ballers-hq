@@ -12,7 +12,7 @@ import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
 import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { MatchResultPanel } from '@/components/match/match-result-panel';
-import { RatedByProgress, RatingProgress } from '@/components/rating/rating-progress';
+import { MatchRatingCard } from '@/components/rating/match-rating-card';
 import { AttendanceRow } from '@/components/match/attendance-row';
 import { CheckInCallout } from '@/components/match/check-in-callout';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
@@ -427,16 +427,6 @@ export default function MatchDetailScreen() {
       <ActionButton label="Full time" tone="secondary" disabled={pending} onPress={() => setConfirmingFullTime(true)} />
     </Section>
   ) : null;
-  const promoteRating = match.viewer.canRate && !match.viewer.hasRatedTeammates && match.viewer.ratingsGiven.length === 0;
-  const ratingPanel = match.viewer.canRate ? (
-    <Section title="Rate players">
-      <RatingProgress count={match.viewer.ratingsReceivedCount} />
-      <ThemedText themeColor="textSecondary">{match.viewer.hasRatedTeammates
-        ? 'You can edit your ratings until the window closes.'
-        : `Rate the players from ${matchTitle(match)}.`}</ThemedText>
-      <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
-    </Section>
-  ) : null;
   const wideContext = wideWeb ? (
     <View style={styles.wideRail}>
       {statusPanel}
@@ -465,7 +455,7 @@ export default function MatchDetailScreen() {
           { label: 'Keep ended', onPress: () => setConfirmingFullTimeUndo(false) },
           { label: 'Undo Full time', onPress: () => { setConfirmingFullTimeUndo(false); void undoFullTime(); } },
         ]} />}
-      {promoteRating && !matchRevealAvailable(match) && ratingPanel}
+      <MatchRatingCard match={match} />
       {confirmingFullTime && (
         <AlertDialog
           title="End the match now?"
@@ -505,7 +495,6 @@ export default function MatchDetailScreen() {
           {matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />
           </Section>}
-          {!matchRevealAvailable(match) && <RatedByProgress viewer={match.viewer} />}
         </>
       )}
       {!wideWeb && checkInCall && (
@@ -913,7 +902,6 @@ export default function MatchDetailScreen() {
         stays true forever, so that section keeps saying "You are checked in" long after the
         match; rating is a different question with its own window.
       */}
-      {(!promoteRating || matchRevealAvailable(match)) && ratingPanel}
       {/**
         **CV-154 — the ratings you were given, rendered for the first time.**
 

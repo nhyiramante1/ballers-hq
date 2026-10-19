@@ -262,3 +262,4 @@ export function computePlayerRating(matches: readonly MatchRatingAggregate[]): n
 export function displayRating(rating: number): number {
   return Math.floor(rating);
 }
+export { newPlayersToRate } from './new-players';
