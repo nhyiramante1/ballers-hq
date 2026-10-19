@@ -2,6 +2,10 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createRevealedMatchApi } from '@/screen-tests/fixtures/revealed-match';
+import { podiumCardUrl } from '@/lib/share-podium';
+
+const theme = vi.hoisted(() => ({ mode: 'dark' as 'dark' | 'light' }));
+vi.mock('@/providers/theme-preference-provider', () => ({ useThemePreference: () => theme }));
 
 vi.mock('expo-image', () => ({ Image: ({ source, style }: { source: { uri?: string }; style: { aspectRatio?: number } }) => createElement('img', { src: source?.uri, alt: 'podium', 'data-aspect-ratio': style.aspectRatio }) }));
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
@@ -11,6 +15,17 @@ vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ me: vi.fn() }) }
 import { MatchRevealBlock } from './match-reveal-block';
 
 describe('tonight finished-match reveal', () => {
+  it.each(['dark', 'light'] as const)('uses the exact versioned server image, not a separately recoloured native podium (%s)', async mode => {
+    theme.mode = mode;
+    const [match] = await createRevealedMatchApi().listMatches();
+    const version = 'pd7-match-seeded-shirts';
+    const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, podiumCardVersion: version }} viewerId={null} />);
+    const expected = podiumCardUrl(match.slug, mode, version).replaceAll('&', '&amp;');
+    expect(html).toContain(`src="${expected}"`);
+    expect(html.match(/<img/g)).toHaveLength(1);
+    theme.mode = 'dark';
+  });
+
   it('does not display even a supplied podium version before the actual reveal', async () => {
     const [match] = await createRevealedMatchApi().listMatches();
     const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, ratingReceived: { status: 'pending' }, mvpResult: { status: 'pending' }, podiumCardVersion: 'pv1-test' } as typeof match} viewerId={null} />);

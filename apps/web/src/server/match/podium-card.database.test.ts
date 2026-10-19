@@ -97,7 +97,8 @@ describe('podium reveal, public data and actual image route', () => {
     await harness.db.insert(matchMvpVotes).values(indices.map((candidate, i) => ({ matchId: f.match.id, voterId: f.people[i + 3]!.id, candidateMatchPlayerId: f.players[candidate]!.id })));
     await harness.db.insert(matchMvpAwards).values((count === 3 ? [0, 1, 2] : [0]).map(i => ({ matchId: f.match.id, candidateMatchPlayerId: f.players[i]!.id, voteCount: indices.filter(index => index === i).length, awardedAt: f.now })));
     const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
-    expect(card.version).toMatch(/^pd6-/);
+    expect(card.version).toMatch(/^pd7-/);
+    expect(card.matchId).toBe(f.match.id);
     expect(card.source).toBe('MVP vote');
     expect(card.players).toHaveLength(3);
     expect(new Set(card.players.map(player => player.id)).size).toBe(3);

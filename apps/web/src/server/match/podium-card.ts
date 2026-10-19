@@ -27,6 +27,7 @@ export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'nickname' | 'n
   source: 'MVP vote' | 'Top rated';
 };
 export type PodiumCardData = {
+  matchId: string;
   version: string;
   title: string;
   matchup: string;
@@ -66,7 +67,7 @@ export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awar
 
 /** The public render DTO alone defines the version; private ballots and individual ratings never enter it. */
 export function podiumCardVersion(card: Omit<PodiumCardData, 'version'>): string {
-  return `pd6-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
+  return `pd7-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
 }
 
 export async function loadPodiumCardData(db: Db, slug: string, now = new Date()): Promise<PodiumCardData | null> {
@@ -136,6 +137,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
   const opponent = match.awaySquadAcceptedAt !== null ? away?.name : match.opponentName;
   const matchup = opponent ? `${base.squadName} v ${opponent}` : base.squadName;
   const card: Omit<PodiumCardData, 'version'> = {
+    matchId: match.id,
     title: match.title ?? matchup, matchup, kickoffAt: match.kickoffAt.toISOString(), timezone: base.timezone,
     venue: base.venue, score: resultCardScore(match, now), ...selected,
   };

@@ -10,9 +10,11 @@ import { resultPosterBoldFont, resultPosterAppIcon } from './result-poster-asset
 import type { PodiumCardData } from '@/server/match/podium-card';
 import type { ResultCardData } from '@/server/match/result-card';
 import type { PublicMatch } from '@campus-ball/shared/contract';
+import { TEAM_COLOUR } from '@campus-ball/shared/contract';
 
 const longName = 'Christopher Alexander Montgomery';
 const podium: PodiumCardData = {
+  matchId: 'wrapped-podium-review',
   version: 'review', title: 'Thursday evening football with the Riverside first team',
   matchup: 'Riverside Athletic Football Club v Northgate Athletic First Team',
   kickoffAt: '2026-10-15T17:00:00Z', timezone: 'UTC', venue: 'Riverside Training Ground North Pitch',
@@ -30,7 +32,7 @@ describe('reviewer wrapped poster witnesses', () => {
   // PNG dimensions alone do not prove content fit. The opt-in witnesses are visually
   // inspected; the separate structure assertion guards the finite text/space budget.
   it.each(['dark', 'light'] as const)('renders wrapped title/headline witnesses (%s)', async theme => {
-    const sources = await loadPodiumShirtSources(['black']);
+    const sources = await loadPodiumShirtSources(TEAM_COLOUR);
     const font = await resultPosterBoldFont;
     for (const [name, element, size] of [
       ['podium-wrap', <PodiumPoster card={podium} theme={theme} shirtSources={sources} />, { width: 1080, height: 1040 }],
