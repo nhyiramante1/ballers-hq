@@ -1232,6 +1232,10 @@ async function loadDetail(
       guestsPending: guestsPendingCount(players),
       expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
       checkedIn: players.filter((player) => player.checkedInAt !== null).length,
+      // #279 fix 1. Counted over the list this detail exposes as `players` — `projectedPlayers`,
+      // a one-to-one map of the roster — so a summary answers exactly what Home used to read off it.
+      attended: projectedPlayers.filter((player) => player.checkedInAt !== null
+        || player.attendance === "present" || player.attendance === "late").length,
     },
     players: projectedPlayers,
     roles,

@@ -1,4 +1,4 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchSummary } from '@campus-ball/shared/contract';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
@@ -20,7 +20,7 @@ export function HomeResultBanner({
   timeline,
   showRatingCard = true,
 }: {
-  match: MatchDetail;
+  match: MatchSummary;
   compact?: boolean;
   actions?: boolean;
   /** The thumbnail's width in the strip; wide web's empty Home has room for a readable card. */
@@ -78,7 +78,7 @@ export function HomeResultBanner({
   );
 }
 
-function ResultActions({ match }: { match: MatchDetail }) {
+function ResultActions({ match }: { match: MatchSummary }) {
   return (
     <>
       <ShareResultButton slug={match.slug} ratingsOpen={match.status === 'completed'} version={match.resultCardVersion} />

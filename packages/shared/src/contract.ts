@@ -298,6 +298,18 @@ export const matchCountsSchema = z.object({
   /** Sum of individual show rates over confirmed players. Null before any history. */
   expectedTurnout: z.number().nullable(),
   checkedIn: z.number().int().nonnegative(),
+  /**
+   * **Players recorded as there — checked in, or marked present or late.** #279 fix 1.
+   *
+   * `checkedIn` counts taps at the pitch only, so a match whose attendance was recorded by the
+   * host, a vouch or attendance repair reads as unplayed from `checkedIn` alone. Home used to
+   * learn this by fetching every match's full detail and scanning `players`; this count lets the
+   * summary answer the same question. It is counted over **the same rows the detail carries as
+   * `players`**, with the same rule, so a summary and its own detail always agree.
+   *
+   * Optional: a server older than this field omits it, and builds older than it ignore it.
+   */
+  attended: z.number().int().nonnegative().optional(),
 });
 export type MatchCounts = z.infer<typeof matchCountsSchema>;
 

@@ -869,6 +869,10 @@ function recompute(
       ).length,
       expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
       checkedIn: match.players.filter((player) => player.checkedInAt !== null).length,
+      // #279 fix 1, mirroring the server: counted over the list this projection exposes as
+      // `players` (here a one-to-one map of `match.players`), so a summary agrees with its detail.
+      attended: match.players.filter((player) => player.checkedInAt !== null
+        || player.attendance === "present" || player.attendance === "late").length,
     },
     viewer: {
       ...match.viewer,
