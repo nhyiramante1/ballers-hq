@@ -44,7 +44,7 @@ vi.mock('react-native-gesture-handler', () => ({
   GestureDetector: 'gesture-detector',
   GestureHandlerRootView: 'gesture-root',
   Gesture: { Pan: () => ({
-    enabled: () => ({ activateAfterLongPress: () => ({ minDistance: () => ({ onStart: () => ({ onUpdate: () => ({ onEnd: () => ({ onFinalize: () => ({ runOnJS: () => ({}) }) }) }) }) }) }) }),
+    enabled: () => ({ minDistance: () => ({ maxPointers: () => ({ shouldCancelWhenOutside: () => ({ onBegin: () => ({ onStart: () => ({ onUpdate: () => ({ onEnd: () => ({ onFinalize: () => ({ runOnJS: () => ({}) }) }) }) }) }) }) }) }) }),
   }) },
 }));
 /**
