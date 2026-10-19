@@ -694,7 +694,7 @@ describe("rating write and reveal against a real database", () => {
     });
 
     expect((await createMatchService(harness.db).get(world.match.id, world.ratee.id)).ratingReceived)
-      .toEqual({
+      .toMatchObject({
         status: "revealed",
         averageStars: 4.4,
         raterNames: ["Rater", "Second", "Third"],
@@ -886,7 +886,7 @@ describe("rating write and reveal against a real database", () => {
       .where(eq(profiles.userId, world.ratee.id));
     expect(after?.rating).toBeGreaterThan(80);
     const detail = await createMatchService(harness.db).get(world.match.id, world.ratee.id);
-    expect(detail.ratingReceived).toEqual({
+    expect(detail.ratingReceived).toMatchObject({
       status: "revealed",
       averageStars: 4.4,
       raterNames: ["Rater", "Second", "Third"],

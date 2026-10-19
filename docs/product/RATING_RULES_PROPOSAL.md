@@ -1,3 +1,11 @@
+# #277 consumer update
+
+The lateness reveal consumer is implemented on `codex-og/lateness-penalty`; see
+[LATENESS_IMPLEMENTATION.md](LATENESS_IMPLEMENTATION.md) for persistence, corrections,
+projections and the focused validation handoff. The sections below retain #272's original
+approved proposal and the historical part-1 validation status. Main integration and live
+activation remain separate stages.
+
 # #272: whole-squad ratings and lateness
 
 Approved by the owner in the October 18 22:17 board comment, with the two amendments

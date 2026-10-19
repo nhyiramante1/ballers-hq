@@ -1,3 +1,4 @@
+import { revealedDayScore, latenessSummary, latenessDetails } from "@campus-ball/shared/rating";
 import { arrivalLabel, comingLater } from "@campus-ball/shared/arrivals";
 import type { MatchDetail } from "@campus-ball/shared/contract";
 import { attendanceReview, fullTimeAttribution } from "@campus-ball/shared/match-rules";
@@ -88,6 +89,14 @@ export function AuthedMatchView({ match, viewerId }: {
         )}
       </section>
 
+      {viewerId && revealedDayScore(match.ratingReceived) !== null && match.ratingReceived?.status === 'revealed' &&
+        <section aria-label="Your rating" className="flex flex-col gap-2 rounded-xl border border-border p-4">
+          <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">Your rating</h2>
+          <p className="text-4xl font-bold text-primary">{Math.round(revealedDayScore(match.ratingReceived)!)}</p>
+          <p>On the day</p>
+          {latenessSummary(match.ratingReceived.adjustment) && <p className="text-sm text-foreground-muted">{latenessSummary(match.ratingReceived.adjustment)}</p>}
+          {latenessDetails(match.ratingReceived.adjustment) && <p className="text-xs text-foreground-muted">{latenessDetails(match.ratingReceived.adjustment)}</p>}
+        </section>}
       <section aria-label="Your answer" className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">
           Your answer

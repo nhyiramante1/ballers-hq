@@ -14,6 +14,8 @@ import type { ReceivedRatingResult } from "../contract";
 import type { Attendance } from "../types";
 
 export { applyLatenessPenalty, LATENESS_RULES_VERSION } from "./lateness";
+export { settledArrivalRating, ratingAdjustment, ratingAdjustmentSchema, latenessAuditSchema, latenessEnvelopeSchema, latenessSummary, latenessDetails } from "./lateness-audit";
+export type { LatenessRatingAudit, RatingAdjustment } from "./lateness-audit";
 export type { LatenessRatingInput, LatenessRatingResult } from "./lateness";
 
 export function formatRating100(value: number | null | undefined, source: 'overall' | 'stars' | 'ten' = 'overall'): string {
@@ -195,6 +197,7 @@ export function receivedRatingResult(args: {
   eligible: boolean;
   revealed: boolean;
   ratings: readonly { raterName: string; stars: number }[];
+  adjustment?: import("./lateness-audit").RatingAdjustment;
 }): ReceivedRatingResult | null {
   if (!args.eligible) return null;
   if (!args.revealed) return { status: "pending" };
@@ -205,6 +208,7 @@ export function receivedRatingResult(args: {
   return {
     status: "revealed",
     averageStars: Math.round(average * 10) / 10,
+    ...(args.adjustment ? { adjustment: args.adjustment } : {}),
     raterNames: args.ratings.map((rating) => rating.raterName)
       .sort((left, right) => left.localeCompare(right)),
   };
@@ -261,4 +265,10 @@ export function computePlayerRating(matches: readonly MatchRatingAggregate[]): n
  */
 export function displayRating(rating: number): number {
   return Math.floor(rating);
+}
+
+/** One revealed day score for personal/Home/history presentations, including legacy reveals. */
+export function revealedDayScore(result: ReceivedRatingResult | null | undefined): number | null {
+  if (result?.status !== 'revealed' || result.raterNames.length < MIN_RATERS_TO_APPLY) return null;
+  return result.adjustment?.adjustedDayScore ?? result.averageStars * 20;
 }

@@ -1,9 +1,10 @@
+import { loadLatenessAudits } from "../rating/lateness";
 import { createHash } from 'node:crypto';
 import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues, type Db } from '@campus-ball/db';
 import { MIN_MVP_BALLOTS, MIN_RATERS_TO_APPLY, type TeamColour } from '@campus-ball/shared';
 import { mvpContestKey } from '@campus-ball/shared/mvp';
-import { displayRating, engineScoreToRatingStars } from '@campus-ball/shared/rating';
+import { displayRating, engineScoreToRatingStars, ratingAdjustment, type RatingAdjustment } from '@campus-ball/shared/rating';
 import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
 import { hasMatchAttendance } from './played';
@@ -15,12 +16,13 @@ export type PodiumCandidate = {
   number: number | null;
   colour: TeamColour;
   dayRating: number | null;
+  adjustment?: RatingAdjustment;
   currentRating: number | null;
   raterCount: number;
   votes: number;
   visible: boolean;
 };
-export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'nickname' | 'number' | 'colour' | 'dayRating' | 'currentRating'> & {
+export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'nickname' | 'number' | 'colour' | 'dayRating' | 'currentRating' | 'adjustment'> & {
   rank: number;
   source: 'MVP vote' | 'Top rated';
 };
@@ -54,6 +56,7 @@ export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awar
       return { id: player.id, name: player.name, number: player.number, colour: player.colour,
         dayRating: player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
         currentRating: player.currentRating, rank, source: kind, visible: player.visible,
+        ...(player.raterCount >= MIN_RATERS_TO_APPLY && player.adjustment ? {adjustment:player.adjustment} : {}),
         ...(player.nickname ? { nickname: player.nickname } : {}) };
     }).filter(player => player.visible).map(({ visible: _visible, ...player }) => player);
   };
@@ -107,18 +110,21 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
     return contest !== null && valid.filter(vote => mvpContestKey(byId.get(vote.candidateId)!, context) === contest).length >= MIN_MVP_BALLOTS
       ? [contest] : [];
   }));
+  const arrivalAudits = await loadLatenessAudits(db,match.id);
   const candidates: PodiumCandidate[] = roster.map(({ player, profile }) => {
     const received = given.filter(rating => rating.userId === player.userId);
     // Same conversion and averaging order as receivedRatingResult and the app's /10 view.
     const averageStars = received.length ? Math.round(received.reduce((sum, rating) => sum + engineScoreToRatingStars(rating.overall), 0) / received.length * 10) / 10 : null;
     const contest = mvpContestKey(player, context);
+    const audit = player.userId ? arrivalAudits.get(player.userId) : undefined;
     return {
       id: player.id,
       nickname: profile?.nickname ?? null,
       name: player.userId === null ? player.guestName ?? 'Guest' : footballDisplayName({ displayName: profile?.displayName ?? 'Player', nickname: profile?.nickname ?? null }),
       number: player.userId === null ? player.guestJerseyNo : profile?.jerseyNo ?? null,
       colour: player.team === 'a' ? match.teamAColour : player.team === 'b' ? match.teamBColour : 'black',
-      dayRating: averageStars === null ? null : Math.round(averageStars * 20) / 10,
+      dayRating: audit ? audit.adjustedDayScore / 10 : averageStars === null ? null : Math.round(averageStars * 20) / 10,
+      ...(audit ? {adjustment:ratingAdjustment(audit)} : {}),
       currentRating: profile ? displayRating(profile.rating) : null,
       raterCount: received.length,
       votes: contest !== null && awardedContests.has(contest) ? valid.filter(vote => vote.candidateId === player.id).length : 0,

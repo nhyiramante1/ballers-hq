@@ -1,7 +1,7 @@
 import { APP_NAME, LOCALE } from '@campus-ball/shared/config';
 import { initialsFor } from '@campus-ball/shared/avatar';
 import { floodlit, radii, spacing } from '@campus-ball/shared/theme';
-import { formatRating100 } from '@campus-ball/shared/rating';
+import { formatRating100, latenessSummary, latenessDetails } from '@campus-ball/shared/rating';
 import type { TeamColour } from '@campus-ball/shared/contract';
 import type { PodiumCardData, PodiumPlayer } from '@/server/match/podium-card';
 
@@ -66,6 +66,8 @@ export function PodiumPoster({ card, theme, shirtSources }: { card: PodiumCardDa
                 <div style={{ display: 'flex', fontSize: px(28), lineHeight: 34 / 28 }}>{formatRating100(player.dayRating, 'ten')}</div>
                 <div style={{ ...caption, textAlign: 'center', color: secondary }}>ON THE DAY</div>
                 <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>Current {formatRating100(player.currentRating)}</div>
+                {latenessSummary(player.adjustment) && <div style={{display:'flex',fontSize:px(9),lineHeight:1.25,textAlign:'center',color:secondary}}>{latenessSummary(player.adjustment)}</div>}
+                {latenessDetails(player.adjustment) && <div style={{display:'flex',fontSize:px(7),lineHeight:1.3,textAlign:'center',color:secondary}}>{latenessDetails(player.adjustment)}</div>}
               </div>}
             </div>
           </div>;

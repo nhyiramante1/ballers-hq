@@ -1,8 +1,8 @@
+import { revealedDayScore, type RatingAdjustment } from "@campus-ball/shared/rating";
 import { MIN_RATERS_TO_APPLY } from '@campus-ball/shared';
 import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
 import { matchTitle } from './match-title';
 import { playedOnLabel } from './match';
-import { starsAsTenScale } from './rating';
 
 export type RevealCardHeader = { title: string; summary: string; date: string };
 export type PersonalRevealData = {
@@ -13,6 +13,7 @@ export type PersonalRevealData = {
   squadName: string;
   day: number;
   current: number | null;
+  adjustment?: RatingAdjustment;
 };
 
 export function matchRevealAvailable(match: MatchDetail): boolean {
@@ -45,7 +46,8 @@ export function personalRevealData(match: MatchDetail, viewerId: string | null, 
     nickname: ownProfile?.nickname ?? null,
     jerseyNo: ownProfile?.jerseyNo ?? player?.jerseyNo ?? null,
     squadName: (match.viewer.viewerSquadId === match.awaySquad?.id ? match.awaySquad?.name : match.squad.name) ?? match.squad.name,
-    day: starsAsTenScale(match.ratingReceived.averageStars),
+    day: revealedDayScore(match.ratingReceived)! / 10,
+    ...(match.ratingReceived.adjustment ? {adjustment:match.ratingReceived.adjustment} : {}),
     current: ownProfile?.rating ?? player?.rating ?? null,
   };
 }

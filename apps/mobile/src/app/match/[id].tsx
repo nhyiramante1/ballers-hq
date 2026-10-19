@@ -47,7 +47,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { canShareMatch } from '@/lib/share-match';
 import { loadFailureMessage } from '@/view-models/load-failure';
-import { formatRating100 } from '@campus-ball/shared/rating';
+import { formatRating100, revealedDayScore } from '@campus-ball/shared/rating';
 import { raterCountCopy } from '@/view-models/received-rating';
 import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress, viewerCanManageGuests } from '@/view-models/match';
@@ -958,7 +958,7 @@ export default function MatchDetailScreen() {
           )}
           {match.ratingReceived.status === 'revealed' && (
             <>
-              <ThemedText type="title">{formatRating100(match.ratingReceived.averageStars, 'stars')}</ThemedText>
+              <ThemedText type="title">{formatRating100((revealedDayScore(match.ratingReceived) ?? 0) / 10, 'ten')}</ThemedText>
               <ThemedText themeColor="textSecondary">
                 {raterCountCopy(match.ratingReceived.raterNames)}
               </ThemedText>

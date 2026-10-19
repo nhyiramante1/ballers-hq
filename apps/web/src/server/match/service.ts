@@ -1,3 +1,5 @@
+import { loadLatenessAudits } from "../rating/lateness";
+import { ratingAdjustment } from "@campus-ball/shared/rating";
 import { controlledRosterSquadIds } from "./squad-side";
 import { arrivalCommitment, comingLater } from "@campus-ball/shared/arrivals";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
@@ -971,7 +973,10 @@ async function loadDetail(
         .leftJoin(users, eq(users.id, ratings.raterId))
         .where(and(eq(ratings.matchId, matchId), eq(ratings.rateeId, userId), ne(ratings.raterId, ratings.rateeId)))
     : [];
+  const ownArrivalAudit = base.match.ratingsRevealedAt && base.match.ratingsRevealedAt <= now
+    ? (await loadLatenessAudits(db, matchId)).get(userId) : undefined;
   const ratingReceived = receivedRatingResult({
+    ...(ownArrivalAudit ? { adjustment: ratingAdjustment(ownArrivalAudit) } : {}),
     eligible: ratingResultEligible,
     revealed: base.match.ratingsRevealedAt !== null,
     ratings: receivedRows.map((rating) => ({

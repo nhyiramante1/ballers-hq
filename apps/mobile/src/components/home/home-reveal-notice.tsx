@@ -1,5 +1,5 @@
 import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
-import { formatRating100 } from '@campus-ball/shared/rating';
+import { formatRating100, latenessSummary } from '@campus-ball/shared/rating';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Section } from '@/components/ui/section';
@@ -35,6 +35,7 @@ export function HomeRevealNotice({ match, viewer }: { match: MatchDetail; viewer
             </View>
           </View>}
         </View>
+        {data && latenessSummary(data.adjustment) && <ThemedText type="caption" themeColor="textSecondary">{latenessSummary(data.adjustment)}</ThemedText>}
         <ActionButton label={played ? 'See ratings' : 'See the podium'} accessibilityLabel={`See ratings and podium for ${match.title?.trim() || matchTitle(match)}`} onPress={() => router.push(`/match/${match.id}` as never)} />
       </Section>
     </View>

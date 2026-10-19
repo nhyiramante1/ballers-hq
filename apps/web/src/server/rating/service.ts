@@ -15,6 +15,8 @@ import {
   canRate,
   computePlayerRating,
   ratingStarsToEngineScore,
+  settledArrivalRating,
+  type LatenessRatingAudit,
 } from "@campus-ball/shared/rating";
 import { ApiError } from "../errors";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
@@ -360,6 +362,18 @@ export async function revealRatings(
       overall: ratings.overall,
     }).from(ratings).where(and(eq(ratings.matchId, args.matchId), ne(ratings.raterId, ratings.rateeId)));
     const aggregates = ratingAggregates(rows);
+    const arrivalRows = await tx.select().from(matchPlayers).where(eq(matchPlayers.matchId, args.matchId));
+    const arrivalByUser = new Map(arrivalRows.flatMap(player => player.userId ? [[player.userId, player] as const] : []));
+    const arrivalAudits: Record<string, LatenessRatingAudit> = {};
+    for (const aggregate of aggregates) {
+      const player = arrivalByUser.get(aggregate.rateeId);
+      arrivalAudits[aggregate.rateeId] = settledArrivalRating({
+        rawEngineScore: aggregate.score, raterCount: aggregate.raterCount, kickoffAt: loaded.facts.kickoffAt,
+        checkedInAt: player?.checkedInAt ?? null, attendance: player?.attendance ?? 'unknown',
+        firstCommittedAt: player?.firstCommittedAt, arrangedArrivalAt: player?.arrangedArrivalAt,
+        addedAfterFullTimeAt: player?.addedAfterFullTimeAt,
+      });
+    }
     const rateeIds = aggregates.map((aggregate) => aggregate.rateeId);
     const lockedProfiles = rateeIds.length === 0 ? [] : await tx.select({
       userId: profiles.userId,
@@ -406,7 +420,7 @@ export async function revealRatings(
         kickoffAt: loaded.facts.kickoffAt,
         durationMin: loaded.facts.durationMin,
         endedAt: loaded.facts.endedAt,
-        score: aggregate.score,
+        score: arrivalAudits[aggregate.rateeId]!.adjustedEngineScore,
         raterCount: aggregate.raterCount,
       }]);
       const { before, after } = windowRatings(chronologicalHistory, args.matchId);
@@ -415,13 +429,16 @@ export async function revealRatings(
         matchId: args.matchId,
         before,
         after,
-        matchScore: aggregate.score,
+        matchScore: arrivalAudits[aggregate.rateeId]!.adjustedEngineScore,
         raterCount: aggregate.raterCount,
         ratingsStdDev: aggregate.stdDev,
       });
       await tx.update(profiles).set({ rating: after, updatedAt: now })
         .where(eq(profiles.userId, aggregate.rateeId));
     }
+
+    await recordEvent(tx, { kind: "rating.lateness.applied", matchId: args.matchId, createdAt: now,
+      payload: { revision: 1, players: arrivalAudits } });
 
     const mvp = await settleMatchMvp(tx, {
       matchId: args.matchId,
