@@ -1,5 +1,5 @@
 import { CREST_COLOUR_HEX } from '@campus-ball/shared';
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchSummary } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { SquadCrestMark } from '@/components/squad/squad-crest';
@@ -8,7 +8,8 @@ import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { resultPending, resultReportedScore } from '@/view-models/home-result-banner';
 
-export function HomeResultArtwork({ match }: { match: MatchDetail }) {
+// #279 fix 1: reads squads, title, kickoff and `result` only — all on the summary.
+export function HomeResultArtwork({ match }: { match: MatchSummary }) {
   const theme = useTheme();
   const away = match.awaySquad ?? (match.opponentName ? { name: match.opponentName, crest: null } : null);
   const singleTitle = match.title?.trim() || match.squad.name;

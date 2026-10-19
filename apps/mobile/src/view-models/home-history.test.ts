@@ -18,7 +18,10 @@ describe('Home history and participation', () => {
   });
   it('retains called-off games as history without treating RSVP as participation', async () => {
     const base = await api.getMatchBySlug('review-squad-completed');
-    const absent: MatchDetail = { ...base, status: 'settled', counts: { ...base.counts, confirmed: 2, checkedIn: 0 },
+    // #279 fix 1: `attended` zeroed with `checkedIn`. Both are counted from the roster below, so a
+    // "nobody played" fixture that kept the base match's `attended` would describe an impossible
+    // match — one attendee in the counts, none on the roster. The assertions are unchanged.
+    const absent: MatchDetail = { ...base, status: 'settled', counts: { ...base.counts, confirmed: 2, checkedIn: 0, attended: 0 },
       viewer: { ...base.viewer, attendance: 'no_show', hasCheckedIn: false },
       players: base.players.slice(0, 2).map(p => ({ ...p, checkedInAt: null, attendance: 'no_show' })) };
     expect(hasPlayedEvidence(absent)).toBe(false);
@@ -26,6 +29,10 @@ describe('Home history and participation', () => {
     expect(hasPlayedEvidence({ ...absent, players: [{ ...absent.players[0], attendance: 'present' }] })).toBe(true);
     expect(hasPlayedEvidence({ ...absent, players: [{ ...absent.players[0], attendance: 'late' }] })).toBe(true);
     expect(hasPlayedEvidence({ ...absent, counts: { ...absent.counts, checkedIn: 1 } })).toBe(true);
+    // The summary's way of saying the same thing as an attended row above: a summary has no roster.
+    const { players: _roster, ...summary } = absent;
+    expect(hasPlayedEvidence(summary)).toBe(false);
+    expect(hasPlayedEvidence({ ...summary, counts: { ...summary.counts, attended: 1 } })).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchSummary } from '@campus-ball/shared/contract';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -22,7 +22,7 @@ import { finalMatchResultValue } from '@/view-models/match-result';
  * question is "have I answered this", that was the missing half, and an unanswered row was
  * indistinguishable from one already committed to.
  */
-export function MatchRowCompact({ match, onPress }: { match: MatchDetail; onPress: () => void }) {
+export function MatchRowCompact({ match, onPress }: { match: MatchSummary; onPress: () => void }) {
   const theme = useTheme();
   const mark = ratingMark(match.viewer);
   const finalResult = finalMatchResultValue(match);

@@ -1,4 +1,4 @@
-import type { Competition, MatchDetail } from '@campus-ball/shared/contract';
+import type { Competition, MatchSummary } from '@campus-ball/shared/contract';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -10,7 +10,8 @@ import { useTheme } from '@/hooks/use-theme';
 import type { RoundToSchedule } from '@/view-models/competitions';
 import type { FixtureSections } from '@/view-models/organiser-home';
 
-export function FixturesWideContext({ sections }: { sections: FixtureSections<MatchDetail> }) {
+// #279 fix 1: reads only `result?.status` from each fixture — a summary field.
+export function FixturesWideContext({ sections }: { sections: FixtureSections<MatchSummary> }) {
   const needsResult = sections.played.find((match) => match.result?.status === 'unreported') ?? null;
   const waiting = sections.waiting[0] ?? null;
 

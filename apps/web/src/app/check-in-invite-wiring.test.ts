@@ -25,7 +25,10 @@ describe('the check-in call is wired into the screens', () => {
     // current match on phones and leads the wide context rail, where the rail card hides its own copy.
     expect(home).toMatch(/const prompts = <View style=\{styles\.hero\}>\s*\{next && <HomeCheckInCall match=\{next\} \/>\}/);
     expect(home).toMatch(/\{!wideWeb && prompts\}\s*\{next \? <View testID="home-current-match"[\s\S]*?<SquadNextMatch/);
-    expect(home).toMatch(/wideContext=\{state === 'ready' \? <View style=\{styles\.hero\}>\s*\{prompts\}\s*\{next && <HomeWideContext match=\{next\}[^>]*showCheckIn=\{false\}/);
+    // #279 fix 1: the rail card takes the next match's full detail (it counts the side and bench
+    // from `players`), looked up by id as `nextDetail`. Same match, same place, same showCheckIn.
+    expect(home).toMatch(/wideContext=\{state === 'ready' \? <View style=\{styles\.hero\}>\s*\{prompts\}\s*\{nextDetail && <HomeWideContext match=\{nextDetail\}[^>]*showCheckIn=\{false\}/);
+    expect(home).toContain('const nextDetail = next ? details.get(next.id) ?? null : null;');
     expect(read('components', 'home', 'home-wide-context.tsx')).toContain('<HomeCheckInCall match={match} />');
     expect(read('components', 'match', 'home-check-in-call.tsx')).toContain('?start=1');
     const checkIn = read('app', 'check-in', '[id].tsx');

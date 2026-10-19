@@ -1,9 +1,8 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { homeMatchTimeline, type MatchTimelineStep } from '@/view-models/home-match-timeline';
+import { homeMatchTimeline, type MatchTimelineStep, type TimelineMatch } from '@/view-models/home-match-timeline';
 import { matchTitle } from '@/view-models/match-title';
 
 function TimelineStep({ label, detail, state }: MatchTimelineStep) {
@@ -22,7 +21,7 @@ function TimelineStep({ label, detail, state }: MatchTimelineStep) {
   );
 }
 
-export function HomeMatchTimeline({ match, now, showMatch = false }: { match: MatchDetail; now: Date; showMatch?: boolean }) {
+export function HomeMatchTimeline({ match, now, showMatch = false }: { match: TimelineMatch; now: Date; showMatch?: boolean }) {
   const theme = useTheme();
   return (
     <View testID={`match-timeline-${match.id}`} style={[styles.timeline, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}>

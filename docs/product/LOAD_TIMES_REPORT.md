@@ -157,3 +157,18 @@ this high.
 
 **Step 2 is the owner's pick.** This branch stays measure-only. Fixes 1-3 are where the time is;
 3 is the safest to take first if a quick proof is wanted.
+
+## Fix 1 — done; evidence in `LOAD_TIMES_FIX_1_EVIDENCE.md`
+
+**Home now asks for `list` + `me` + at most two details**, down from one detail per match.
+
+The in-progress notes that stood here got three things wrong, corrected by checking every consumer
+rather than reading the earlier list:
+
+- **The second detail is the latest reveal, not the latest played match.** `HomeRevealNotice` names
+  the MVP from `mvpResult`. The finished-match timeline turned out to read only summary fields:
+  `ratingsActuallyRevealed` falls back to `ratingReceived` only when `ratingsRevealedAt` is null, and
+  the server answers `pending` in exactly that case.
+- **`HomeWideContext` does need a detail** — its squad card counts the side and bench from `players`.
+- **Summaries could not tell whether a match was played** when attendance was recorded without a
+  check-in. With the owner's approval the summary now carries `counts.attended`.

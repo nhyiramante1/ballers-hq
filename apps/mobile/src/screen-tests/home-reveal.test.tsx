@@ -1,4 +1,4 @@
-import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
+import type { MatchDetail, MatchSummary, MyProfile } from '@campus-ball/shared/contract';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { createRevealedMatchApi } from './fixtures/revealed-match';
@@ -19,7 +19,25 @@ vi.mock('@/components/ui/loading-ball', () => ({ CenteredLoadingScreen: () => nu
 vi.mock('@/components/ui/pull-indicator', () => ({ PullIndicator: () => null }));
 vi.mock('@/components/ui/how-it-works', () => ({ HowItWorks: () => null }));
 vi.mock('@/components/ui/new-player-guide', () => ({ NewPlayerGuide: () => null }));
-vi.mock('@/hooks/use-matches', () => ({ useMatches: () => ({ matches: seams.matches, viewer: seams.viewer, viewerId: seams.viewer?.id, loading: false, error: null, refresh: vi.fn(), setRsvp: vi.fn() }) }));
+/**
+ * #279 fix 1: the shape the real hook now hands Home — **summaries**, plus full detail only for the
+ * ids `homeDetailIds` picks. Handing the screen full details as `matches`, as this did, would hide
+ * any field Home reads that a summary lacks; stripping to the summary schema's keys keeps every
+ * case here honest about what production renders from.
+ */
+vi.mock('@/hooks/use-matches', async () => {
+  const { matchSummarySchema } = await import('@campus-ball/shared/contract');
+  const { homeDetailIds } = await import('@/view-models/home-details');
+  const summaryKeys = Object.keys(matchSummarySchema.shape);
+  return { useMatches: () => {
+    const matches = seams.matches.map((match) => Object.fromEntries(summaryKeys
+      .filter((key) => key in match).map((key) => [key, (match as Record<string, unknown>)[key]]))) as MatchSummary[];
+    const details = new Map(homeDetailIds(matches, new Date())
+      .map((id) => [id, seams.matches.find((match) => match.id === id) as MatchDetail]));
+    return { matches, details, ensureDetails: vi.fn(), viewer: seams.viewer, viewerId: seams.viewer?.id,
+      loading: false, error: null, refresh: vi.fn(), setRsvp: vi.fn() };
+  } };
+});
 vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wide }));
 vi.mock('@/hooks/use-pull-to-refresh', () => ({ usePullToRefresh: () => ({ scrollProps: {}, stage: 'idle' }) }));
 vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ browseAsGuest: vi.fn() }) }));
@@ -177,7 +195,9 @@ describe('#268 one latest result, independent of the reveal', () => {
   it.each([false, true])('suppresses all result and rating prompts when nobody played (wide %s)', wide => {
     seams.wide = wide;
     seams.matches = [{ ...match, endedAt: new Date(Date.now() - 3600000).toISOString(), ratingsRevealedAt: new Date().toISOString(),
-      counts: { ...match.counts, confirmed: 2, checkedIn: 0 },
+      // #279 fix 1: `attended` zeroed with `checkedIn` — both count the roster below, so keeping the
+      // base match's value would describe an attendee nobody on the roster is. Assertions unchanged.
+      counts: { ...match.counts, confirmed: 2, checkedIn: 0, attended: 0 },
       players: match.players.slice(0, 2).map(p => ({ ...p, checkedInAt: null, attendance: 'no_show' })),
       viewer: { ...match.viewer, attendance: 'no_show', canRate: true, hasRatedTeammates: false },
     }];

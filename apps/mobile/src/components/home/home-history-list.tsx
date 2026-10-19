@@ -1,4 +1,4 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchSummary } from '@campus-ball/shared/contract';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,7 +8,7 @@ import { MatchRowCompact } from '@/components/ui/match-row-compact';
 import { Spacing } from '@/constants/theme';
 import { HOME_HISTORY_PAGE_SIZE } from '@/view-models/home-history';
 
-export function HomeHistoryList({ matches }: { matches: readonly MatchDetail[] }) {
+export function HomeHistoryList({ matches }: { matches: readonly MatchSummary[] }) {
   const [visible, setVisible] = useState(HOME_HISTORY_PAGE_SIZE);
   if (matches.length === 0) return null;
   return <View testID="home-history" style={styles.group}>

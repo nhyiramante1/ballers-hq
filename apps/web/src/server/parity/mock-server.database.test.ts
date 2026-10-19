@@ -19,6 +19,7 @@ import {
   type MockState,
 } from "@campus-ball/shared/mock";
 import type { MatchDetail } from "@campus-ball/shared";
+import { matchSummarySchema } from "@campus-ball/shared/contract";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 
@@ -626,6 +627,34 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect((await mock.getMatch(match.id)).ratingReceived).toEqual(
       (await createMatchService(harness.db).get(match.id, state.currentUserId)).ratingReceived,
     );
+  });
+
+  /**
+   * #279 fix 1. Home now decides "was this played" from the summary, so `counts.attended` has to
+   * agree — and has to be non-trivial, or this compares two zeros. Staged as the case the field
+   * exists for: attendance recorded (here a player marked present) with nobody tapping check-in.
+   * Read through `list` and parsed with the wire schema, which is the path Home takes; a field the
+   * schema forgot would be stripped there and this would fail.
+   */
+  it("#279: a summary counts attendance recorded without a check-in on both implementations", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = completedMatch(state);
+    const present = first(match.players.filter((player) => player.userId !== state.currentUserId), "attendee");
+    for (const player of match.players) {
+      player.checkedInAt = null;
+      player.attendance = player === present ? "present" : "unknown";
+    }
+    await seedServer(state, match);
+
+    const counts = (rows: readonly unknown[]) => {
+      const row = first(matchSummarySchema.array().parse(rows).filter((summary) => summary.id === match.id), "listed match");
+      return { checkedIn: row.counts.checkedIn, attended: row.counts.attended };
+    };
+    const mockCounts = counts(await createMockApi(state).listMatches());
+    const serverCounts = counts(await createMatchService(harness.db).list(state.currentUserId));
+
+    expect(mockCounts).toEqual({ checkedIn: 0, attended: 1 });
+    expect(serverCounts).toEqual(mockCounts);
   });
 
   it("CV-155: a match and its squad read expose the same crest on both implementations", async () => {

@@ -1,21 +1,33 @@
 import { CHECKIN_OPENS_MINUTES_BEFORE } from '@campus-ball/shared';
 import { LOCALE } from '@campus-ball/shared/config';
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchDetail, MatchSummary } from '@campus-ball/shared/contract';
 import { lineupClosesAt } from '@campus-ball/shared/match-rules';
 import { HOME_REVEAL_WINDOW_MS } from './home-reveal';
 import { resultEndsAt, resultRevealAt } from './home-result-banner';
 
 export type TimelineState = 'done' | 'current' | 'upcoming' | 'missed' | 'unavailable';
 export type MatchTimelineStep = { label: string; detail: string; state: TimelineState };
+/**
+ * #279 fix 1: a summary, with the two detail fields `ratingsActuallyRevealed` can fall back to
+ * left optional — see that function for why a summary still gets the same answer.
+ */
+export type TimelineMatch = MatchSummary & Partial<Pick<MatchDetail, 'ratingReceived' | 'mvpResult'>>;
 
-export function ratingsActuallyRevealed(match: MatchDetail, now: Date): boolean {
+/**
+ * **#279 fix 1: safe on a summary, which lacks `ratingReceived` and `mvpResult`.** The fallback
+ * below only runs when `ratingsRevealedAt` is null, and the server answers both fields `pending`
+ * in exactly that case (`receivedRatingResult` and the `mvpResult` projection both key on
+ * `ratingsRevealedAt`). So the fields a summary lacks would have said "not revealed" anyway, and a
+ * summary and its detail agree. The fallback stays for older rows and any future path that sets one.
+ */
+export function ratingsActuallyRevealed(match: TimelineMatch, now: Date): boolean {
   if (match.status !== 'completed' && match.status !== 'settled') return false;
   if (match.ratingsRevealedAt != null) return Date.parse(match.ratingsRevealedAt) <= now.getTime();
   return match.ratingReceived?.status === 'revealed' || match.ratingReceived?.status === 'not_enough'
     || match.mvpResult?.status === 'revealed';
 }
 
-export function homeMatchTimeline(match: MatchDetail, now: Date): MatchTimelineStep[] {
+export function homeMatchTimeline(match: TimelineMatch, now: Date): MatchTimelineStep[] {
   const finished = match.status === 'completed' || match.status === 'settled';
   const cancelled = match.status === 'cancelled';
   const draft = match.status === 'draft';
@@ -60,7 +72,8 @@ export function homeMatchTimeline(match: MatchDetail, now: Date): MatchTimelineS
   ];
 }
 
-export function latestFinishedTimeline(matches: readonly MatchDetail[], now: Date): MatchDetail | null {
+/** Selects on summary fields only; generic so a caller holding details gets a detail back. */
+export function latestFinishedTimeline<T extends MatchSummary>(matches: readonly T[], now: Date): T | null {
   return matches.filter(match => {
     if (match.status !== 'completed' && match.status !== 'settled') return false;
     const reveal = match.ratingsRevealedAt ? Date.parse(match.ratingsRevealedAt) : NaN;
@@ -69,7 +82,7 @@ export function latestFinishedTimeline(matches: readonly MatchDetail[], now: Dat
   }).sort((left, right) => resultEndsAt(right).getTime() - resultEndsAt(left).getTime())[0] ?? null;
 }
 
-export function homeTimelineNeedsRefresh(matches: readonly MatchDetail[], now: Date): boolean {
+export function homeTimelineNeedsRefresh(matches: readonly MatchSummary[], now: Date): boolean {
   return matches.some(match => !['draft', 'cancelled'].includes(match.status)
     && (!['completed', 'settled'].includes(match.status)
       || (!ratingsActuallyRevealed(match, now) && latestFinishedTimeline([match], now) !== null)));

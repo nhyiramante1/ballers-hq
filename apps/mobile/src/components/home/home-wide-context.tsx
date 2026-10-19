@@ -1,4 +1,4 @@
-import type { MatchDetail } from '@campus-ball/shared/contract';
+import type { MatchDetail, MatchSummary } from '@campus-ball/shared/contract';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,8 +15,12 @@ export function HomeWideContext({
   viewerId,
   showCheckIn = true,
 }: {
+  // #279 fix 1: a detail, genuinely. The squad card counts the viewer's side and bench from
+  // `players` through `homeWideSquad`, which a summary does not carry; given one it would print
+  // "0 confirmed · 0 on the bench" with no error. Home already holds this match's detail for the
+  // pitch, so it costs no extra request. `following` reads venue and kickoff only: a summary.
   match: MatchDetail;
-  following: MatchDetail | null;
+  following: MatchSummary | null;
   viewerId: string | null;
   showCheckIn?: boolean;
 }) {

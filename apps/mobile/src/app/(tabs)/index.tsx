@@ -71,7 +71,7 @@ export default function FirstTab() {
 export function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
-  const { matches, viewer, viewerId, loading, error, refresh, setRsvp } = useMatches();
+  const { matches, details, ensureDetails, viewer, viewerId, loading, error, refresh, setRsvp } = useMatches();
   const pull = usePullToRefresh(refresh);
   const wideWeb = useWideWebLayout();
   const signedOut = isSignedOutFailure(error);
@@ -90,6 +90,16 @@ export function HomeScreen() {
   const homeReveal = latestHomeReveal(matches, timelineNow > now ? timelineNow : now);
   const revealSeen = useRevealSeen(viewerId, homeReveal?.id ?? null);
   const lowerReveal = homeReveal && (revealSeen === true || newerMatchHasKickedOff(matches, homeReveal, timelineNow));
+  /**
+   * #279 fix 1. Home runs on summaries; these two are the only matches it draws detail for, and
+   * `homeDetailIds` loads the same two. Looked up by id rather than by position, so a reorder
+   * between loads cannot hand the pitch another match's roster.
+   */
+  const nextDetail = next ? details.get(next.id) ?? null : null;
+  const revealDetail = homeReveal ? details.get(homeReveal.id) ?? null : null;
+  const nextId = next?.id;
+  const revealId = homeReveal?.id;
+  useEffect(() => { ensureDetails([nextId, revealId]); }, [ensureDetails, nextId, revealId]);
   const promoteRating = homeResult && homeResult.viewer.canRate && !homeResult.viewer.hasRatedTeammates
     && homeResult.viewer.ratingsGiven.length === 0;
   const revealExpiresAt = homeReveal?.ratingsRevealedAt ? Date.parse(homeReveal.ratingsRevealedAt) + HOME_REVEAL_WINDOW_MS : null;
@@ -122,7 +132,7 @@ export function HomeScreen() {
       </View>}
       wideContext={state === 'ready' ? <View style={styles.hero}>
         {prompts}
-        {next && <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} showCheckIn={false} />}
+        {nextDetail && <HomeWideContext match={nextDetail} following={rest[0] ?? null} viewerId={viewerId} showCheckIn={false} />}
         {run && <YourRunCard run={run} />}
       </View> : undefined}>
       <PullIndicator stage={pull.stage} />
@@ -139,9 +149,11 @@ export function HomeScreen() {
         {!wideWeb && prompts}
         {next ? <View testID="home-current-match" style={styles.hero}>
           <ThemedText type="label" themeColor="textSecondary">{next.status === 'live' ? 'PLAYING NOW' : 'NEXT MATCH'}</ThemedText>
-          <SquadNextMatch match={next} viewerId={viewerId} wideHome={wideWeb} showTimeline
+          {/* The only Home consumer that needs detail: it draws the pitch, so it reads
+              players and lineup. Everything else on this screen runs on summaries — #279 fix 1. */}
+          {nextDetail && <SquadNextMatch match={nextDetail} viewerId={viewerId} wideHome={wideWeb} showTimeline
             onRsvpChange={(input) => { void setRsvp(next.id, input); }}
-            onPress={() => router.push(`/match/${next.id}` as never)} />
+            onPress={() => router.push(`/match/${next.id}` as never)} />}
           <ActionButton label="View match" onPress={() => router.push(`/match/${next.id}` as never)} />
           {canShareMatch(next) && <ShareMatchButton match={next} />}
         </View> : <View style={styles.empty}>
@@ -161,12 +173,12 @@ export function HomeScreen() {
           <ThemedText type="section">Also coming up</ThemedText>
           {rest.map(match => <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />)}
         </View>}
-        {homeReveal && revealSeen !== null && !lowerReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
+        {revealDetail && revealSeen !== null && !lowerReveal && <HomeRevealNotice match={revealDetail} viewer={viewer} />}
         {homeResult && <View style={styles.hero}>
           <ThemedText type="label" themeColor="textSecondary">LATEST PLAYED</ThemedText>
           <HomeResultBanner match={homeResult} timeline={resultTimeline(homeResult.id)} showRatingCard={!promoteRating} />
         </View>}
-        {homeReveal && revealSeen !== null && lowerReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
+        {revealDetail && revealSeen !== null && lowerReveal && <HomeRevealNotice match={revealDetail} viewer={viewer} />}
         <HomeHistoryList matches={homeHistory(matches, homeResult?.id)} />
         {!wideWeb && run && <YourRunCard run={run} />}
       </>}
