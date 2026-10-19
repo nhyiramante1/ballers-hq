@@ -421,7 +421,9 @@ export default function MatchDetailScreen() {
   const ratingPanel = match.viewer.canRate ? (
     <Section title="Rate players">
       <RatingProgress count={match.viewer.ratingsReceivedCount} />
-      <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
+      <ThemedText themeColor="textSecondary">{match.viewer.hasRatedTeammates
+        ? 'You can edit your ratings until the window closes.'
+        : `Rate the players from ${matchTitle(match)}.`}</ThemedText>
       <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
     </Section>
   ) : null;

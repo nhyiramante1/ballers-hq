@@ -7,10 +7,11 @@ export function ratingWindowIsOpen(args: {
   ratingsRevealAt: Date | null;
   checkedInAt: Date | null;
   attendance: "unknown" | "present" | "late" | "no_show";
+  activeSquadMember?: boolean;
   now: Date;
 }): boolean {
   return args.status === "completed" &&
-    attended(args) &&
+    (args.activeSquadMember ?? attended(args)) &&
     args.ratingsRevealAt !== null &&
     args.now < args.ratingsRevealAt;
 }

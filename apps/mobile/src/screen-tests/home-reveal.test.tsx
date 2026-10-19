@@ -48,6 +48,19 @@ function render(nonPlayer = false, extra: Partial<MatchDetail> = {}, upcoming = 
 }
 
 describe('actual Home after reveal', () => {
+  it.each([false, true])('offers a non-playing squad member the rate prompt (wide %s)', wide => {
+    seams.wide = wide;
+    seams.matches = [{ ...match, status: 'completed', ratingsRevealedAt: null,
+      kickoffAt: new Date(Date.now() - 2 * 3600000).toISOString(),
+      endedAt: new Date(Date.now() - 3600000).toISOString(), ratingReceived: null,
+      viewer: { ...match.viewer, canRate: true, hasRatedTeammates: false, hasVotedMvp: false,
+        hasRatingCandidates: true, hasCheckedIn: false, attendance: 'unknown', rsvp: null, ratingsGiven: [] },
+    }];
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(html).toContain('home-rate-prompt');
+    expect(html).toContain('Rate the players from');
+    expect(html).not.toContain('Your rating is in');
+  });
   it.each([false, true])('leads with See ratings, the filling match, then one result card (wide: %s)', wide => {
     seams.wide = wide;
     const html = render(false, {}, true);

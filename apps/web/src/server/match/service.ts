@@ -69,6 +69,7 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
+import { ratingMembers } from "../rating/participants";
 import { searchSquads } from "../squad/membership";
 import { loadSquadHeadToHead } from "../squad/results";
 import {
@@ -660,11 +661,13 @@ async function loadDetail(
   const viewerRatings = await db
     .select({ rateeId: ratings.rateeId, overall: ratings.overall })
     .from(ratings)
-    .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, userId)));
+    .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, userId), ne(ratings.raterId, ratings.rateeId)));
   const [viewerMvpVote] = await db
     .select({ candidatePlayerId: matchMvpVotes.candidateMatchPlayerId })
     .from(matchMvpVotes)
-    .where(and(eq(matchMvpVotes.matchId, matchId), eq(matchMvpVotes.voterId, userId)));
+    .innerJoin(matchPlayers, eq(matchPlayers.id, matchMvpVotes.candidateMatchPlayerId))
+    .where(and(eq(matchMvpVotes.matchId, matchId), eq(matchMvpVotes.voterId, userId),
+      or(isNull(matchPlayers.userId), ne(matchPlayers.userId, userId))));
 
   const rawPlayerRows = await db
     .select({ matchPlayer: matchPlayers, userName: users.name, userImage: users.image, profile: profiles })
@@ -842,11 +845,15 @@ async function loadDetail(
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
   const checkinCloses = lineupClosesAt(base.match.kickoffAt, base.match.durationMin, base.match.endedAt);
   const canCheckInStatus = !["draft", "settled", "cancelled"].includes(status);
+  const ratingMember = status === "completed" && base.match.ratingsRevealAt !== null &&
+    now < base.match.ratingsRevealAt
+    ? (await ratingMembers(db, matchId)).find(member => member.userId === userId) : undefined;
   const viewerRatingWindowOpen = ratingWindowIsOpen({
     status,
     ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
     checkedInAt: viewerPlayer?.checkedInAt ? new Date(viewerPlayer.checkedInAt) : null,
     attendance: viewerPlayer?.attendance ?? "unknown",
+    activeSquadMember: ratingMember?.activeSquadMember === true,
     now,
   });
   const rosterUserIds = viewerRatingWindowOpen
@@ -854,7 +861,7 @@ async function loadDetail(
     : [];
   const receivedWhileOpen = viewerRatingWindowOpen
     ? await db.select({ raterId: ratings.raterId }).from(ratings).where(and(
-        eq(ratings.matchId, matchId), eq(ratings.rateeId, userId),
+        eq(ratings.matchId, matchId), eq(ratings.rateeId, userId), ne(ratings.raterId, ratings.rateeId),
       ))
     : [];
   const activeAccounts = rosterUserIds.length === 0
@@ -863,7 +870,7 @@ async function loadDetail(
         .where(inArray(accounts.userId, rosterUserIds));
   const activeAccountIds = new Set(activeAccounts.map((account) => account.userId));
   const profileBackedUserIds = new Set(playerRows.flatMap((view) =>
-    view.matchPlayer.userId && view.profile ? [view.matchPlayer.userId] : []));
+    view.matchPlayer.userId && view.profile?.suspendedAt === null ? [view.matchPlayer.userId] : []));
   const otherUserIds = rosterUserIds.filter((candidateId) => candidateId !== userId);
   const blockRows = otherUserIds.length === 0
     ? []
@@ -878,9 +885,7 @@ async function loadDetail(
   const outgoingBlockedCandidateIds = new Set(blockRows.flatMap((block) =>
     block.blockerId === userId ? [block.blockedUserId] : []));
   const playerViewById = new Map(playerRows.map((view) => [view.matchPlayer.id, view]));
-  const ratingViewer = viewerPlayer && activeAccountIds.has(userId) && profileBackedUserIds.has(userId)
-    ? viewerPlayer
-    : viewerPlayer ? { ...viewerPlayer, userId: null } : null;
+  const ratingViewer = ratingMember ?? null;
   const projectedPlayers = players.map((player) => {
     const activeCandidate = player.userId &&
       activeAccountIds.has(player.userId) &&
@@ -958,7 +963,7 @@ async function loadDetail(
       }).from(ratings)
         .leftJoin(profiles, eq(profiles.userId, ratings.raterId))
         .leftJoin(users, eq(users.id, ratings.raterId))
-        .where(and(eq(ratings.matchId, matchId), eq(ratings.rateeId, userId)))
+        .where(and(eq(ratings.matchId, matchId), eq(ratings.rateeId, userId), ne(ratings.raterId, ratings.rateeId)))
     : [];
   const ratingReceived = receivedRatingResult({
     eligible: ratingResultEligible,
@@ -1267,7 +1272,8 @@ async function loadDetail(
        * serve it because the prompt reads summaries, not details.
        */
       hasRatedTeammates: viewerRatings.length > 0,
-      ratingsReceivedCount: viewerRatingWindowOpen ? new Set(receivedWhileOpen.map((row) => row.raterId)).size : null,
+      ratingsReceivedCount: viewerRatingWindowOpen && viewerPlayer && attended(viewerPlayer)
+        ? new Set(receivedWhileOpen.map((row) => row.raterId)).size : null,
       hasRatingCandidates: projectedPlayers.some((player) =>
         player.showAsRatingCandidateToViewer === true),
       canRate: viewerRatingWindowOpen,

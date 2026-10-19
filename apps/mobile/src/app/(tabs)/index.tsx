@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { matchTitle } from '@/view-models/match-title';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { APP_NAME } from '@campus-ball/shared/config';
 
@@ -103,11 +104,11 @@ export function HomeScreen() {
    */
   const ratePrompt = awaitingRating ? (
     <Pressable testID="home-rate-prompt" accessibilityRole="button"
-      accessibilityLabel={`Rate teammates from the match at ${awaitingRating.venue.name}`}
+      accessibilityLabel={`Rate the players from ${matchTitle(awaitingRating)}`}
       onPress={() => router.push(`/rate/${awaitingRating.id}` as never)}
       style={[styles.ratePrompt, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
       <View style={styles.promptCopy}>
-        <ThemedText type="smallBold">Rate your teammates</ThemedText>
+        <ThemedText type="smallBold">Rate the players from {matchTitle(awaitingRating)}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
           {playedOnLabel(awaitingRating.kickoffAt, awaitingRating.squad.timezone)} · {awaitingRating.venue.name}
         </ThemedText>

@@ -116,14 +116,14 @@ describe("ratePlayer", () => {
     await expectCode(blockedApi.ratePlayer(match.id, ratee.id, { stars: 4 }), "forbidden");
   });
 
-  it("advertises the window only to a checked-in player on a completed match", async () => {
+  it("keeps the window available to non-playing active members", async () => {
     const { seed, match, rater } = completedWithCheckedInPeers();
     const api = createMockApi(seed);
 
     expect((await api.getMatch(match.id)).viewer.canRate).toBe(true);
 
     rater.checkedInAt = null;
-    expect((await createMockApi(seed).getMatch(match.id)).viewer.canRate).toBe(false);
+    expect((await createMockApi(seed).getMatch(match.id)).viewer.canRate).toBe(true);
   });
 
   it.each([
@@ -157,11 +157,34 @@ describe("ratePlayer", () => {
     expect.soft(api.listRatings()).toEqual([]);
   });
 
-  it("refuses a rostered player who did not check in", async () => {
+  it("allows a rostered member who did not check in", async () => {
     const { seed, match, rater, ratee } = completedWithCheckedInPeers();
     rater.checkedInAt = null;
     const api = createMockApi(seed);
 
+    await expect(api.ratePlayer(match.id, ratee.id, { stars: 4 })).resolves.toMatchObject({ playerId: ratee.id });
+  });
+
+  it("allows an active member without any match row, without granting MVP voting", async () => {
+    const { seed, match, rater, ratee } = completedWithCheckedInPeers();
+    match.players = match.players.filter(player => player.id !== rater.id);
+    const api = createMockApi(seed);
+    const detail = await api.getMatch(match.id);
+    expect(detail.viewer).toMatchObject({ canRate: true, hasRatingCandidates: true, canVoteMvp: false });
+    expect(detail.ratingReceived).toBeNull();
+    expect(detail.players.find(player => player.id === ratee.id)?.showAsRatingCandidateToViewer).toBe(true);
+    await expect(api.ratePlayer(match.id, ratee.id, { stars: 4 })).resolves.toMatchObject({ playerId: ratee.id });
+  });
+
+  it.each(["removed", "suspended"])("refuses a %s member despite a past check-in", async (state) => {
+    const { seed, match, ratee } = completedWithCheckedInPeers();
+    if (state === "removed") {
+      for (const squad of seed.squads) squad.memberIds = squad.memberIds.filter(id => id !== seed.currentUserId);
+    } else {
+      seed.players.find(player => player.id === seed.currentUserId)!.suspendedAt = seed.now.toISOString();
+    }
+    const api = createMockApi(seed);
+    expect((await api.getMatch(match.id)).viewer.canRate).toBe(false);
     await expectCode(api.ratePlayer(match.id, ratee.id, { stars: 4 }), "forbidden");
   });
 
