@@ -842,4 +842,28 @@ describe("item 10 canonical database composition", () => {
         .toMatchObject({ awaySquadId: f.away.id, awaySquadAcceptedAt: null, awaySquadDeclinedAt: null, homeMinPlayers: 5 });
     } finally { spy.mockRestore(); }
   });
+
+  it.each(['home','away'] as const)('slots a newcomer only into the manual %s side and leaves opposing rows untouched',async side=>{
+    const f=await seed(),team=side==='home'?'a' as const:'b' as const;
+    const own=side==='home'?f.home:f.away, other=side==='home'?f.away:f.home, actor=side==='home'?f.host:f.awayOwner;
+    await harness.db.update(matches).set({maxPlayers:6}).where(eq(matches.id,f.match.id));
+    const ownAssignments=f.roster.filter(row=>row.squadId===own.id).map((row,index)=>({playerId:row.id,team,slot:{position:'def' as const,ordinal:index+1}}));
+    await saveSideLineup(harness.db,{matchId:f.match.id,actorId:actor.id,input:{sideSquadId:own.id,expectedRevision:1,expectedSettingsRevision:0,assignments:ownAssignments},now},null);
+    const before=await canonical(f.match.id);
+    const [extra]=await harness.db.insert(matchPlayers).values({matchId:f.match.id,squadId:own.id,guestName:'Arriving keeper',guestPreferredPosition:'gk',rsvp:'in',isVerified:true,source:'host_added',rsvpAt:now}).returning();
+    expect(await harness.db.transaction(tx=>refreshProvisionalAutomaticLineup(tx,f.match.id,now))).toBe(3);
+    const after=await canonical(f.match.id);
+    expect(after.filter(row=>row.squadId===other.id)).toEqual(before.filter(row=>row.squadId===other.id));
+    for(const row of ownAssignments) expect(after.find(player=>player.id===row.playerId)).toMatchObject({team:row.team,lineupPosition:row.slot.position,lineupOrdinal:row.slot.ordinal});
+    expect(after.find(row=>row.id===extra?.id)).toMatchObject({team,lineupPosition:'gk',lineupOrdinal:1});
+    expect(await harness.db.transaction(tx=>generateAutomaticLineupOnLock(tx,f.match.id,now))).toBeNull();
+    expect(await canonical(f.match.id)).toEqual(after);
+    const detail=await f.service.get(f.match.id,actor.id);
+    expect(detail.lineup.isStale).toBe(false);
+    const [overflow]=await harness.db.insert(matchPlayers).values({matchId:f.match.id,squadId:own.id,guestName:'Bench arrival',rsvp:'in',isVerified:true,source:'host_added',rsvpAt:now}).returning();
+    await harness.db.transaction(tx=>refreshProvisionalAutomaticLineup(tx,f.match.id,now));
+    expect((await canonical(f.match.id)).find(row=>row.id===overflow?.id)).toMatchObject({team:null,lineupPosition:null,lineupOrdinal:null});
+    expect(await harness.db.transaction(tx=>refreshProvisionalAutomaticLineup(tx,f.match.id,now))).toBeNull();
+  });
+
 });

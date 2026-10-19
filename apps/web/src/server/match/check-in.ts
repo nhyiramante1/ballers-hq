@@ -1,3 +1,4 @@
+import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import { arrivalAttendance } from "@campus-ball/shared/arrivals";
 import { and, eq, isNull } from "drizzle-orm";
 import { matchPlayers, matches, profiles, venues } from "@campus-ball/db";
@@ -186,6 +187,8 @@ export async function checkIn(
       },
     });
 
+    // A scheduled-late player becomes lineup-eligible on check-in.
+    await refreshProvisionalAutomaticLineup(tx, args.matchId, now);
     return decision;
   });
 }

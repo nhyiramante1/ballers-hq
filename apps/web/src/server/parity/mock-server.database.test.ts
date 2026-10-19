@@ -235,6 +235,8 @@ describe("mock/server parity probe for historically divergent operations", () =>
       squadId: player.squadId ?? null,
       userId: player.userId,
       guestName: player.userId === null ? player.displayName : null,
+      guestJerseyNo: player.userId === null ? player.jerseyNo ?? null : null,
+      guestPreferredPosition: player.userId === null ? player.preferredPositions?.[0] ?? null : null,
       rsvp: player.rsvp,
       rsvpAt: new Date(player.rsvpAt),
       source: player.source,
@@ -1114,7 +1116,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     }
   });
 
-  it("Slice 3: approving the threshold guest atomically locks and generates independent fixed sides", async () => {
+  it.each([null, "gk", "def", "mid", "fwd"] as const)("Slice 3: approving the threshold guest atomically locks and generates independent fixed sides (guest preference %s)", async (preferredPosition) => {
     const { state, match, home } = squadWorld();
     match.minPlayers = 7;
     const keepers = [match.players[0]!, match.players[3]!];
@@ -1125,9 +1127,13 @@ describe("mock/server parity probe for historically divergent operations", () =>
     const guest = { ...first(match.players, "threshold guest template"),
       id: "90000000-0000-4000-8000-000000000033", userId: null,
       source: "web_guest" as const, displayName: "Threshold guest",
+      preferredPositions: preferredPosition ? [preferredPosition] : [],
       squadId: home.id, isVerified: false, team: null, lineupSlot: null };
     match.players.push(guest);
     await seedServer(state, match);
+    const [storedGuest] = await harness.db.select({ preferredPosition: matchPlayers.guestPreferredPosition })
+      .from(matchPlayers).where(eq(matchPlayers.id, guest.id));
+    expect(storedGuest?.preferredPosition).toBe(preferredPosition);
     const seedSnapshot = JSON.stringify(state);
     const mock = createMockApi(state);
     const server = createMatchService(harness.db);

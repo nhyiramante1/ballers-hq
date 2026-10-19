@@ -15,6 +15,10 @@ import type { Position } from "@campus-ball/shared";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
+import { checkIn } from "../match/check-in";
+import { addPlayer } from "../match/add-player";
+import { setRsvp } from "../match/rsvp";
+import { approveGuest } from "../match/guest";
 import { ApiError } from "../errors";
 import { createMatchService } from "../match/service";
 import type { ApnsSender, PushNotification } from "../push/apns";
@@ -745,4 +749,104 @@ describe("saved lineups against a real database", () => {
       now: new Date(fixture.now.getTime() + 1_000),
     }, null), "lineup_conflict");
   });
+
+  async function handArrange(f: Awaited<ReturnType<typeof seed>>, unequal = false) {
+    const manual: LineupAssignment[] = f.roster.slice(0,6).map((player,index)=>({playerId:player.id,
+      team:index<(unequal?4:3)?'a':'b',slot:{position:index<(unequal?4:3)?'def':'fwd',ordinal:index<(unequal?4:3)?index+1:index-(unequal?4:3)+1}}));
+    await saveLineup(harness.db,{matchId:f.match.id,hostId:f.host.id,input:{expectedRevision:0,assignments:manual},now:f.match.kickoffAt},null);
+    return manual;
+  }
+
+  it.each([false,true])('slots a new confirmation without changing manual placements (unequal=%s)',async unequal=>{
+    const f=await seed();
+    await harness.db.update(matches).set({maxPlayers:14}).where(eq(matches.id,f.match.id));
+    const before=await handArrange(f,unequal);
+    const incoming=f.roster[7]!;
+    await harness.db.insert(squadMembers).values({squadId:f.match.squadId,userId:incoming.userId!,role:'member'});
+    await harness.db.insert(profiles).values({userId:incoming.userId!,displayName:'New arrival',rating:99,positions:['mid']});
+    await setRsvp(harness.db,{matchId:f.match.id,userId:incoming.userId!,requested:'in',now:f.match.kickoffAt});
+    const after=await assignments(f.match.id);
+    expect(after.filter(row=>row.playerId!==incoming.id)).toHaveLength(before.length);
+    expect(after).toEqual(expect.arrayContaining(before));
+    expect(after.find(row=>row.playerId===incoming.id)).toMatchObject({team:'b',slot:{position:'mid',ordinal:1}});
+    const detail=await createMatchService(harness.db).get(f.match.id,f.host.id);
+    expect(detail.lineup).toMatchObject({generated:false,isStale:false,revision:2});
+    expect(await harness.db.transaction(tx=>refreshProvisionalAutomaticLineup(tx,f.match.id,f.match.kickoffAt))).toBeNull();
+  });
+
+  it('keeps a full manual pitch and its bench stable on controller add',async()=>{
+    const f=await seed();
+    await harness.db.update(matches).set({maxPlayers:6}).where(eq(matches.id,f.match.id));
+    const before=await handArrange(f);
+    await addPlayer(harness.db,{matchId:f.match.id,hostId:f.host.id,name:'Extra player',preferredPosition:'gk',now:f.match.kickoffAt});
+    expect(await assignments(f.match.id)).toHaveLength(before.length);
+    expect(await assignments(f.match.id)).toEqual(expect.arrayContaining(before));
+    const [extra]=await harness.db.select().from(matchPlayers).where(and(eq(matchPlayers.matchId,f.match.id),eq(matchPlayers.guestName,'Extra player')));
+    expect(extra).toMatchObject({rsvp:'in',team:null,lineupPosition:null,lineupOrdinal:null});
+    expect((await createMatchService(harness.db).get(f.match.id,f.host.id)).lineup.isStale).toBe(false);
+    expect(await harness.db.transaction(tx=>refreshProvisionalAutomaticLineup(tx,f.match.id,f.match.kickoffAt))).toBeNull();
+  });
+
+  it.each([false,true])('controller add follows generated/manual ownership (manual=%s)',async manual=>{
+    const f=await seed();
+    await harness.db.update(matches).set({maxPlayers:14}).where(eq(matches.id,f.match.id));
+    if(manual) await handArrange(f); else await generateLineup(harness.db,{matchId:f.match.id,hostId:f.host.id,input:{expectedRevision:0},now:f.now},null);
+    const before=await assignments(f.match.id);
+    await addPlayer(harness.db,{matchId:f.match.id,hostId:f.host.id,name:'New keeper',preferredPosition:'gk',now:f.match.kickoffAt});
+    const after=await assignments(f.match.id);
+    expect(after).toHaveLength(7);
+    const [newPlayer]=await harness.db.select().from(matchPlayers).where(and(eq(matchPlayers.matchId,f.match.id),eq(matchPlayers.guestName,'New keeper')));
+    expect(newPlayer?.lineupPosition).toBe('gk');
+    if(manual) expect(after).toEqual(expect.arrayContaining(before));
+    expect((await createMatchService(harness.db).get(f.match.id,f.host.id)).lineup).toMatchObject({generated:!manual,isStale:false});
+  });
+
+  it('guest approval and lock finalisation preserve a hand-arranged lineup',async()=>{
+    const f=await seed({locked:false});
+    const before=await handArrange(f);
+    await harness.db.update(matchPlayers).set({source:"web_guest",userId:null,guestName:"Pending guest"}).where(eq(matchPlayers.id,f.roster[6]!.id));
+    await approveGuest(harness.db,{matchId:f.match.id,playerId:f.roster[6]!.id,hostId:f.host.id,now:f.now});
+    const after=await assignments(f.match.id);
+    expect(after).toEqual(expect.arrayContaining(before));
+    expect(after).toHaveLength(7);
+    await harness.db.transaction(tx=>generateAutomaticLineupOnLock(tx,f.match.id,f.now));
+    expect(await assignments(f.match.id)).toEqual(expect.arrayContaining(after));
+    expect((await createMatchService(harness.db).get(f.match.id,f.host.id)).lineup.generated).toBe(false);
+  });
+
+  it('explicit regenerate replaces manual arrangement and resumes automatic ownership',async()=>{
+    const f=await seed();
+    const before=await handArrange(f);
+    await generateLineup(harness.db,{matchId:f.match.id,hostId:f.host.id,input:{expectedRevision:1},now:f.match.kickoffAt},null);
+    expect(await assignments(f.match.id)).not.toEqual(before);
+    expect((await createMatchService(harness.db).get(f.match.id,f.host.id)).lineup.generated).toBe(true);
+  });
+
+
+  it('places a scheduled-late player at check-in without disturbing manual starters',async()=>{
+    const f=await seed();
+    const incoming=f.roster[7]!;
+    await harness.db.update(matchPlayers).set({rsvp:'in',arrangedArrivalAt:new Date(f.match.kickoffAt.getTime()+10*60_000)})
+      .where(eq(matchPlayers.id,incoming.id));
+    const before=await handArrange(f);
+    await checkIn(harness.db,{matchId:f.match.id,userId:incoming.userId!,input:{lat:42.9,lng:-85.6,accuracyM:1},now:new Date(f.match.kickoffAt.getTime()+10*60_000)});
+    const after=await assignments(f.match.id);
+    expect(after).toHaveLength(before.length+1);
+    expect(after).toEqual(expect.arrayContaining(before));
+    expect(after.find(row=>row.playerId===incoming.id)).toBeDefined();
+    expect((await createMatchService(harness.db).get(f.match.id,f.host.id)).lineup.isStale).toBe(false);
+  });
+
+  it('places a controller-added historical participant while keeping manual slots',async()=>{
+    const f=await seed();
+    const before=await handArrange(f);
+    const ended=new Date(f.match.kickoffAt.getTime()+30*60_000);
+    await harness.db.update(matches).set({endedAt:ended,status:'completed'}).where(eq(matches.id,f.match.id));
+    await addPlayer(harness.db,{matchId:f.match.id,hostId:f.host.id,name:'Played earlier',preferredPosition:'mid',now:new Date(ended.getTime()+60_000)});
+    const after=await assignments(f.match.id);
+    expect(after).toHaveLength(before.length+1);
+    expect(after).toEqual(expect.arrayContaining(before));
+    expect((await createMatchService(harness.db).get(f.match.id,f.host.id)).lineup.isStale).toBe(false);
+  });
+
 });

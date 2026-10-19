@@ -1,3 +1,4 @@
+import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import { arrivalAttendance } from "@campus-ball/shared/arrivals";
 import { and, eq, isNull } from "drizzle-orm";
 import { matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
@@ -198,6 +199,8 @@ export async function addPlayer(
       after,
       now,
     });
+    // Historical additions share the same placement policy while attendance corrections are open.
+    await refreshProvisionalAutomaticLineup(tx, args.matchId, now, false, true);
     return effectsOfTransition(statusBefore, statusAfter);
   });
   if (isLockEffect(effects)) {

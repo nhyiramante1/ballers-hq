@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  extendManualLineup,
   assignLineupSide,
   balanceLineup,
   fillLineupFormation,
@@ -778,5 +779,45 @@ describe("unlisted positions lose to listed ones", () => {
     expect(at(jonah)).toBe("mid");
     expect(at(theo)).toBe("fwd");
     expect(at("m-ellis")).toBe("gk");
+  });
+});
+
+
+describe('manual lineup growth',()=>{
+  const formation = [
+    {playerId:'a',team:'a' as const,slot:{position:'gk' as const,ordinal:1}},
+    {playerId:'b',team:'b' as const,slot:{position:'mid' as const,ordinal:1}},
+  ];
+  const candidates = [
+    {...player('a',90,['gk']),confirmedAt:'2026-10-19T10:00Z'},
+    {...player('b',60,['mid']),confirmedAt:'2026-10-19T10:01Z'},
+    {...player('new',80,['fwd']),confirmedAt:'2026-10-19T10:02Z'},
+  ];
+  it('picks the lower average on a size tie without changing existing slots',()=>{
+    const next=extendManualLineup(candidates,formation,null,14,false);
+    expect(next.filter(row=>row.playerId!=='new')).toEqual(formation);
+    expect(next.find(row=>row.playerId==='new')).toEqual({playerId:'new',team:'b',slot:{position:'fwd',ordinal:1}});
+    expect(formation).toEqual(next.filter(row=>row.playerId!=='new'));
+  });
+  it('prefers the smaller side over the weaker side',()=>{
+    const next=extendManualLineup(candidates,[formation[0]!],null,14,false);
+    expect(next.find(row=>row.playerId==='b')?.team).toBe('b');
+    expect(next.find(row=>row.playerId==='new')?.team).toBe('b');
+  });
+  it('leaves overflow and a deliberate bench alone',()=>{
+    expect(extendManualLineup(candidates,formation,null,2,false)).toEqual(formation);
+    expect(extendManualLineup(candidates,formation,null,14,false,['new'])).toEqual(formation);
+  });
+  it('keeps squad sides isolated and limits each to half the total',()=>{
+    const fixed=new Map([['a','a' as const],['b','b' as const],['new','a' as const]]);
+    expect(extendManualLineup(candidates,formation,fixed,2,true)).toEqual(formation);
+    expect(extendManualLineup(candidates,formation,fixed,4,true).find(row=>row.playerId==='new')?.team).toBe('a');
+  });
+  it('does not replace an existing goalkeeper and uses the next preference',()=>{
+    const fixed=new Map(candidates.map(row=>[row.playerId,'a' as const]));
+    const incoming=candidates.map(row=>row.playerId==='new'?{...row,positions:['gk','def'] as const}:row);
+    const next=extendManualLineup(incoming,[formation[0]!],fixed,14,false);
+    expect(next.find(row=>row.playerId==='a')).toEqual(formation[0]);
+    expect(next.find(row=>row.playerId==='new')?.slot.position).toBe('def');
   });
 });

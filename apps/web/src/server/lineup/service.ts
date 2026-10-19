@@ -1,9 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { events, matchPlayers, matches, profiles, type Db } from "@campus-ball/db";
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSideLineupInput, SaveSideLineupInput, UpdateSideSharingInput } from "@campus-ball/shared";
-import { mergeAutomaticSquadAssignments } from "@campus-ball/shared/squad";
 import { lineupContext } from "./context";
-import { fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "@campus-ball/shared/lineup";
+import { extendManualLineup, fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, controllerLineupClosesAt, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
@@ -118,23 +117,18 @@ function fixedSquadTeams(
   return teams;
 }
 
-function generatedAssignments(match: MatchRow, eligible: RosterRows, formationRows: RosterRows): {
+function generatedAssignments(match: MatchRow, eligible: RosterRows): {
   assignments: LineupAssignment[];
   fixedTeams: Map<string, "a" | "b"> | null;
 } {
   const candidates = eligible.map((row) => ({
     playerId: row.player.id,
     rating: row.profile?.rating ?? null,
-    positions: row.profile?.positions ?? [],
+    positions: row.profile?.positions ?? (row.player.guestPreferredPosition ? [row.player.guestPreferredPosition] : []),
     confirmedAt: row.player.rsvpAt.toISOString(),
   }));
   const fixedTeams = fixedSquadTeams(match, eligible);
-  const formation = match.lineupGeneratedAt === null ? null : formationRows.flatMap(({ player }) =>
-    player.team && player.lineupPosition && player.lineupOrdinal !== null ? [{
-      playerId: player.id,
-      team: player.team,
-      slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
-    }] : []);
+  const formation = null;
   // A typed off-app opponent is one side on this app: it grows with the roster like an ordinary match.
   const assignments = fillLineupFormation(candidates, formation, fixedTeams, match.maxPlayers,
     match.awaySquadId === null && match.opponentName !== null,
@@ -205,8 +199,10 @@ async function storeAssignments(
   sideSquadId?: string,
   preserveUnstartedSources = false,
   actorId?: string,
+  automaticState?: { manualTeams: readonly ("a" | "b")[]; playerIds?: readonly string[] },
 ): Promise<number> {
-  const scope = sideSquadId === undefined ? eq(matchPlayers.matchId, match.id)
+  const scope = automaticState?.playerIds ? and(eq(matchPlayers.matchId, match.id), inArray(matchPlayers.id, [...automaticState.playerIds]))
+    : sideSquadId === undefined ? eq(matchPlayers.matchId, match.id)
     : and(eq(matchPlayers.matchId, match.id), eq(matchPlayers.squadId, sideSquadId));
   await tx.update(matchPlayers).set({
     team: null,
@@ -216,6 +212,7 @@ async function storeAssignments(
   }).where(scope);
 
   for (const assignment of assignments) {
+    if (automaticState?.playerIds && !automaticState.playerIds.includes(assignment.playerId)) continue;
     const updated = await tx.update(matchPlayers).set({
       team: assignment.team,
       lineupPosition: assignment.slot.position,
@@ -230,20 +227,24 @@ async function storeAssignments(
     }
   }
 
+  const sideSource = (team: "a" | "b") => {
+    const current = team === "a" ? match.homeLineupSource : match.awayLineupSource;
+    if (automaticState) {
+      if (automaticState.manualTeams.includes(team)) return "manual" as const;
+      return preserveUnstartedSources ? current : "generated" as const;
+    }
+    const otherSquad = team === "a" ? match.awaySquadId : match.squadId;
+    if (sideSquadId !== undefined && sideSquadId === otherSquad) return current;
+    return generated ? "generated" as const : "manual" as const;
+  };
   const revision = match.lineupRevision + 1;
   await tx.update(matches).set({
     lineupRevision: revision,
     lineupGeneratedAt: match.lineupGeneratedAt ?? now,
     lineupUpdatedAt: now,
     ...(match.homeMinPlayers !== null ? {
-      homeLineupSource: sideSquadId === match.awaySquadId ? match.homeLineupSource
-        : generated && preserveUnstartedSources && match.homeLineupSource === null ? null
-        : generated && sideSquadId === undefined && match.homeLineupSource === "manual"
-          ? "manual" as const : generated ? "generated" as const : "manual" as const,
-      awayLineupSource: sideSquadId === match.squadId ? match.awayLineupSource
-        : generated && preserveUnstartedSources && match.awayLineupSource === null ? null
-        : generated && sideSquadId === undefined && match.awayLineupSource === "manual"
-          ? "manual" as const : generated ? "generated" as const : "manual" as const,
+      homeLineupSource: sideSource("a"),
+      awayLineupSource: sideSource("b"),
     } : {}),
     ...(teamColours ? {
       teamAColour: teamColours.a,
@@ -264,6 +265,7 @@ async function storeAssignments(
     createdAt: now,
     payload: {
       revision,
+      ...(automaticState ? { manualTeams: automaticState.manualTeams } : {}),
       ...(actorId && isPastScheduledEnd(now, match.kickoffAt, match.durationMin, match.endedAt)
         ? { afterFullTime: true } : {}),
       ...(benchPlayerIds.length > 0
@@ -290,124 +292,68 @@ export async function generateAutomaticLineupOnLock(
   const match = await lockedMatch(tx, matchId);
   if (match.awaySquadId === null && match.teamMode !== "auto") return null;
 
-  const rows = await roster(tx, match.id);
-  const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-  const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
-  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams, true), now, true);
+  return refreshProvisionalAutomaticLineup(tx, matchId, now, true);
 }
 
-function automaticAssignments(match: MatchRow, rows: RosterRows, generated: LineupAssignment[],
-  fixedTeams: Map<string, "a" | "b"> | null,
-  includeUnstarted = false,
-  refreshedTeams?: ReadonlySet<"a" | "b">,
-): LineupAssignment[] {
-  if (fixedTeams === null) return generated;
-  const canonical: LineupAssignment[] = rows.flatMap(({ player }) =>
-    player.team && player.lineupPosition && player.lineupOrdinal !== null ? [{
-      playerId: player.id, team: player.team,
-      slot: { position: player.lineupPosition, ordinal: player.lineupOrdinal },
-    }] : []);
-  if (match.homeMinPlayers === null) {
-    if (refreshedTeams === undefined) return generated;
-    return mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams: fixedTeams,
-      homeSource: refreshedTeams.has("a") ? "generated" : "manual",
-      awaySource: refreshedTeams.has("b") ? "generated" : "manual" });
-  }
-  const mergeSource = (source: MatchRow["homeLineupSource"], team: "a" | "b") =>
-    source === "generated" && refreshedTeams !== undefined && !refreshedTeams.has(team)
-      ? "manual" as const : source;
-  return mergeAutomaticSquadAssignments({ canonical, generated, eligibleTeams: fixedTeams,
-    homeSource: includeUnstarted && match.homeLineupSource === null ? "generated"
-      : mergeSource(match.homeLineupSource, "a"),
-    awaySource: includeUnstarted && match.awayLineupSource === null ? "generated"
-      : mergeSource(match.awayLineupSource, "b") });
-}
-
-/**
- * Keep an ordinary lineup useful while confirmations are moving. Auto mode starts its first
- * provisional proposal with the first confirmed player; a manually started lineup follows the
- * same roster after that. Lock remains the notification/finalisation boundary, not the first
- * moment the pitch exists.
- */
+/** A roster refresh and lock finalisation share the same ownership-aware placement path. */
 export async function refreshProvisionalAutomaticLineup(
   tx: DbLike,
   matchId: string,
   now: Date,
+  onLock = false,
+  allowAfterFullTime = false,
 ): Promise<number | null> {
   const match = await lockedMatch(tx, matchId);
-  const lineupEvents = await tx.select({ kind: events.kind, payload: events.payload })
-    .from(events)
-    .where(and(
-      eq(events.matchId, matchId),
-      inArray(events.kind, ["lineup.generated", "lineup.updated"]),
-    ));
-  const currentEvent = lineupEvents.find((event) =>
-    (event.payload as { revision?: unknown } | null)?.revision === match.lineupRevision);
-  // Ordinary lineups and generated squad sides follow their own roster through lock. A manual or
-  // unstarted squad side remains untouched by automatic refresh.
-  const resizableAutomatic = match.awaySquadId === null ||
-    match.homeLineupSource === "generated" || match.awayLineupSource === "generated" ||
-    (match.homeMinPlayers === null && currentEvent?.kind === "lineup.generated");
-  if (
-    match.cancelledAt !== null ||
-    (match.lockedAt !== null && !resizableAutomatic) ||
-    isPastScheduledEnd(now, match.kickoffAt, match.durationMin, match.endedAt)
-  ) return null;
-
-  const firstAutomaticGeneration = match.lineupGeneratedAt === null;
-  if (firstAutomaticGeneration && (match.awaySquadId !== null || match.teamMode !== "auto")) return null;
-
-  const rows = await roster(tx, match.id);
-  const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-  const automaticallyOwned = (row: RosterRows[number]) => match.homeMinPlayers === null ||
-    (row.player.squadId === match.squadId ? match.homeLineupSource === "generated"
-      : row.player.squadId === match.awaySquadId && match.awayLineupSource === "generated");
-  const assignedRows = rows.filter(automaticallyOwned).filter((row) =>
-    row.player.team && row.player.lineupPosition && row.player.lineupOrdinal !== null
-  );
-  const assignedIds = assignedRows.map((row) => row.player.id);
-  const eventBenchIds = (currentEvent?.payload as { benchPlayerIds?: unknown } | null)?.benchPlayerIds;
-  const knownBenchIds = Array.isArray(eventBenchIds)
-    ? eventBenchIds.filter((id): id is string => typeof id === "string")
-    : [];
-  if (!firstAutomaticGeneration) {
-    const automaticallyEligible = eligible.filter(automaticallyOwned);
-    const refreshedTeams = new Set<"a" | "b">();
-    if (match.awaySquadId !== null) {
-      for (const [team, squadId] of [["a", match.squadId], ["b", match.awaySquadId]] as const) {
-        const eligibleIds = automaticallyEligible.filter((row) => row.player.squadId === squadId)
-          .map((row) => row.player.id);
-        const eligibleSet = new Set(eligibleIds);
-        const sideAssignedIds = assignedRows.filter((row) => row.player.squadId === squadId)
-          .map((row) => row.player.id);
-        const sideBenchIds = knownBenchIds.filter((id) => eligibleSet.has(id));
-        if (lineupRosterIsStale(eligibleIds, sideAssignedIds, sideBenchIds)) refreshedTeams.add(team);
-      }
-    } else {
-      const eligibleIds = automaticallyEligible.map((row) => row.player.id);
-      const eligibleSet = new Set(eligibleIds);
-      const ownedBenchIds = knownBenchIds.filter((id) => eligibleSet.has(id));
-      if (lineupRosterIsStale(eligibleIds, assignedIds, ownedBenchIds)) {
-        refreshedTeams.add("a"); refreshedTeams.add("b");
-      }
-    }
-    if (refreshedTeams.size === 0) return null;
-
-    const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
-    assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-    const generatedUpdate = currentEvent?.kind === "lineup.generated" ||
-      match.homeLineupSource === "generated" || match.awayLineupSource === "generated";
-    return storeAssignments(tx, match,
-      automaticAssignments(match, eligible, assignments, fixedTeams, false, refreshedTeams), now,
-      generatedUpdate, undefined, undefined, true);
+  if (match.cancelledAt !== null || (!allowAfterFullTime && isPastScheduledEnd(now, match.kickoffAt, match.durationMin, match.endedAt))) return null;
+  const first = match.lineupGeneratedAt === null;
+  if (first && !onLock && (match.awaySquadId !== null || match.teamMode !== 'auto')) return null;
+  const history = await tx.select({kind:events.kind,payload:events.payload}).from(events)
+    .where(and(eq(events.matchId,matchId),inArray(events.kind,['lineup.generated','lineup.updated'])));
+  const revision = (event: typeof history[number]) => Number((event.payload as {revision?:number}|null)?.revision ?? -1);
+  history.sort((a,b)=>revision(b)-revision(a));
+  const current = history.find(event=>revision(event)===match.lineupRevision);
+  const rows = await roster(tx,matchId), eligible = rows.filter(row=>countsAsConfirmed(row.player));
+  const canonical: LineupAssignment[] = rows.flatMap(({player})=>player.team && player.lineupPosition && player.lineupOrdinal !== null
+    ? [{playerId:player.id,team:player.team,slot:{position:player.lineupPosition,ordinal:player.lineupOrdinal}}] : []);
+  const fixedTeams = fixedSquadTeams(match,eligible);
+  const manualTeams = new Set<'a'|'b'>();
+  const changedTeams = new Set<'a'|'b'>();
+  const knownBench = new Set<string>();
+  const currentBench = (current?.payload as {benchPlayerIds?:string[]}|null)?.benchPlayerIds ?? [];
+  for (const team of ['a','b'] as const) {
+    const squadId = team==='a' ? match.squadId : match.awaySquadId;
+    const event = history.find(row=>{
+      const scope=(row.payload as {sideSquadId?:string}|null)?.sideSquadId;
+      return !scope || scope===squadId;
+    });
+    const state = match.homeMinPlayers === null ? undefined : team==='a' ? match.homeLineupSource : match.awayLineupSource;
+    const remembered = (event?.payload as {manualTeams?:string[]}|null)?.manualTeams;
+    const manual = state==='manual' || (remembered ? remembered.includes(team) : event?.kind==='lineup.updated');
+    if(manual) manualTeams.add(team);
+    if (fixedTeams && match.homeMinPlayers !== null && state===null && !manual && !onLock) continue;
+    const sideEligible = eligible.filter(row=>!fixedTeams || fixedTeams.get(row.player.id)===team);
+    const sideAssigned = canonical.filter(row=>!fixedTeams || row.team===team);
+    // Side-owned saves only describe that side's bench. Use its latest event when needed.
+    const bench = [...new Set([...currentBench,...((event?.payload as {benchPlayerIds?:string[]}|null)?.benchPlayerIds ?? [])])];
+    for (const id of bench) knownBench.add(id);
+    const ids = new Set(sideEligible.map(row=>row.player.id));
+    if(first || (onLock && state===null && !manual) || lineupRosterIsStale(ids,sideAssigned.map(row=>row.playerId),bench.filter(id=>ids.has(id)))) changedTeams.add(team);
   }
-
-  const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
-  assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
-  return storeAssignments(tx, match, automaticAssignments(match, eligible, assignments, fixedTeams), now,
-    true,
-    undefined, undefined, true);
+  if (!changedTeams.size) return null;
+  const generated = [...changedTeams].some(team=>!manualTeams.has(team))
+    ? generatedAssignments(match,eligible).assignments : [];
+  const preserved = extendManualLineup(eligible.map(row=>({playerId:row.player.id,rating:row.profile?.rating ?? null,
+    positions:row.profile?.positions ?? (row.player.guestPreferredPosition ? [row.player.guestPreferredPosition] : []),
+    confirmedAt:row.player.rsvpAt.toISOString()})),canonical,fixedTeams,match.maxPlayers,match.awaySquadId!==null,[...knownBench]);
+  const assignments = (['a','b'] as const).flatMap(team=>
+    (changedTeams.has(team) ? manualTeams.has(team) ? preserved : generated : canonical).filter(row=>row.team===team));
+  // A manual removal can leave a gap in a positional row. Surviving slot numbers stay intact.
+  const playerIds = fixedTeams ? rows.filter(row=>{
+    const team=match.awaySquadId !== null && row.player.squadId===match.awaySquadId ? 'b' : 'a';
+    return changedTeams.has(team);
+  }).map(row=>row.player.id) : undefined;
+  return storeAssignments(tx,match,assignments,now,manualTeams.size===0,undefined,undefined,!onLock,undefined,
+    {manualTeams:[...manualTeams],playerIds});
 }
 
 async function lockedMatch(tx: DbLike, matchId: string): Promise<MatchRow> {
@@ -439,7 +385,7 @@ export async function generateLineup(
       ? allRows
       : allRows.filter((row) => row.player.squadId === sideSquadId);
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
-    const { assignments, fixedTeams } = generatedAssignments(match, eligible, rows);
+    const { assignments, fixedTeams } = generatedAssignments(match, eligible);
     assertCompleteAssignments(eligible.map((row) => row.player.id), assignments, fixedTeams);
     const firstRelease = sideFirstRelease(match, sideSquadId);
     const inPlay = now >= match.kickoffAt;
@@ -534,7 +480,7 @@ async function writeSideLineup(db: Db, args: {
     }
     const rows = (await roster(tx, match.id)).filter(row => row.player.squadId === side);
     const eligible = rows.filter(row => countsAsConfirmed(row.player));
-    const calculated = generatedAssignments(match, eligible, rows);
+    const calculated = generatedAssignments(match, eligible);
     const assignments = "assignments" in args.input ? args.input.assignments : calculated.assignments;
     assertCompleteAssignments(eligible.map(row => row.player.id), assignments, calculated.fixedTeams);
     const firstRelease = sideFirstRelease(match, side);

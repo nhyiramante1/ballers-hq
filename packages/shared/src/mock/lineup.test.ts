@@ -280,4 +280,20 @@ describe("mock lineup seam", () => {
     expect(saved.lineup.generated).toBe(false);
     expect(saved.teamMode).toBe("none");
   });
+
+  it.each([false,true])('slots controller additions with manual ownership and benches overflow (full=%s)',async full=>{
+    const state=createFixtureState(),match=state.matches.find(row=>row.status==='locked')!;
+    match.hostId=state.currentUserId;
+    match.maxPlayers=full?match.players.filter(countsAsConfirmed).length:14;
+    const api=createMockApi(state),generated=await api.generateLineup(match.id,{expectedRevision:match.lineup.revision});
+    const before=generated.players.flatMap(player=>player.team && player.lineupSlot ? [{playerId:player.id,team:player.team,slot:player.lineupSlot}]:[]);
+    const manual=await api.saveLineup(match.id,{expectedRevision:generated.lineup.revision,assignments:before});
+    const added=await api.addPlayer(match.id,{name:'New keeper',preferredPosition:'gk'});
+    expect(added.players.filter(player=>before.some(row=>row.playerId===player.id)).flatMap(player=>player.team && player.lineupSlot ? [{playerId:player.id,team:player.team,slot:player.lineupSlot}]:[])).toEqual(before);
+    const newcomer=added.players.find(player=>player.displayName==='New keeper');
+    expect(newcomer).toBeDefined();
+    expect(newcomer?.team===null).toBe(full);
+    expect(added.lineup).toMatchObject({generated:false,isStale:false,revision:manual.lineup.revision+1});
+  });
+
 });
