@@ -2,6 +2,16 @@ import { MATCH_STATUS, type Attendance, type MatchStatus, type Rsvp } from "../t
 
 /** Owner rule: the kickoff minute is on time; late starts exactly at kickoff + 60 seconds. */
 export const LATE_AFTER_MS = 60_000;
+export const FULL_TIME_UNDO_MS = 5 * 60_000;
+
+export function fullTimeAttribution(match: { endedAt?: string | null;
+  endedBy?: { displayName: string; automatic: boolean } | null; squad: { timezone: string } }): string | null {
+  if (!match.endedAt || !Number.isFinite(Date.parse(match.endedAt))) return null;
+  const time = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit", timeZone: match.squad.timezone })
+    .format(new Date(match.endedAt));
+  return match.endedBy?.automatic ? `Automatically ended at ${time}`
+    : match.endedBy ? `Ended by ${match.endedBy.displayName} at ${time}` : `Full time at ${time}`;
+}
 
 export function checkInAttendance(kickoffAt: Date, checkedInAt: Date): "present" | "late" {
   return checkedInAt.getTime() >= kickoffAt.getTime() + LATE_AFTER_MS ? "late" : "present";

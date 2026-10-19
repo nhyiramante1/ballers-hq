@@ -3,6 +3,7 @@ import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAc
 import { lineupContext } from "../lineup/context";
 import { loadResultCardData } from "./result-card";
 import { loadPodiumCardData } from "./podium-card";
+import { latestClockEvent, manualFullTimeUndoUntil } from "./clock-record";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
@@ -1082,7 +1083,22 @@ async function loadDetail(
         now,
       )
     : null;
+  const clockEvent = base.match.endedAt ? await latestClockEvent(db, base.match.id) : null;
+  const undoUntil = manualFullTimeUndoUntil(base.match, clockEvent);
+  const [endedActor] = clockEvent?.kind === "match.ended" && clockEvent.userId
+    ? await db.select({ name: users.name, displayName: profiles.displayName, nickname: profiles.nickname,
+        suspendedAt: profiles.suspendedAt }).from(users).leftJoin(profiles, eq(profiles.userId, users.id))
+        .where(eq(users.id, clockEvent.userId)) : [];
+  const automaticEnd = !!clockEvent?.payload && typeof clockEvent.payload === "object" &&
+    "automatic" in clockEvent.payload && clockEvent.payload.automatic === true;
   const detail: MatchDetail = {
+    endedBy: clockEvent?.kind === "match.ended" ? {
+      userId: clockEvent.userId,
+      displayName: automaticEnd ? "Automatic safety close" : endedActor?.suspendedAt
+        ? "Unavailable player" : footballDisplayName({ displayName: endedActor?.displayName ?? endedActor?.name ?? "Match controller", nickname: endedActor?.nickname }),
+      automatic: automaticEnd,
+    } : null,
+    fullTimeUndoUntil: undoUntil?.toISOString() ?? null,
     ratingsRevealedAt: base.match.ratingsRevealedAt?.toISOString() ?? null,
     podiumCardVersion: base.match.ratingsRevealedAt !== null
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
@@ -1171,6 +1187,7 @@ async function loadDetail(
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
+      canUndoFullTime: authority.canManageMatch && undoUntil !== null && now < undoUntil && now >= base.match.endedAt!,
       canManageGuests: authority.canManageRoster,
       canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) &&
         (now < base.match.kickoffAt || now < await attendanceClosesAt(db, base.match)),
@@ -1269,6 +1286,8 @@ async function loadDetail(
 
 function summary(detail: MatchDetail): MatchSummary {
   return {
+    endedBy: detail.endedBy ?? null,
+    fullTimeUndoUntil: detail.fullTimeUndoUntil ?? null,
     ratingsRevealedAt: detail.ratingsRevealedAt ?? null,
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,

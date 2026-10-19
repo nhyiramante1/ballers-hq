@@ -459,6 +459,7 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  canUndoFullTime: z.boolean().optional(),
   /** Caller or active owner/manager who may decide the pending guests visible to this viewer. */
   canManageGuests: z.preprocess(
     (value) => value === undefined ? false : value,
@@ -775,6 +776,8 @@ export const matchSummarySchema = z.object({
     (value) => value === undefined ? null : value,
     isoDateTime.nullable().optional(),
   ),
+  endedBy: z.object({ userId: id.nullable(), displayName: z.string(), automatic: z.boolean() }).nullable().optional(),
+  fullTimeUndoUntil: isoDateTime.nullable().optional(),
   minPlayers: z.number().int().positive(),
   maxPlayers: z.number().int().positive().nullable(),
   lockedAt: isoDateTime.nullable(),
@@ -1829,6 +1832,7 @@ export const routes = {
   match: (matchId: string) => `/api/matches/${matchId}`,
   reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
   endMatch: (matchId: string) => `/api/matches/${matchId}/full-time`,
+  undoFullTime: (matchId: string) => `/api/matches/${matchId}/full-time/undo`,
   disputeMatchResult: (matchId: string) => `/api/matches/${matchId}/result/dispute`,
   withdrawMatchResultDispute: (matchId: string) => `/api/matches/${matchId}/result/dispute/withdraw`,
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,

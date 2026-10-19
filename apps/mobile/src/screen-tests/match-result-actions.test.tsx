@@ -115,6 +115,18 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it('names the actual ending actor and offers only an unexpired server-authorized undo', async () => {
+    const base = await baseMatch();
+    const until = new Date(Date.now() + 60_000).toISOString();
+    const ended = { ...base, status: 'completed' as const, endedAt: new Date(Date.now() - 60_000).toISOString(),
+      endedBy: { userId: base.hostId, displayName: 'Ada', automatic: false }, fullTimeUndoUntil: until,
+      viewer: { ...base.viewer, canUndoFullTime: true } };
+    const view = render(ended);
+    expect(view.markup).toContain('Ended by Ada at');
+    expect(view.button('Undo Full time')).toBeDefined();
+    expect(render({ ...ended, viewer: { ...ended.viewer, canUndoFullTime: false } }).button('Undo Full time')).toBeUndefined();
+    expect(render({ ...ended, fullTimeUndoUntil: new Date(Date.now() - 1).toISOString() }).button('Undo Full time')).toBeUndefined();
+  });
   it('does not label a finished match lineup provisional when lockedAt is absent', async () => {
     const base = await baseMatch();
     for (const status of ['completed', 'settled'] as const) {

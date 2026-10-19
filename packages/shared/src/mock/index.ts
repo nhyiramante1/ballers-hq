@@ -1,4 +1,4 @@
-import { checkInAttendance, OPEN_MATCH_CAP_MIN } from "../match-rules";
+import { checkInAttendance, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS } from "../match-rules";
 import type {
   AddPlayerInput,
   FeedbackReceipt,
@@ -220,6 +220,7 @@ export interface MatchApi {
   reportMatchResult(matchId: string, input: ReportMatchResultInput): Promise<MatchDetail>;
   /** Records the actual final whistle for a live match. */
   endMatch(matchId: string): Promise<MatchDetail>;
+  undoFullTime(matchId: string): Promise<MatchDetail>;
   disputeMatchResult(matchId: string, input: ReviseMatchResultInput): Promise<MatchDetail>;
   withdrawMatchResultDispute(matchId: string, input: ReviseMatchResultInput): Promise<MatchDetail>;
   /** Calls off a ball. Dual-squad controllers identify the side they represent. */
@@ -584,7 +585,11 @@ function recompute(
       now >= new Date(match.kickoffAt)) {
     const end = mockMatchEndsAt(match);
     if (now >= end) {
-      match.endedAt ??= end.toISOString();
+      if (!match.endedAt) {
+        match.endedAt = end.toISOString();
+        match.endedBy = { userId: null, displayName: "Automatic safety close", automatic: true };
+        match.fullTimeUndoUntil = null;
+      }
       match.status = revealedAt[match.id] ? 'settled' : 'completed';
     } else match.status = 'live';
   }
@@ -805,6 +810,11 @@ function recompute(
         (controlsHome || (responseStatus === "accepted" && controlsAway)))) &&
         match.status === "live" && !match.endedAt,
       canManageGuests: canManageRoster,
+      canUndoFullTime: (isOrganizer || (match.organizerId == null &&
+        (controlsHome || (responseStatus === "accepted" && controlsAway)))) &&
+        match.status !== "cancelled" && !!match.endedAt && match.endedBy?.automatic === false &&
+        revealedAt[match.id] === undefined && !!match.fullTimeUndoUntil &&
+        now >= new Date(match.endedAt) && now < new Date(match.fullTimeUndoUntil),
       isOrganizer,
       canOfferOrganizer: match.organizerId == null && match.awaySquad != null &&
         match.status !== "cancelled" && activeResultSides &&
@@ -889,6 +899,8 @@ function summary(match: MatchDetail): MatchSummary {
   // Explicit like the HTTP server: a destructuring rest would silently start returning the
   // next detail-only field added to MatchDetail because TypeScript does not strip properties.
   return {
+    endedBy: match.endedBy ?? null,
+    fullTimeUndoUntil: match.fullTimeUndoUntil ?? null,
     ratingsRevealedAt: match.ratingsRevealedAt ?? null,
     title: match.title ?? null,
     result: match.result ?? null,
@@ -1047,6 +1059,7 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const fullTimeRestored = new Set<string>();
   const lineupRosterSnapshots = new Map<string, string[]>();
   for (const match of state.matches) {
     // A few discovery-only fixtures intentionally carry only match identity and squad ownership.
@@ -3378,6 +3391,20 @@ export function createMockApi(
       return updated(match);
     },
 
+    async undoFullTime(matchId) {
+      const match = findMatch(matchId);
+      assertMatchSquadsAvailable(match);
+      if (!controlsMatch(match)) throw new ApiClientError("forbidden", "Only a match controller can undo Full time");
+      if (!match.endedAt && match.status !== "cancelled" && fullTimeRestored.has(matchId)) return updated(match);
+      if (match.status === "cancelled" || state.ratingsRevealedAt[matchId] || match.endedBy?.automatic !== false ||
+          !match.endedAt || !match.fullTimeUndoUntil || state.now < new Date(match.endedAt) || state.now >= new Date(match.fullTimeUndoUntil)) {
+        throw new ApiClientError("rsvp_closed", "Full time can only be undone within five minutes, before the safety close");
+      }
+      match.endedAt = null; match.endedBy = null; match.fullTimeUndoUntil = null; match.status = "live";
+      fullTimeRestored.add(matchId);
+      return updated(match);
+    },
+
     async endMatch(matchId) {
       const match = findMatch(matchId);
       assertMatchSquadsAvailable(match);
@@ -3392,6 +3419,11 @@ export function createMockApi(
         throw new ApiClientError("rsvp_closed", "This match has already ended");
       }
       match.endedAt = state.now.toISOString();
+      const actor = state.players.find(player => player.id === state.currentUserId);
+      match.endedBy = { userId: state.currentUserId, displayName: actor ? footballDisplayName(actor) : "Match controller", automatic: false };
+      match.fullTimeUndoUntil = new Date(Math.min(state.now.getTime() + FULL_TIME_UNDO_MS,
+        Date.parse(match.kickoffAt) + match.durationMin * 60_000)).toISOString();
+      fullTimeRestored.delete(matchId);
       match.status = "completed";
       return updated(match);
     },

@@ -119,6 +119,32 @@ describe("endMatch", () => {
     expect(repeated.endedAt).toBe(ended.endedAt);
   });
 
+  it("attributes the whistle, permits undo once and can end again with a new timestamp", async () => {
+    const seed = liveHostedState();
+    const api = createMockApi(seed); const id = firstMatchId(seed);
+    const ended = await api.endMatch(id);
+    expect(ended.endedBy).toMatchObject({ userId: seed.currentUserId, automatic: false });
+    expect(ended.viewer.canUndoFullTime).toBe(true);
+    expect((await api.listMatches()).find(match => match.id === id)?.endedBy).toEqual(ended.endedBy);
+    api.advanceTo(new Date(seed.now.getTime() + 4 * 60_000));
+    expect(await api.undoFullTime(id)).toMatchObject({ status: "live", endedAt: null, endedBy: null });
+    expect(await api.undoFullTime(id)).toMatchObject({ status: "live", endedAt: null });
+    expect((await api.endMatch(id)).endedAt).toBe(new Date(seed.now.getTime() + 4 * 60_000).toISOString());
+  });
+
+  it("refuses undo at exactly five minutes and never offers it for automatic close", async () => {
+    const seed = liveHostedState(); const id = firstMatchId(seed);
+    const api = createMockApi(seed); await api.endMatch(id);
+    api.advanceTo(new Date(seed.now.getTime() + 5 * 60_000));
+    expect((await api.getMatch(id)).viewer.canUndoFullTime).toBe(false);
+    await expect(api.undoFullTime(id)).rejects.toMatchObject({ code: "rsvp_closed" });
+    seed.matches[0]!.durationMin = 180;
+    const automatic = createMockApi(seed);
+    automatic.advanceTo(new Date(Date.parse(seed.matches[0]!.kickoffAt) + 180 * 60_000));
+    expect((await automatic.getMatch(id)).endedBy?.automatic).toBe(true);
+    await expect(automatic.undoFullTime(id)).rejects.toMatchObject({ code: "rsvp_closed" });
+  });
+
   it("refuses a viewer who controls neither side", async () => {
     const seed = liveHostedState();
     const match = seed.matches[0];

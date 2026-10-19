@@ -175,6 +175,7 @@ export function useMatch(matchId: string) {
     releaseRole: (input: ClaimRoleInput) => mutate(() => api.releaseRole(matchId, input)),
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
     endMatch: () => mutate(() => api.endMatch(matchId)),
+    undoFullTime: () => mutate(() => api.undoFullTime(matchId)),
     /**
      * CV-185. The away squad's answer, through `mutate` like every other write — so a refusal
      * (the window closed, somebody else answered first, the squad was suspended) lands in `error`
