@@ -1,7 +1,9 @@
 import type { MatchDetail } from "@campus-ball/shared/contract";
-import { attendanceReview } from "@campus-ball/shared/match-rules";
+import { attendanceReview, fullTimeAttribution } from "@campus-ball/shared/match-rules";
+import { UndoFullTimeButton } from "./undo-full-time-button";
 
 import { RsvpControls } from "./rsvp-controls";
+import { NotPlayedControl } from "./not-played-control";
 import { VouchButton } from "./vouch-button";
 import { GuestApprovalControls } from "./guest-approval-controls";
 import { formatKickoff } from "@/view-models/public-match";
@@ -36,6 +38,7 @@ export function AuthedMatchView({ match, viewerId }: {
   viewerId: string | null;
 }) {
   const summary = authedMatchSummary(match);
+  const endedLabel = fullTimeAttribution(match);
   const pendingGuests = match.players.filter((player) =>
     player.source === "web_guest" && !player.isVerified);
   // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
@@ -60,6 +63,12 @@ export function AuthedMatchView({ match, viewerId }: {
         </p>
       </header>
 
+      {endedLabel && <section aria-label="Full time" className="flex flex-col gap-3">
+        <p>{endedLabel}</p>
+        {match.viewer.canUndoFullTime && match.fullTimeUndoUntil && <UndoFullTimeButton matchId={match.id} until={match.fullTimeUndoUntil} />}
+      </section>}
+      <NotPlayedControl matchId={match.id} notPlayedAt={match.notPlayedAt} attendanceUnrecorded={match.attendanceUnrecorded}
+        canMarkNotPlayed={match.viewer.canMarkNotPlayed} canUndoNotPlayed={match.viewer.canUndoNotPlayed} />
       <section aria-label="Turnout" className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
         <p className="text-4xl font-semibold text-foreground">
           {match.counts.confirmed}
@@ -85,7 +94,14 @@ export function AuthedMatchView({ match, viewerId }: {
           // A client island inside a server component, the same seam `PublicMatchView` uses
           // for its guest form. The page stays server-rendered; only the control that needs
           // state is shipped to the browser.
-          <RsvpControls matchId={match.id} current={match.viewer.rsvp} />
+          <RsvpControls match={{
+            id: match.id, squad: match.squad, awaySquad: match.awaySquad, opponentResponse: match.opponentResponse,
+            viewer: {
+              rsvp: match.viewer.rsvp,
+              sideSelectionNeeded: match.viewer.sideSelectionNeeded,
+              viewerSquadId: match.viewer.viewerSquadId,
+            },
+          }} />
         ) : (
           <p className="text-foreground-muted">{summary.closedReason}</p>
         )}

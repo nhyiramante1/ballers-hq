@@ -27,6 +27,7 @@ interface FluentQuery extends PromiseLike<unknown> {
   from(table: unknown): FluentQuery;
   where(condition: unknown): FluentQuery;
   orderBy(...columns: unknown[]): FluentQuery;
+  limit(count: number): FluentQuery;
   for(mode: unknown): FluentQuery;
   set(values: RecordedWrite): FluentQuery;
   values(values: RecordedWrite): FluentQuery;
@@ -38,6 +39,7 @@ function fluentQuery(result: DeferredResult, onValues?: (values: RecordedWrite) 
     from: () => query,
     where: () => query,
     orderBy: () => query,
+    limit: () => query,
     for: () => query,
     set: () => query,
     values: (values) => {
@@ -246,6 +248,7 @@ describe("no-show adjudication transaction", () => {
         [], // No persisted legacy attendance schedule.
         [],
         [{ hostId: HOST_ID }],
+        [checkedPlayer], // Attendance evidence, independent of the lock roster.
         [],
         [absentPlayer, checkedPlayer],
         [],
@@ -276,6 +279,7 @@ describe("no-show adjudication transaction", () => {
         [], // No persisted legacy attendance schedule.
         [],
         [{ hostId: HOST_ID }],
+        [checkedPlayer], // Attendance evidence, independent of the lock roster.
         [{ payload: lockSnapshotPayload([absentPlayer.id, checkedPlayer.id]) }],
         [],
         [absentPlayer, checkedPlayer],
@@ -324,6 +328,7 @@ describe("no-show adjudication transaction", () => {
       [], // No persisted legacy attendance schedule.
       [],
       [{ hostId: HOST_ID }],
+      [checkedPlayer], // Attendance evidence, independent of the lock roster.
       [{ payload: lockSnapshotPayload([absentPlayer.id, checkedPlayer.id]) }],
       [],
       [absentPlayer, checkedPlayer],

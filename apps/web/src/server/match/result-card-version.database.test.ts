@@ -45,6 +45,17 @@ describe("public poster version against a real database", () => {
     return { match: match!, host: host!, subject: subject!, squad: squad!, player: players[1]!, now };
   }
 
+  it("includes single-squad match title changes in the served poster version", async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({ title: 'EZ DUB', opponentName: null }).where(eq(matches.id, f.match.id));
+    const before = await loadResultCardData(harness.db, f.match.slug);
+    expect(before?.title).toBe('EZ DUB');
+    await harness.db.update(matches).set({ title: 'Rematch' }).where(eq(matches.id, f.match.id));
+    const after = await loadResultCardData(harness.db, f.match.slug);
+    expect(after?.title).toBe('Rematch');
+    expect(after?.version).not.toBe(before?.version);
+  });
+
   it("changes on a real vouch/undo, stays stable otherwise, and reaches detail and summary", async () => {
     const f = await seed();
     const before = await loadResultCardData(harness.db, f.match.slug);

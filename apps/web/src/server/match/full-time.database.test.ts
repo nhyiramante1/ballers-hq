@@ -209,7 +209,7 @@ describe("full time against a real database", () => {
     expect(cancel).toHaveBeenCalledWith("scheduled-close");
     expect(publish).toHaveBeenCalledWith(expect.objectContaining({
       notBefore: new Date("2026-10-14T21:12:00.000Z"),
-      deduplicationId: `${match.id}_attendance_close_full_time`,
+      deduplicationId: expect.stringMatching(new RegExp(`^${match.id}_attendance_close_clock_`)),
     }));
   });
 
@@ -240,7 +240,7 @@ describe("full time against a real database", () => {
     })).rejects.toMatchObject({ code: "rsvp_closed" });
     await expect(adjudicateNoShows(harness.db, {
       matchId: match.id, now: new Date(endedAt.getTime() + 20 * 60_000),
-    })).resolves.toHaveLength(2);
+    })).resolves.toHaveLength(0); // No recorded attendance: do not punish an entire unplayed roster.
   });
 
   it("refuses a non-controller and any attempt before kickoff", async () => {

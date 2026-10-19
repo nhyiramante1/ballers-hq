@@ -21,8 +21,11 @@ describe('the check-in call is wired into the screens', () => {
     expect(match).toContain('const checkInPanel = !live || checkInCall ? null : (');
     expect(match).toContain('{!wideWeb && checkInPanel}');
     const home = read('app', '(tabs)', 'index.tsx');
-    expect(home).toMatch(/\{!wideWeb && <HomeCheckInCall match=\{next\} \/>\}\s*(?:\{ratePrompt\}\s*)?<SquadNextMatch/);
-    expect(home).toMatch(/wideContext=\{next\s*\?\s*<HomeWideContext match=\{next\}/);
+    // #268 (owner option B): the check-in call heads the shared prompts block, which sits above the
+    // current match on phones and leads the wide context rail, where the rail card hides its own copy.
+    expect(home).toMatch(/const prompts = <View style=\{styles\.hero\}>\s*\{next && <HomeCheckInCall match=\{next\} \/>\}/);
+    expect(home).toMatch(/\{!wideWeb && prompts\}\s*\{next \? <View testID="home-current-match"[\s\S]*?<SquadNextMatch/);
+    expect(home).toMatch(/wideContext=\{state === 'ready' \? <View style=\{styles\.hero\}>\s*\{prompts\}\s*\{next && <HomeWideContext match=\{next\}[^>]*showCheckIn=\{false\}/);
     expect(read('components', 'home', 'home-wide-context.tsx')).toContain('<HomeCheckInCall match={match} />');
     expect(read('components', 'match', 'home-check-in-call.tsx')).toContain('?start=1');
     const checkIn = read('app', 'check-in', '[id].tsx');

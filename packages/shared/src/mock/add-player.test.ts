@@ -86,13 +86,16 @@ describe("addPlayer", () => {
     expect(match.counts.guestsPending).toBe(before);
   });
 
-  it("refuses anyone who is not the host", async () => {
+  it("refuses an ordinary member who is not a match controller", async () => {
     const seed = createFixtureState();
     const hosted = seed.matches.find((match) => match.hostId === seed.currentUserId);
     // Every fixture match is hosted by the viewer, so a non-host case has to be built rather
     // than found — the first version of this test looked for one and silently had nothing to
     // assert against.
     hosted!.hostId = "10000000-0000-4000-8000-000000000002";
+    const squad = seed.squads.find(squad => squad.id === hosted!.squad.id)!;
+    squad.createdBy = hosted!.hostId;
+    squad.memberRoles = { ...squad.memberRoles, [seed.currentUserId]: "member" };
     const api = createMockApi(seed);
 
     await expectCode(api.addPlayer(hosted!.id, { name: "Kwame Boateng" }), "forbidden");
@@ -107,7 +110,7 @@ describe("addPlayer", () => {
     await expectCode(api.addPlayer(hosted!.id, { name: "Kwame Boateng" }), "match_cancelled");
   });
 
-  it.each(["completed", "settled", "draft"] as const)(
+  it.each(["settled", "draft"] as const)(
     "refuses a %s match, matching the shared status rule",
     async (status) => {
       const seed = createFixtureState();

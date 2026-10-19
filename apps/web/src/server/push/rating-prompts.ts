@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { events, matches, squads, venues, type Db } from "@campus-ball/db";
 import { matchTitle } from "@campus-ball/shared/match-title";
-import { attendanceWasClosed, playedRatingUserIds, submittedRatingUserIds } from "../rating/participants";
+import { attendanceWasClosed, playedRatingUserIds, ratingMembers, submittedRatingUserIds } from "../rating/participants";
 import type { ApnsSender } from "./apns";
 import { eligibleNotificationUserIds, sendAppNotification } from "./transactional";
 
@@ -15,7 +15,7 @@ export function ratingPromptId(matchId: string, userId: string, kind: RatingProm
 
 export function ratingPromptCopy(kind: RatingPromptKind, title: string, revealAt: Date, timezone: string) {
   return kind === "rate_now"
-    ? { title: "Rate your teammates", body: `Rate your teammates from ${title}` }
+    ? { title: "Rate players", body: `Rate the players from ${title}` }
     : { title: "Your teammates are waiting", body: `Ratings reveal at ${new Intl.DateTimeFormat("en", {
       hour: "numeric", minute: "2-digit", timeZone: timezone,
     }).format(revealAt)}. Your teammates are waiting on yours.` };
@@ -31,8 +31,9 @@ export async function notifyRatingPrompt(
         (now ?? new Date()) >= match.ratingsRevealAt || !await attendanceWasClosed(tx, matchId)) return [];
     if (kind === "rate_reminder" && (now ?? new Date()).getTime() < match.ratingsRevealAt.getTime() - 4 * 60 * 60_000) return [];
     const submitted = await submittedRatingUserIds(tx, matchId);
+    const activeMembers = new Set((await ratingMembers(tx, matchId)).map(member => member.userId));
     const audience = await eligibleNotificationUserIds(tx,
-      (await playedRatingUserIds(tx, matchId)).filter((id) => !submitted.has(id)), "results");
+      (await playedRatingUserIds(tx, matchId)).filter((id) => activeMembers.has(id) && !submitted.has(id)), "results");
     const [squad] = await tx.select({ name: squads.name, timezone: squads.timezone, suspendedAt: squads.suspendedAt }).from(squads)
       .where(eq(squads.id, match.squadId));
     const [away] = match.awaySquadId ? await tx.select({ name: squads.name, suspendedAt: squads.suspendedAt })

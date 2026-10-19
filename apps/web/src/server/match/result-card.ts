@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import {
   matchMvpAwards,
   matchPlayers,
@@ -48,6 +48,7 @@ export type ResultCardSquad = {
 
 export type ResultCardData = {
   version?: string;
+  title?: string | null;
   id: string;
   status: MatchStatus;
   home: ResultCardSquad;
@@ -204,6 +205,7 @@ export function resultCardBlockedCandidateIds(
 export async function loadResultCardData(db: Db, slug: string, now = new Date()): Promise<ResultCardData | null> {
   const [row] = await db.select({
     id: matches.id,
+    title: matches.title,
     status: matches.status,
     kickoffAt: matches.kickoffAt,
     venueName: venues.name,
@@ -226,7 +228,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     .innerJoin(squads, eq(squads.id, matches.squadId))
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .where(eq(matches.slug, slug));
-  if (!row) return null;
+  if (!row || row.cancelledAt) return null;
 
   const [away] = row.awaySquadId === null
     ? []
@@ -245,6 +247,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
   }).from(matchPlayers).where(eq(matchPlayers.matchId, row.id));
   const playedCount = attendanceRows.filter((player) =>
     player.checkedInAt !== null || player.attendance === "present" || player.attendance === "late").length;
+  if (playedCount === 0) return null;
   let mvp: ResultCardMvp | null = null;
   if (ratingsRevealed) {
     const participantRows = await db.select({ userId: matchPlayers.userId })
@@ -268,7 +271,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       .orderBy(desc(ratingHistory.matchScore), desc(ratingHistory.raterCount), asc(profiles.displayName));
     const candidateIds = candidateRows.map((candidate) => candidate.userId);
     const dayRows = candidateIds.length === 0 ? [] : await db.select({ userId: ratings.rateeId, score: ratings.overall })
-      .from(ratings).where(and(eq(ratings.matchId, row.id), inArray(ratings.rateeId, candidateIds)));
+      .from(ratings).where(and(eq(ratings.matchId, row.id), inArray(ratings.rateeId, candidateIds), ne(ratings.raterId, ratings.rateeId)));
     const dayRatings = new Map(candidateIds.map(userId => [userId,
       resultCardDayRating(dayRows.filter(rating => rating.userId === userId).map(rating => rating.score))]));
     const blockRows = candidateIds.length === 0 || participantIds.length === 0
@@ -343,6 +346,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
 
   const card: ResultCardData = {
     id: row.id,
+    title: row.title,
     status: row.status,
     home: {
       name: row.homeName,

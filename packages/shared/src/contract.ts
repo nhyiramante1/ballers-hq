@@ -478,11 +478,15 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  canUndoFullTime: z.boolean().optional(),
+  canMarkNotPlayed: z.boolean().optional(),
+  canUndoNotPlayed: z.boolean().optional(),
   /** Caller or active owner/manager who may decide the pending guests visible to this viewer. */
   canManageGuests: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  canAddPlayer: z.boolean().optional(),
   isOrganizer: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
@@ -735,6 +739,8 @@ export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
   ratingsRevealedAt: isoDateTime.nullable().optional(),
+  notPlayedAt: isoDateTime.nullable().optional(),
+  attendanceUnrecorded: z.boolean().optional(),
   /** Public poster content fingerprint; absent on older servers, null before a result card exists. */
   resultCardVersion: z.string().nullable().optional(),
   /** Revealed public podium fingerprint; absent on older servers, null until reveal. */
@@ -793,6 +799,8 @@ export const matchSummarySchema = z.object({
     (value) => value === undefined ? null : value,
     isoDateTime.nullable().optional(),
   ),
+  endedBy: z.object({ userId: id.nullable(), displayName: z.string(), automatic: z.boolean() }).nullable().optional(),
+  fullTimeUndoUntil: isoDateTime.nullable().optional(),
   minPlayers: z.number().int().positive(),
   maxPlayers: z.number().int().positive().nullable(),
   lockedAt: isoDateTime.nullable(),
@@ -1585,6 +1593,7 @@ export const guestTapInInput = z.object({
 export type GuestTapInInput = z.infer<typeof guestTapInInput>;
 
 export const addPlayerInput = z.object({
+  userId: id.optional(),
   name: z.preprocess(
     (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
     z.string().trim().min(2).max(40).optional(),
@@ -1592,7 +1601,7 @@ export const addPlayerInput = z.object({
   jerseyNo: z.number().int().min(1).max(99).optional(),
   preferredPosition: z.enum(POSITION).optional(),
   squadId: id.optional(),
-}).refine((input) => input.name !== undefined || input.jerseyNo !== undefined, {
+}).refine((input) => input.userId !== undefined || input.name !== undefined || input.jerseyNo !== undefined, {
   message: "Enter a name or jersey number",
   path: ["name"],
 });
@@ -1864,6 +1873,8 @@ export const routes = {
   match: (matchId: string) => `/api/matches/${matchId}`,
   reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
   endMatch: (matchId: string) => `/api/matches/${matchId}/full-time`,
+  undoFullTime: (matchId: string) => `/api/matches/${matchId}/full-time/undo`,
+  notPlayed: (matchId: string) => `/api/matches/${matchId}/not-played`,
   disputeMatchResult: (matchId: string) => `/api/matches/${matchId}/result/dispute`,
   withdrawMatchResultDispute: (matchId: string) => `/api/matches/${matchId}/result/dispute/withdraw`,
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,

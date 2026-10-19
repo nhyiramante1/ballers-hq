@@ -17,7 +17,7 @@ describe("rating prompt policy", () => {
   });
   it("names the match, and formats the reveal in the squad timezone without scores or raters", () => {
     const at = new Date("2026-10-15T22:00:00Z");
-    expect(ratingPromptCopy("rate_now", "Wednesday ball", at, "UTC").body).toBe("Rate your teammates from Wednesday ball");
+    expect(ratingPromptCopy("rate_now", "Wednesday ball", at, "UTC").body).toBe("Rate the players from Wednesday ball");
     expect(ratingPromptCopy("rate_reminder", "Wednesday ball", at, "America/Detroit").body)
       .toBe("Ratings reveal at 6:00 PM. Your teammates are waiting on yours.");
   });

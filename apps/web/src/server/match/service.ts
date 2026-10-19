@@ -3,6 +3,8 @@ import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAc
 import { lineupContext } from "../lineup/context";
 import { loadResultCardData } from "./result-card";
 import { loadPodiumCardData } from "./podium-card";
+import { latestClockEvent, manualFullTimeUndoUntil } from "./clock-record";
+import { notPlayedState, NOT_PLAYED_UNDO_MS } from "./not-played-state";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
@@ -72,6 +74,7 @@ import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
+import { ratingMembers } from "../rating/participants";
 import { searchSquads } from "../squad/membership";
 import { loadSquadHeadToHead } from "../squad/results";
 import {
@@ -84,6 +87,7 @@ import {
   notifySquadMatchInvited,
 } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { attendanceClosesAt } from "./attendance-window";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { isOffAppResultMatch, RESULT_WINDOW_MS } from "./result";
 import { canChallengeMatchResult, canReportMatchResult } from "@campus-ball/shared/match-result-authority";
@@ -669,11 +673,13 @@ async function loadDetail(
   const viewerRatings = await db
     .select({ rateeId: ratings.rateeId, overall: ratings.overall })
     .from(ratings)
-    .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, userId)));
+    .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, userId), ne(ratings.raterId, ratings.rateeId)));
   const [viewerMvpVote] = await db
     .select({ candidatePlayerId: matchMvpVotes.candidateMatchPlayerId })
     .from(matchMvpVotes)
-    .where(and(eq(matchMvpVotes.matchId, matchId), eq(matchMvpVotes.voterId, userId)));
+    .innerJoin(matchPlayers, eq(matchPlayers.id, matchMvpVotes.candidateMatchPlayerId))
+    .where(and(eq(matchMvpVotes.matchId, matchId), eq(matchMvpVotes.voterId, userId),
+      or(isNull(matchPlayers.userId), ne(matchPlayers.userId, userId))));
 
   const rawPlayerRows = await db
     .select({ matchPlayer: matchPlayers, userName: users.name, userImage: users.image, profile: profiles })
@@ -851,11 +857,15 @@ async function loadDetail(
   const checkinOpens = new Date(base.match.kickoffAt.getTime() - 30 * 60_000);
   const checkinCloses = lineupClosesAt(base.match.kickoffAt, base.match.durationMin, base.match.endedAt);
   const canCheckInStatus = !["draft", "settled", "cancelled"].includes(status);
+  const ratingMember = status === "completed" && base.match.ratingsRevealAt !== null &&
+    now < base.match.ratingsRevealAt
+    ? (await ratingMembers(db, matchId)).find(member => member.userId === userId) : undefined;
   const viewerRatingWindowOpen = ratingWindowIsOpen({
     status,
     ratingsRevealAt: base.match.ratingsRevealAt ? new Date(base.match.ratingsRevealAt) : null,
     checkedInAt: viewerPlayer?.checkedInAt ? new Date(viewerPlayer.checkedInAt) : null,
     attendance: viewerPlayer?.attendance ?? "unknown",
+    activeSquadMember: ratingMember?.activeSquadMember === true,
     now,
   });
   const rosterUserIds = viewerRatingWindowOpen
@@ -863,7 +873,7 @@ async function loadDetail(
     : [];
   const receivedWhileOpen = viewerRatingWindowOpen
     ? await db.select({ raterId: ratings.raterId }).from(ratings).where(and(
-        eq(ratings.matchId, matchId), eq(ratings.rateeId, userId),
+        eq(ratings.matchId, matchId), eq(ratings.rateeId, userId), ne(ratings.raterId, ratings.rateeId),
       ))
     : [];
   const activeAccounts = rosterUserIds.length === 0
@@ -872,7 +882,7 @@ async function loadDetail(
         .where(inArray(accounts.userId, rosterUserIds));
   const activeAccountIds = new Set(activeAccounts.map((account) => account.userId));
   const profileBackedUserIds = new Set(playerRows.flatMap((view) =>
-    view.matchPlayer.userId && view.profile ? [view.matchPlayer.userId] : []));
+    view.matchPlayer.userId && view.profile?.suspendedAt === null ? [view.matchPlayer.userId] : []));
   const otherUserIds = rosterUserIds.filter((candidateId) => candidateId !== userId);
   const blockRows = otherUserIds.length === 0
     ? []
@@ -887,9 +897,7 @@ async function loadDetail(
   const outgoingBlockedCandidateIds = new Set(blockRows.flatMap((block) =>
     block.blockerId === userId ? [block.blockedUserId] : []));
   const playerViewById = new Map(playerRows.map((view) => [view.matchPlayer.id, view]));
-  const ratingViewer = viewerPlayer && activeAccountIds.has(userId) && profileBackedUserIds.has(userId)
-    ? viewerPlayer
-    : viewerPlayer ? { ...viewerPlayer, userId: null } : null;
+  const ratingViewer = ratingMember ?? null;
   const projectedPlayers = players.map((player) => {
     const activeCandidate = player.userId &&
       activeAccountIds.has(player.userId) &&
@@ -898,10 +906,10 @@ async function loadDetail(
       : { ...player, userId: null };
     const preference = playerViewById.get(player.id)?.profile?.allowCrossSquadRatings ?? false;
     const vouch = player.userId ? latestVouchBySubject.get(player.userId) : undefined;
-    const activeVouch = player.attendance === "present" ? vouch : undefined;
+    const activeVouch = player.attendance === "present" || player.attendance === "late" ? vouch : undefined;
     return {
       ...player,
-      canVouchAttendance: !hostFinalizedAttendanceIds.has(player.id) && canVouchAttendance({
+      canVouchAttendance: (base.match.hostId === userId || !hostFinalizedAttendanceIds.has(player.id)) && canVouchAttendance({
         status,
         isHost: base.match.hostId === userId,
         isSelf: player.userId !== null && player.userId === userId,
@@ -967,7 +975,7 @@ async function loadDetail(
       }).from(ratings)
         .leftJoin(profiles, eq(profiles.userId, ratings.raterId))
         .leftJoin(users, eq(users.id, ratings.raterId))
-        .where(and(eq(ratings.matchId, matchId), eq(ratings.rateeId, userId)))
+        .where(and(eq(ratings.matchId, matchId), eq(ratings.rateeId, userId), ne(ratings.raterId, ratings.rateeId)))
     : [];
   const ratingReceived = receivedRatingResult({
     eligible: ratingResultEligible,
@@ -1057,7 +1065,8 @@ async function loadDetail(
   const mvpContests = acceptedSquadContest
     ? [homeRef, awayRef]
     : [null];
-  const mvpResult = status !== "completed" && status !== "settled"
+  const recordedAttendance = players.some(player => player.checkedInAt !== null || player.attendance === "present" || player.attendance === "late");
+  const mvpResult = !recordedAttendance || (status !== "completed" && status !== "settled")
     ? null
     : base.match.ratingsRevealedAt === null
       ? { status: "pending" as const }
@@ -1092,8 +1101,26 @@ async function loadDetail(
         now,
       )
     : null;
+  const clockEvent = base.match.endedAt ? await latestClockEvent(db, base.match.id) : null;
+  const undoUntil = manualFullTimeUndoUntil(base.match, clockEvent);
+  const [endedActor] = clockEvent?.kind === "match.ended" && clockEvent.userId
+    ? await db.select({ name: users.name, displayName: profiles.displayName, nickname: profiles.nickname,
+        suspendedAt: profiles.suspendedAt }).from(users).leftJoin(profiles, eq(profiles.userId, users.id))
+        .where(eq(users.id, clockEvent.userId)) : [];
+  const automaticEnd = !!clockEvent?.payload && typeof clockEvent.payload === "object" &&
+    "automatic" in clockEvent.payload && clockEvent.payload.automatic === true;
+  const notPlayed = await notPlayedState(db, base.match);
   const detail: MatchDetail = {
-    ratingsRevealedAt: base.match.ratingsRevealedAt?.toISOString() ?? null,
+    endedBy: clockEvent?.kind === "match.ended" ? {
+      userId: clockEvent.userId,
+      displayName: automaticEnd ? "Automatic safety close" : endedActor?.suspendedAt
+        ? "Unavailable player" : footballDisplayName({ displayName: endedActor?.displayName ?? endedActor?.name ?? "Match controller", nickname: endedActor?.nickname }),
+      automatic: automaticEnd,
+    } : null,
+    fullTimeUndoUntil: undoUntil?.toISOString() ?? null,
+    notPlayedAt: notPlayed?.createdAt.toISOString() ?? null,
+    attendanceUnrecorded: (status === "completed" || status === "settled") && !recordedAttendance,
+    ratingsRevealedAt: recordedAttendance ? base.match.ratingsRevealedAt?.toISOString() ?? null : null,
     podiumCardVersion: base.match.ratingsRevealedAt !== null
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
     organizerTrail,
@@ -1181,7 +1208,13 @@ async function loadDetail(
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
+      canUndoFullTime: authority.canManageMatch && undoUntil !== null && now < undoUntil && now >= base.match.endedAt!,
+      canMarkNotPlayed: authority.canManageMatch && status !== "cancelled" && status !== "draft" && now >= base.match.kickoffAt,
+      canUndoNotPlayed: authority.canManageMatch && notPlayed !== null &&
+        now.getTime() < notPlayed.createdAt.getTime() + NOT_PLAYED_UNDO_MS,
       canManageGuests: authority.canManageRoster,
+      canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) &&
+        (now < base.match.kickoffAt || now < await attendanceClosesAt(db, base.match)),
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
         (base.match.organizerOfferUserId === null || !pendingOrganizerOfferAvailable) &&
@@ -1258,7 +1291,8 @@ async function loadDetail(
        * serve it because the prompt reads summaries, not details.
        */
       hasRatedTeammates: viewerRatings.length > 0,
-      ratingsReceivedCount: viewerRatingWindowOpen ? new Set(receivedWhileOpen.map((row) => row.raterId)).size : null,
+      ratingsReceivedCount: viewerRatingWindowOpen && viewerPlayer && attended(viewerPlayer)
+        ? new Set(receivedWhileOpen.map((row) => row.raterId)).size : null,
       hasRatingCandidates: projectedPlayers.some((player) =>
         player.showAsRatingCandidateToViewer === true),
       canRate: viewerRatingWindowOpen,
@@ -1277,6 +1311,10 @@ async function loadDetail(
 
 function summary(detail: MatchDetail): MatchSummary {
   return {
+    endedBy: detail.endedBy ?? null,
+    fullTimeUndoUntil: detail.fullTimeUndoUntil ?? null,
+    notPlayedAt: detail.notPlayedAt ?? null,
+    attendanceUnrecorded: detail.attendanceUnrecorded ?? false,
     ratingsRevealedAt: detail.ratingsRevealedAt ?? null,
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,

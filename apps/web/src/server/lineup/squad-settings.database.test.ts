@@ -678,7 +678,8 @@ describe("item 10 canonical database composition", () => {
     expect((await f.service.list(f.host.id)).some(match => match.id === f.match.id)).toBe(true);
     await adjudicateNoShows(harness.db, { matchId: f.match.id, now: new Date(now.getTime() + 20 * 60_000) });
     const afterRows = await canonical(f.match.id);
-    expect(afterRows.map((row) => row.attendance)).toEqual(beforeRows.map(() => "no_show"));
+    // #270 (owner-approved): nobody attended, so the close marks nobody absent; rows stay as they were.
+    expect(afterRows.map((row) => row.attendance)).toEqual(beforeRows.map((row) => row.attendance));
     expect(afterRows.map(({ attendance: _attendance, updatedAt: _updatedAt, ...row }) => row))
       .toEqual(beforeRows.map(({ attendance: _attendance, updatedAt: _updatedAt, ...row }) => row));
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: f.roster[1]!.id,
@@ -687,7 +688,7 @@ describe("item 10 canonical database composition", () => {
     expect(await harness.db.select().from(profiles).orderBy(profiles.userId)).toEqual(beforeProfiles);
     expect((await harness.db.select().from(events).where(and(
       eq(events.matchId, f.match.id), eq(events.kind, "attendance.close.adjudicated"),
-    )))[0]?.payload).toMatchObject({ snapshotSource: "confirmed_at_close" });
+    )))[0]?.payload).toMatchObject({ markedPlayerIds: [], reason: "nobody_present" });
     await harness.db.update(matches).set({ awaySquadAcceptedAt: now, awayMinPlayers: 5 }).where(eq(matches.id, f.match.id));
     await expect(f.service.get(f.match.id, f.host.id)).rejects.toMatchObject({ code: "not_found" });
     await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now })).rejects.toMatchObject({ code: "not_found" });
@@ -714,7 +715,7 @@ describe("item 10 canonical database composition", () => {
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: homeRow.id, raterId: f.host.id, input: { stars: 4 }, now: end }))
       .rejects.toMatchObject({ code: "forbidden" });
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: f.roster[0]!.id, raterId: f.homeMember.id, input: { stars: 4 }, now: end }))
-      .rejects.toMatchObject({ code: "rsvp_closed" });
+      .resolves.toMatchObject({ playerId: f.roster[0]!.id });
     await expect(checkIn(harness.db, { matchId: f.match.id, userId: f.homeMember.id, input, now: new Date(end.getTime() + 20 * 60_000) }))
       .rejects.toMatchObject({ code: "outside_checkin_window" });
     await checkIn(harness.db, { matchId: f.match.id, userId: f.homeMember.id, input, now: new Date(end.getTime() - 1) });
@@ -725,7 +726,7 @@ describe("item 10 canonical database composition", () => {
     expect(await canonical(f.match.id)).toEqual(before);
     expect(await submitRating(harness.db, { matchId: f.match.id, playerId: homeRow.id, raterId: f.host.id, input: { stars: 4 }, now: end }))
       .toMatchObject({ playerId: homeRow.id, stars: 4 });
-    expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, f.match.id))).toHaveLength(1);
+    expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, f.match.id))).toHaveLength(2);
     vi.setSystemTime(revealAt);
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: homeRow.id, raterId: f.host.id, input: { stars: 5 }, now: revealAt }))
       .rejects.toMatchObject({ code: "rsvp_closed" });

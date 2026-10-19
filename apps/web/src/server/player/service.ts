@@ -178,6 +178,7 @@ export async function loadHistories(
     .where(
       and(
         inArray(matchPlayers.userId, userIds),
+        isNull(matches.cancelledAt),
         ne(matchPlayers.attendance, "unknown"),
       ),
     )
@@ -196,7 +197,8 @@ export async function loadMvpAwardCounts(
     count: sql<number>`count(*)::int`,
   }).from(matchMvpAwards)
     .innerJoin(matchPlayers, eq(matchPlayers.id, matchMvpAwards.candidateMatchPlayerId))
-    .where(inArray(matchPlayers.userId, userIds))
+    .innerJoin(matches, eq(matches.id, matchMvpAwards.matchId))
+    .where(and(inArray(matchPlayers.userId, userIds), isNull(matches.cancelledAt)))
     .groupBy(matchPlayers.userId);
   return new Map(rows.flatMap((row) => row.userId ? [[row.userId, row.count] as const] : []));
 }

@@ -195,9 +195,9 @@ export function ResultPoster({
             <div style={{ display: "flex", fontSize: 21, letterSpacing: 2 }}>FINAL WHISTLE</div>
           </div>
           <div style={{ display: "flex", flexGrow: 1, alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ width: away ? "38%" : "100%", display: "flex", flexDirection: "column", alignItems: away ? "flex-start" : "center", gap: 20 }}>
+            <div style={{ width: away ? "38%" : "62%", flexShrink: 0, display: "flex", flexDirection: "column", alignItems: away ? "flex-start" : "center", gap: 20 }}>
               <SquadMark squad={card.home} sources={crestSources} size={story ? 184 : 154} />
-              <div style={{ display: "flex", fontSize: story ? 47 : 39, lineHeight: 1, maxWidth: 350 }}>{card.home.name}</div>
+              <div style={{ display: "flex", fontSize: story ? 47 : 39, lineHeight: 1, maxWidth: 350 }}>{away ? card.home.name : card.title?.trim() || card.home.name}</div>
             </div>
             <div style={{
               display: "flex",
@@ -205,6 +205,7 @@ export function ResultPoster({
               alignItems: "center",
               justifyContent: "center",
               minWidth: 220,
+              flexShrink: 0,
               backgroundColor: "rgba(12,18,15,.88)",
               border: "3px solid rgba(255,255,255,.82)",
               borderRadius: 999,

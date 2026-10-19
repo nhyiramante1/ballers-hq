@@ -4,6 +4,8 @@ import {
   events,
   matchPlayers,
   matches,
+  matchMvpVotes,
+  matchMvpAwards,
   profiles,
   ratingHistory,
   ratings,
@@ -134,6 +136,77 @@ describe("rating write and reveal against a real database", () => {
       .where(eq(matchPlayers.matchId, world.match.id));
     await harness.db.insert(events).values({ matchId: world.match.id, kind: "attendance.close.adjudicated" });
   }
+
+  it("lets three non-playing squad members count at full weight without creating roster rows", async () => {
+    const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
+    const spectators = await Promise.all([seedUser("FanOne"), seedUser("FanTwo"), seedUser("FanThree")]);
+    await harness.db.insert(squadMembers).values(spectators.map(user => ({ squadId: world.squad.id, userId: user.id })));
+    const service = createMatchService(harness.db);
+    const before = await service.get(world.match.id, spectators[0]!.id);
+    expect(before.viewer).toMatchObject({ canRate: true, hasRatingCandidates: true, canVoteMvp: false, ratingsReceivedCount: null });
+    expect(before.ratingReceived).toBeNull();
+    expect((await service.list(spectators[0]!.id)).find(match => match.id === world.match.id)?.viewer.canRate).toBe(true);
+    for (const spectator of spectators) {
+      await submitRating(harness.db, { matchId: world.match.id, playerId: world.rateePlayer.id,
+        raterId: spectator.id, input: { stars: 5 }, now: NOW });
+    }
+    await revealRatings(harness.db, { matchId: world.match.id, now: new Date(Date.now() + 2 * 60 * 60_000) });
+    const [history] = await harness.db.select().from(ratingHistory).where(eq(ratingHistory.userId, world.ratee.id));
+    expect(history).toMatchObject({ raterCount: 3, matchScore: 99 });
+    expect(history!.after).toBeCloseTo(computePlayerRating([{ score: 99, raterCount: 3 }]), 8);
+    expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.matchId, world.match.id))).toHaveLength(4);
+  });
+
+  it.each(["removed", "suspended", "outsider"])("denies a %s rater in reads and writes", async (condition) => {
+    const world = await seedWorld(new Date(Date.now() + 60 * 60_000));
+    const user = condition === "outsider" ? await seedUser("Outside") : world.rater;
+    if (condition === "removed") await harness.db.delete(squadMembers).where(eq(squadMembers.userId, user.id));
+    if (condition === "suspended") await harness.db.update(profiles).set({ suspendedAt: NOW }).where(eq(profiles.userId, user.id));
+    await expect(submitRating(harness.db, { matchId: world.match.id, playerId: world.rateePlayer.id,
+      raterId: user.id, input: { stars: 4 }, now: NOW })).rejects.toMatchObject({ code: "forbidden" });
+    if (condition !== "outsider") {
+      const read = createMatchService(harness.db).get(world.match.id, user.id);
+      try { expect((await read).viewer.canRate).toBe(false); }
+      catch (error) { expect(error).toMatchObject({ code: expect.stringMatching(/forbidden|not_found/) }); }
+    }
+  });
+
+  it("waits for non-playing members before early reveal but never pushes them to rate", async () => {
+    const world = await seedWorld();
+    const spectator = await seedUser("Watching");
+    await harness.db.insert(squadMembers).values({ squadId: world.squad.id, userId: spectator.id });
+    await closeAttendance(world);
+    const pushes = await notifyRatingPrompt(harness.db, null, world.match.id, "rate_now", NOW);
+    expect(pushes.claimed).toBe(4);
+    const claims = await harness.db.select().from(events).where(eq(events.kind, "notification.rate_now.delivery"));
+    expect(claims.some(event => event.userId === spectator.id)).toBe(false);
+    for (const raterId of [world.rater.id, world.secondRater.id, world.thirdRater.id, world.ratee.id]) {
+      await submitRating(harness.db, { matchId: world.match.id, playerId: raterId === world.ratee.id
+        ? world.raterPlayer.id : world.rateePlayer.id, raterId, input: { stars: 4 }, now: NOW });
+    }
+    expect((await harness.db.select().from(matches))[0]!.ratingsRevealedAt).toBeNull();
+    await submitRating(harness.db, { matchId: world.match.id, playerId: world.rateePlayer.id,
+      raterId: spectator.id, input: { stars: 4 }, now: NOW });
+    expect((await harness.db.select().from(matches))[0]!.ratingsRevealedAt).toEqual(NOW);
+  });
+
+  it("excludes legacy self ratings and self MVP votes from privacy thresholds and settlement", async () => {
+    const world = await seedWorld(new Date(NOW.getTime() - 60_000));
+    await harness.db.insert(ratings).values([world.rater.id, world.secondRater.id, world.ratee.id].map(raterId => ({
+      matchId: world.match.id, raterId, rateeId: world.ratee.id, overall: 99,
+    })));
+    await harness.db.insert(matchMvpVotes).values([world.rater.id, world.secondRater.id, world.ratee.id].map(voterId => ({
+      matchId: world.match.id, voterId, candidateMatchPlayerId: world.rateePlayer.id,
+    })));
+    await revealRatings(harness.db, { matchId: world.match.id, now: NOW });
+    const [history] = await harness.db.select().from(ratingHistory);
+    expect(history).toMatchObject({ raterCount: 2, after: 80 });
+    const detail = await createMatchService(harness.db).get(world.match.id, world.ratee.id);
+    expect(detail.ratingReceived).toEqual({ status: "not_enough" });
+    expect(detail.viewer.hasRatedTeammates).toBe(false);
+    expect(detail.viewer.hasVotedMvp).toBe(false);
+    expect(await harness.db.select().from(matchMvpAwards)).toEqual([]);
+  });
 
   it("attendance adjudication actually triggers a once-per-player rate-now claim", async () => {
     const f = await seedWorld();
@@ -318,7 +391,7 @@ describe("rating write and reveal against a real database", () => {
     expect(stored[0]?.revealedAt).toBeNull();
   });
 
-  it("refuses self-rating and either participant missing check-in", async () => {
+  it("refuses self-rating and absent ratees, but lets non-playing members rate", async () => {
     const world = await seedWorld();
     await expect(submitRating(harness.db, {
       matchId: world.match.id,
@@ -348,7 +421,7 @@ describe("rating write and reveal against a real database", () => {
       raterId: world.rater.id,
       input: { stars: 4 },
       now: NOW,
-    })).rejects.toMatchObject({ code: "rsvp_closed" } satisfies Partial<ApiError>);
+    })).resolves.toMatchObject({ playerId: world.secondPlayer.id });
   });
 
   it("lets vouched-present players rate and be rated without check-in timestamps", async () => {

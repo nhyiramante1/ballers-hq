@@ -17,6 +17,15 @@ describe("canRate", () => {
   const ratee = { userId: "ratee", checkedInAt: new Date(), attendance: "unknown" as const, squadId: "home" };
   const match = { windowOpen: true, blocked: false };
 
+  it("admits an active non-playing member but not an explicitly inactive attendee", () => {
+    const spectator = { ...rater, checkedInAt: null, activeSquadMember: true };
+    expect(canRate(spectator, ratee, match)).toBe(true);
+    expect(showAsRatingCandidateToViewer(spectator, ratee, match)).toBe(true);
+    expect(canRate({ ...rater, activeSquadMember: false }, ratee, match)).toBe(false);
+    expect(canRate(spectator, { ...ratee, checkedInAt: null }, match)).toBe(false);
+    expect(canRate(spectator, { ...ratee, userId: spectator.userId }, match)).toBe(false);
+  });
+
   it.each([
     ["the window is closed", rater, ratee, { ...match, windowOpen: false }],
     ["the rater is missing", null, ratee, match],

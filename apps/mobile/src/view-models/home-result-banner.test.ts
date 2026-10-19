@@ -31,19 +31,24 @@ function settled(overrides: Partial<MatchSummary> = {}): MatchSummary {
       challengeClosesAt: reveal.toISOString(), disputeWindowOpen: false, disputedBySide: null,
       forfeitSuggestedFor: [],
     },
+    counts: { checkedIn: 12, confirmed: 12, guestsPending: 0, expectedTurnout: 12 },
     viewer: { canManageMatch: false, attendance: 'present' },
     ...overrides,
   } as MatchSummary;
 }
 
 describe('Home result selection', () => {
-  it('starts at full time and keeps Last time for exactly 72 hours from it', () => {
+  it('never promotes not-played or attendance-empty matches as results', () => {
+    expect(latestHomeResult([settled({ attendanceUnrecorded: true })], false, reveal)).toBeNull();
+    expect(latestHomeResult([settled({ notPlayedAt: reveal.toISOString() })], false, reveal)).toBeNull();
+  });
+  it('starts at full time and keeps the latest played result beyond 72 hours', () => {
     const match = settled();
     const ended = resultEndsAt(match);
     expect(resultRevealAt(match)).toEqual(reveal);
     expect(latestHomeResult([match], true, new Date(ended.getTime() - 1))).toBeNull();
     expect(latestHomeResult([match], true, new Date(ended.getTime() + HOME_RESULT_STRIP_WINDOW_MS))).toBe(match);
-    expect(latestHomeResult([match], true, new Date(ended.getTime() + HOME_RESULT_STRIP_WINDOW_MS + 1))).toBeNull();
+    expect(latestHomeResult([match], true, new Date(ended.getTime() + HOME_RESULT_STRIP_WINDOW_MS + 1))).toBe(match);
   });
 
   it('leads with the most recent finished match, even before its ratings are revealed (owner, 2026-10-14)', () => {
@@ -95,6 +100,11 @@ describe('Home result selection', () => {
 });
 
 describe('Your run', () => {
+  it('ignores not-played and unrecorded matches instead of breaking or extending a streak', () => {
+    const ignored = settled({ notPlayedAt: reveal.toISOString(), viewer: { ...settled().viewer, attendance: 'no_show' } });
+    const unrecorded = settled({ attendanceUnrecorded: true });
+    expect(yourRun({ matchesPlayed: 1, showRate: 1 }, [ignored, unrecorded, settled()])?.streak).toBe(1);
+  });
   it('counts consecutive present or late appearances and keeps the show rate', () => {
     const matches = [
       settled({ id: 'latest', kickoffAt: '2026-10-09T12:00:00.000Z', viewer: { ...settled().viewer, attendance: 'late' } }),

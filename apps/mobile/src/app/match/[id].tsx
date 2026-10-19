@@ -1,9 +1,10 @@
 import type { RsvpInput, SquadMember } from '@campus-ball/shared/contract';
+import { fullTimeAttribution } from '@campus-ball/shared/match-rules';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import type { TeamMode } from '@campus-ball/shared';
 import { APP_NAME } from '@campus-ball/shared/config';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { AddPlayerControl } from '@/components/match/add-player-control';
@@ -63,7 +64,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -81,23 +82,29 @@ export default function MatchDetailScreen() {
   const [draftTitle, setDraftTitle] = useState('');
   const [draftNotes, setDraftNotes] = useState('');
   const [squadRoles, setSquadRoles] = useState<Map<string, SquadMember['role']>>(() => new Map());
+  const squadMembers = useRef<SquadMember[]>([]);
+  const memberSquadId = match ? viewedSquadId(match, viewerId) : undefined;
 
   // Role marks are supplemental: a failed member-list read must never make the match itself
   // unavailable. Every squad member may read this endpoint; guests simply render no mark.
   useFocusEffect(useCallback(() => {
-    const squadId = match?.squad.id;
+    const squadId = memberSquadId;
+    squadMembers.current = [];
     setSquadRoles(new Map());
     if (!squadId) {
       return;
     }
     let current = true;
     void api.listSquadMembers(squadId).then((members) => {
-      if (current) setSquadRoles(new Map(members.map((member) => [member.player.id, member.role])));
+      if (current) {
+        squadMembers.current = members;
+        setSquadRoles(new Map(members.map((member) => [member.player.id, member.role])));
+      }
     }).catch(() => {
       if (current) setSquadRoles(new Map());
     });
   return () => { current = false; };
-  }, [api, match?.squad.id]));
+  }, [api, memberSquadId, addingPlayer]));
 
   /**
    * A clock, because this screen states two things that decay while it sits open: the
@@ -124,6 +131,10 @@ export default function MatchDetailScreen() {
     return () => clearInterval(timer);
   }, []);
   const [sideAnswer, setSideAnswer] = useState<{ matchId: string; input: RsvpInput } | null>(null);
+  const [undoCandidate, setUndoCandidate] = useState<{ id: string; name: string } | null>(null);
+  const [undoNotice, setUndoNotice] = useState<{ id: string; name: string } | null>(null);
+  const [confirmingFullTimeUndo, setConfirmingFullTimeUndo] = useState(false);
+  const [confirmingNotPlayed, setConfirmingNotPlayed] = useState(false);
 
   if (loading) return <CenteredLoadingScreen label="Loading match…" />;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
@@ -134,6 +145,8 @@ export default function MatchDetailScreen() {
    */
   const live = showsPreMatchSections(match.status);
   const finished = match.status === 'completed' || match.status === 'settled';
+  const endedLabel = fullTimeAttribution(match);
+  const canUndoFullTime = match.viewer.canUndoFullTime === true && !!match.fullTimeUndoUntil && now < new Date(match.fullTimeUndoUntil);
   const lineupOpen = lineupEditingOpen(match, now);
   const graceNotice = lineupGraceNotice(match, now);
   const cancellation = cancelledMatchPresentation(match.status);
@@ -169,10 +182,18 @@ export default function MatchDetailScreen() {
         ) : undefined}>
         <View style={styles.heading}>
           <ThemedText type="caption" themeColor="warning">BALL CALLED OFF</ThemedText>
-          <ThemedText type="title">{cancellation.title}</ThemedText>
+          <ThemedText type="title">{match.notPlayedAt ? 'This match didn’t happen' : cancellation.title}</ThemedText>
           <ThemedText>{match.venue.name}</ThemedText>
-          <ThemedText themeColor="textSecondary">{cancellation.body}</ThemedText>
+          <ThemedText themeColor="textSecondary">{match.notPlayedAt ? 'Attendance and results do not count.' : cancellation.body}</ThemedText>
         </View>
+        {match.viewer.canUndoNotPlayed && <ActionButton label="Undo not played" tone="secondary"
+          disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />}
+        {confirmingNotPlayed && <AlertDialog title="Restore this match?" message="Restore its recorded attendance and results."
+          onDismiss={() => setConfirmingNotPlayed(false)} actions={[
+            { label: 'Keep as is', onPress: () => setConfirmingNotPlayed(false) },
+            { label: 'Confirm', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(true); } },
+          ]} />}
+        {error != null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not restore this match.')}</ThemedText>}
       </Screen>
     );
   }
@@ -195,10 +216,11 @@ export default function MatchDetailScreen() {
   // cannot import the server, which is exactly the gap CV-33 and CV-34 both fell through.
   const addOffer = addPlayerAvailability({
     status: match.status,
-    isHost: match.viewer.isHost,
+    isHost: match.viewer.canAddPlayer ?? (match.viewer.canManageGuests === true || match.viewer.isHost),
     maxPlayers: pitchCapacity,
     confirmed: squadSideConfirmed,
     usesWaitlist: false,
+    attendanceOpen: match.viewer.canAddPlayer === true,
   });
   // CV-35. Null on everything that is not `completed` or `settled`, which is what keeps the
   // section off a match that has not been played yet.
@@ -379,6 +401,9 @@ export default function MatchDetailScreen() {
   const remindPanel = match.viewer.remindSquadId &&
     (match.viewer.canRemindSquad === true || match.viewer.remindSquadAvailableAt) ? (
       <Section title="Reach the squad">
+        {match.awaySquad && <ThemedText type="caption" themeColor="textSecondary">
+          {match.viewer.remindSquadId === match.squad.id ? match.squad.name : match.awaySquad.name}
+        </ThemedText>}
         {match.viewer.remindSquadAvailableAt && !match.viewer.canRemindSquad && (
           <ThemedText themeColor="textSecondary">
             Available again at {new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
@@ -405,7 +430,9 @@ export default function MatchDetailScreen() {
   const ratingPanel = match.viewer.canRate ? (
     <Section title="Rate players">
       <RatingProgress count={match.viewer.ratingsReceivedCount} />
-      <ThemedText themeColor="textSecondary">Rate the people you played with.</ThemedText>
+      <ThemedText themeColor="textSecondary">{match.viewer.hasRatedTeammates
+        ? 'You can edit your ratings until the window closes.'
+        : `Rate the players from ${matchTitle(match)}.`}</ThemedText>
       <ActionButton label="Rate players" onPress={() => router.push(`/rate/${match.id}` as never)} />
     </Section>
   ) : null;
@@ -426,6 +453,17 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {endedLabel && <Section title="Full time">
+        <ThemedText themeColor="textSecondary">{endedLabel}</ThemedText>
+        {canUndoFullTime && <ActionButton label="Undo Full time" tone="secondary" disabled={pending}
+          onPress={() => setConfirmingFullTimeUndo(true)} />}
+      </Section>}
+      {confirmingFullTimeUndo && <AlertDialog title="Resume the match?"
+        message="The match returns to live and its attendance and ratings deadlines move back to the open-ended schedule."
+        onDismiss={() => setConfirmingFullTimeUndo(false)} actions={[
+          { label: 'Keep ended', onPress: () => setConfirmingFullTimeUndo(false) },
+          { label: 'Undo Full time', onPress: () => { setConfirmingFullTimeUndo(false); void undoFullTime(); } },
+        ]} />}
       {promoteRating && !matchRevealAvailable(match) && ratingPanel}
       {confirmingFullTime && (
         <AlertDialog
@@ -446,7 +484,22 @@ export default function MatchDetailScreen() {
         />
       )}
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
-      {finished && (
+      {/* The explanation stays at the top when it changes what the screen means; the controls to mark or
+          restore a match live at the bottom, so Rate players leads a finished match (owner, 2026-10-18). */}
+      {(match.notPlayedAt || match.attendanceUnrecorded) && (
+        <Section title={match.notPlayedAt ? 'This match didn’t happen' : 'Match played status'}>
+          <ThemedText themeColor="textSecondary">
+            {match.notPlayedAt ? 'Attendance and results do not count.' : 'No attendance recorded. Results stay hidden until someone is confirmed as having played.'}
+          </ThemedText>
+        </Section>
+      )}
+      {confirmingNotPlayed && <AlertDialog title={match.viewer.canUndoNotPlayed ? 'Restore this match?' : 'This match didn’t happen?'}
+        message={match.viewer.canUndoNotPlayed ? 'Restore its recorded attendance and results.' : 'Remove attendance penalties, ratings and results. A match controller can undo this within 72 hours.'}
+        onDismiss={() => setConfirmingNotPlayed(false)} actions={[
+          { label: 'Keep as is', onPress: () => setConfirmingNotPlayed(false) },
+          { label: 'Confirm', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(match.viewer.canUndoNotPlayed === true); } },
+        ]} />}
+      {finished && !match.attendanceUnrecorded && (
         <>
           {matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />
@@ -956,7 +1009,7 @@ export default function MatchDetailScreen() {
                   row={row}
                   disabled={pending}
                   onVouch={row.canVouch ? () => { void vouchForPlayer(row.player.id); } : undefined}
-                  onUndoVouch={row.canUndoVouch ? () => { void undoVouchForPlayer(row.player.id); } : undefined}
+                  onUndoVouch={row.canUndoVouch ? () => setUndoCandidate({ id: row.player.id, name: row.player.displayName }) : undefined}
                 />
               ))}
               {review.unrecorded > 0 && (
@@ -1011,16 +1064,30 @@ export default function MatchDetailScreen() {
         open={addingPlayer}
         name={newPlayerName}
         disabled={pending}
+        members={squadMembers.current.map(member => member.player).filter(member => member.id !== viewerId &&
+          !match.players.some(player => player.userId === member.id && (player.attendance === 'present' || player.attendance === 'late')))}
+        onAddMember={(userId) => {
+          void addPlayer({ userId, ...(match.awaySquad ? { squadId: viewedSide } : {}) }).then(updated => {
+            if (updated) { setAddingPlayer(false); setNewPlayerName(''); }
+          });
+        }}
         onOpen={() => setAddingPlayer(true)}
         onCancel={() => { setAddingPlayer(false); setNewPlayerName(''); }}
         onChangeName={setNewPlayerName}
         onSubmit={() => {
           const name = newPlayerName.trim();
-          setAddingPlayer(false);
-          setNewPlayerName('');
-          void addPlayer({ name });
+          void addPlayer({ name, ...(match.awaySquad ? { squadId: viewedSide } : {}) }).then(updated => {
+            if (updated) { setAddingPlayer(false); setNewPlayerName(''); }
+          });
         }}
       />
+      {(match.viewer.canMarkNotPlayed || match.viewer.canUndoNotPlayed) && (
+        <Section title="Match played status">
+          <ActionButton
+            label={match.viewer.canUndoNotPlayed ? 'Undo not played' : 'This match didn’t happen'} tone="secondary"
+            disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />
+        </Section>
+      )}
       {(match.viewer.canManageMatch === true || match.notes != null) && (
         <Section title="Match details">
           {match.viewer.canManageMatch === true ? editingDetails ? (
@@ -1088,6 +1155,22 @@ export default function MatchDetailScreen() {
           )}
         </Section>
       )}
+      {undoCandidate && <AlertDialog title="Undo attendance vouch?" message={`${undoCandidate.name} will be marked absent. You can redo this.`} onDismiss={() => setUndoCandidate(null)} actions={[
+        { label: 'Keep vouch', onPress: () => setUndoCandidate(null) },
+        { label: 'Undo vouch', onPress: () => {
+          const candidate = undoCandidate;
+          setUndoCandidate(null);
+          void undoVouchForPlayer(candidate.id).then(updated => { if (updated) setUndoNotice(candidate); });
+        } },
+      ]} />}
+      {undoNotice && <AlertDialog title="Vouch undone" message={`${undoNotice.name} is marked absent.`} onDismiss={() => setUndoNotice(null)} actions={[
+        { label: 'Done', onPress: () => setUndoNotice(null) },
+        { label: 'Redo', emphasis: 'preferred', onPress: () => {
+          const notice = undoNotice;
+          setUndoNotice(null);
+          void vouchForPlayer(notice.id);
+        } },
+      ]} />}
       <Section title="Safety">
         <ActionButton label="Report this match" tone="warning" onPress={() => router.push({
           pathname: '/report',

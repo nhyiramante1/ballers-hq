@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import {
   accounts,
   events,
@@ -23,10 +23,11 @@ import { retryPostgresDeadlock } from "../account/delete";
 import { lockRatingInteraction, usersBlockEachOther } from "../moderation/service";
 import { settleMatchMvp } from "../mvp/service";
 import { ratingWindowIsOpen } from "./window";
-import { attendanceWasClosed, everyoneSubmitted, playedRatingUserIds, submittedRatingUserIds } from "./participants";
+import { attendanceWasClosed, everyoneSubmitted, ratingMembers, submittedRatingUserIds } from "./participants";
 import { notifyRatingsRevealed } from "../push/rating-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { scheduleResultCardWarm } from "../match/result-card-warm";
+import { hasMatchAttendance } from "../match/played";
 
 export { ratingWindowIsOpen } from "./window";
 
@@ -92,25 +93,19 @@ export async function submitRating(
     if (!match) throw new ApiError("not_found", "Match not found");
 
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    const [rater] = await tx.select({
-      userId: matchPlayers.userId,
-      checkedInAt: matchPlayers.checkedInAt,
-      attendance: matchPlayers.attendance,
-      squadId: matchPlayers.squadId,
-    }).from(matchPlayers).where(and(
-      eq(matchPlayers.matchId, args.matchId),
-      eq(matchPlayers.userId, args.raterId),
-    ));
-    const initialWindowOpen = Boolean(rater && ratingWindowIsOpen({
+    const initialWindowOpen = ratingWindowIsOpen({
       status,
       ratingsRevealAt: match.ratingsRevealAt,
-      checkedInAt: rater?.checkedInAt ?? null,
-      attendance: rater?.attendance ?? "unknown",
+      checkedInAt: null,
+      attendance: "unknown",
+      activeSquadMember: true,
       now,
-    }));
-    if (!rater || !initialWindowOpen) {
+    });
+    if (!initialWindowOpen) {
       throw new ApiError("rsvp_closed", "The rating window is not open");
     }
+    const rater = (await ratingMembers(tx, args.matchId)).find(member => member.userId === args.raterId);
+    if (!rater) throw new ApiError("forbidden", "This interaction is not available");
 
     const [ratee] = await tx.select({
       id: matchPlayers.id,
@@ -144,6 +139,7 @@ export async function submitRating(
     // A production request may have waited on either participant profile. Explicit test clocks
     // remain stable, while wall time is sampled again at the authoritative decision boundary.
     const eligibilityNow = args.now ?? new Date();
+    const currentRater = (await ratingMembers(tx, args.matchId)).find(member => member.userId === args.raterId);
     const eligibilityStatus = deriveStatus(
       loaded.facts,
       loaded.players,
@@ -153,14 +149,15 @@ export async function submitRating(
     const windowOpen = ratingWindowIsOpen({
       status: eligibilityStatus,
       ratingsRevealAt: match.ratingsRevealAt,
-      checkedInAt: rater.checkedInAt,
+      checkedInAt: rater.checkedInAt ? new Date(rater.checkedInAt) : null,
       attendance: rater.attendance,
+      activeSquadMember: currentRater?.activeSquadMember === true,
       now: eligibilityNow,
     });
     if (!windowOpen) {
       throw new ApiError("rsvp_closed", "The rating window is not open");
     }
-    const eligibleRater = accountBacked ? rater : { ...rater, userId: null };
+    const eligibleRater = accountBacked && currentRater ? currentRater : null;
     const eligibleRatee = accountBacked ? ratee : { ...ratee, userId: null };
     if (!canRate(eligibleRater, eligibleRatee, {
       windowOpen,
@@ -214,6 +211,16 @@ export async function maybeRevealRatingsEarly(db: Db, matchId: string, now?: Dat
     // Never turn a durable submission/attendance close into a false failure. The 24h job remains.
     console.error("[rating] Early reveal failed", { matchId, error });
   }
+}
+
+/** The scheduled reveal may already have skipped a match with no attendance. A late repair
+ * must not depend on that one-shot delivery being repeated. */
+export async function revealAfterAttendanceRepair(db: Db, matchId: string, now = new Date()): Promise<void> {
+  const [match] = await db.select({ revealAt: matches.ratingsRevealAt }).from(matches).where(eq(matches.id, matchId));
+  if (match?.revealAt && now >= match.revealAt) {
+    const outcome = await revealRatings(db, { matchId, now });
+    if (outcome.status === "revealed") await notifyRatingsRevealed(db, bestEffortApnsSender(), matchId);
+  } else await maybeRevealRatingsEarly(db, matchId, now);
 }
 
 type Aggregate = { rateeId: string; score: number; raterCount: number; stdDev: number | null };
@@ -321,6 +328,9 @@ export async function revealRatings(
       awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
     }).from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
+    if (loaded.facts.cancelledAt || !await hasMatchAttendance(tx, args.matchId)) {
+      return { status: "skipped", updatedPlayers: 0 };
+    }
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     const decision = ratingRevealDecision({ status, ...match, now });
     if (decision === "already_revealed") {
@@ -329,7 +339,7 @@ export async function revealRatings(
     if (args.onlyIfEveryoneRated) {
       if (status !== "completed" || match.ratingsRevealAt === null ||
           !await attendanceWasClosed(tx, args.matchId) ||
-          !everyoneSubmitted(await playedRatingUserIds(tx, args.matchId),
+          !everyoneSubmitted((await ratingMembers(tx, args.matchId)).flatMap(member => member.userId ? [member.userId] : []),
             await submittedRatingUserIds(tx, args.matchId))) {
         return { status: "skipped", updatedPlayers: 0 };
       }
@@ -348,7 +358,7 @@ export async function revealRatings(
     const rows = await tx.select({
       rateeId: ratings.rateeId,
       overall: ratings.overall,
-    }).from(ratings).where(eq(ratings.matchId, args.matchId));
+    }).from(ratings).where(and(eq(ratings.matchId, args.matchId), ne(ratings.raterId, ratings.rateeId)));
     const aggregates = ratingAggregates(rows);
     const rateeIds = aggregates.map((aggregate) => aggregate.rateeId);
     const lockedProfiles = rateeIds.length === 0 ? [] : await tx.select({
@@ -373,7 +383,7 @@ export async function revealRatings(
         raterCount: ratingHistory.raterCount,
       }).from(ratingHistory)
         .innerJoin(matches, eq(matches.id, ratingHistory.matchId))
-        .where(eq(ratingHistory.userId, aggregate.rateeId));
+        .where(and(eq(ratingHistory.userId, aggregate.rateeId), isNull(matches.cancelledAt)));
       /**
        * **Ordered by match END, which is the key reveals actually fire on — CV-61.**
        *

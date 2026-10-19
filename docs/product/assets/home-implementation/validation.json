@@ -1,0 +1,78 @@
+{
+  "capturedAt": "2026-10-19T01:57:20.957Z",
+  "boundary": "Real HomeScreen/useMatches with fictional MatchApi responses; no production network",
+  "records": [
+    {
+      "scene": "squad",
+      "width": 390,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 0,
+      "expandCollapseReexpand": false,
+      "pageErrors": []
+    },
+    {
+      "scene": "squad",
+      "width": 1440,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 0,
+      "expandCollapseReexpand": false,
+      "pageErrors": []
+    },
+    {
+      "scene": "intra",
+      "width": 390,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 0,
+      "expandCollapseReexpand": false,
+      "pageErrors": []
+    },
+    {
+      "scene": "intra",
+      "width": 1440,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 0,
+      "expandCollapseReexpand": false,
+      "pageErrors": []
+    },
+    {
+      "scene": "unplayed",
+      "width": 390,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 0,
+      "expandCollapseReexpand": false,
+      "pageErrors": []
+    },
+    {
+      "scene": "unplayed",
+      "width": 1440,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 0,
+      "expandCollapseReexpand": false,
+      "pageErrors": []
+    },
+    {
+      "scene": "history",
+      "width": 390,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 6,
+      "expandCollapseReexpand": true,
+      "pageErrors": []
+    },
+    {
+      "scene": "history",
+      "width": 1440,
+      "oneResult": true,
+      "currentFirst": true,
+      "historyTaps": 6,
+      "expandCollapseReexpand": true,
+      "pageErrors": []
+    }
+  ]
+}

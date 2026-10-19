@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
-import { and, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues, type Db } from '@campus-ball/db';
 import { MIN_MVP_BALLOTS, MIN_RATERS_TO_APPLY, type TeamColour } from '@campus-ball/shared';
 import { mvpContestKey } from '@campus-ball/shared/mvp';
 import { displayRating, engineScoreToRatingStars } from '@campus-ball/shared/rating';
 import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
+import { hasMatchAttendance } from './played';
 
 export type PodiumCandidate = {
   nickname?: string | null;
@@ -73,6 +74,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
   if (!base || base.match.ratingsRevealedAt === null || base.match.ratingsRevealedAt > now || base.match.cancelledAt !== null ||
       !['completed', 'settled'].includes(base.match.status)) return null;
   const match = base.match;
+  if (!await hasMatchAttendance(db, match.id)) return null;
   const [away] = match.awaySquadId === null ? [] : await db.select({ name: squads.name, suspendedAt: squads.suspendedAt })
     .from(squads).where(eq(squads.id, match.awaySquadId));
   if (match.awaySquadId !== null && match.awaySquadAcceptedAt !== null && (!away || away.suspendedAt !== null)) return null;
@@ -81,7 +83,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
     .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId)).where(eq(matchPlayers.matchId, match.id));
   const participantIds = roster.flatMap(row => row.player.userId ? [row.player.userId] : []);
   const [given, votes, awards, blocks] = await Promise.all([
-    db.select({ userId: ratings.rateeId, overall: ratings.overall }).from(ratings).where(eq(ratings.matchId, match.id)),
+    db.select({ userId: ratings.rateeId, overall: ratings.overall }).from(ratings).where(and(eq(ratings.matchId, match.id), ne(ratings.raterId, ratings.rateeId))),
     db.select({ voterId: matchMvpVotes.voterId, candidateId: matchMvpVotes.candidateMatchPlayerId }).from(matchMvpVotes).where(eq(matchMvpVotes.matchId, match.id)),
     db.select({ candidateId: matchMvpAwards.candidateMatchPlayerId }).from(matchMvpAwards).where(eq(matchMvpAwards.matchId, match.id)),
     participantIds.length === 0 ? [] : db.select({ blockerId: userBlocks.blockerId, blockedUserId: userBlocks.blockedUserId })
@@ -95,7 +97,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
   // Mirror settlement's persisted per-side contest grouping; do not reinterpret accepted ballots.
   const valid = votes.filter(vote => {
     const voter = byUser.get(vote.voterId), candidate = byId.get(vote.candidateId);
-    return voter && candidate && mvpContestKey(voter, context) !== null &&
+    return voter && candidate && candidate.userId !== vote.voterId && mvpContestKey(voter, context) !== null &&
       mvpContestKey(voter, context) === mvpContestKey(candidate, context);
   });
   const awardedContests = new Set(awards.flatMap(award => {

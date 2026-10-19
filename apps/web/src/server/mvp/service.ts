@@ -168,7 +168,7 @@ export async function settleMatchMvp(
   for (const vote of votes) {
     const voter = voterByUserId.get(vote.voterId);
     const candidate = playerById.get(vote.candidateMatchPlayerId);
-    if (!voter || !candidate) continue;
+    if (!voter || !candidate || candidate.userId === vote.voterId) continue;
     const context = { homeSquadId: args.homeSquadId, awaySquadId: args.awaySquadId };
     const contest = mvpContestKey(voter, context);
     if (contest === null || contest !== mvpContestKey(candidate, context)) continue;
