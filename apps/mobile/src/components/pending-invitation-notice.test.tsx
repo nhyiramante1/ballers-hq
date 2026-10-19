@@ -26,7 +26,7 @@ vi.mock('react', async (importOriginal) => {
   };
 });
 
-vi.mock('expo-blur', () => ({ BlurView: () => null }));
+vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('react-native', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-native')>();
   return {

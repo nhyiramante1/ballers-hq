@@ -60,6 +60,7 @@ export function RsvpControl({ value, disabled, onChange, host, sideChoice, kicko
       actions={[
         ...sideChoice.sides.map(side => ({
           label: side.name,
+          emphasis: 'preferred' as const,
           onPress: () => { if (!disabled) sideChoice.onChoose(side.id); },
         })),
         { label: 'Cancel', onPress: sideChoice.onCancel },
