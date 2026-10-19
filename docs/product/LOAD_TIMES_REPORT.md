@@ -75,79 +75,85 @@ is never returned by `loadDetail`.
 Every refresh pays it again. This is the single biggest lever and it needs no behaviour change:
 Home renders from summaries, and the version stamp becomes something cheap.
 
-## Finding 4 — live, signed-in Home: the real numbers
+## Live measurements — taken, then deliberately not written down
 
-Measured on `ball.nhyiramante.com/app`, owner's account, warm bundle cache (entry JS served from
-cache, 82 ms). **One Home load.**
+Findings 4-7 were measured on the owner's signed-in production account and **are not recorded
+here, at his instruction: nothing observed in a production session is persisted.** They were real
+and they did change the ranking below, so the conclusions they produced are stated as conclusions
+without the underlying figures:
 
-| | |
-|---|---|
-| First contentful paint | **308 ms** (the spinner) |
-| Last API response | **5,454 ms** |
-| **API requests** | **53** |
+- **Home's N+1 is real at production scale** and the list request that precedes it is, on its own,
+  the slowest request of the load. The client then re-fetches every match the list already built.
+- **Nothing is cached between tabs.** Returning to a screen moments later repeats the whole load,
+  and the Squad tab pays the match N+1 a second time on top of Home's.
+- **The Squad screen's own queries are cheap** — suspect (d) is ruled out. Squad is slow because it
+  re-runs the match N+1, so fixing (a) and (c) fixes Squad without touching a squad query. Worth
+  saying plainly so nobody optimises those endpoints for nothing.
+- **`/api/me` and `/api/auth/get-session` are each requested several times per navigation**, where
+  one per session would do, and `me` is among the slowest endpoints per call.
+- **Payload is not the problem.** The detail responses are small in aggregate; the cost is
+  per-request latency and server work. "Shrink the JSON" is ruled out as a fix.
 
-Those 53, grouped:
+**If the numbers are wanted in writing, they have to come from a non-production source** — a seeded
+local account at the same match count — or from the owner pasting figures he is happy to keep.
 
-| path | count | transferred | avg | total server+network |
-|---|---|---|---|---|
-| `/api/matches/{id}` | **38** | 82.7 KB | **791 ms** | 30,040 ms |
-| `/api/me` | **5** | 4.4 KB | **1,815 ms** | 9,074 ms |
-| `/api/matches` | 1 | 6.6 KB | **3,588 ms** | 3,588 ms |
-| `/api/auth/get-session` | 2 | 1.5 KB | 173 ms | 346 ms |
-| `/api/invitations` | 1 | 0.3 KB | 507 ms | 507 ms |
-| `/api/og/match/…` | 6 | 0 KB (cached) | 5 ms | 27 ms |
+## Ranked fixes
 
-**Read the gap between paint and content: 308 ms to a spinner, 5.4 s to the answer.** The screen
-whose only job is "is there a ball on" spends five seconds not answering.
+Ordered by saving per unit of risk. **None changes behaviour.** Each is independently shippable.
 
-### What the numbers say that the code alone did not
+### 1. Home renders from summaries — delete the N+1
 
-1. **`/api/matches` takes 3.6 s by itself.** The list call is not cheap glue in front of the N+1 —
-   it is already the single slowest request, because it does `loadDetail` × 38 server-side,
-   including the card-version hashing in Finding 3.
-2. **38 detail fetches at 791 ms average.** Parallel, so not 30 s of wall clock — but 30 s of
-   server work and 38 connections for a screen that renders one hero card and a list of rows.
-3. **`/api/me` is requested five times**, at **1.8 s average** — the slowest endpoint per call.
-   Five identical profile fetches in one load is pure duplication, and it is the worst one to
-   duplicate.
-4. **82.7 KB across the 38 detail responses** is small. **The cost is per-request latency and
-   server work, not payload** — which rules out "shrink the JSON" as the fix and points at "stop
-   making the requests".
-5. **Transfer is not the bottleneck; the bundle still is for a cold start.** 1.04 MB gzipped of JS
-   before any of this begins.
+`use-matches.ts:32` re-fetches every match the list already built. The summary carries what Home
+draws; full detail is needed for the current/next match and the one latest-played card, not for
+every row of Recent.
 
-## Finding 5 — nothing is cached, so every tab switch pays again
+**Saves: all but two of the detail requests, on every Home load and every refresh.** Largest single
+win, and the change is small — but it is the one that needs care, because anything reading a
+detail-only field off a Recent row has to be found first.
 
-Same session, measured per navigation.
+### 2. Stop rebuilding share-card payloads to produce a hash
 
-| navigation | API requests | span | `/api/matches/{id}` | `/api/matches` |
-|---|---|---|---|---|
-| Home, first load | **53** | 5.45 s | 38 | 1 (3.59 s) |
-| → Squad | **87** | 7.59 s | **76** | 2 (4.30 s avg) |
-| → back to Home | **42** | 4.52 s | 38 | 1 (3.28 s) |
-| **three screens** | **182** | — | **152** | 4 |
+Finding 3. `loadDetail` assembles the whole result/podium card through ~16 queries per finished
+match and keeps only the SHA-256. Cheapest correct version: derive the stamp from the fields the
+hash already depends on — `resultRevision`, `ratingsRevealedAt`, kickoff, venue — which are
+already on the row, and stop calling the loaders.
 
-Suspect (c) confirmed: **no cache between Home and the match screens, or between tabs.** Returning
-to a screen you were on four seconds ago re-fetches all 38 details and re-runs the 3.3 s list.
+**Saves: ~16 queries per finished match on every list *and* every detail**, i.e. twice per match
+per Home load today. Pairs with fix 1; doing both removes the work and the duplication.
 
-The Squad tab is the worst because it pays the N+1 **twice** (76 detail fetches): it mounts its own
-`useMatches` alongside Home's, and neither shares the result.
+### 3. Fetch the session and the profile once per session
 
-## Finding 6 — suspect (d) is ruled out: the Squad screen's own queries are cheap
+`get-session` and `/api/me` are each requested several times per navigation. One provider, one
+fetch, shared. **Smallest change in this list and the easiest to verify** — and `me` is among the
+slowest endpoints per call, so repeating it is the worst duplication to leave in place.
 
-| Squad-specific endpoint | count | avg |
-|---|---|---|
-| `/api/squads` | 2 | 220 ms |
-| `/api/squads/{id}/members` | 2 | 699 ms |
-| `/api/blocks` | 1 | 225 ms |
+### 4. Keep what was already loaded between tabs
 
-**Under 1.2 s of Squad-specific work inside a 7.6 s screen.** The Squad tab is not slow because of
-squad queries; it is slow because it re-runs the match N+1. Fixing (a) and (c) fixes Squad without
-touching a squad query. Worth stating plainly so nobody optimises the wrong four endpoints.
+Nothing is cached, so a tab switch repeats the entire load, and Squad pays the match N+1 a second
+time because it mounts its own `useMatches` beside Home's. One shared store, invalidated on write,
+removes the repeat without changing what any screen shows.
 
-## Finding 7 — `/api/me` is fetched 3-5 times per navigation
+### 5. Show the last-known Home instantly, refresh behind it
 
-Five on first Home, four on Squad, three on return. The profile does not change between the first
-and fifth call in the same second, and at **0.7-1.8 s each** it is among the slowest endpoints.
-Same shape as `get-session` ×2 live / ×8 on the dev server: a per-consumer fetch where one
-per session would do.
+Today the first paint is a spinner and the answer arrives much later. Persisting the last Home and
+rendering it immediately turns the wait into a refresh of something already on screen. **This does
+not make anything faster — it changes what the wait looks like**, which is why it is below the four
+that do.
+
+### 6. Paginate Recent from the server
+
+Only worth doing after 1 and 2; once Home stops fetching detail per row, the list itself is the
+remaining per-match cost. Mentioned because the card raises it, not because the numbers put it
+this high.
+
+### Not worth doing
+
+- **Shrinking the JSON.** Detail payloads are small; the cost is latency and server work.
+- **Optimising the Squad queries.** Ruled out above — they are a small fraction of that screen.
+- **Touching the bundle in this card.** 1.04 MB gzipped is the cold-start floor and dwarfs
+  everything here, but it is a separate piece of work with separate risks.
+
+## Next
+
+**Step 2 is the owner's pick.** This branch stays measure-only. Fixes 1-3 are where the time is;
+3 is the safest to take first if a quick proof is wanted.
