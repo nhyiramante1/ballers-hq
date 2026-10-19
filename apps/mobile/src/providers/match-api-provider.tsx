@@ -52,13 +52,42 @@ export function configuredApi(
   });
 }
 
+/**
+ * **One `me()` in flight at a time — #279 fix 3.**
+ *
+ * Twenty call sites ask for the profile, and on a single Home load about five of them ask at once:
+ * `use-matches`, the onboarding redirect, the tour redirect, the pending-invitation notice, and
+ * the Squad tab when it mounts. Measured against production it was among the slowest endpoints
+ * per call, so it was the worst one in the app to be requesting five times in the same second.
+ *
+ * **Deduplicates in flight and caches nothing.** A second caller that arrives while a request is
+ * open shares that promise; a caller that arrives after it settles makes a fresh request. That is
+ * deliberately weaker than a TTL cache: it removes the duplication the measurement actually found
+ * — concurrent, same-instant calls — without introducing any window in which an edited profile
+ * could read back stale. A cache would be faster again and would need an invalidation story that
+ * every one of those twenty call sites would have to be audited against.
+ *
+ * **Wrapped here rather than at the call sites** so all twenty benefit without being touched, and
+ * so the mock gets it too — the demo pays the same duplication.
+ */
+function shareInFlightProfile(api: MatchApi): MatchApi {
+  let pending: ReturnType<MatchApi['me']> | null = null;
+  return Object.assign(Object.create(Object.getPrototypeOf(api) as object) as MatchApi, api, {
+    me() {
+      if (pending) return pending;
+      pending = api.me().finally(() => { pending = null; });
+      return pending;
+    },
+  });
+}
+
 export function MatchApiProvider({ children }: PropsWithChildren) {
   const { mode, sessionExpired } = useExperienceMode();
   const apiRef = useRef<MatchApi | null>(null);
   // While the entry choice is visible, keep the navigator on mock data underneath it. That
   // preserves Expo Router's always-mounted root without letting a pre-choice screen make a
   // live request. Choosing either mode remounts this provider with the intended client.
-  apiRef.current ??= configuredApi(mode ?? 'guest', sessionExpired);
+  apiRef.current ??= shareInFlightProfile(configuredApi(mode ?? 'guest', sessionExpired));
 
   return <MatchApiContext.Provider value={apiRef.current}>{children}</MatchApiContext.Provider>;
 }
