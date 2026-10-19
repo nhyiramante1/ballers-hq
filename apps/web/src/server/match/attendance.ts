@@ -1,3 +1,4 @@
+import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import { arrivalAttendance } from "@campus-ball/shared/arrivals";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlledRosterSquadIds } from "./squad-side";
@@ -476,6 +477,7 @@ export async function vouchAttendance(
         createdAt: now,
       });
     }
+    await refreshProvisionalAutomaticLineup(tx, args.matchId, now);
     return decision;
   });
   scheduleResultCardWarm(db, args.matchId);
@@ -538,6 +540,7 @@ export async function undoAttendanceVouch(
         byHost: match.hostId === args.reporterId,
       },
     });
+    await refreshProvisionalAutomaticLineup(tx, args.matchId, now);
     return "undone";
   });
   if (outcome === "undone") scheduleResultCardWarm(db, args.matchId);

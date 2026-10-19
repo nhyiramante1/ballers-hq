@@ -458,6 +458,41 @@ function refillOrdinaryFormation(
   }).sort((left, right) => left.playerId.localeCompare(right.playerId));
 }
 
+/** Add newly confirmed players without changing any surviving placement or deliberate bench. */
+export function extendManualLineup(
+  candidates: readonly ConfirmedLineupCandidate[],
+  formation: readonly LineupAssignment[],
+  fixedTeams: ReadonlyMap<string, Team> | null,
+  maxPlayers: number | null,
+  squadSides: boolean,
+  knownBenchIds: readonly string[] = [],
+): LineupAssignment[] {
+  const eligible = new Map(candidates.map(player => [player.playerId, player]));
+  const result = formation.filter(row => eligible.has(row.playerId)).map(row => ({ ...row, slot: { ...row.slot } }));
+  const represented = new Set([...result.map(row => row.playerId), ...knownBenchIds]);
+  const side = (team: Team) => result.filter(row => row.team === team);
+  const average = (team: Team) => {
+    const rows = side(team);
+    return rows.length ? rows.reduce((sum,row) => sum + playerRating(eligible.get(row.playerId)!),0) / rows.length : 0;
+  };
+  for (const player of earliestConfirmations(candidates, candidates.length)) {
+    if (represented.has(player.playerId)) continue;
+    const team = fixedTeams?.get(player.playerId) ?? (side('a').length !== side('b').length
+      ? side('a').length < side('b').length ? 'a' : 'b'
+      : average('a') <= average('b') ? 'a' : 'b');
+    const rows = side(team);
+    if (maxPlayers !== null && (squadSides ? rows.length >= Math.floor(maxPlayers / 2) : result.length >= maxPlayers)) continue;
+    // Outfield rows scale just as they do in the editor. Goal has a single slot.
+    const position = [...player.positions, ...OUTFIELD_ORDER].find(position =>
+      position !== 'gk' || !rows.some(row => row.slot.position === 'gk')) ?? 'mid';
+    const used = new Set(rows.filter(row => row.slot.position === position).map(row => row.slot.ordinal));
+    let ordinal = 1;
+    while (used.has(ordinal)) ordinal++;
+    result.push({ playerId: player.playerId, team, slot: { position, ordinal } });
+  }
+  return result.sort((a,b) => a.playerId.localeCompare(b.playerId));
+}
+
 /**
  * Generate into the formation already on the grass.
  *

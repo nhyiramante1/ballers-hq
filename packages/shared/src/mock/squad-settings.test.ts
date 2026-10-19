@@ -506,4 +506,27 @@ describe("item 10 mock runtime parity", () => {
     f.state.now = new Date(f.state.now.getTime() - 1);
     expect((await createMockApi(f.state).checkIn(f.match.id, input)).viewer.hasCheckedIn).toBe(true);
   });
+
+  it.each(['home','away'] as const)('extends a manual %s side without moving its existing players or the opponent',async side=>{
+    const f=fixture(side),own=side==='home'?f.home:f.away,other=side==='home'?f.away:f.home;
+    const team=side==='home'?'a' as const:'b' as const;
+    f.match.maxPlayers=6;
+    f.match.squadMatchSettings!.homeSharesLineup=true;
+    f.match.squadMatchSettings!.awaySharesLineup=true;
+    const api=createMockApi(f.state);
+    const assignments=f.match.players.filter(player=>player.squadId===own.id).map((player,index)=>({playerId:player.id,team,slot:{position:'def' as const,ordinal:index+1}}));
+    const saved=await api.saveSideLineup(f.match.id,{sideSquadId:own.id,expectedRevision:1,expectedSettingsRevision:0,assignments});
+    const oldPositions=saved.players.flatMap(player=>player.team && player.lineupSlot ? [{playerId:player.id,team:player.team,slot:player.lineupSlot}]:[]);
+    const added=await api.addPlayer(f.match.id,{name:'New keeper',squadId:own.id,preferredPosition:'gk'});
+    const positions=added.players.flatMap(player=>player.team && player.lineupSlot ? [{playerId:player.id,team:player.team,slot:player.lineupSlot}]:[]);
+    expect(positions).toHaveLength(oldPositions.length+1);
+    expect(positions).toEqual(expect.arrayContaining(oldPositions));
+    expect(added.players.find(player=>player.displayName==='New keeper')).toMatchObject({squadId:own.id,team,lineupSlot:{position:'gk',ordinal:1}});
+    const overflow=await api.addPlayer(f.match.id,{name:'Overflow',squadId:own.id});
+    expect(overflow.players.find(player=>player.displayName==='Overflow')).toMatchObject({team:null,lineupSlot:null});
+    expect(overflow.lineup.isStale).toBe(false);
+    expect(overflow.players.filter(player=>player.squadId===other.id).map(player=>[player.id,player.team,player.lineupSlot]))
+      .toEqual(saved.players.filter(player=>player.squadId===other.id).map(player=>[player.id,player.team,player.lineupSlot]));
+  });
+
 });
