@@ -29,8 +29,6 @@ export const HEADLINE_TEMPLATES: readonly Template[] = [
   { id: 'big-1', kind: 'big', render: c => `A ${c.attendance}-player turnout at ${c.venue}.` },
   { id: 'small-0', kind: 'small', render: c => `${c.attendance} took part. Full time at ${c.venue}.` },
   { id: 'small-1', kind: 'small', render: c => `Full time, with ${c.attendance} players taking part.` },
-  { id: 'title-0', kind: 'single', render: c => `${c.title}: full time.` },
-  { id: 'title-1', kind: 'single', render: c => `Full time for ${c.title}.` },
   { id: 'win-0', kind: 'win', render: c => `${c.winner} win ${c.score}.` },
   { id: 'win-1', kind: 'win', render: c => `${c.score} to ${c.winner} at full time.` },
   { id: 'win-2', kind: 'win', render: c => `${c.winner} take the win at ${c.venue}.` },
@@ -38,7 +36,7 @@ export const HEADLINE_TEMPLATES: readonly Template[] = [
   { id: 'narrow-0', kind: 'narrow', render: c => `One goal separates ${c.home} and ${c.away}.` },
   { id: 'narrow-1', kind: 'narrow', render: c => `${c.winner} win by a single goal.` },
   { id: 'big-win-0', kind: 'thrashing', render: c => `${c.winner} finish ${c.score} winners.` },
-  { id: 'big-win-1', kind: 'thrashing', render: c => `Four or more clear: ${c.winner} win ${c.score}.` },
+  { id: 'big-win-1', kind: 'thrashing', render: c => `${c.winner} win comfortably, ${c.score}.` },
   { id: 'clean-0', kind: 'clean', render: c => `${c.winner} win ${c.score} with a clean sheet.` },
   { id: 'clean-1', kind: 'clean', render: c => `A clean sheet and a ${c.score} win for ${c.winner}.` },
   { id: 'high-draw-0', kind: 'high-draw', render: c => `${c.home} and ${c.away} share it ${c.score}.` },
@@ -107,7 +105,8 @@ export function selectResultCardHeadline(args: HeadlineFacts) {
     }
     if (score && args.offAppOpponent) kinds.add('off-app');
   } else {
-    kinds.add(!args.awayName && args.title?.trim() ? 'single' : 'full');
+    // The poster already shows the match title; a pre-score headline names the venue instead.
+    kinds.add('full');
     if (args.attendance >= 16) kinds.add('big');
     if (args.attendance > 0 && args.attendance <= 8) kinds.add('small');
   }

@@ -3,14 +3,14 @@ import { HEADLINE_TEMPLATES, HEADLINE_MAX_LENGTH, selectResultCardHeadline, type
 const base: HeadlineFacts = { matchId: 'a', homeName: 'Black', awayName: 'White', venueName: 'Phi Chi Field', title: 'Jama Boys vs Black Stars', result: null, score: null, attendance: 18, mvp: null, ratingsRevealed: false };
 const scored = (home: number, away: number): HeadlineFacts => ({ ...base, score: { home, away, pending: false } });
 const all = (facts: HeadlineFacts) => Array.from({ length: 200 }, (_, i) => selectResultCardHeadline({ ...facts, matchId: String(i), ordinal: i % 2 }));
-describe('48 factual stage-aware headlines', () => {
-  it('contains 48 individually identified templates', () => { expect(HEADLINE_TEMPLATES).toHaveLength(48); expect(new Set(HEADLINE_TEMPLATES.map(t => t.id)).size).toBe(48); });
+describe('46 factual stage-aware headlines', () => {
+  it('contains 46 individually identified templates', () => { expect(HEADLINE_TEMPLATES).toHaveLength(46); expect(new Set(HEADLINE_TEMPLATES.map(t => t.id)).size).toBe(46); });
   it.each([
     ['thrashing', scored(6, 1), /big-win/], ['narrow', scored(1, 2), /narrow/], ['clean sheet', scored(4, 0), /clean/],
     ['high draw', scored(9, 9), /high-draw/], ['goalless', scored(0, 0), /zero/], ['draw', scored(1, 1), /draw/],
     ['walkover', { ...base, result: { status: 'final', outcome: 'home_win', forfeitedSide: 'away', homeScore: null, awayScore: null } }, /walkover/],
     ['big turnout', base, /big/], ['small turnout', { ...base, attendance: 6 }, /small/],
-    ['squad-only', { ...base, awayName: null }, /title/], ['off-app', { ...scored(2, 3), offAppOpponent: true }, /opponent/],
+    ['squad-only (venue, never the title the poster already shows)', { ...base, awayName: null }, /full|played|big/], ['off-app', { ...scored(2, 3), offAppOpponent: true }, /opponent/],
     ['ratings open', base, /full|played|big/],
     ['losing MVP', { ...scored(1, 2), ratingsRevealed: true, mvp: { name: 'Maya', score: 88, dayRating: 8.8, raterCount: 3, voted: true, side: 'home' } }, /losing/],
     ['near perfect', { ...base, ratingsRevealed: true, mvp: { name: 'Xanku', score: 98, dayRating: 9.8, raterCount: 3, voted: true } }, /perfect/],
