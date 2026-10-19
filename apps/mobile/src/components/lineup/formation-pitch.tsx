@@ -33,6 +33,7 @@ type AssignedPlayer = MatchPlayer & {
 export type FormationDensity = 'roomy' | 'standard' | 'dense';
 
 export type PlayerMarkerInteraction = {
+  markerRef?: (view: View | null) => void;
   selected: boolean;
   dragging: boolean;
   onPress: () => void;
@@ -53,6 +54,7 @@ export function FormationPitch({
   playerInteraction,
   teamColours = DEFAULT_TEAM_COLOURS,
   angled = false,
+  oneSide = angled,
 }: {
   players: MatchPlayer[];
   viewerId: string | null;
@@ -67,6 +69,8 @@ export function FormationPitch({
    * rather than a second one — see `markerPosition`.
    */
   angled?: boolean;
+  /** Spread one side over the whole pitch even when shown flat. */
+  oneSide?: boolean;
 }) {
   const assigned = players.filter(isAssigned);
   const ready = generated && assigned.length > 0;
@@ -75,7 +79,7 @@ export function FormationPitch({
   return (
     <View
       accessibilityLabel={editing ? `Manual lineup pitch with ${assigned.length} assigned players` : ready ? `Generated lineup with ${assigned.length} players` : 'Lineup not generated'}
-      style={[styles.pitch, angled && styles.pitchAngled, !ready && !editing && styles.pitchPending]}>
+      style={[styles.pitch, playerInteraction && styles.pitchEditing, angled && styles.pitchAngled, !ready && !editing && styles.pitchPending]}>
       {/*
         **Angled: one stage, drawn from the markers' own projection — owner 2026-09-14.** The tilted
         photograph disagreed with `angledPoint`, so the striker stood above the far goal line and a
@@ -100,6 +104,7 @@ export function FormationPitch({
             interaction={playerInteraction?.(player)}
             teamColours={teamColours}
             angled={angled}
+            oneSide={oneSide}
           />
         ))}
       </View>
@@ -141,6 +146,7 @@ function markerPosition(
   player: AssignedPlayer,
   peers: AssignedPlayer[],
   angled: boolean,
+  oneSide: boolean,
 ): { left: DimensionValue; top: DimensionValue; scale: number } {
   const toMarker = (candidate: AssignedPlayer): LineupMarker => ({
     id: candidate.id,
@@ -149,7 +155,7 @@ function markerPosition(
     ordinal: candidate.lineupSlot.ordinal,
   });
   const flat = lineupMarkerCoordinates(toMarker(player), peers.map(toMarker));
-  const point = projectedMarkerPoint(flat, player.team, angled);
+  const point = projectedMarkerPoint(flat, player.team, angled, oneSide);
   return { left: `${point.xPercent}%`, top: `${point.yPercent}%`, scale: point.scale };
 }
 
@@ -161,6 +167,7 @@ function PlayerMarker({
   interaction,
   teamColours,
   angled,
+  oneSide,
 }: {
   player: AssignedPlayer;
   peers: AssignedPlayer[];
@@ -169,8 +176,9 @@ function PlayerMarker({
   interaction?: PlayerMarkerInteraction;
   teamColours: TeamColours;
   angled: boolean;
+  oneSide: boolean;
 }) {
-  const { scale, ...position } = markerPosition(player, peers, angled);
+  const { scale, ...position } = markerPosition(player, peers, angled, oneSide);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
   const preferredLabel = compactPreferredPosition(preferredPosition);
   const dragGesture = useLineupDragGesture({
@@ -183,6 +191,8 @@ function PlayerMarker({
   return (
     <GestureDetector gesture={dragGesture}>
       <Pressable
+        ref={interaction?.markerRef}
+        collapsable={false}
         accessibilityRole={interaction ? 'button' : undefined}
         accessibilityLabel={markerLabel(player, isViewer)}
         accessibilityHint={interaction ? 'Press and hold, then drag left or right for precise placement; or tap and then tap a position to append.' : undefined}
@@ -247,6 +257,9 @@ const styles = StyleSheet.create({
     backgroundColor: FLAT_PITCH_COLOUR,
   },
   pitchPending: { aspectRatio: 1.25 },
+  // Keep the nearest bench row within a phone's drag range; do not grow a desktop editor into
+  // a screen-tall pitch. Read-only formations retain their original proportions.
+  pitchEditing: { maxWidth: 400, alignSelf: 'center', aspectRatio: 0.86 },
   /* Near-square: the receding pitch is wider than it is deep on screen, so a 68:105 box left dead green above it. */
   pitchAngled: { aspectRatio: 1.15, backgroundColor: 'transparent' },
   /* Room above the far goal line for a striker's name and below the near one for the keeper's. */

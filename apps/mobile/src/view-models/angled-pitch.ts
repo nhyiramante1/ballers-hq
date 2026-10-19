@@ -93,8 +93,9 @@ export function projectedMarkerPoint(
   point: FlatPoint,
   team: 'a' | 'b',
   angled: boolean,
+  oneSide = angled,
 ): AngledPoint {
-  if (!angled) return { xPercent: point.xPercent, yPercent: point.yPercent, scale: 1 };
+  if (!angled) return { xPercent: point.xPercent, yPercent: oneSide ? ownHalfAcrossPitch(point.yPercent, team) : point.yPercent, scale: 1 };
   return angledPoint({
     xPercent: point.xPercent,
     yPercent: ownHalfAcrossPitch(point.yPercent, team),
@@ -231,6 +232,7 @@ export type AngledBand = {
 export function angledBand(
   { topPercent, heightPercent }: FlatBand,
   team: 'a' | 'b' = 'a',
+  angled = true,
 ): AngledBand {
   /**
    * **Each side is seen from its own goal.** Team B's bands live in the upper half (`2..49`) and
@@ -238,16 +240,13 @@ export function angledBand(
    * them to zero, which collapsed all four away drop targets onto the far edge. The two edges of a
    * band also swap under that mirror, so they are ordered after projection rather than assumed.
    */
-  const first = angledPoint({ xPercent: 50, yPercent: ownHalfAcrossPitch(topPercent, team) });
-  const second = angledPoint({
-    xPercent: 50,
-    yPercent: ownHalfAcrossPitch(topPercent + heightPercent, team),
-  });
+  const first = projectedMarkerPoint({ xPercent: 50, yPercent: topPercent }, team, angled, true);
+  const second = projectedMarkerPoint({ xPercent: 50, yPercent: topPercent + heightPercent }, team, angled, true);
   const top = first.yPercent <= second.yPercent ? first : second;
   const bottom = first.yPercent <= second.yPercent ? second : first;
   // Screen depth is linear in 1/z, so the width at the band's screen middle is linear too.
   const middleDepth = (top.yPercent + bottom.yPercent) / 200;
-  const width = FAR_EDGE_WIDTH + (1 - FAR_EDGE_WIDTH) * middleDepth;
+  const width = angled ? FAR_EDGE_WIDTH + (1 - FAR_EDGE_WIDTH) * middleDepth : 1;
   return {
     topPercent: top.yPercent,
     heightPercent: Math.max(0, bottom.yPercent - top.yPercent),

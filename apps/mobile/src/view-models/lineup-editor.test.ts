@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   dragGhostPoint,
+  benchLineupPlayer,
+  substituteLineupPlayer,
   lineupDropPlacement,
   editorDropSlot,
   lineupEditorState,
@@ -17,6 +19,18 @@ import {
   lineupTargetKeyAt,
   normalizeLineupAssignments,
   placeLineupPlayer, initialAssignments } from './lineup-editor';
+
+describe('pitch and bench moves', () => {
+  const rows: LineupAssignment[] = [1, 2, 3].map((ordinal) => ({ playerId: `p${ordinal}`, team: 'a', slot: { position: 'mid', ordinal } }));
+  it('closes ordinal gaps when benching the middle player and leaves the input untouched', () => {
+    expect(benchLineupPlayer(rows, 'p2').map(p => [p.playerId, p.slot.ordinal])).toEqual([['p1', 1], ['p3', 2]]);
+    expect(rows.map(p => p.slot.ordinal)).toEqual([1, 2, 3]);
+  });
+  it('substitutes directly into the outgoing shirt and preserves the other slots', () => {
+    expect(substituteLineupPlayer(rows, 'bench', 'p2')).toEqual([rows[0], { ...rows[1], playerId: 'bench' }, rows[2]]);
+    expect(substituteLineupPlayer(rows, 'p1', 'p2')).toBe(rows);
+  });
+});
 
 describe('lineup drag geometry', () => {
   const rects = {

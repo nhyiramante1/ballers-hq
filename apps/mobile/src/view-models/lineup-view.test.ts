@@ -11,6 +11,7 @@ import {
   lineupView,
   ownSidePlayers,
   viewedSquadId,
+  visibleLineupPlayers,
 } from './lineup-view';
 
 const HOME = 'squad-home';
@@ -18,6 +19,13 @@ const AWAY = 'squad-away';
 
 /** No answer authority: these cases exercise the roster fallback on purpose. */
 const VIEWER = { canRespondForAwaySquad: false };
+
+it('keeps an ordinary two-team pitch and bench on the same roster even with null squad IDs', () => {
+  const players = [player({ id: 'on', team: 'a', lineupSlot: { position: 'mid', ordinal: 1 } }), player({ id: 'bench' })];
+  const match = { squad: { id: HOME, name: 'Home' }, awaySquad: null, viewer: VIEWER, players };
+  expect(visibleLineupPlayers(match, null)).toBe(players);
+  expect(benchPlayers(visibleLineupPlayers(match, null)).map(p => p.id)).toEqual(['bench']);
+});
 
 function player(over: Partial<MatchPlayer> & { id: string }): MatchPlayer {
   return {

@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react';
 import { Platform } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 
-export const LINEUP_DRAG_HOLD_MS = 220;
+// A brief hold distinguishes pickup from a tap without making substitutions feel unresponsive.
+export const LINEUP_DRAG_HOLD_MS = 120;
 
 type LineupDragCallbacks = {
   enabled?: boolean;
