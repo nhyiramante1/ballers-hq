@@ -11,7 +11,7 @@ vi.mock('@/components/ui/avatar', () => ({ Avatar: () => null }));
 
 import { AttendanceRow } from './attendance-row';
 
-function findAction(node: ReactNode, label: string): ReactElement<{ onPress(): void; disabled: boolean }> | null {
+function findAction(node: ReactNode, label: string): ReactElement<{ onPress(): void; disabled: boolean; accessibilityRole?: string }> | null {
   if (Array.isArray(node)) return node.map(child => findAction(child, label)).find(Boolean) ?? null;
   if (node === null || typeof node !== 'object' || !('props' in node)) return null;
   const element = node as ReactElement<{ accessibilityLabel?: string; children?: ReactNode }>;
@@ -20,6 +20,24 @@ function findAction(node: ReactNode, label: string): ReactElement<{ onPress(): v
 }
 
 describe('compact attendance record', () => {
+  it('keeps the profile link independent from the vouch and undo actions', async () => {
+    const match = await createMockApi(createReviewFixtureState(FIXTURE_ANCHOR)).getMatchBySlug('review-squad-completed');
+    const row: AttendanceRowModel<MatchPlayer> = { player: match.players[0]!, label: 'Played', tone: 'default',
+      canVouch: true, canUndoVouch: true, vouchedBy: null };
+    const open = vi.fn(), vouch = vi.fn(), undo = vi.fn();
+    const tree = AttendanceRow({ row, dayRating: 82, onOpenProfile: open, onVouch: vouch, onUndoVouch: undo });
+    const profile = findAction(tree, `Open ${row.player.displayName}'s profile, rated 82, Played`);
+    expect(profile).not.toBeNull();
+    expect(profile?.props.accessibilityRole).toBe('button');
+    profile?.props.onPress();
+    expect(open).toHaveBeenCalledOnce();
+    expect(vouch).not.toHaveBeenCalled();
+    expect(undo).not.toHaveBeenCalled();
+    findAction(tree, `Vouch for ${row.player.displayName}`)?.props.onPress();
+    expect(vouch).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it('uses a vouched pill and a small undo action with the original callback', async () => {
     const match = await createMockApi(createReviewFixtureState(FIXTURE_ANCHOR)).getMatchBySlug('review-squad-completed');
     const row: AttendanceRowModel<MatchPlayer> = { player: match.players[0]!, label: 'Played', tone: 'default',

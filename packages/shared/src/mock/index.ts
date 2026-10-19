@@ -1,5 +1,6 @@
 import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
 import { arrivalAttendance, arrivalCommitment, comingLater, validArrangedArrival } from "../arrivals";
+import { recapRatingsForMatch } from "../rating/recap";
 import { checkInAttendance, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS } from "../match-rules";
 import type {
   AddPlayerInput,
@@ -824,6 +825,10 @@ function recompute(
     }),
     lineup: { ...match.lineup, isStale: lineupIsStale },
     ratingsRevealedAt: revealedAt[match.id] ?? null,
+    recapRatings: recapRatingsForMatch({ ...match, ratingsRevealedAt: revealedAt[match.id] ?? null },
+      ratings.filter(rating => rating.matchId === match.id).map(rating => ({
+        raterId: rating.raterId, rateeId: rating.rateeId, stars: engineScoreToRatingStars(rating.overall),
+      })), undefined, now),
     attendanceUnrecorded: (match.status === "completed" || match.status === "settled") && !hasAttendance,
     ratingReceived: receivedRatingResult({
       eligible: ratingResultEligible,

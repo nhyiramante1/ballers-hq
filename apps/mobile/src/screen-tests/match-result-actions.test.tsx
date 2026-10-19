@@ -12,6 +12,9 @@ const seams = vi.hoisted(() => ({
   report: vi.fn(),
   dispute: vi.fn(),
   withdraw: vi.fn(),
+  recap: [] as Record<string, unknown>[],
+  push: vi.fn(),
+  wide: false,
 }));
 const { passThrough, sectionThrough, nothing } = vi.hoisted(() => ({
   passThrough: ({ children }: { children?: unknown }) => children ?? null,
@@ -20,13 +23,14 @@ const { passThrough, sectionThrough, nothing } = vi.hoisted(() => ({
 }));
 
 vi.mock('expo-image', () => ({ Image: nothing }));
+vi.mock('@/components/ui/avatar', () => ({ Avatar: nothing }));
 vi.mock('@/components/ui/loading-ball', () => ({
   LoadingBall: ({ label }: { label: string }) => label,
   CenteredLoadingScreen: ({ label }: { label: string }) => label,
 }));
 vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
 vi.mock('expo-router', () => ({
-  router: { push: vi.fn(), replace: vi.fn(), back: vi.fn() },
+  router: { push: seams.push, replace: vi.fn(), back: vi.fn() },
   useLocalSearchParams: () => ({ id: 'match' }),
   useFocusEffect: vi.fn(),
 }));
@@ -40,7 +44,13 @@ vi.mock('@/components/match/add-player-control', () => ({ AddPlayerControl: noth
 vi.mock('@/components/lineup/angled-formation-pitch', () => ({ AngledFormationPitch: nothing }));
 vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: nothing }));
 vi.mock('@/components/match/match-lock-progress', () => ({ MatchLockProgress: nothing }));
-vi.mock('@/components/match/attendance-row', () => ({ AttendanceRow: nothing }));
+vi.mock('@/components/match/attendance-row', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/components/match/attendance-row')>();
+  return { AttendanceRow: (props: Parameters<typeof actual.AttendanceRow>[0]) => {
+    seams.recap.push(props); return actual.AttendanceRow(props);
+  } };
+});
+vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wide }));
 vi.mock('@/components/match/roster-row', () => ({ RosterRow: nothing }));
 vi.mock('@/components/match/rsvp-control', () => ({ RsvpControl: nothing }));
 vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: nothing }));
@@ -98,6 +108,8 @@ function render(match: MatchDetail) {
   seams.report.mockClear();
   seams.dispute.mockClear();
   seams.withdraw.mockClear();
+  seams.recap.length = 0;
+  seams.push.mockClear();
   const markup = renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
   const button = (label: string) => seams.buttons.find((candidate) => candidate.label === label);
   return { markup, button };
@@ -115,6 +127,30 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it.each([false, true])('opens account profiles using user ids and shows only revealed match scores (wide=%s)', async wide => {
+    seams.wide = wide;
+    const state = createReviewFixtureState(FIXTURE_ANCHOR);
+    const completed = state.matches.find(match => match.status === 'completed' && !match.awaySquad)!;
+    const match = await createMockApi(state).getMatch(completed.id);
+    const scored = match.players.find(player => player.userId === state.currentUserId)!;
+    const guest = { ...match.players[1]!, id: 'guest-row', userId: null, displayName: 'Accountless Guest' };
+    const detail = { ...match, players: [...match.players, guest],
+      recapRatings: [{ playerId: scored.id, dayRating: 82 }] };
+    const view = render(detail);
+    expect(view.markup).toContain(`Open ${scored.displayName}&#x27;s profile, rated 82`);
+    const row = seams.recap.find(row => (row.row as { player: { id: string } }).player.id === scored.id)!;
+    (row.onOpenProfile as () => void)();
+    expect(seams.push).toHaveBeenCalledWith(`/player/${scored.userId}`);
+    expect(row.dayRating).toBe(82);
+    expect(seams.recap.filter(row => row.dayRating !== undefined)).toHaveLength(1);
+    expect(seams.recap.find(row => (row.row as { player: { id: string } }).player.id === guest.id)?.onOpenProfile).toBeUndefined();
+    render({ ...detail, ratingsRevealedAt: null });
+    expect(seams.recap.every(row => row.dayRating === undefined)).toBe(true);
+    render({ ...detail, recapRatings: undefined });
+    expect(seams.recap.every(row => row.dayRating === undefined)).toBe(true);
+    seams.wide = false;
+  });
+
   it('names the actual ending actor and offers only an unexpired server-authorized undo', async () => {
     const base = await baseMatch();
     const until = new Date(Date.now() + 60_000).toISOString();

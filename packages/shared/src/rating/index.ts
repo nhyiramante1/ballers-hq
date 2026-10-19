@@ -16,6 +16,7 @@ import type { Attendance } from "../types";
 export { applyLatenessPenalty, LATENESS_RULES_VERSION } from "./lateness";
 export { settledArrivalRating, ratingAdjustment, ratingAdjustmentSchema, latenessAuditSchema, latenessEnvelopeSchema, latenessSummary, latenessDetails } from "./lateness-audit";
 export type { LatenessRatingAudit, RatingAdjustment } from "./lateness-audit";
+export { recapRatingsForMatch, settledRecapDayScores } from "./recap";
 export type { LatenessRatingInput, LatenessRatingResult } from "./lateness";
 
 export function formatRating100(value: number | null | undefined, source: 'overall' | 'stars' | 'ten' = 'overall'): string {

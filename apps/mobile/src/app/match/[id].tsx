@@ -14,6 +14,7 @@ import { MatchLockProgress } from '@/components/match/match-lock-progress';
 import { MatchResultPanel } from '@/components/match/match-result-panel';
 import { RatedByProgress, RatingProgress } from '@/components/rating/rating-progress';
 import { AttendanceRow } from '@/components/match/attendance-row';
+import { recapDayRating } from '@/view-models/recap-rating';
 import { CheckInCallout } from '@/components/match/check-in-callout';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
@@ -1018,6 +1019,8 @@ export default function MatchDetailScreen() {
                 <AttendanceRow
                   key={row.player.id}
                   row={row}
+                  dayRating={recapDayRating(match, row.player.id)}
+                  onOpenProfile={row.player.userId ? () => router.push(`/player/${row.player.userId}` as never) : undefined}
                   disabled={pending}
                   onVouch={row.canVouch ? () => { void vouchForPlayer(row.player.id); } : undefined}
                   onUndoVouch={row.canUndoVouch ? () => setUndoCandidate({ id: row.player.id, name: row.player.displayName }) : undefined}

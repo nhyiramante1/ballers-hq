@@ -7,6 +7,7 @@ import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAc
 import { lineupContext } from "../lineup/context";
 import { loadResultCardData } from "./result-card";
 import { loadPodiumCardData } from "./podium-card";
+import { loadRecapRatings } from "./recap-ratings";
 import { latestClockEvent, manualFullTimeUndoUntil } from "./clock-record";
 import { notPlayedState, NOT_PLAYED_UNDO_MS } from "./not-played-state";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
@@ -1187,6 +1188,10 @@ async function loadDetail(
     players: projectedPlayers,
     roles,
     ratingReceived,
+    recapRatings: await loadRecapRatings(db, {
+      id: matchId, status, players: projectedPlayers,
+      ratingsRevealedAt: base.match.cancelledAt === null ? base.match.ratingsRevealedAt?.toISOString() ?? null : null,
+    }, now),
     mvpResult,
     lineup: {
       preference: base.match.homeMinPlayers === null ? null : {

@@ -23,7 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
  * badge as evidence for the mark.
  *
  */
-export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
+export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch, onOpenProfile, dayRating }: {
   row: AttendanceRowModel<MatchPlayer>;
   disabled?: boolean;
   /**
@@ -33,15 +33,19 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
    */
   onVouch?: (() => void) | undefined;
   onUndoVouch?: (() => void) | undefined;
+  onOpenProfile?: (() => void) | undefined;
+  dayRating?: number | undefined;
 }) {
   const theme = useTheme();
   const chipColor = row.tone === 'warning' ? theme.warning : theme.textSecondary;
   const label = arrivalLabel(row.player) ?? (row.vouchedBy ? `${row.player.attendance === 'late' ? 'Late' : 'Played'} · vouched` : row.label);
-  return (
-    <View accessibilityLabel={`${row.player.displayName}, ${label}`} style={styles.row}>
+  const identity = <>
       <Avatar displayName={row.player.displayName} avatarUrl={row.player.avatarUrl} size="sm" />
       <View style={styles.identity}>
-      <ThemedText type="smallBold" numberOfLines={1}>{row.player.displayName}</ThemedText>
+      <View style={styles.nameLine}>
+        <ThemedText type="smallBold" numberOfLines={1} style={styles.name}>{row.player.displayName}</ThemedText>
+        {dayRating !== undefined && <ThemedText type="caption" themeColor="textSecondary">{dayRating}</ThemedText>}
+      </View>
       <View style={[styles.chip, { borderColor: chipColor }]}>
         <ThemedText type="caption" style={{ color: chipColor }}>
           {label}
@@ -49,6 +53,13 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
       </View>
       {row.vouchedBy && <ThemedText type="caption" themeColor="textSecondary">{`Vouched by ${row.vouchedBy.displayName}${row.vouchedBy.at ? ` at ${new Date(row.vouchedBy.at).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit'})}` : ''}`}</ThemedText>}
       </View>
+    </>;
+  return (
+    <View style={styles.row}>
+      {onOpenProfile ? <Pressable style={styles.profile} accessibilityRole="button"
+        accessibilityLabel={`Open ${row.player.displayName}'s profile${dayRating === undefined ? '' : `, rated ${dayRating}`}, ${label}`}
+        onPress={onOpenProfile}>{identity}</Pressable>
+        : <View style={styles.profile} accessibilityLabel={`${row.player.displayName}, ${label}`}>{identity}</View>}
       {onVouch && (
         <Pressable
           accessibilityRole="button"
@@ -78,6 +89,9 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 44 },
   identity: { flex: 1, minWidth: 0, gap: Spacing.half },
+  profile: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  nameLine: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
+  name: { flexShrink: 1 },
   chip: {
     alignSelf: 'flex-start',
     maxWidth: '100%',
