@@ -166,6 +166,27 @@ describe("saved lineups against a real database", () => {
       input: { expectedRevision: 3, assignments: [] }, now: new Date(ended.getTime() + 2 * 60000) }, null), 'rsvp_closed');
   });
 
+  it('records uneven sides after kickoff but keeps the balance rule before it (owner, 2026-10-19)', async () => {
+    const f = await seed({ teamMode: 'none' });
+    const before = new Date(f.match.kickoffAt.getTime() - 3600000);
+    await generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id, input: { expectedRevision: 0 }, now: before }, null);
+    const proposal = await assignments(f.match.id);
+    // Everyone but one player on A: what a short-handed game actually looked like.
+    const [lone, ...rest] = proposal;
+    const uneven = [{ ...lone!, team: 'b' as const, slot: { position: 'mid' as const, ordinal: 1 } },
+      ...rest.map((p, i) => ({ ...p, team: 'a' as const, slot: { position: 'mid' as const, ordinal: i + 1 } }))];
+    await expectCode(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: 1, assignments: uneven }, now: before }, null), 'validation_failed');
+    const ended = new Date(f.match.kickoffAt.getTime() + 30 * 60000);
+    await harness.db.update(matches).set({ endedAt: ended, ratingsRevealAt: new Date(ended.getTime() + 24 * 3600000), status: 'completed' })
+      .where(eq(matches.id, f.match.id));
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: 1, assignments: uneven }, now: new Date(ended.getTime() + 3600000) }, null)).resolves.toBe(2);
+    const saved = await assignments(f.match.id);
+    expect(saved.filter(p => p.team === 'a')).toHaveLength(rest.length);
+    expect(saved.filter(p => p.team === 'b')).toHaveLength(1);
+  });
+
   it('does not give an ordinary squad member post-match lineup authority', async () => {
     const f = await seed();
     const memberId = f.roster[3]!.userId!;

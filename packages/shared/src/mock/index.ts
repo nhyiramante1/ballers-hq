@@ -2027,7 +2027,8 @@ export function createMockApi(
       }
       slotIds.add(slotId);
     }
-    if (!match.awaySquad && match.opponentName == null) {
+    // Balance is a planning rule; after kickoff the saved sides record who actually played.
+    if (!match.awaySquad && match.opponentName == null && state.now < new Date(match.kickoffAt)) {
       const teams = (["a", "b"] as const).map((team) => input.assignments.filter((row) => row.team === team));
       if (Math.abs((teams[0]?.length ?? 0) - (teams[1]?.length ?? 0)) > 1) {
         throw new ApiClientError("validation_failed", "Teams must differ by at most one player");

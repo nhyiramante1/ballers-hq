@@ -43,6 +43,7 @@ function assertCompleteAssignments(
   eligiblePlayerIds: readonly string[],
   assignments: readonly LineupAssignment[],
   fixedTeams: ReadonlyMap<string, "a" | "b"> | null = null,
+  balanced = true,
 ): void {
   const eligible = new Set(eligiblePlayerIds);
   const players = new Set<string>();
@@ -65,7 +66,7 @@ function assertCompleteAssignments(
     slots.add(slot);
   }
 
-  if (fixedTeams === null) {
+  if (fixedTeams === null && balanced) {
     const teamSizes = (["a", "b"] as const).map((team) =>
       assignments.filter((assignment) => assignment.team === team).length);
     if (Math.abs((teamSizes[0] ?? 0) - (teamSizes[1] ?? 0)) > 1) {
@@ -470,7 +471,9 @@ export async function saveLineup(
     const rows = await roster(tx, match.id);
     const eligible = rows.filter((row) => countsAsConfirmed(row.player));
     const eligibleIds = eligible.map((row) => row.player.id);
-    assertCompleteAssignments(eligibleIds, args.input.assignments, fixedSquadTeams(match, eligible));
+    // **Uneven sides — owner, 2026-10-19.** Balance is a planning rule. Once the game has kicked off,
+    // a controller is recording who actually played on each side, and a 5 v 3 that happened must save.
+    assertCompleteAssignments(eligibleIds, args.input.assignments, fixedSquadTeams(match, eligible), now < match.kickoffAt);
     // Frozen clients send only their own side, while older payloads can include
     // visible opposing rows. Omitted opposing rows are unchanged; supplied
     // opposing assignments and colour are compare-only.
