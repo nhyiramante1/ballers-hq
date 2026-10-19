@@ -1,3 +1,4 @@
+import { ratingAdjustmentSchema } from "./rating/lateness-audit";
 /**
  * API contract — the single interface both front ends and the server code against.
  *
@@ -623,6 +624,7 @@ export const receivedRatingResultSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("revealed"),
     averageStars: z.number().min(1).max(5),
+    adjustment: ratingAdjustmentSchema.optional(),
     raterNames: z.array(z.string()).min(MIN_RATERS_TO_APPLY),
   }),
 ]);

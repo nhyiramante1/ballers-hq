@@ -6,7 +6,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Section } from '@/components/ui/section';
 import { Spacing } from '@/constants/theme';
 import type { PersonalRevealData } from '@/view-models/match-reveal';
-import { formatRating100 } from '@campus-ball/shared/rating';
+import { formatRating100, latenessSummary, latenessDetails } from '@campus-ball/shared/rating';
 
 export function PersonalRatingCard({ data }: { data: PersonalRevealData }) {
   const [jerseyWidth, setJerseyWidth] = useState(152);
@@ -31,6 +31,8 @@ export function PersonalRatingCard({ data }: { data: PersonalRevealData }) {
       </View>
       <ThemedText type="section">{data.displayName}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">{data.squadName}{data.jerseyNo === null ? '' : ` · #${data.jerseyNo}`}</ThemedText>
+      {latenessSummary(data.adjustment) && <ThemedText type="smallBold" themeColor="textSecondary">{latenessSummary(data.adjustment)}</ThemedText>}
+      {latenessDetails(data.adjustment) && <ThemedText type="caption" themeColor="textSecondary">{latenessDetails(data.adjustment)}</ThemedText>}
       <StatTile label="Current overall rating" value={formatRating100(data.current)} />
     </Section>
   );

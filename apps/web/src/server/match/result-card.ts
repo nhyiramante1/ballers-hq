@@ -1,3 +1,4 @@
+import { loadLatenessAudits } from "../rating/lateness";
 import { and, asc, desc, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import {
   matchMvpAwards,
@@ -14,12 +15,13 @@ import {
 import { MIN_RATERS_TO_APPLY, type MatchStatus } from "@campus-ball/shared";
 import type { PublicMatchResult, SquadCrestChoice } from "@campus-ball/shared/contract";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
-import { engineScoreToRatingStars, formatRating100 } from "@campus-ball/shared/rating";
+import { engineScoreToRatingStars, formatRating100, ratingAdjustment, type RatingAdjustment } from "@campus-ball/shared/rating";
 import { squadCrest } from "@campus-ball/shared/squad";
 import { resultCardVersion } from "./result-card-version";
 
 export type ResultCardMvpCandidate = {
   dayRating?: number | null;
+  adjustment?: RatingAdjustment;
   userId: string;
   name: string;
   score: number;
@@ -35,6 +37,7 @@ export type ResultCardMvpCandidate = {
  */
 export type ResultCardMvp = {
   dayRating?: number | null;
+  adjustment?: RatingAdjustment;
   name: string;
   score: number | null;
   raterCount: number;
@@ -108,7 +111,8 @@ export function selectResultCardMvp(
 
   return winner
     ? { name: winner.name, score: Math.round(winner.score), raterCount: winner.raterCount, voted: false,
-      ...(winner.dayRating !== undefined ? { dayRating: winner.dayRating } : {}) }
+      ...(winner.dayRating !== undefined ? { dayRating: winner.dayRating } : {}),
+      ...(winner.adjustment ? { adjustment: winner.adjustment } : {}) }
     : null;
 }
 
@@ -272,8 +276,9 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     const candidateIds = candidateRows.map((candidate) => candidate.userId);
     const dayRows = candidateIds.length === 0 ? [] : await db.select({ userId: ratings.rateeId, score: ratings.overall })
       .from(ratings).where(and(eq(ratings.matchId, row.id), inArray(ratings.rateeId, candidateIds), ne(ratings.raterId, ratings.rateeId)));
+    const arrivalAudits = await loadLatenessAudits(db,row.id);
     const dayRatings = new Map(candidateIds.map(userId => [userId,
-      resultCardDayRating(dayRows.filter(rating => rating.userId === userId).map(rating => rating.score))]));
+      arrivalAudits.has(userId) ? arrivalAudits.get(userId)!.adjustedDayScore / 10 : resultCardDayRating(dayRows.filter(rating => rating.userId === userId).map(rating => rating.score))]));
     const blockRows = candidateIds.length === 0 || participantIds.length === 0
       ? []
       : await db.select({
@@ -297,6 +302,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       name: footballDisplayName({ displayName: candidate.displayName, nickname: candidate.nickname }),
       score: candidate.score,
       dayRating: dayRatings.get(candidate.userId) ?? null,
+      ...(arrivalAudits.has(candidate.userId) ? {adjustment:ratingAdjustment(arrivalAudits.get(candidate.userId)!)} : {}),
       raterCount: candidate.raterCount,
       publiclyVisible: candidate.visibility === "public",
       hasParticipantBlock: blockedCandidates.has(candidate.userId),
@@ -338,6 +344,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
         name: shown.map((winner) => winner.name).join(" & "),
         score: rated ? Math.round(rated.score) : null,
         dayRating: rated ? dayRatings.get(rated.userId) ?? null : null,
+        ...(rated && arrivalAudits.has(rated.userId) ? {adjustment:ratingAdjustment(arrivalAudits.get(rated.userId)!)} : {}),
         raterCount: rated?.raterCount ?? 0,
         voted: true,
       };

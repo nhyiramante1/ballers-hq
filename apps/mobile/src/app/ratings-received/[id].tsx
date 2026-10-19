@@ -14,7 +14,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { loadFailureMessage } from '@/view-models/load-failure';
 import { playedOnLabel } from '@/view-models/match';
 import { raterCountCopy, revealedRaterNames } from '@/view-models/received-rating';
-import { formatRating100 } from '@campus-ball/shared/rating';
+import { formatRating100, revealedDayScore, latenessSummary, latenessDetails } from '@campus-ball/shared/rating';
 
 /**
  * CV-161. The per-match list of people who participated in this viewer's revealed rating.
@@ -72,8 +72,10 @@ export default function RatingsReceivedScreen() {
         </ThemedText>
         <ThemedText themeColor="textSecondary">{raterCountCopy(names)}</ThemedText>
         {match.ratingReceived?.status === 'revealed' && names.length >= MIN_RATERS_TO_APPLY && <>
-          <ThemedText type="scoreboard" themeColor="primary">{formatRating100(match.ratingReceived.averageStars, 'stars')}</ThemedText>
+          <ThemedText type="scoreboard" themeColor="primary">{formatRating100((revealedDayScore(match.ratingReceived) ?? 0) / 10, 'ten')}</ThemedText>
           <ThemedText type="small" themeColor="textSecondary">On the day</ThemedText>
+          {latenessSummary(match.ratingReceived.adjustment) && <ThemedText type="small">{latenessSummary(match.ratingReceived.adjustment)}</ThemedText>}
+          {latenessDetails(match.ratingReceived.adjustment) && <ThemedText type="caption">{latenessDetails(match.ratingReceived.adjustment)}</ThemedText>}
         </>}
       </View>
       <Section title="Teammates">

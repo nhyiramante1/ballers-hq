@@ -1,3 +1,4 @@
+import { settledArrivalRating } from '@campus-ball/shared/rating';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
 import { createRevealedMatchApi } from '@/screen-tests/fixtures/revealed-match';
@@ -12,6 +13,12 @@ beforeAll(async () => {
 });
 
 describe('real-match reveal data', () => {
+  it('uses the settled adjusted day value with its explanation, without changing current rating', () => {
+    const kickoffAt=new Date('2026-10-20T21:00Z');
+    const adjustment=settledArrivalRating({rawEngineScore:86.75,raterCount:4,kickoffAt,firstCommittedAt:new Date(kickoffAt.getTime()-60_000),checkedInAt:new Date(kickoffAt.getTime()+45*60_000),attendance:'late'});
+    const actual={...match,ratingReceived:{status:'revealed' as const,averageStars:4,raterNames:['A','B','C','D'],adjustment}};
+    expect(personalRevealData(actual,profile.id,{...profile,rating:81})).toMatchObject({day:7.1,current:81,adjustment:{penalty:9,minutesLate:45}});
+  });
   it('requires a finished, actually revealed result, never just the scheduled clock', () => {
     expect(matchRevealAvailable({ ...match, attendanceUnrecorded: true })).toBe(false);
     expect(matchRevealAvailable({ ...match, notPlayedAt: new Date().toISOString() })).toBe(false);

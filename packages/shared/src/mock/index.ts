@@ -1,3 +1,4 @@
+import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
 import { arrivalAttendance, arrivalCommitment, comingLater, validArrangedArrival } from "../arrivals";
 import { checkInAttendance, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS } from "../match-rules";
 import type {
@@ -366,6 +367,9 @@ export interface MatchApi {
 
 export interface MockMatchApi extends MatchApi {
   advanceTo(date: Date): void;
+  /** Mock scheduler seam, mirroring the server reveal transaction. */
+  revealRatings(matchId: string): Promise<void>;
+  listLatenessAudits(matchId: string): Record<string,LatenessRatingAudit>;
   /**
    * Mock-only, and here rather than on `MatchApi` deliberately.
    *
@@ -1103,6 +1107,7 @@ export function createMockApi(
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
   const fullTimeRestored = new Set<string>();
+  const latenessAudits = new Map<string,Record<string,LatenessRatingAudit>>();
   const notPlayedSnapshots = new Map<string, { match: MatchDetail; revealedAt?: string; markedAt: string;
     histories: { userId: string; outcomes: MockPlayerFixture["history"] }[] }>();
   const notPlayedRestored = new Set<string>();
@@ -1121,9 +1126,10 @@ export function createMockApi(
       const history = state.matches.filter(match => match.status !== "cancelled" && state.ratingsRevealedAt[match.id])
         .sort((a, b) => mockMatchEndsAt(a).getTime() - mockMatchEndsAt(b).getTime() || a.id.localeCompare(b.id))
         .flatMap(match => {
-          const received = state.ratings.filter(rating => rating.matchId === match.id && rating.rateeId === userId);
+          const received = state.ratings.filter(rating => rating.matchId === match.id && rating.rateeId === userId && rating.raterId !== rating.rateeId);
           return received.length ? [{ score: received.reduce((sum, rating) => sum + rating.overall, 0) / received.length,
-            raterCount: received.length }] : [];
+            raterCount: received.length,
+            ...(latenessAudits.get(match.id)?.[userId] ? {score:latenessAudits.get(match.id)![userId]!.adjustedEngineScore,raterCount:latenessAudits.get(match.id)![userId]!.raterCount} : {}) }] : [];
         });
       player.rating = computePlayerRating(history);
     }
@@ -1738,6 +1744,8 @@ export function createMockApi(
           };
     const detail = copy({
       ...match,
+      ...(match.ratingReceived?.status === "revealed" && latenessAudits.get(match.id)?.[state.currentUserId]
+        ? {ratingReceived:{...match.ratingReceived,adjustment:ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!)}} : {}),
       organizerTrail: organizerTrail(canonical),
       headToHead: context.viewerSquadId && opponent
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
@@ -2130,6 +2138,32 @@ export function createMockApi(
   return {
     advanceTo(date) {
       state.now = new Date(date);
+    },
+
+    listLatenessAudits(matchId) { return copy(latenessAudits.get(matchId) ?? {}); },
+    async revealRatings(matchId) {
+      const match=findMatch(matchId);
+      if(state.ratingsRevealedAt[matchId])return;
+      if(match.status==='cancelled'||match.notPlayedAt||match.attendanceUnrecorded||
+        !match.players.some(player=>player.checkedInAt!=null||player.attendance==='present'||player.attendance==='late'))return;
+      if(state.now.getTime()<mockMatchEndsAt(match).getTime()+24*60*60_000)throw new ApiClientError('rsvp_closed','Ratings cannot be revealed before the window closes');
+      const byUser=new Map<string,Map<string,number>>();
+      for(const rating of state.ratings.filter(row=>row.matchId===matchId&&row.raterId!==row.rateeId)){
+        const received=byUser.get(rating.rateeId)??new Map<string,number>();
+        received.set(rating.raterId,Math.round(rating.overall));byUser.set(rating.rateeId,received);
+      }
+      const audits:Record<string,LatenessRatingAudit>={};
+      for(const [userId,received] of byUser){
+        const player=match.players.find(row=>row.userId===userId),scores=[...received.values()];
+        audits[userId]=settledArrivalRating({rawEngineScore:scores.reduce((sum,score)=>sum+score,0)/scores.length,
+          raterCount:scores.length,kickoffAt:new Date(match.kickoffAt),checkedInAt:player?.checkedInAt?new Date(player.checkedInAt):null,
+          attendance:player?.attendance??'unknown',firstCommittedAt:player?.firstCommittedAt?new Date(player.firstCommittedAt):null,
+          arrangedArrivalAt:player?.arrangedArrivalAt?new Date(player.arrangedArrivalAt):null,
+          addedAfterFullTimeAt:player?.addedAfterFullTimeAt?new Date(player.addedAfterFullTimeAt):null});
+      }
+      latenessAudits.set(matchId,audits);
+      state.ratingsRevealedAt[matchId]=state.now.toISOString();
+      refreshNotPlayedRatings(matchId);
     },
 
     async listMatches() {

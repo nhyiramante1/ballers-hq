@@ -1,3 +1,4 @@
+import { recomputeLatenessInTransaction } from "../rating/lateness";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { events, matchPlayers, matches, type Db } from "@campus-ball/db";
@@ -50,6 +51,7 @@ export async function repairVouchArrivals(db: Db, options: {
       await tx.insert(events).values({ kind: "attendance.vouch_arrival_repaired", matchId: row.matchId, userId: row.userId,
         payload: { playerId: row.playerId, arrivedAt: row.arrivedAt, attendance: row.attendance, repairFingerprint: fingerprint } });
     }
+    await recomputeLatenessInTransaction(tx, { matchId: options.matchId, reason: `Vouch arrival repair ${fingerprint}`, now: new Date() });
     return { mode: "applied", fingerprint, rows, changed: rows.length };
   });
 }

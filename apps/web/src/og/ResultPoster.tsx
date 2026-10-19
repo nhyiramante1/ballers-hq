@@ -1,3 +1,4 @@
+import { latenessSummary, latenessDetails } from "@campus-ball/shared/rating";
 import { CREST_COLOUR_HEX } from "@campus-ball/shared";
 import { SITE_URL } from "@campus-ball/shared/config";
 import { initialsFor } from "@campus-ball/shared/avatar";
@@ -320,6 +321,8 @@ export function ResultPoster({
                 <div style={{ display: "flex", color: muted, fontSize: story ? 20 : 17 }}>
                   {card.mvp.voted ? "Voted by the squad" : `Top rating · ${card.mvp.raterCount} raters`}
                 </div>
+                {latenessSummary(card.mvp.adjustment) && <div style={{display:"flex",fontSize:story?22:18,lineHeight:1.2}}>{latenessSummary(card.mvp.adjustment)}</div>}
+                {latenessDetails(card.mvp.adjustment) && <div style={{display:"flex",fontSize:story?18:15,lineHeight:1.2}}>{latenessDetails(card.mvp.adjustment)}</div>}
               </div>
               {resultCardRating(card.mvp) !== null ? (
                 <div style={{ display: "flex", flexShrink: 0, marginLeft: "auto", fontSize: story ? 62 : 51, lineHeight: 0.9 }}>{resultCardRating(card.mvp)}</div>
