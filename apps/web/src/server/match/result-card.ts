@@ -1,5 +1,5 @@
 import { loadLatenessAudits } from "../rating/lateness";
-import { and, asc, desc, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import {
   matchMvpAwards,
   matchPlayers,
@@ -18,8 +18,10 @@ import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { engineScoreToRatingStars, formatRating100, ratingAdjustment, type RatingAdjustment } from "@campus-ball/shared/rating";
 import { squadCrest } from "@campus-ball/shared/squad";
 import { resultCardVersion } from "./result-card-version";
+import { selectResultCardHeadline, type HeadlineFacts, type RatingHighlight } from './result-card-headlines';
 
 export type ResultCardMvpCandidate = {
+  side?: 'home' | 'away' | null;
   dayRating?: number | null;
   adjustment?: RatingAdjustment;
   userId: string;
@@ -36,6 +38,7 @@ export type ResultCardMvpCandidate = {
  * revealed match rating when they have one (null for joint winners or an unrated winner).
  */
 export type ResultCardMvp = {
+  side?: 'home' | 'away' | null;
   dayRating?: number | null;
   adjustment?: RatingAdjustment;
   name: string;
@@ -57,6 +60,9 @@ export function kitSideName(colour: TeamColour): string {
 }
 
 export type ResultCardData = {
+  headline?: ReturnType<typeof selectResultCardHeadline>;
+  headlineOrdinal?: number;
+  ratingHighlight?: RatingHighlight | null;
   version?: string;
   title?: string | null;
   id: string;
@@ -120,17 +126,9 @@ export function selectResultCardMvp(
   return winner
     ? { name: winner.name, score: Math.round(winner.score), raterCount: winner.raterCount, voted: false,
       ...(winner.dayRating !== undefined ? { dayRating: winner.dayRating } : {}),
+      ...(winner.side ? { side: winner.side } : {}),
       ...(winner.adjustment ? { adjustment: winner.adjustment } : {}) }
     : null;
-}
-
-function stableIndex(seed: string, length: number): number {
-  let hash = 2166136261;
-  for (const character of seed) {
-    hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0) % length;
 }
 
 export function resultCardDayRating(scores: readonly number[]): number | null {
@@ -150,47 +148,16 @@ export function resultCardRating(mvp: ResultCardMvp): string | null {
   return mvp.dayRating === undefined ? formatRating100(mvp.score) : formatRating100(mvp.dayRating, 'ten');
 }
 
-export function resultCardHeadline(args: {
-  matchId: string;
-  venueName: string;
-  homeName: string;
-  awayName: string | null;
-  result: PublicMatchResult | null;
-  /** The card's score, which includes a pending one; preferred over the final-only `result`. */
-  score?: ResultCardScore | null;
-  attendance: number;
-  mvp: ResultCardMvp | null;
-}): string {
-  const home = args.score?.home ?? args.result?.homeScore ?? null;
-  const away = args.score?.away ?? args.result?.awayScore ?? null;
-  const scored = home !== null && away !== null;
-  const totalGoals = scored ? home + away : null;
-  const margin = scored ? Math.abs(home - away) : null;
-  const options: string[] = [];
+export function resultCardHeadline(args: HeadlineFacts): string {
+  return selectResultCardHeadline(args).text;
+}
 
-  if (args.mvp) {
-    if (args.mvp.name.includes(" & ")) return `${args.mvp.name} share MVP.`;
-    const rating = resultCardRating(args.mvp);
-    return rating === null
-      ? `${args.mvp.name} is the squad's MVP.`
-      : `${args.mvp.name} steals the show with ${withRating(Number(rating))}.`;
-  }
-  // A known score always leads: "Full time" lines are only for matches without one (owner, 2026-10-14).
-  if (scored && args.awayName) {
-    const winner = home > away ? args.homeName : args.awayName;
-    const big = Math.max(home, away);
-    const small = Math.min(home, away);
-    if (home === away) options.push(`${args.homeName} and ${args.awayName} share it ${home}-${away}.`);
-    else options.push(`${winner} win ${big}-${small}.`);
-    if (totalGoals !== null && totalGoals >= 5) options.push(`A ${totalGoals}-goal night at ${args.venueName}.`);
-    if (margin !== null && margin === 1) options.push(`${args.homeName} and ${args.awayName} go to the wire.`);
-    return options[stableIndex(args.matchId, options.length)]!;
-  }
-  if (args.attendance >= 16) options.push(`${args.attendance} turned out at ${args.venueName}.`);
-  if (args.awayName) options.push(`Full time: ${args.homeName} v ${args.awayName}.`);
-  options.push(`Full time at ${args.venueName}.`);
-
-  return options[stableIndex(args.matchId, options.length)]!;
+export function headlineForCard(card: ResultCardData, venueName: string) {
+  return card.headline ?? selectResultCardHeadline({ matchId: card.id, venueName, title: card.title,
+    homeName: card.home.name, awayName: card.away?.name ?? card.opponentName, result: card.result, score: card.score,
+    attendance: card.playedCount, mvp: card.mvp, ratingsRevealed: card.ratingsRevealed,
+    ratingHighlight: card.ratingHighlight, ordinal: card.headlineOrdinal,
+    offAppOpponent: card.away === null && card.opponentName !== null });
 }
 
 export function resultCardBlockedCandidateIds(
@@ -217,6 +184,7 @@ export function resultCardBlockedCandidateIds(
 export async function loadResultCardData(db: Db, slug: string, now = new Date()): Promise<ResultCardData | null> {
   const [row] = await db.select({
     id: matches.id,
+    squadId: matches.squadId,
     title: matches.title,
     status: matches.status,
     kickoffAt: matches.kickoffAt,
@@ -232,6 +200,8 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     resultChallengeClosesAt: matches.resultChallengeClosesAt,
     resultHomeScore: matches.resultHomeScore,
     resultAwayScore: matches.resultAwayScore,
+    resultOutcome: matches.resultOutcome,
+    resultForfeitedSide: matches.resultForfeitedSide,
     teamAColour: matches.teamAColour,
     teamBColour: matches.teamBColour,
     homeName: squads.name,
@@ -258,11 +228,19 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     userId: matchPlayers.userId,
     checkedInAt: matchPlayers.checkedInAt,
     attendance: matchPlayers.attendance,
+    team: matchPlayers.team,
+    squadId: matchPlayers.squadId,
   }).from(matchPlayers).where(eq(matchPlayers.matchId, row.id));
   const playedCount = attendanceRows.filter((player) =>
     player.checkedInAt !== null || player.attendance === "present" || player.attendance === "late").length;
   if (playedCount === 0) return null;
   let mvp: ResultCardMvp | null = null;
+  let ratingHighlight: RatingHighlight | null = null;
+  const sideFor = (player: typeof attendanceRows[number] | undefined): 'home' | 'away' | null => {
+    if (row.awaySquadId) return player?.squadId === row.squadId ? 'home' : player?.squadId === row.awaySquadId ? 'away' : null;
+    if (row.opponentName) return player ? 'home' : null;
+    return player?.team === 'a' ? 'home' : player?.team === 'b' ? 'away' : null;
+  };
   if (ratingsRevealed) {
     const participantRows = await db.select({ userId: matchPlayers.userId })
       .from(matchPlayers)
@@ -275,6 +253,8 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       score: ratingHistory.matchScore,
       raterCount: ratingHistory.raterCount,
       visibility: profiles.visibility,
+      before: ratingHistory.before,
+      after: ratingHistory.after,
     }).from(ratingHistory)
       .innerJoin(profiles, eq(profiles.userId, ratingHistory.userId))
       .where(and(
@@ -311,12 +291,25 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       userId: candidate.userId,
       name: footballDisplayName({ displayName: candidate.displayName, nickname: candidate.nickname }),
       score: candidate.score,
+      side: sideFor(attendanceRows.find(player => player.userId === candidate.userId)),
       dayRating: dayRatings.get(candidate.userId) ?? null,
       ...(arrivalAudits.has(candidate.userId) ? {adjustment:ratingAdjustment(arrivalAudits.get(candidate.userId)!)} : {}),
       raterCount: candidate.raterCount,
       publiclyVisible: candidate.visibility === "public",
       hasParticipantBlock: blockedCandidates.has(candidate.userId),
     })));
+    // Only already-public, threshold-qualified and unblocked facts may become copy.
+    const publicCandidate = (candidate: typeof candidateRows[number]) => candidate.visibility === 'public' && !blockedCandidates.has(candidate.userId);
+    const rising = candidateRows.filter(publicCandidate).filter(candidate => Math.floor(candidate.after - candidate.before) >= 5)
+      .sort((a, b) => (b.after - b.before) - (a.after - a.before) || a.userId.localeCompare(b.userId))[0];
+    if (rising) ratingHighlight = { kind: 'rise', subject: footballDisplayName({ displayName: rising.displayName, nickname: rising.nickname }), points: Math.floor(rising.after - rising.before) };
+    const top = candidateRows.slice(0, 3);
+    const topSide = top[0] ? sideFor(attendanceRows.find(player => player.userId === top[0]!.userId)) : null;
+    if (top.length === 3 && topSide && top.every(candidate => publicCandidate(candidate) && sideFor(attendanceRows.find(player => player.userId === candidate.userId)) === topSide) &&
+        (!candidateRows[3] || candidateRows[2]!.score > candidateRows[3]!.score)) {
+      ratingHighlight = { kind: 'sweep', subject: row.awaySquadId ? (topSide === 'home' ? row.homeName : away?.name ?? 'Visitors')
+        : row.opponentName ? row.homeName : kitSideName(topSide === 'home' ? row.teamAColour : row.teamBColour) };
+    }
 
     const awardRows = await db.select({
       userId: matchPlayers.userId,
@@ -357,15 +350,22 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
         ...(rated && arrivalAudits.has(rated.userId) ? {adjustment:ratingAdjustment(arrivalAudits.get(rated.userId)!)} : {}),
         raterCount: rated?.raterCount ?? 0,
         voted: true,
+        ...(only?.userId ? { side: sideFor(attendanceRows.find(player => player.userId === only.userId)) } : {}),
       };
     }
   }
 
   const score = resultCardScore(row, now);
+  const [history] = await db.select({ count: countDistinct(matches.id) }).from(matches)
+    .innerJoin(matchPlayers, eq(matchPlayers.matchId, matches.id)).where(and(eq(matches.squadId, row.squadId), isNull(matches.cancelledAt),
+      or(isNotNull(matchPlayers.checkedInAt), inArray(matchPlayers.attendance, ['present', 'late'])),
+      or(lt(matches.kickoffAt, row.kickoffAt), and(eq(matches.kickoffAt, row.kickoffAt), lt(matches.id, row.id)))));
   // A scored squad-only game shows its two kits as the two sides ("Black 3-1 White").
   const kitSides = score !== null && row.awaySquadId === null && row.opponentName === null;
   const card: ResultCardData = {
     id: row.id,
+    headlineOrdinal: history?.count ?? 0,
+    ratingHighlight,
     title: row.title,
     status: row.status,
     home: kitSides ? { name: kitSideName(row.teamAColour), crest: null, kit: row.teamAColour } : {
@@ -377,12 +377,15 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       crest: squadCrest(away.crest, away.crestPrimary, away.crestSecondary),
     } : null,
     opponentName: row.opponentName,
-    result: null,
+    result: row.resultForfeitedSide && row.resultForfeitedSide !== 'both' && row.resultRevision > 0 && !row.resultDisputedAt &&
+      row.resultChallengeClosesAt !== null && row.resultChallengeClosesAt <= now && (!row.awaySquadId || row.awaySquadAcceptedAt !== null)
+      ? { status: 'final', outcome: row.resultOutcome, forfeitedSide: row.resultForfeitedSide, homeScore: null, awayScore: null } : null,
     score,
     playedCount,
     ratingsRevealed,
     mvp,
   };
+  card.headline = headlineForCard(card, row.venueName);
   return { ...card, version: resultCardVersion(card, {
     kickoffAt: row.kickoffAt.toISOString(), venueName: row.venueName, timezone: row.timezone,
     resultRevision: row.resultRevision, ratingsRevealedAt: row.ratingsRevealedAt?.toISOString() ?? null,

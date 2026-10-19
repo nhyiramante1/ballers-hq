@@ -4,7 +4,7 @@ import { ResultPoster, resultPosterSize } from './ResultPoster';
 import { ImageResponse } from 'next/og';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { resultPosterBoldFont, resultPosterAppIcon } from './result-poster-assets.server';
+import { loadResultPosterCrestSources, resultPosterBoldFont, resultPosterAppIcon } from './result-poster-assets.server';
 import type { PublicMatch } from '@campus-ball/shared/contract';
 import type { ResultCardData } from '@/server/match/result-card';
 
@@ -27,7 +27,7 @@ describe('result poster day-rating scale', () => {
   }, 20_000); // two full PNG renders; the 5 s default timed out under a loaded release run
   it.each(['feed', 'story'] as const)('shows 0–100 in both headline and figure (%s)', format => {
     const html = renderToStaticMarkup(<ResultPoster match={match} card={card} format={format} theme="dark" crestSources={{}} dayLabel="Thu, Oct 15" kickoffTime="7:00 PM" />);
-    expect(html).toContain('Maya steals the show with a 98.');
+    expect(html).toMatch(/Maya[^<]*98|98[^<]*Maya/);
     expect(html).toContain('>98<');
     expect(html).not.toContain('9.8 / 10');
   });
@@ -41,7 +41,8 @@ describe('#268 single-squad shared poster', () => {
       const html = renderToStaticMarkup(element);
       expect(html).toContain('EZ DUB');
       expect(html).toContain('FULL TIME');
-      expect(html).toContain('width:62%');
+      expect(html).toContain('white-space:nowrap');
+      expect(html).not.toContain('width:62%');
       const response = new ImageResponse(element, { ...resultPosterSize(format), fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }] });
       const bytes = Buffer.from(await response.arrayBuffer());
       expect(bytes.readUInt32BE(20)).toBe(resultPosterSize(format).height);
@@ -56,4 +57,25 @@ describe('#268 single-squad shared poster', () => {
     expect(html).toContain('Home');
     expect(html).not.toContain('SQUAD GAME');
   });
+});
+
+describe('#305 rendered headline stages and long full-width titles', () => {
+  const cases: Array<[string, ResultCardData]> = [
+    ['crest', { ...card, title: 'Jama Boys vs Black Stars', home: { name: 'Jama Boys', crest: { id: 'lion', primary: 'crimson', secondary: 'gold' } }, away: null, opponentName: null, score: null, mvp: null, ratingsRevealed: false }],
+    ['kits', { ...card, title: 'Jama Boys vs Black Stars', home: { name: 'Black', crest: null, kit: 'black' }, away: { name: 'White', crest: null, kit: 'white' }, opponentName: null, score: { home: 9, away: 9, pending: false }, mvp: null, ratingsRevealed: false }],
+    ['near-perfect', { ...card, mvp: { name: 'Xanku', dayRating: 9.8, score: 98, raterCount: 4, voted: true } }],
+    ['narrow', { ...card, score: { home: 2, away: 3, pending: true }, mvp: null, ratingsRevealed: false }],
+    ['goalless', { ...card, score: { home: 0, away: 0, pending: false }, mvp: null, ratingsRevealed: false }],
+  ];
+  it.each(cases)('renders %s with factual copy in both themes', async (name, fixture) => {
+    const crestSources = await loadResultPosterCrestSources([fixture.home.crest, fixture.away?.crest]);
+    for (const theme of ['light', 'dark'] as const) {
+      const element = <ResultPoster match={{ ...match, venueName: 'Phi Chi Field' }} card={fixture} format="feed" theme={theme} crestSources={crestSources} appIconSrc={await resultPosterAppIcon} dayLabel="Sun, Oct 18" kickoffTime="5:00 PM" />;
+      const html = renderToStaticMarkup(element);
+      if (name === 'crest' || name === 'kits') { expect(html).toContain('Jama Boys vs Black Stars'); expect(html).toContain('white-space:nowrap'); }
+      const response = new ImageResponse(element, { ...resultPosterSize('feed'), fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }] });
+      const bytes = Buffer.from(await response.arrayBuffer()); expect(bytes.readUInt32BE(20)).toBe(1120);
+      if (process.env.HEADLINE_EVIDENCE_DIR) { await mkdir(process.env.HEADLINE_EVIDENCE_DIR, { recursive: true }); await writeFile(join(process.env.HEADLINE_EVIDENCE_DIR, `${name}-${theme}.png`), bytes); }
+    }
+  }, 20000);
 });

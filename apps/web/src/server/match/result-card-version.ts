@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ResultCardData } from "./result-card";
+import { selectResultCardHeadline } from './result-card-headlines';
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -16,7 +17,12 @@ export function resultCardVersion(card: ResultCardData, metadata: {
   ratingsRevealedAt: string | null;
 }): string {
   const { version: _ignored, ...renderData } = card;
-  return `rp6-${createHash("sha256").update(JSON.stringify(canonical({ renderData, metadata }))).digest("hex")}`;
+  const headline = card.headline ?? selectResultCardHeadline({ matchId: card.id, venueName: metadata.venueName,
+    title: card.title, homeName: card.home.name, awayName: card.away?.name ?? card.opponentName,
+    result: card.result, score: card.score, attendance: card.playedCount, mvp: card.mvp,
+    ratingsRevealed: card.ratingsRevealed, ratingHighlight: card.ratingHighlight, ordinal: card.headlineOrdinal,
+    offAppOpponent: card.away === null && card.opponentName !== null });
+  return `rp7-${createHash("sha256").update(JSON.stringify(canonical({ renderData, metadata, headline }))).digest("hex")}`;
 }
 
 /** Explicit CDN headers survive Vercel's stripping of s-maxage from browser Cache-Control. */

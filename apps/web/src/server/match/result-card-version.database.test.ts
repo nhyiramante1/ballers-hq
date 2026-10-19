@@ -56,6 +56,30 @@ describe("public poster version against a real database", () => {
     expect(after?.version).not.toBe(before?.version);
   });
 
+  it('alternates actual squad history and versions the template, score and ratings stages', async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({ title: 'Jama Boys vs Black Stars', opponentName: null }).where(eq(matches.id, f.match.id));
+    const first = (await loadResultCardData(harness.db, f.match.slug))!;
+    expect(first.headlineOrdinal).toBe(0); expect(first.headline?.stage).toBe('template');
+    const [next] = await harness.db.insert(matches).values({ slug: `next-${crypto.randomUUID()}`, squadId: f.squad.id,
+      hostId: f.host.id, venueId: f.match.venueId, kickoffAt: new Date(f.match.kickoffAt.getTime() + 60000), durationMin: 60,
+      title: 'Jama Boys vs Black Stars', minPlayers: 2, status: 'completed', ratingsRevealAt: new Date() }).returning();
+    await harness.db.insert(matchPlayers).values({ matchId: next!.id, userId: f.host.id, rsvp: 'in', attendance: 'present' });
+    const second = (await loadResultCardData(harness.db, next!.slug))!;
+    expect(second.headlineOrdinal).toBe(1); expect(second.headline?.templateId).not.toBe(first.headline?.templateId);
+    expect(second.headline?.text).not.toBe(first.headline?.text);
+    await harness.db.update(matches).set({ resultRevision: 1, resultOutcome: 'draw', resultHomeScore: 9, resultAwayScore: 9,
+      resultReportedAt: new Date(), resultReportedBy: f.host.id, resultChallengeClosesAt: new Date(Date.now() - 1000) }).where(eq(matches.id, next!.id));
+    const scored = (await loadResultCardData(harness.db, next!.slug))!;
+    expect(scored.headline?.stage).toBe('score'); expect(scored.version).not.toBe(second.version);
+    await harness.db.update(matches).set({ ratingsRevealedAt: new Date(Date.now() - 1000) }).where(eq(matches.id, next!.id));
+    await harness.db.update(profiles).set({ visibility: 'public' }).where(eq(profiles.userId, f.host.id));
+    await harness.db.insert(ratingHistory).values({ matchId: next!.id, userId: f.host.id, before: 70, after: 77, matchScore: 98, raterCount: 3 });
+    const revealed = (await loadResultCardData(harness.db, next!.slug))!;
+    expect(revealed.headline?.stage).toBe('ratings'); expect(revealed.ratingHighlight?.kind).toBe('rise'); expect(revealed.version).not.toBe(scored.version);
+    expect((await loadResultCardData(harness.db, next!.slug))!.version).toBe(revealed.version);
+  });
+
   it("changes on a real vouch/undo, stays stable otherwise, and reaches detail and summary", async () => {
     const f = await seed();
     const before = await loadResultCardData(harness.db, f.match.slug);

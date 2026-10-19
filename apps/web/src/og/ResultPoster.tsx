@@ -5,7 +5,7 @@ import { initialsFor } from "@campus-ball/shared/avatar";
 import { crestPlate } from "@campus-ball/shared/squad";
 import type { PublicMatch, SquadCrestChoice } from "@campus-ball/shared/contract";
 
-import { resultCardHeadline, resultCardRating, type ResultCardData, type ResultCardSquad } from "@/server/match/result-card";
+import { headlineForCard, resultCardRating, type ResultCardData, type ResultCardSquad } from "@/server/match/result-card";
 
 export type ResultPosterFormat = "feed" | "story";
 export type ResultPosterTheme = "dark" | "light";
@@ -125,16 +125,9 @@ export function ResultPoster({
     : null;
   const score = card.score;
   const scored = score !== null;
-  const headline = resultCardHeadline({
-    matchId: card.id,
-    venueName: match.venueName,
-    homeName: card.home.name,
-    awayName,
-    result: match.result ?? null,
-    score: card.score,
-    attendance: card.playedCount,
-    mvp: card.mvp,
-  });
+  const headline = headlineForCard(card, match.venueName).text;
+  const title = card.title?.trim() || card.home.name;
+  const titleSize = Math.min(story ? 47 : 39, Math.floor(900 / Math.max(1, title.length * 0.65)));
   const background = dark ? "#0f1612" : "#eaf0ed";
   const foreground = dark ? "#eef3f0" : "#16221d";
   const muted = dark ? "#aeb9b3" : "#596760";
@@ -142,9 +135,8 @@ export function ResultPoster({
   const primary = dark ? "#77d787" : "#1d7635";
   const homeColour = bandColour(card.home.crest, "#1d7635", card.home.kit);
   const awayColour = away ? bandColour(away.crest, "#1a56db", away.kit) : homeColour;
-  // The compact feed has a finite report budget. Wrapped headlines/names get a little
-  // more report space; keep the owner-approved short-card proportions unchanged.
-  const denseFeed = !story && (headline.length > 44 || (card.mvp?.name.length ?? 0) > 20);
+  // Reserve a two-line report budget on every feed card. Character count cannot predict
+  // wrapping: even a short goalless line can otherwise push the footer off the canvas.
 
   return (
     <div style={{
@@ -158,7 +150,7 @@ export function ResultPoster({
       fontWeight: 700,
     }}>
       <div style={{
-        height: story ? 940 : denseFeed ? 550 : 650,
+        height: story ? 940 : 550,
         display: "flex",
         position: "relative",
         overflow: "hidden",
@@ -201,10 +193,12 @@ export function ResultPoster({
             <div style={{ display: "flex", fontSize: 26, letterSpacing: 3 }}>BALLERS HQ</div>
             <div style={{ display: "flex", fontSize: 21, letterSpacing: 2 }}>FINAL WHISTLE</div>
           </div>
-          <div style={{ display: "flex", flexGrow: 1, alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ width: away ? "38%" : "62%", flexShrink: 0, display: "flex", flexDirection: "column", alignItems: away ? "flex-start" : "center", gap: 20 }}>
+          {card.home.kit && <div style={{ display: 'flex', width: '100%', whiteSpace: 'nowrap', justifyContent: 'center', fontSize: titleSize, marginTop: 24 }}>{title}</div>}
+          <div style={{ display: "flex", flexGrow: 1, flexDirection: away ? 'row' : 'column', gap: away ? 0 : 20, alignItems: "center", justifyContent: away ? "space-between" : 'center' }}>
+            <div style={{ width: away ? "38%" : "100%", flexShrink: 0, display: "flex", flexDirection: "column", alignItems: away ? "flex-start" : "center", gap: 20 }}>
               <SquadMark squad={card.home} sources={crestSources} size={story ? 184 : 154} />
-              <div style={{ display: "flex", fontSize: story ? 47 : 39, lineHeight: 1, maxWidth: 350 }}>{away ? card.home.name : card.title?.trim() || card.home.name}</div>
+              <div style={{ display: "flex", fontSize: away ? story ? 47 : 39 : titleSize, lineHeight: 1,
+                ...(away ? { maxWidth: 350 } : { maxWidth: '100%', width: '100%', justifyContent: 'center', whiteSpace: 'nowrap' as const }) }}>{away ? card.home.name : title}</div>
             </div>
             <div style={{
               display: "flex",
@@ -218,7 +212,7 @@ export function ResultPoster({
               borderRadius: 999,
               padding: scored ? "18px 30px 22px" : "22px 30px",
               boxShadow: "0 12px 30px rgba(0,0,0,.24)",
-              transform: `translateY(${story ? -34 : -30}px)`,
+              transform: `translateY(${away ? story ? -34 : -30 : 0}px)`,
             }}>
               {score ? (
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
@@ -255,7 +249,7 @@ export function ResultPoster({
         padding: story ? "58px 72px 60px" : "34px 62px 38px",
       }}>
         <div style={{ display: "flex", color: primary, fontSize: 21, letterSpacing: 4 }}>MATCH REPORT</div>
-        <div style={{ display: story ? "flex" : "block", ...(!story ? { lineClamp: 2 } : {}), fontSize: story ? 94 : 66, lineHeight: 0.96, letterSpacing: -3, marginTop: 20, maxWidth: 940 }}>
+        <div style={{ display: story ? "flex" : "block", ...(!story ? { lineClamp: 2 } : {}), fontSize: story ? 94 : Math.min(66, Math.floor(1800 / Math.max(1, headline.length * 0.6))), lineHeight: 0.96, letterSpacing: -3, marginTop: 20, maxWidth: 940 }}>
           {headline}
         </div>
         <div style={{

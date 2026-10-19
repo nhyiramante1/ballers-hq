@@ -16,6 +16,16 @@ it('keeps a disputed score off the artwork, while showing an undisputed pending 
   expect(pending).toContain('PENDING');
 });
 describe('single-squad identity', () => {
+  it('uses a full-width single-line long title for crest and scored kit layouts', async () => {
+    const match = await api.getMatchBySlug('review-squad-completed');
+    for (const score of [null, { ...match.result!, status: 'final' as const, outcome: 'draw' as const, forfeitedSide: null, homeScore: 9, awayScore: 9 }]) {
+      const html = renderToStaticMarkup(<HomeResultArtwork match={{ ...match, title: 'Jama Boys vs Black Stars', awaySquad: null, opponentName: null,
+        lineup: { ...match.lineup, teamColours: { a: 'black', b: 'white' } }, result: score }} />);
+      expect(html).toContain('data-testid="home-result-title"'); expect(html).toContain('Jama Boys vs Black Stars');
+      expect(html.match(/Jama Boys vs Black Stars/g)).toHaveLength(1);
+      if (score) { expect(html).toContain('Black'); expect(html).toContain('White'); expect(html).toContain('9:9'); }
+    }
+  });
   it.each(['final', 'pending', 'disputed', 'none'] as const)('shows one title and only an eligible numeric %s score', async status => {
     const match = await api.getMatchBySlug('review-squad-completed');
     const result = status === 'none' ? null : { ...match.result!, status, outcome: 'home_win' as const, homeScore: 3, awayScore: 1 };
