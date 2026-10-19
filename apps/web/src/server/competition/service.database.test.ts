@@ -5,6 +5,7 @@ import {
   matchRoles,
   matches,
   profiles,
+  pushTokens,
   squadMembers,
   squads,
   users,
@@ -20,6 +21,8 @@ import { createMatchService } from "../match/service";
 import { archiveSquad } from "../squad/maintenance";
 import { leaveSquad } from "../squad/leave";
 import { setSquadSuspension } from "../moderation/service";
+import * as pushRuntime from "../push/runtime";
+import type { ApnsSender, PushNotification } from "../push/apns";
 
 describe("competition invitations against a real database", () => {
   let harness: TestDatabase;
@@ -30,7 +33,7 @@ describe("competition invitations against a real database", () => {
     vi.stubEnv("QSTASH_TOKEN", "");
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
   afterAll(async () => {
     await harness?.close();
@@ -374,6 +377,44 @@ describe("competition invitations against a real database", () => {
     await expectCode(service.schedule(created.competition.id, {
       round: 1, fixtures: venues.map(venue => ({ venueId: venue.id, kickoffAt: kickoff.toISOString() })),
     }, organizer.id), "validation_failed");
+  });
+
+  it("announces scheduled fixtures to both sides once after commit without repeating a round", async () => {
+    const organizer = await seedUser("Organizer");
+    const invited = await seedInvites(3, organizer.id);
+    const overlap = await seedUser("Overlap");
+    const quiet = await seedUser("Quiet");
+    await harness.db.update(profiles).set({ matchCallsNotificationsEnabled: false }).where(eq(profiles.userId, quiet.id));
+    await harness.db.insert(squadMembers).values(invited.flatMap(({ squad }) => [
+      { squadId: squad.id, userId: overlap.id, role: "member" as const },
+      { squadId: squad.id, userId: quiet.id, role: "member" as const },
+    ]));
+    await harness.db.insert(pushTokens).values([organizer, overlap, quiet, ...invited.map(({ owner }) => owner)]
+      .map(user => ({ userId: user.id, token: `token-${user.id}`, platform: "ios" as const })));
+    const venue = await seedVenue();
+    const service = createCompetitionService(harness.db);
+    const created = await service.create({
+      name: "Notification League", format: "league", squadIds: invited.map(({ squad }) => squad.id),
+    }, organizer.id);
+    for (const invite of invited) {
+      await service.respond(created.competition.id, invite.squad.id, { accept: true }, invite.owner.id);
+    }
+    const calls: Array<{ tokens: readonly string[]; notification: PushNotification }> = [];
+    const send: ApnsSender = async (tokens, notification) => {
+      expect(await harness.db.select().from(matches).where(eq(matches.slug, notification.slug!))).toHaveLength(1);
+      calls.push({ tokens, notification });
+      return tokens.map(token => ({ token, status: 200, outcome: "delivered" as const }));
+    };
+    vi.spyOn(pushRuntime, "bestEffortApnsSender").mockReturnValue(send);
+    const input = { round: 1, fixtures: [{ venueId: venue.id, kickoffAt: new Date(Date.now() + 86_400_000).toISOString() }] };
+    const detail = await service.schedule(created.competition.id, input, organizer.id);
+    expect(calls).toHaveLength(1);
+    const fixture = detail.fixtures[0]!;
+    const owners = invited.filter(({ squad }) => [fixture.homeSquadId, fixture.awaySquadId].includes(squad.id));
+    expect([...calls[0]!.tokens].sort()).toEqual([`token-${overlap.id}`, ...owners.map(({ owner }) => `token-${owner.id}`)].sort());
+    expect(calls[0]!.notification).toMatchObject({ title: "New ball called", mode: "playing" });
+    await expectCode(service.schedule(created.competition.id, input, organizer.id), "validation_failed");
+    expect(calls).toHaveLength(1);
   });
 
   it("requires complete responses, organiser authority, and one schedule per pairing", async () => {

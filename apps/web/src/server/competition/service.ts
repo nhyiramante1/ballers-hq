@@ -21,6 +21,8 @@ import { matchEndsAt } from "../match/state";
 import { assertCreateTiming, projectMatchResult } from "../match/service";
 import { qstashClientFromEnv } from "../qstash/client";
 import { scheduleMatchReminders } from "../qstash/service";
+import { notifySquadMatchAccepted } from "../push/match-events";
+import { bestEffortApnsSender } from "../push/runtime";
 
 async function requireSquadController(tx: DbLike, squadId: string, userId: string): Promise<void> {
   const [membership] = await tx.select({ role: squadMembers.role })
@@ -304,6 +306,9 @@ export function createCompetitionService(db: Db) {
       for (const effect of effects) {
         await scheduleMatchReminders(db, qstash, { ...effect, now });
       }
+    }
+    for (const effect of effects) {
+      await notifySquadMatchAccepted(db, bestEffortApnsSender(), effect.matchId, actorId, true);
     }
     return load(competitionId, actorId);
   }
