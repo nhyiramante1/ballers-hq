@@ -10,6 +10,7 @@ import { useThemePreference } from '@/providers/theme-preference-provider';
 import { executeResultCardShare, resultCardUrl } from '@/lib/share-result-card';
 import { publicMatchUrl } from '@campus-ball/shared/linking';
 import { useTheme } from '@/hooks/use-theme';
+import { clientBuildHeaders } from '@/lib/client-build';
 
 function saveWebFile(file: File): void {
   const href = URL.createObjectURL(file);
@@ -35,7 +36,8 @@ export function ResultCardPoster({
   return (
     <Image
       accessibilityLabel="Shareable match result poster"
-      source={{ uri: resultCardUrl(slug, 'feed', mode, version) }}
+      source={{ uri: resultCardUrl(slug, 'feed', mode, version),
+        ...(Platform.OS === 'web' ? {} : { headers: clientBuildHeaders(undefined, Platform.OS) }) }}
       contentFit="contain"
       // Only server-fingerprinted URLs are safe to persist. Older servers keep the fresh fallback.
       cachePolicy={version ? "memory-disk" : "none"}
@@ -81,7 +83,7 @@ export function ShareResultButton({ slug, ratingsOpen = false, version }: { slug
           downloadNative: async (url, filename) => {
             const { File: ExpoFile, Paths } = await import('expo-file-system');
             const destination = new ExpoFile(Paths.cache, filename);
-            return (await ExpoFile.downloadFileAsync(url, destination, { idempotent: true })).uri;
+            return (await ExpoFile.downloadFileAsync(url, destination, { idempotent: true, headers: clientBuildHeaders(undefined, Platform.OS) })).uri;
           },
           shareNativeFile: async (uri) => {
             // The image alone (owner, 2026-10-14): Snapchat's share sheet opened blank when the image

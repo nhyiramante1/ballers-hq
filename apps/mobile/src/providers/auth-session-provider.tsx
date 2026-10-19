@@ -11,6 +11,8 @@ import { createContext, type PropsWithChildren, useContext } from 'react';
 import { Platform } from 'react-native';
 
 import { clientBuildHeaders } from '@/lib/client-build';
+import { observeRequiredUpdate } from '@/lib/required-update-signal';
+import { trackAppMutation } from '@/lib/app-update-safety';
 
 /**
  * Native fetch has no browser cookie jar. Better Auth's Expo client keeps the same
@@ -65,7 +67,18 @@ export const authClient = createAuthClient({
    * an old binary makes before it makes any other, so leaving them out would hide exactly the
    * clients the thresholds exist to find.
    */
-  fetchOptions: { headers: clientBuildHeaders() },
+  fetchOptions: {
+    headers: clientBuildHeaders(undefined, Platform.OS),
+    // Cover pending auth network writes too; the update runtime separately checks route/input safety.
+    customFetchImpl: async (input, init) => {
+      const finish = trackAppMutation(init?.method);
+      try {
+        const response = await fetch(input, init);
+        if (Platform.OS !== 'web') observeRequiredUpdate(response);
+        return response;
+      } finally { finish(); }
+    },
+  },
   plugins: [
     // @better-auth/expo and better-auth resolve through different React peer sets in this
     // hoisted monorepo. Their runtime versions are both 1.6.27, but TypeScript treats the

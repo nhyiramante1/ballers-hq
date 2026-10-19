@@ -1,4 +1,6 @@
 import { Image } from 'expo-image';
+import { Platform } from 'react-native';
+import { clientBuildHeaders } from './client-build';
 import type { MatchSummary } from '@campus-ball/shared/contract';
 import { resultCardUrl } from './share-result-card';
 
@@ -19,7 +21,9 @@ export function prefetchResultCards(matches: readonly MatchSummary[]): void {
       if (prefetched.has(url)) continue;
       prefetched.add(url);
       if (prefetched.size > 64) prefetched.delete(prefetched.values().next().value!);
-      void Image.prefetch(url, { cachePolicy: 'memory-disk' }).then((ok) => {
+      void Image.prefetch(url, { cachePolicy: 'memory-disk',
+        ...(Platform.OS === 'web' ? {} : { headers: clientBuildHeaders(undefined, Platform.OS) }),
+      }).then((ok) => {
         if (!ok) prefetched.delete(url);
       }).catch(() => prefetched.delete(url));
     }

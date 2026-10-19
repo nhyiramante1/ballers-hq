@@ -1,8 +1,9 @@
 import { APP_SCHEME, SITE_URL } from '@campus-ball/shared/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUNDLE_SEQUENCE } from '@/lib/bundle-sequence';
 
 const mocks = vi.hoisted(() => ({
-  createAuthClient: vi.fn(() => ({ useSession: vi.fn() })),
+  createAuthClient: vi.fn((_options?: { fetchOptions?: { headers: Record<string, string>; customFetchImpl: typeof fetch } }) => ({ useSession: vi.fn() })),
   // Typed with the one option this file asserts on, so `mock.calls[0][0].storage` is reachable
   // without a cast — an untyped `vi.fn(() => …)` infers a zero-argument call signature.
   expoClient: vi.fn((_options: {
@@ -44,6 +45,33 @@ describe('mobile auth session', () => {
     mocks.platform.OS = 'ios';
     mocks.storedCookie.mockReturnValue(null);
     mocks.parseStoredCookie.mockReturnValue('');
+  });
+
+  it('identifies native auth traffic and forwards required flags without awaiting update work', async () => {
+    await import('./auth-session-provider');
+    const { subscribeRequiredUpdate } = await import('@/lib/required-update-signal');
+    const { appMutationPending } = await import('@/lib/app-update-safety');
+    const options = mocks.createAuthClient.mock.calls[0]?.[0]?.fetchOptions;
+    expect(options?.headers).toMatchObject({ 'X-App-Bundle-Sequence': String(BUNDLE_SEQUENCE), 'X-App-Update-Id': 'embedded' });
+    const listener = vi.fn(); const stop = subscribeRequiredUpdate(listener);
+    const response = new Response(null, { status: 401, headers: { 'X-Update-Required': '1' } });
+    vi.stubGlobal('fetch', vi.fn(async () => { expect(appMutationPending()).toBe(true); return response; }));
+    try {
+      await expect(options!.customFetchImpl('https://ball.example/api/auth/sign-in', { method: 'POST' })).resolves.toBe(response);
+      expect(listener).toHaveBeenCalledOnce(); expect(appMutationPending()).toBe(false);
+    } finally { stop(); vi.unstubAllGlobals(); }
+  });
+
+  it('does not add native bundle identity or handle required flags in web auth', async () => {
+    mocks.platform.OS = 'web'; await import('./auth-session-provider');
+    const { subscribeRequiredUpdate } = await import('@/lib/required-update-signal');
+    const options = mocks.createAuthClient.mock.calls[0]?.[0]?.fetchOptions;
+    expect(options?.headers).toEqual({ 'X-Client-Platform': 'web', 'X-Client-Capabilities': 'social-platform' });
+    const listener = vi.fn(); const stop = subscribeRequiredUpdate(listener);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { headers: { 'X-Update-Required': '1' } })));
+    try {
+      await options!.customFetchImpl('https://ball.example/api/auth/get-session'); expect(listener).not.toHaveBeenCalled();
+    } finally { stop(); vi.unstubAllGlobals(); }
   });
 
   it('uses the registered scheme and secure storage for the Expo cookie session', async () => {

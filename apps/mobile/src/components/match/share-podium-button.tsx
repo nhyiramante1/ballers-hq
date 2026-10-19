@@ -6,6 +6,7 @@ import { useThemePreference } from '@/providers/theme-preference-provider';
 import { executePodiumShare } from '@/lib/share-podium';
 import { shareRevealImage } from '@/lib/share-reveal-image';
 import { Spacing } from '@/constants/theme';
+import { clientBuildHeaders } from '@/lib/client-build';
 
 export function SharePodiumButton({ slug, version }: { slug: string; version?: string | null }) {
   const { mode } = useThemePreference();
@@ -23,7 +24,7 @@ export function SharePodiumButton({ slug, version }: { slug: string; version?: s
         download: async (url, filename) => {
           const { File, Paths } = await import('expo-file-system');
           const destination = new File(Paths.cache, filename);
-          return (await File.downloadFileAsync(url, destination, { idempotent: true })).uri;
+          return (await File.downloadFileAsync(url, destination, { idempotent: true, headers: clientBuildHeaders(undefined, Platform.OS) })).uri;
         },
         shareFile: async uri => { await Share.share({ url: uri }); },
       } : Platform.OS === 'web' ? {

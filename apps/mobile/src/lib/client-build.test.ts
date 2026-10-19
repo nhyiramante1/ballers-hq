@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { clientBuildHeaders, fetchClientBuildPolicy } from './client-build';
+import { BUNDLE_SEQUENCE } from './bundle-sequence';
+
+const bundle = { 'X-App-Bundle-Sequence': String(BUNDLE_SEQUENCE), 'X-App-Update-Id': 'embedded' };
 
 describe('fetchClientBuildPolicy', () => {
   it('reads the public policy from the configured API origin', async () => {
@@ -17,7 +20,7 @@ describe('fetchClientBuildPolicy', () => {
     });
     expect(fetcher).toHaveBeenCalledWith(
       'https://ball.example/api/client-policy',
-      { headers: { 'X-Client-Build': '19', 'X-Client-Capabilities': 'social-platform' } },
+      { headers: { 'X-Client-Build': '19', 'X-Client-Capabilities': 'social-platform', ...bundle } },
     );
   });
 
@@ -35,13 +38,16 @@ describe('fetchClientBuildPolicy', () => {
 
 describe('clientBuildHeaders', () => {
   it('declares the social-platform capability beside the native build, and nothing on web', () => {
-    expect(clientBuildHeaders(20)).toEqual({ 'X-Client-Build': '20', 'X-Client-Capabilities': 'social-platform' });
+    expect(clientBuildHeaders(20)).toEqual({ 'X-Client-Build': '20', 'X-Client-Capabilities': 'social-platform', ...bundle });
     expect(clientBuildHeaders(null)).toEqual({});
   });
 
   it('names the web build instead of claiming a native build number', () => {
     expect(clientBuildHeaders(null, 'web')).toEqual({ 'X-Client-Platform': 'web', 'X-Client-Capabilities': 'social-platform' });
-    expect(clientBuildHeaders(null, 'ios')).toEqual({});
-    expect(clientBuildHeaders(20, 'ios')).toEqual({ 'X-Client-Build': '20', 'X-Client-Capabilities': 'social-platform' });
+    expect(clientBuildHeaders(null, 'ios')).toEqual({ 'X-Client-Capabilities': 'social-platform', ...bundle });
+    expect(clientBuildHeaders(20, 'ios')).toEqual({ 'X-Client-Build': '20', 'X-Client-Capabilities': 'social-platform', ...bundle });
+    expect(clientBuildHeaders(20, 'web', 'native-id')).toEqual(clientBuildHeaders(null, 'web'));
+    expect(clientBuildHeaders(20, 'android', 'running-ota-id')).toMatchObject({ ...bundle, 'X-App-Update-Id': 'running-ota-id' });
+    expect(clientBuildHeaders(null, undefined, 'running-ota-id')).toMatchObject({ ...bundle, 'X-App-Update-Id': 'running-ota-id' });
   });
 });
