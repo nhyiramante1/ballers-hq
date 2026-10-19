@@ -361,4 +361,22 @@ describe('what the lineup editor hands its own controls', () => {
     expect(renderEditor('h1', detail)).toContain('The lineup is closed.');
     expect(seams.pitch).toHaveLength(0);
   });
+
+  it('edits a finished lineup beyond grace and blocks a save at the reveal deadline', () => {
+    const detail = { ...squadMatch(), status: 'completed' as const,
+      lineup: { ...squadMatch().lineup, controllerEditingClosesAt: '2026-09-21T11:30:00Z',
+        afterFullTimeEdit: { at: '2026-09-20T12:00:00Z', displayName: 'Mante' } } };
+    vi.setSystemTime(new Date('2026-09-20T12:30:00Z'));
+    const markup = renderEditor('h1', detail);
+    expect(markup).toContain('Edited after full time by Mante');
+    expect(markup).toContain('until ratings reveal');
+    const save = saveControl();
+    save.onPress?.();
+    expect(saveLineup).toHaveBeenCalledTimes(1);
+    saveLineup.mockClear();
+    vi.setSystemTime(new Date('2026-09-21T11:30:00Z'));
+    save.onPress?.();
+    expect(saveLineup).not.toHaveBeenCalled();
+    expect(renderEditor('h1', detail)).toContain('The lineup is closed.');
+  });
 });

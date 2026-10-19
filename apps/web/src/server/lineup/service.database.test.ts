@@ -105,7 +105,7 @@ describe("saved lineups against a real database", () => {
     await expect(promise).rejects.toMatchObject({ code });
   }
 
-  it("keeps the full lineup writable at end plus 19 minutes and refuses at plus 20", async () => {
+  it("keeps controllers writable after grace and refuses exactly at the rating deadline", async () => {
     const f = await seed();
     const end = f.match.kickoffAt.getTime() + f.match.durationMin * 60_000;
     const grace = new Date(end + 19 * 60_000);
@@ -120,11 +120,71 @@ describe("saved lineups against a real database", () => {
     expect(assignments.length).toBeGreaterThan(0);
     await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
       input: { expectedRevision: revision, assignments }, now: grace }, null)).resolves.toBe(revision + 1);
-    const closed = new Date(end + 20 * 60_000);
+    await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: revision + 1, assignments }, now: new Date(end + 20 * 60_000) }, null)).resolves.toBe(revision + 2);
+    const closed = new Date(end + 24 * 60 * 60_000);
     await expectCode(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
-      input: { expectedRevision: revision + 1, assignments }, now: closed }, null), "rsvp_closed");
+      input: { expectedRevision: revision + 2, assignments }, now: closed }, null), "rsvp_closed");
     await expectCode(generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
-      input: { expectedRevision: revision + 1 }, now: closed }, null), "rsvp_closed");
+      input: { expectedRevision: revision + 2 }, now: closed }, null), "rsvp_closed");
+  });
+
+  it.each(['host', 'squadOwner', 'squadManager'] as const)('lets %s place additions, change kits and bench after full time; audits the actor', async role => {
+    const f = await seed({ teamMode: 'none' });
+    const ended = new Date(f.match.kickoffAt.getTime() + 30 * 60000);
+    const reveal = new Date(ended.getTime() + 24 * 3600000);
+    await harness.db.update(matches).set({ endedAt: ended, ratingsRevealAt: reveal, status: 'completed' }).where(eq(matches.id, f.match.id));
+    const now = new Date(ended.getTime() + 3600000);
+    const actor = f[role];
+    await generateLineup(harness.db, { matchId: f.match.id, hostId: actor.id, input: { expectedRevision: 0 }, now }, null);
+    const proposal = await assignments(f.match.id);
+    const a = proposal.find(p => p.team === 'a')!;
+    const b = proposal.find(p => p.team === 'b')!;
+    const swap = proposal.map(p => p.playerId === a.playerId ? { ...b, playerId: a.playerId }
+      : p.playerId === b.playerId ? { ...a, playerId: b.playerId } : p);
+    // A day-of addition becomes eligible after the first saved lineup, then gets a real slot.
+    await harness.db.update(matchPlayers).set({ isVerified: true }).where(eq(matchPlayers.id, f.roster[6]!.id));
+    swap.push({ playerId: f.roster[6]!.id, team: 'a', slot: { position: 'mid',
+      ordinal: swap.filter(p => p.team === 'a' && p.slot.position === 'mid').length + 1 } });
+    await saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id, input: { expectedRevision: 1, assignments: swap,
+      teamColours: { a: 'green', b: 'white' } }, now: new Date(now.getTime() + 1000) }, null);
+    expect((await assignments(f.match.id)).find(p => p.playerId === f.roster[6]!.id)?.team).toBe('a');
+    // Empty assignments are a deliberate bench, not a new RSVP or attendance write.
+    await saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { expectedRevision: 2, assignments: [] }, now: new Date(now.getTime() + 2000) }, null);
+    expect(await assignments(f.match.id)).toHaveLength(0);
+    const [audit] = await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'lineup.updated')));
+    expect(audit).toMatchObject({ userId: actor.id, payload: { afterFullTime: true } });
+    const detail = await createMatchService(harness.db).get(f.match.id, actor.id);
+    expect(detail.lineup.afterFullTimeEdit).toMatchObject({ displayName: actor.name });
+    expect(detail.lineup.controllerEditingClosesAt).toBe(reveal.toISOString());
+    await expectCode(generateLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { expectedRevision: 3 }, now: reveal }, null), 'rsvp_closed');
+    // Persisted early reveal wins over a later scheduled deadline, even inside old grace.
+    await harness.db.update(matches).set({ ratingsRevealedAt: new Date(ended.getTime() + 60000) }).where(eq(matches.id, f.match.id));
+    await expectCode(saveLineup(harness.db, { matchId: f.match.id, hostId: actor.id,
+      input: { expectedRevision: 3, assignments: [] }, now: new Date(ended.getTime() + 2 * 60000) }, null), 'rsvp_closed');
+  });
+
+  it('does not give an ordinary squad member post-match lineup authority', async () => {
+    const f = await seed();
+    const memberId = f.roster[3]!.userId!;
+    await harness.db.insert(squadMembers).values({ squadId: f.match.squadId, userId: memberId, role: 'member' });
+    const ended = new Date(f.match.kickoffAt.getTime() + f.match.durationMin * 60000);
+    await harness.db.update(matches).set({ endedAt: ended, status: 'completed' }).where(eq(matches.id, f.match.id));
+    await expectCode(generateLineup(harness.db, { matchId: f.match.id, hostId: memberId,
+      input: { expectedRevision: 0 }, now: new Date(ended.getTime() + 3600000) }, null), 'forbidden');
+    await expectCode(saveLineup(harness.db, { matchId: f.match.id, hostId: memberId,
+      input: { expectedRevision: 0, assignments: [] }, now: new Date(ended.getTime() + 3600000) }, null), 'forbidden');
+  });
+
+  it('attributes the latest revision even when two controllers edit in the same millisecond', async () => {
+    const f = await seed();
+    const ended = new Date(f.match.kickoffAt.getTime() + f.match.durationMin * 60000);
+    const now = new Date(ended.getTime() + 3600000);
+    await generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id, input: { expectedRevision: 0 }, now }, null);
+    await saveLineup(harness.db, { matchId: f.match.id, hostId: f.squadOwner.id, input: { expectedRevision: 1, assignments: [] }, now }, null);
+    expect((await createMatchService(harness.db).get(f.match.id, f.host.id)).lineup.afterFullTimeEdit?.displayName).toBe(f.squadOwner.name);
   });
 
   function pushSender() {
@@ -535,7 +595,7 @@ describe("saved lineups against a real database", () => {
       matchId: manual.match.id,
       hostId: manual.host.id,
       input: { expectedRevision: 2 },
-      now: new Date(scheduledEnd.getTime() + 20 * 60_000),
+      now: new Date(scheduledEnd.getTime() + 24 * 60 * 60_000),
     }), "rsvp_closed");
   });
 

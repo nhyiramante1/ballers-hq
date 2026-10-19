@@ -23,6 +23,44 @@ async function expectCode(promise: Promise<unknown>, code: string) {
 }
 
 describe("mock lineup seam", () => {
+  it.each(['host', 'owner', 'manager', 'member'] as const)('mirrors post-full-time authority for %s and records who edited', async role => {
+    const state = createFixtureState();
+    const match = state.matches.find(candidate => candidate.status === 'locked')!;
+    const squad = state.squads.find(candidate => candidate.id === match.squad.id)!;
+    match.hostId = role === 'host' ? state.currentUserId : state.players[1]!.id;
+    squad.memberRoles = { ...squad.memberRoles, [state.currentUserId]: role === 'host' ? 'member' : role };
+    match.status = 'completed';
+    match.endedAt = new Date(state.now.getTime() - 3600000).toISOString();
+    const deadline = new Date(Date.parse(match.endedAt) + 24 * 3600000);
+    const api = createMockApi(state);
+    if (role === 'member') {
+      await expectCode(api.generateLineup(match.id, { expectedRevision: match.lineup.revision }), 'forbidden');
+      await expectCode(api.saveLineup(match.id, { expectedRevision: match.lineup.revision, assignments: [] }), 'forbidden');
+      return;
+    }
+    const generated = await api.generateLineup(match.id, { expectedRevision: match.lineup.revision });
+    expect(generated.lineup.afterFullTimeEdit).toMatchObject({ at: state.now.toISOString() });
+    expect(generated.lineup.afterFullTimeEdit?.displayName).not.toBe('Match controller');
+    expect(generated.lineup.controllerEditingClosesAt).toBe(deadline.toISOString());
+    const saved = await api.saveLineup(match.id, { expectedRevision: generated.lineup.revision, assignments: [], teamColours: { a: 'green', b: 'white' } });
+    expect(saved.players.every(player => player.team === null)).toBe(true);
+    expect(api.listLineupNotifications()).toHaveLength(0);
+    await expectCode(api.saveLineup(match.id, { expectedRevision: generated.lineup.revision, assignments: [] }), 'lineup_conflict');
+    api.advanceTo(new Date(deadline.getTime() - 1));
+    await expect(api.generateLineup(match.id, { expectedRevision: saved.lineup.revision })).resolves.toBeDefined();
+    api.advanceTo(deadline);
+    await expectCode(api.generateLineup(match.id, { expectedRevision: saved.lineup.revision + 1 }), 'rsvp_closed');
+  });
+
+  it('rejects an early actual reveal even within the old grace window', async () => {
+    const state = createFixtureState();
+    const match = state.matches.find(candidate => candidate.status === 'locked')!;
+    match.status = 'completed';
+    match.endedAt = new Date(state.now.getTime() - 2 * 60000).toISOString();
+    state.ratingsRevealedAt[match.id] = new Date(state.now.getTime() - 60000).toISOString();
+    const api = createMockApi(state);
+    await expectCode(api.generateLineup(match.id, { expectedRevision: match.lineup.revision }), 'rsvp_closed');
+  });
   it("generates a complete saved proposal and advances the revision", async () => {
     const { api, matchId } = lockedAutoApi();
     const result = await api.generateLineup(matchId, { expectedRevision: 0 });

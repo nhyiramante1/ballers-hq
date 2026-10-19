@@ -558,6 +558,9 @@ export default function LineupEditorScreen() {
         </ThemedText>
       </View>
       <ThemedText type="title">{match.opponentName != null ? 'Build our lineup' : 'Build the teams'}</ThemedText>
+      {match.lineup.afterFullTimeEdit && <ThemedText type="small" themeColor="textSecondary">
+        {`Edited after full time by ${match.lineup.afterFullTimeEdit.displayName}`}
+      </ThemedText>}
       {lineupGraceNotice(match, new Date()) && (
         <ThemedText type="small" themeColor="textSecondary">{lineupGraceNotice(match, new Date())}</ThemedText>
       )}

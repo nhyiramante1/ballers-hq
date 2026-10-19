@@ -34,8 +34,8 @@ function fixture(viewer: "home" | "away" | "dual" | "neutral" = "home") {
 }
 
 describe("item 10 mock runtime parity", () => {
-  it.each(["home", "away"] as const)("keeps %s side movable at end plus 19 and closes at plus 20", async side => {
-    for (const minute of [19, 20]) {
+  it.each(["home", "away"] as const)("keeps %s controller movable beyond grace but closes at reveal; attendance still closes at plus 20", async side => {
+    for (const minute of [19, 20, 24 * 60]) {
       const f = fixture(side);
       f.state.now = new Date(new Date(f.match.kickoffAt).getTime() + (f.match.durationMin + minute) * 60_000);
       const api = createMockApi(f.state);
@@ -49,7 +49,7 @@ describe("item 10 mock runtime parity", () => {
       const save = api.saveSideLineup(f.match.id, { sideSquadId: squadId,
         expectedRevision: detail.lineup.revision, expectedSettingsRevision: detail.squadMatchSettings!.revision,
         assignments });
-      if (minute === 19) await expect(save).resolves.toMatchObject({ lineup: { revision: detail.lineup.revision + 1 } });
+      if (minute < 24 * 60) await expect(save).resolves.toMatchObject({ lineup: { revision: detail.lineup.revision + 1 } });
       else await expect(save).rejects.toMatchObject({ code: "rsvp_closed" });
     }
   });
