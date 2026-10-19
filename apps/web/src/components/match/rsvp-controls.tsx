@@ -25,7 +25,7 @@ const CHOICES: { value: RsvpInput['rsvp']; label: string; hint: string }[] = [
 ];
 
 type RsvpControlsProps = {
-  match: Pick<MatchDetail, "id" | "squad" | "awaySquad"> & {
+  match: Pick<MatchDetail, "id" | "squad" | "awaySquad" | "opponentResponse"> & {
     viewer: Pick<MatchDetail["viewer"], "rsvp" | "sideSelectionNeeded" | "viewerSquadId">;
   };
   /** Injected in tests so the choice logic is assertable without a network. */
@@ -46,7 +46,8 @@ function RsvpChoices({ match, submit = defaultSubmit }: RsvpControlsProps) {
   const [chosenSquadId, setChosenSquadId] = useState<string | null>(null);
   const [committedSquadId, setCommittedSquadId] = useState<string | null>(null);
   const submitting = useRef(false);
-  const sideNeeded = viewer.sideSelectionNeeded === true && viewer.viewerSquadId == null && awaySquad != null;
+  const sideNeeded = viewer.sideSelectionNeeded === true && viewer.viewerSquadId == null && awaySquad != null
+    && match.opponentResponse?.status === "accepted";
   const fixedSquadId = viewer.viewerSquadId ?? committedSquadId;
   const selectedSquadId = fixedSquadId ?? chosenSquadId;
   const validSide = selectedSquadId === squad.id || (awaySquad != null && selectedSquadId === awaySquad.id);

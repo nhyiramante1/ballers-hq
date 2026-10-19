@@ -10,12 +10,13 @@ const match = {
   id: "match-1",
   squad: { id: "home", name: "Calvin Ballers", timezone: "America/Detroit", crest: null },
   awaySquad: { id: "away", name: "Campus United", timezone: "America/Detroit", crest: null },
+  opponentResponse: { status: "accepted", respondedAt: null },
   viewer: {
     rsvp: null, sideSelectionNeeded: true, viewerSquadId: null,
     isHost: false, canCheckIn: false, hasCheckedIn: false,
     canRate: false, attendance: "unknown", ratingsGiven: [],
   },
-} satisfies Pick<MatchDetail, "id" | "squad" | "awaySquad" | "viewer">;
+} satisfies Pick<MatchDetail, "id" | "squad" | "awaySquad" | "opponentResponse" | "viewer">;
 
 describe("RsvpControls squad-side selection", () => {
   it("requires a named squad choice before any first answer, including out", () => {
@@ -27,6 +28,17 @@ describe("RsvpControls squad-side selection", () => {
     expect(html.match(/type="radio"/g)).toHaveLength(2);
     expect(html).not.toMatch(/ checked(?:=|\s|>)/);
     expect(html.match(/<button[^>]*disabled=""/g)).toHaveLength(3);
+    expect(html).toContain("I&#x27;m out");
+  });
+
+  it.each(["pending", "declined", null, undefined] as const)("does not offer or require sides before acceptance (%s)", status => {
+    const pending = { ...match, opponentResponse: status ? { status, respondedAt: null } : status };
+    const html = renderToStaticMarkup(<RsvpControls match={pending} />);
+    expect(html).not.toContain("Choose your squad");
+    expect(html).not.toContain('type="radio"');
+    expect(html).not.toMatch(/<button[^>]*disabled=""/);
+    expect(html).toContain("I&#x27;m in");
+    expect(html).toContain("In if it locks");
     expect(html).toContain("I&#x27;m out");
   });
 

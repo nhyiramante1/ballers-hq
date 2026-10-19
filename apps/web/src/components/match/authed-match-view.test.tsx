@@ -13,7 +13,8 @@ import { AuthedMatchView } from "./authed-match-view";
 vi.mock("./rsvp-controls", () => ({
   RsvpControls: ({ match }: { match: MatchDetail }) => (
     <div data-testid="rsvp-controls" data-side-needed={String(match.viewer.sideSelectionNeeded === true)}
-      data-home-squad={match.squad.name} data-away-squad={match.awaySquad?.name}>
+      data-home-squad={match.squad.name} data-away-squad={match.awaySquad?.name}
+      data-opponent-status={match.opponentResponse?.status}>
       rsvp:{match.viewer.rsvp ?? "none"}
     </div>
   ),
@@ -86,15 +87,17 @@ describe("AuthedMatchView", () => {
     expect(html).toContain("rsvp-controls");
   });
 
-  it("passes the match side requirement and named squads into the RSVP control", () => {
+  it.each(["accepted", "pending"] as const)("passes named squads and the %s opponent state into the RSVP control", status => {
     const detail = match();
     detail.awaySquad = { ...detail.squad, id: "away", name: "Campus United" };
+    detail.opponentResponse = { status, respondedAt: null };
     detail.viewer.sideSelectionNeeded = true;
     detail.viewer.viewerSquadId = null;
     const html = renderToStaticMarkup(<AuthedMatchView viewerId="dual-member" match={detail} />);
     expect(html).toContain('data-side-needed="true"');
     expect(html).toContain('data-home-squad="Calvin Ballers"');
     expect(html).toContain('data-away-squad="Campus United"');
+    expect(html).toContain(`data-opponent-status="${status}"`);
   });
 
   it("replaces the control with a reason once answering has closed", () => {

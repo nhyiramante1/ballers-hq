@@ -86,7 +86,7 @@ export function AuthedMatchView({ match, viewerId }: {
           // for its guest form. The page stays server-rendered; only the control that needs
           // state is shipped to the browser.
           <RsvpControls match={{
-            id: match.id, squad: match.squad, awaySquad: match.awaySquad,
+            id: match.id, squad: match.squad, awaySquad: match.awaySquad, opponentResponse: match.opponentResponse,
             viewer: {
               rsvp: match.viewer.rsvp,
               sideSelectionNeeded: match.viewer.sideSelectionNeeded,
