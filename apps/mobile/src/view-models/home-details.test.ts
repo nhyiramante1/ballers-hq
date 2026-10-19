@@ -127,7 +127,7 @@ describe('Home decides the same on a summary as on its detail', () => {
 });
 
 describe('homeDetailIds', () => {
-  it('asks for the next match and the latest reveal', async () => {
+  it('asks for the next match and the latest reveal, once when it is also the latest result', async () => {
     const { state, matchId } = attendanceRecordedWithoutCheckIn();
     const summaries = (await pairs(state)).map((pair) => pair.summary);
     const now = new Date('2026-10-15T20:00:00Z');
@@ -138,11 +138,63 @@ describe('homeDetailIds', () => {
   });
 
   /** The point of the fix: the cost stops growing with the length of a squad's history. */
-  it('never asks for more than two, however long the history', async () => {
+  it('never asks for more than three, however long the history', async () => {
     const summaries = (await pairs(createReviewFixtureState(new Date('2026-10-15T20:00:00Z'))))
       .map((pair) => pair.summary);
-    expect(summaries.length).toBeGreaterThan(2);
-    expect(homeDetailIds(summaries, new Date('2026-10-15T20:00:00Z')).length).toBeLessThanOrEqual(2);
+    expect(summaries.length).toBeGreaterThan(3);
+    const picked = homeDetailIds(summaries, new Date('2026-10-15T20:00:00Z'));
+    expect(picked.length).toBeLessThanOrEqual(3);
+    expect(new Set(picked).size).toBe(picked.length);
+  });
+
+  /**
+   * **#300 review. The result card's version stamp only reliably rides on a detail.** The list
+   * stamps the last finished row by kickoff, before any played-evidence check; Home picks by
+   * played evidence and full time. These stage both ways the two disagree and check Home asks for
+   * the detail of the match it actually draws.
+   */
+  function twoFinished(state: MockState) {
+    const finished = state.matches
+      .filter((match) => match.status === 'completed' || match.status === 'settled')
+      .sort((a, b) => Date.parse(a.kickoffAt) - Date.parse(b.kickoffAt));
+    if (finished.length < 2) throw new Error('the review fixture needs two finished matches');
+    const [older, newer] = finished.slice(-2) as [typeof finished[number], typeof finished[number]];
+    for (const match of [older, newer]) {
+      match.notPlayedAt = null;
+      match.attendanceUnrecorded = false;
+      for (const player of match.players) player.attendance = 'present';
+      // Unrevealed, so neither is fetched as the reveal and only the result pick can ask for it.
+      delete state.ratingsRevealedAt[match.id];
+    }
+    return { older, newer };
+  }
+
+  it('asks for the result Home draws when a newer finished match had nobody present', async () => {
+    const now = new Date('2026-10-15T20:00:00Z');
+    const state = createReviewFixtureState(now);
+    const { older, newer } = twoFinished(state);
+    newer.attendanceUnrecorded = true;
+    for (const player of newer.players) { player.attendance = 'unknown'; player.checkedInAt = null; }
+    newer.viewer = { ...newer.viewer, hasCheckedIn: false, attendance: 'unknown' };
+
+    const summaries = (await pairs(state)).map((pair) => pair.summary);
+    expect(latestHomeResult(summaries, false, now)?.id).toBe(older.id);
+    expect(latestHomeReveal(summaries, now)?.id).not.toBe(older.id);
+    expect(homeDetailIds(summaries, now)).toContain(older.id);
+  });
+
+  it('asks for the result Home draws when kickoff order and full-time order differ', async () => {
+    const now = new Date('2026-10-15T20:00:00Z');
+    const state = createReviewFixtureState(now);
+    const { older, newer } = twoFinished(state);
+    // The earlier kickoff ran long and reached full time after the later one.
+    older.endedAt = new Date(Date.parse(newer.kickoffAt) + newer.durationMin * 60_000 + 60_000).toISOString();
+
+    const summaries = (await pairs(state)).map((pair) => pair.summary);
+    const result = latestHomeResult(summaries, false, now);
+    expect(result?.id).toBe(older.id);
+    expect(latestHomeReveal(summaries, now)?.id).not.toBe(older.id);
+    expect(homeDetailIds(summaries, now)).toContain(older.id);
   });
 
   it('asks for nothing on an empty Home', () => {

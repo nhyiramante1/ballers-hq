@@ -55,9 +55,11 @@ export function useMatches() {
        */
       const loaded = await Promise.all(homeDetailIds(summaries, new Date()).map((id) => api.getMatch(id)));
       if (!refreshTracker.current.markLoaded(token)) return;
+      const held = new Map(loaded.map((detail) => [detail.id, detail]));
       setMatches(summaries);
-      setDetails(new Map(loaded.map((detail) => [detail.id, detail])));
-      prefetchResultCards(summaries);
+      setDetails(held);
+      // A held detail carries its card stamp; the list stamps one row that Home may not show.
+      prefetchResultCards(summaries.map((summary) => held.get(summary.id) ?? summary));
       setViewer(viewer);
       requestAutomaticCheckInScan();
     } catch (cause) {

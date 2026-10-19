@@ -91,15 +91,18 @@ export function HomeScreen() {
   const revealSeen = useRevealSeen(viewerId, homeReveal?.id ?? null);
   const lowerReveal = homeReveal && (revealSeen === true || newerMatchHasKickedOff(matches, homeReveal, timelineNow));
   /**
-   * #279 fix 1. Home runs on summaries; these two are the only matches it draws detail for, and
-   * `homeDetailIds` loads the same two. Looked up by id rather than by position, so a reorder
+   * #279 fix 1. Home runs on summaries; these three are the only matches it draws detail for, and
+   * `homeDetailIds` loads the same three. Looked up by id rather than by position, so a reorder
    * between loads cannot hand the pitch another match's roster.
    */
   const nextDetail = next ? details.get(next.id) ?? null : null;
   const revealDetail = homeReveal ? details.get(homeReveal.id) ?? null : null;
+  // The result card's version stamp is only reliable on the detail (#300 review).
+  const resultDetail = homeResult ? details.get(homeResult.id) ?? null : null;
   const nextId = next?.id;
   const revealId = homeReveal?.id;
-  useEffect(() => { ensureDetails([nextId, revealId]); }, [ensureDetails, nextId, revealId]);
+  const resultId = homeResult?.id;
+  useEffect(() => { ensureDetails([nextId, revealId, resultId]); }, [ensureDetails, nextId, revealId, resultId]);
   const promoteRating = homeResult && homeResult.viewer.canRate && !homeResult.viewer.hasRatedTeammates
     && homeResult.viewer.ratingsGiven.length === 0;
   const revealExpiresAt = homeReveal?.ratingsRevealedAt ? Date.parse(homeReveal.ratingsRevealedAt) + HOME_REVEAL_WINDOW_MS : null;
@@ -176,7 +179,7 @@ export function HomeScreen() {
         {revealDetail && revealSeen !== null && !lowerReveal && <HomeRevealNotice match={revealDetail} viewer={viewer} />}
         {homeResult && <View style={styles.hero}>
           <ThemedText type="label" themeColor="textSecondary">LATEST PLAYED</ThemedText>
-          <HomeResultBanner match={homeResult} timeline={resultTimeline(homeResult.id)} showRatingCard={!promoteRating} />
+          <HomeResultBanner match={resultDetail ?? homeResult} timeline={resultTimeline(homeResult.id)} showRatingCard={!promoteRating} />
         </View>}
         {revealDetail && revealSeen !== null && lowerReveal && <HomeRevealNotice match={revealDetail} viewer={viewer} />}
         <HomeHistoryList matches={homeHistory(matches, homeResult?.id)} />

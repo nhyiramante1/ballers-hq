@@ -16,6 +16,13 @@ it('keeps a disputed score off the artwork, while showing an undisputed pending 
   expect(pending).toContain('PENDING');
 });
 describe('single-squad identity', () => {
+  it('keeps the crest layout for a scored summary that carries no lineup', async () => {
+    const { lineup: _lineup, ...match } = await api.getMatchBySlug('review-squad-completed');
+    const result = { ...match.result!, status: 'final' as const, outcome: 'draw' as const, forfeitedSide: null, homeScore: 2, awayScore: 2 };
+    const html = renderToStaticMarkup(<HomeResultArtwork match={{ ...match, awaySquad: null, opponentName: null, title: 'Sunday ball', result }} />);
+    expect(html).toContain('2:2');
+    expect(html).toContain('FULL TIME');
+  });
   it('uses a full-width single-line long title for crest and scored kit layouts', async () => {
     const match = await api.getMatchBySlug('review-squad-completed');
     for (const score of [null, { ...match.result!, status: 'final' as const, outcome: 'draw' as const, forfeitedSide: null, homeScore: 9, awayScore: 9 }]) {
