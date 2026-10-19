@@ -14,6 +14,7 @@ export function createUpdateBannerController(deps: {
   let stopped = false;
   let dismissed = false;
   let attempted = false;
+  let required = false;
   let downloadGeneration = 0;
   let restartGeneration = 0;
   let restartTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,7 +52,13 @@ export function createUpdateBannerController(deps: {
   };
   return {
     client,
+    requireUpdate() {
+      required = true;
+      dismissed = false;
+      emit(state);
+    },
     hasPending() { return target !== null || state?.status === 'downloading' || attempted; },
+    hasAttempted() { return attempted; },
     automaticResult(result: LaunchUpdateResult) {
       if (result === 'failed' || result === 'offline' || result === 'current') { target = null; emit(null); }
     },
@@ -60,13 +67,14 @@ export function createUpdateBannerController(deps: {
       dismissed = true;
       if (!stopped) deps.onChange(null);
     },
-    async restart(): Promise<'ignored' | 'busy' | 'failed' | 'reloading'> {
-      if (stopped || dismissed || state?.status !== 'ready' || !target) return 'ignored';
+    async restart(automatic = false): Promise<'ignored' | 'busy' | 'failed' | 'reloading'> {
+      if (stopped || (dismissed && !(automatic && required)) || state?.status !== 'ready' || !target || (automatic && (!required || attempted))) return 'ignored';
       if (!deps.isSafe()) {
-        emit({ status: 'ready', note: 'Finish your current action and return Home to restart safely.' });
+        if (!automatic) emit({ status: 'ready', note: 'Finish your current action and return Home to restart safely.' });
         return 'busy';
       }
       const selected = target;
+      if (automatic) dismissed = false;
       const token = ++restartGeneration;
       const deadline = Date.now() + LAUNCH_UPDATE_BUDGET_MS;
       const allowed = () => !stopped && token === restartGeneration && Date.now() < deadline && deps.isSafe();

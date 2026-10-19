@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const seams = vi.hoisted(() => ({
   state: 'inactive' as string | null,
+  focused: false,
   effects: [] as Array<() => void | (() => void)>,
   listener: null as null | ((state: string) => void),
   remove: vi.fn(), release: vi.fn(),
@@ -18,7 +19,7 @@ vi.mock('react', async importOriginal => ({ ...await importOriginal<typeof impor
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: unknown }) => children ?? null,
   StyleSheet: { create: (styles: unknown) => styles },
-  Platform: { OS: 'ios' }, TextInput: { State: { currentlyFocusedInput: () => null } },
+  Platform: { OS: 'ios' }, TextInput: { State: { currentlyFocusedInput: () => seams.focused ? {} : null } },
   AppState: { get currentState() { return seams.state; }, addEventListener: (_event: string, listener: (state: string) => void) => {
     seams.listener = listener; return { remove: seams.remove };
   } },
@@ -33,12 +34,15 @@ vi.mock('@/lib/launch-splash', () => ({ launchSplash: { release: seams.release }
 vi.mock('@/lib/secure-store', () => ({ nativeSecureStore: () => ({ getItemAsync: seams.get, setItemAsync: seams.set }) }));
 
 import { LaunchUpdateGate } from './update-runtime';
+import { observeRequiredUpdate } from '@/lib/required-update-signal';
+import { trackAppMutation } from '@/lib/app-update-safety';
 
 describe('real native launch wiring with simulated SDK and AppState', () => {
   let cleanup: void | (() => void);
   beforeEach(() => {
     vi.useFakeTimers(); vi.stubGlobal('__DEV__', false); vi.clearAllMocks();
     seams.state = 'inactive'; seams.effects.length = 0; seams.listener = null;
+    seams.focused = false;
     seams.check.mockResolvedValue({ isAvailable: true, isRollBackToEmbedded: false });
     seams.fetch.mockResolvedValue({ isNew: true, isRollBackToEmbedded: false, manifest: { id: 'new' } });
     seams.get.mockResolvedValue(null);
@@ -50,6 +54,31 @@ describe('real native launch wiring with simulated SDK and AppState', () => {
     return markup;
   };
   const activate = () => { seams.state = 'active'; seams.listener!('active'); };
+
+  it('wires a mid-session flagged response directly to the real check/fetch/reload path', async () => {
+    seams.state = 'active'; seams.check.mockResolvedValueOnce({ isAvailable: false, isRollBackToEmbedded: false });
+    mount(); await vi.advanceTimersByTimeAsync(0);
+    expect(seams.check).toHaveBeenCalledOnce(); expect(seams.reload).not.toHaveBeenCalled();
+    observeRequiredUpdate(new Response(null, { headers: { 'X-Update-Required': '1' } }));
+    observeRequiredUpdate(new Response(null, { headers: { 'X-Update-Required': '1' } }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(seams.check).toHaveBeenCalledTimes(2); expect(seams.fetch).toHaveBeenCalledOnce();
+    expect(seams.set).toHaveBeenCalledWith('ballers-update-reload-attempt', 'new');
+    expect(seams.reload).toHaveBeenCalledOnce();
+  });
+
+  it.each(['focused input', 'pending write'])('downloads immediately but the safety timer waits for %s to clear', async busy => {
+    seams.state = 'active'; seams.check.mockResolvedValueOnce({ isAvailable: false, isRollBackToEmbedded: false });
+    mount(); await vi.advanceTimersByTimeAsync(0);
+    seams.focused = busy === 'focused input'; const finish = busy === 'pending write' ? trackAppMutation('POST') : () => undefined;
+    try {
+      observeRequiredUpdate(new Response(null, { headers: { 'X-Update-Required': '1' } }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(seams.fetch).toHaveBeenCalledOnce(); expect(seams.reload).not.toHaveBeenCalled();
+      seams.focused = false; finish(); await vi.advanceTimersByTimeAsync(1000);
+      expect(seams.reload).toHaveBeenCalledOnce();
+    } finally { finish(); }
+  });
 
   it.each(['unknown', 'inactive', null])('checks and applies from initial %s even with null channel metadata', async initial => {
     seams.state = initial;

@@ -1,4 +1,5 @@
 import { trackAppMutation } from './app-update-safety';
+import { observeRequiredUpdate } from './required-update-signal';
 import {
   feedbackReceiptSchema,
   apiErrorSchema,
@@ -184,6 +185,7 @@ export function createHttpMatchApi({
       throw new ApiClientError('internal_error', 'Could not reach the match server. Try again.');
     }
 
+    if (clientBuildHeaders['X-App-Bundle-Sequence']) observeRequiredUpdate(response);
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       /**

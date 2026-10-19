@@ -1,5 +1,8 @@
 import { SITE_URL } from '@campus-ball/shared/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUNDLE_SEQUENCE } from '@/lib/bundle-sequence';
+
+const nativeHeaders = { 'X-Client-Capabilities': 'social-platform', 'X-App-Bundle-Sequence': String(BUNDLE_SEQUENCE), 'X-App-Update-Id': 'embedded' };
 
 const mocks = vi.hoisted(() => ({
   createMockApi: vi.fn(() => ({ kind: 'mock' })),
@@ -69,6 +72,7 @@ describe('mobile match API selection', () => {
     expect(mocks.createHttpMatchApi).toHaveBeenCalledWith({
       baseUrl: SITE_URL,
       getCookie: mocks.getAuthCookie,
+      clientBuildHeaders: nativeHeaders,
     });
   });
 
@@ -83,6 +87,7 @@ describe('mobile match API selection', () => {
       baseUrl: SITE_URL,
       getCookie: mocks.getAuthCookie,
       onUnauthorized,
+      clientBuildHeaders: nativeHeaders,
     });
   });
 
@@ -96,6 +101,7 @@ describe('mobile match API selection', () => {
     expect(mocks.createHttpMatchApi).toHaveBeenCalledWith({
       baseUrl: 'https://preview.ball.example',
       getCookie: mocks.getAuthCookie,
+      clientBuildHeaders: nativeHeaders,
     });
   });
 
@@ -108,6 +114,7 @@ describe('mobile match API selection', () => {
     expect(mocks.createHttpMatchApi).toHaveBeenCalledWith({
       baseUrl: SITE_URL,
       getCookie: mocks.getAuthCookie,
+      clientBuildHeaders: nativeHeaders,
     });
   });
 

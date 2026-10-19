@@ -1,4 +1,7 @@
 import { nativeBuildVersion } from '@/lib/native-build-version';
+import { nativeUpdateId } from './native-update-id';
+import { BUNDLE_SEQUENCE } from './bundle-sequence';
+import { observeRequiredUpdate } from './required-update-signal';
 import { SITE_URL } from '@campus-ball/shared/config';
 import {
   type ClientBuildPolicy,
@@ -44,10 +47,13 @@ export const CLIENT_PLATFORM_HEADER = 'X-Client-Platform';
 export function clientBuildHeaders(
   build: number | null = CLIENT_BUILD,
   platform?: string,
+  updateId = nativeUpdateId(),
 ): Record<string, string> {
   const capabilities = { [CLIENT_CAPABILITIES_HEADER]: CLIENT_CAPABILITIES.join(',') };
-  if (build !== null) return { [CLIENT_BUILD_HEADER]: String(build), ...capabilities };
   if (platform === 'web') return { [CLIENT_PLATFORM_HEADER]: 'web', ...capabilities };
+  const bundle = { 'X-App-Bundle-Sequence': String(BUNDLE_SEQUENCE), 'X-App-Update-Id': updateId ?? 'embedded' };
+  if (build !== null) return { [CLIENT_BUILD_HEADER]: String(build), ...capabilities, ...bundle };
+  if (platform === 'ios' || platform === 'android' || updateId !== null) return { ...capabilities, ...bundle };
   return {};
 }
 
@@ -57,9 +63,9 @@ export async function fetchClientBuildPolicy(
   baseUrl = process.env.EXPO_PUBLIC_API_URL ?? SITE_URL,
   build: number | null = CLIENT_BUILD,
 ): Promise<ClientBuildPolicy> {
-  const response = await fetcher(new URL('/api/client-policy', baseUrl).toString(), {
-    headers: clientBuildHeaders(build),
-  });
+  const headers = clientBuildHeaders(build);
+  const response = await fetcher(new URL('/api/client-policy', baseUrl).toString(), { headers });
+  if (headers['X-App-Bundle-Sequence']) observeRequiredUpdate(response);
   if (!response.ok) throw new Error(`Client policy request failed (${response.status})`);
   const policy = parseClientBuildPolicy(await response.json());
   if (!policy) throw new Error('Client policy response was invalid');

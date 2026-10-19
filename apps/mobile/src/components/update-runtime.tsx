@@ -6,11 +6,13 @@ import { AppState, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { LoadingBall } from '@/components/ui/loading-ball';
 import { useTheme } from '@/hooks/use-theme';
 import { appMutationPending } from '@/lib/app-update-safety';
-import { checkAndApplyLaunchUpdate } from '@/lib/app-updates';
+import { checkAndApplyLaunchUpdate, type LaunchUpdateResult } from '@/lib/app-updates';
 import { launchSplash } from '@/lib/launch-splash';
 import { createLaunchUpdateController, safeForegroundUpdate, updatesAllowed, type UpdateLaunchPhase } from '@/lib/launch-update-controller';
 import { nativeSecureStore } from '@/lib/secure-store';
 import { createUpdateBannerController, type UpdateBannerState } from '@/lib/update-banner';
+import { createRequiredUpdateController } from '@/lib/required-update';
+import { subscribeRequiredUpdate } from '@/lib/required-update-signal';
 import { UpdateBannerContext } from '@/providers/update-banner-context';
 
 const ATTEMPT_KEY = 'ballers-update-reload-attempt';
@@ -48,6 +50,26 @@ export function LaunchUpdateGate({ children }: { children: ReactNode }) {
       ),
     });
     bannerController.current = updates;
+    // Cold/foreground and required checks share one flight, including the check-before-fetch gap.
+    let checking: Promise<LaunchUpdateResult> | null = null;
+    const run = (options: Parameters<typeof checkAndApplyLaunchUpdate>[1]) => {
+      if (checking) return checking;
+      if (updates.hasPending()) return Promise.resolve('deferred' as const);
+      checking = checkAndApplyLaunchUpdate(updates.client, { ...options, attemptStore }).then(result => {
+        updates.automaticResult(result);
+        return result;
+      }).finally(() => { checking = null; });
+      return checking;
+    };
+    const required = createRequiredUpdateController({
+      isActive: () => AppState.currentState === 'active',
+      isSafe: () => safeForegroundUpdate(currentPath.current, appMutationPending(), Boolean(TextInput.State.currentlyFocusedInput())),
+      hasPending: () => updates.hasPending(),
+      hasAttempted: () => updates.hasAttempted(),
+      requireUpdate: () => updates.requireUpdate(),
+      restartPending: () => updates.restart(true),
+      run,
+    });
     const controller = createLaunchUpdateController({
       enabled,
       foregroundAllowed: () => !interacted.current && safeForegroundUpdate(
@@ -64,15 +86,23 @@ export function LaunchUpdateGate({ children }: { children: ReactNode }) {
         if (updates.hasPending()) return 'deferred';
         const startedAt = Date.now();
         console.info('[launch-update] check started', { budgetMs: options.budgetMs, state: AppState.currentState });
-        const result = await checkAndApplyLaunchUpdate(updates.client, { ...options, attemptStore });
+        const result = await run(options);
         console.info('[launch-update] check finished', { result, elapsedMs: Date.now() - startedAt });
-        updates.automaticResult(result);
         return result;
       },
     });
-    const subscription = enabled ? AppState.addEventListener('change', controller.appState) : undefined;
+    const subscription = enabled ? AppState.addEventListener('change', next => {
+      controller.appState(next); required.stateChanged();
+    }) : undefined;
     controller.start();
-    return () => { subscription?.remove(); controller.stop(); updates.stop(); bannerController.current = null; };
+    const unsubscribe = enabled ? subscribeRequiredUpdate(required.signal) : undefined;
+    // A focused input or pending write can clear without a route/AppState event. Poll only
+    // safety, never the network; the required controller stays inert until a flagged response.
+    const safetyTimer = enabled ? setInterval(required.stateChanged, 1000) : undefined;
+    return () => {
+      unsubscribe?.(); clearInterval(safetyTimer); required.stop();
+      subscription?.remove(); controller.stop(); updates.stop(); bannerController.current = null;
+    };
   }, [enabled]);
 
   return <UpdateBannerContext.Provider value={{ state: enabled && phase === 'ready' ? banner : null,
