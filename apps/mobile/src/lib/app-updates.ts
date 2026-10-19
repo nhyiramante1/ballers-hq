@@ -26,12 +26,13 @@ export const LAUNCH_UPDATE_BUDGET_MS = 8000;
  */
 export async function checkAndApplyLaunchUpdate(
   client: LaunchUpdateClient,
-  { budgetMs = LAUNCH_UPDATE_BUDGET_MS, wait, isOnline, canReload = () => true, onDownloading,
+  { budgetMs = LAUNCH_UPDATE_BUDGET_MS, wait, isOnline, canReload = () => true, canCheck = canReload, onDownloading,
     attemptStore, now = Date.now }: {
     budgetMs?: number;
     wait?: (ms: number) => Promise<void>;
     isOnline?: () => Promise<boolean>;
     canReload?: () => boolean;
+    canCheck?: () => boolean;
     onDownloading?: () => void;
     attemptStore?: { get(): Promise<string | null>; set(target: string): Promise<void> };
     now?: () => number;
@@ -43,13 +44,14 @@ export async function checkAndApplyLaunchUpdate(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = now() + budgetMs;
   const permitted = () => !expired && now() < deadline && canReload();
+  const checkPermitted = () => !expired && now() < deadline && canCheck();
   const work = (async (): Promise<LaunchUpdateResult> => {
-    if (!permitted()) return 'deferred';
+    if (!checkPermitted()) return 'deferred';
     if (isOnline && !await isOnline()) return 'offline';
-    if (!permitted()) return 'deferred';
+    if (!checkPermitted()) return 'deferred';
     const update = await client.checkForUpdateAsync();
     if (!update.isAvailable && !update.isRollBackToEmbedded) return 'current';
-    if (!permitted()) return 'deferred';
+    if (!checkPermitted()) return 'deferred';
     onDownloading?.();
     const fetched = await client.fetchUpdateAsync();
     // A check and fetch are separate network operations. If the selected update disappeared

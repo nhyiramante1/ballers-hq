@@ -81,7 +81,32 @@ describe('bounded production update safety', () => {
     const restarted = available();
     await expect(checkAndApplyLaunchUpdate(restarted, { attemptStore })).resolves.toBe('deferred');
     expect(restarted.reloadAsync).not.toHaveBeenCalled();
+    expect(restarted.checkForUpdateAsync).toHaveBeenCalledOnce();
+    expect(restarted.fetchUpdateAsync).toHaveBeenCalledOnce();
     expect(stored).toBe('new');
+  });
+
+  it('can check and cache without authority to reload or write a reload marker', async () => {
+    const updates = available();
+    const set = vi.fn(async () => undefined);
+    await expect(checkAndApplyLaunchUpdate(updates, {
+      canCheck: () => true, canReload: () => false, attemptStore: { get: async () => null, set },
+    })).resolves.toBe('deferred');
+    expect(updates.checkForUpdateAsync).toHaveBeenCalledOnce();
+    expect(updates.fetchUpdateAsync).toHaveBeenCalledOnce();
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('does not let an old target marker suppress a different compatible update', async () => {
+    const updates = available();
+    const set = vi.fn(async () => undefined);
+    await expect(checkAndApplyLaunchUpdate(updates, {
+      attemptStore: { get: async () => 'previously-failed-target', set },
+    })).resolves.toBe('reloading');
+    expect(updates.checkForUpdateAsync).toHaveBeenCalledOnce();
+    expect(set).toHaveBeenCalledWith('new');
+    expect(updates.reloadAsync).toHaveBeenCalledOnce();
   });
 
   it('contains secure storage errors instead of risking a reload loop', async () => {

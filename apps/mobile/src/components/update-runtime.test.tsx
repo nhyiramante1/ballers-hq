@@ -1,7 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('expo-network', () => ({}));
 vi.mock('expo-router', () => ({ usePathname: () => '/' }));
 vi.mock('expo-updates', () => ({}));
 vi.mock('@/components/ui/loading-ball', () => ({ LoadingBall: ({ label }: { label: string }) => <span>{label}</span> }));
