@@ -1,4 +1,4 @@
-import { arrivalLabel } from '@campus-ball/shared/arrivals';
+import { arrivalLabel as fairArrivalLabel } from '@campus-ball/shared/arrivals';
 import type { MatchPlayer, SquadMember } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 
@@ -56,7 +56,7 @@ export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, bl
       <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
       <View style={styles.identity}>
         <ThemedText numberOfLines={1}>{player.displayName}</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">{arrivalLabel(player) ?? (player.arrangedArrivalAt && !player.checkedInAt ? 'Coming later · on the bench' : player.isVerified ? player.rsvp : 'Pending approval')}</ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">{fairArrivalLabel(player) ?? (player.arrangedArrivalAt && !player.checkedInAt ? 'Coming later · on the bench' : player.isVerified ? player.rsvp : 'Pending approval')}</ThemedText>
       </View>
       {/*
         **One marks row — CV-116, matching `player-row`.** The role mark used to sit inline with
