@@ -467,6 +467,10 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  canCancelMatch: z.preprocess(
+    (value) => value === undefined ? false : value,
+    z.boolean().optional(),
+  ),
   canUndoFullTime: z.boolean().optional(),
   canMarkNotPlayed: z.boolean().optional(),
   canUndoNotPlayed: z.boolean().optional(),

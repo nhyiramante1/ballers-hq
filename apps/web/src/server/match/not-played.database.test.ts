@@ -6,6 +6,8 @@ import { setMatchNotPlayed, NOT_PLAYED_UNDO_MS } from "./not-played";
 import { adjudicateNoShows, vouchAttendance } from "./attendance";
 import { revealRatings, submitRating } from "../rating/service";
 import { createMatchService } from "./service";
+import { endMatch } from "./full-time";
+import { cancelMatch } from "../qstash/service";
 import { loadResultCardData } from "./result-card";
 import { loadPodiumCardData } from "./podium-card";
 import { notifyRatingsRevealed } from "../push/rating-events";
@@ -46,6 +48,79 @@ describe("not played against PostgreSQL", () => {
   }
   async function row(id: string) { return (await harness.db.select().from(matches).where(eq(matches.id, id)))[0]!; }
   const act = (matchId: string, actorId: string, undo = false, now = NOW) => setMatchNotPlayed(harness.db, { matchId, actorId, undo, now });
+
+  it.each(["owner", "manager"] as const)("lets a %s call off an unlocked published match before kickoff", async role => {
+    const world = await seed(false);
+    const actorId = role === "owner" ? world.host.id : world.manager.id;
+    vi.setSystemTime(new Date(KICKOFF.getTime() - 1));
+    await harness.db.update(matches).set({ status: "filling", lockedAt: null, minPlayers: 20, hostId: role === "owner" ? world.manager.id : world.host.id }).where(eq(matches.id, world.match.id));
+    const service = createMatchService(harness.db);
+    expect((await service.get(world.match.id, actorId)).viewer).toMatchObject({ canCancelMatch: true, canEndMatch: false, canMarkNotPlayed: false });
+    expect((await service.get(world.match.id, world.member.id)).viewer.canCancelMatch).toBe(false);
+    await expect(cancelMatch(harness.db, null, { matchId: world.match.id, hostId: world.member.id })).rejects.toMatchObject({ code: "forbidden" });
+    await cancelMatch(harness.db, null, { matchId: world.match.id, hostId: actorId });
+    expect((await row(world.match.id)).status).toBe("cancelled");
+  });
+
+  it.each([90, 180])("offers and enforces controller actions for a never-locked %s-minute match from kickoff", async durationMin => {
+    const world = await seed(false);
+    await harness.db.update(matches).set({ status: "filling", lockedAt: null, minPlayers: 20, durationMin }).where(eq(matches.id, world.match.id));
+    vi.setSystemTime(KICKOFF);
+    const service = createMatchService(harness.db);
+    for (const actorId of [world.host.id, world.manager.id]) {
+      expect((await service.get(world.match.id, actorId)).viewer).toMatchObject({ canCancelMatch: false, canEndMatch: true, canMarkNotPlayed: true });
+      await expect(cancelMatch(harness.db, null, { matchId: world.match.id, hostId: actorId })).rejects.toMatchObject({ code: "rsvp_closed" });
+    }
+    expect((await service.get(world.match.id, world.member.id)).viewer).toMatchObject({ canCancelMatch: false, canEndMatch: false, canMarkNotPlayed: false });
+    await expect(endMatch(harness.db, null, { matchId: world.match.id, actorId: world.member.id })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(act(world.match.id, world.member.id, false, KICKOFF)).rejects.toMatchObject({ code: "forbidden" });
+    await endMatch(harness.db, null, { matchId: world.match.id, actorId: world.manager.id });
+    expect(await row(world.match.id)).toMatchObject({ status: "completed", endedAt: KICKOFF, lockedAt: null });
+    expect((await service.get(world.match.id, world.host.id)).viewer).toMatchObject({ canEndMatch: false, canMarkNotPlayed: true });
+  });
+
+  it.each(["owner", "manager"] as const)("lets a %s end or mark an unlocked match not played without depending on the stored status", async role => {
+    const world = await seed(false);
+    const actorId = role === "owner" ? world.host.id : world.manager.id;
+    const now = new Date(KICKOFF.getTime() + 20 * 60_000);
+    vi.setSystemTime(now);
+    await harness.db.update(matches).set({ status: "at_risk", lockedAt: null, minPlayers: 20, hostId: role === "owner" ? world.manager.id : world.host.id }).where(eq(matches.id, world.match.id));
+    await endMatch(harness.db, null, { matchId: world.match.id, actorId });
+    expect((await row(world.match.id)).endedAt).toEqual(now);
+    await act(world.match.id, actorId, false, now);
+    expect((await row(world.match.id)).status).toBe("cancelled");
+    expect((await createMatchService(harness.db).get(world.match.id, actorId)).viewer).toMatchObject({ canCancelMatch: false, canEndMatch: false, canMarkNotPlayed: false, canUndoNotPlayed: true });
+  });
+
+  it("refuses Full time at the safety close but still allows not played", async () => {
+    const world = await seed(false);
+    await harness.db.update(matches).set({ status: "filling", lockedAt: null, durationMin: 180 }).where(eq(matches.id, world.match.id));
+    const now = new Date(KICKOFF.getTime() + 180 * 60_000);
+    vi.setSystemTime(now);
+    expect((await createMatchService(harness.db).get(world.match.id, world.manager.id)).viewer).toMatchObject({ canCancelMatch: false, canEndMatch: false, canMarkNotPlayed: true });
+    await expect(endMatch(harness.db, null, { matchId: world.match.id, actorId: world.manager.id })).rejects.toMatchObject({ code: "rsvp_closed" });
+    await act(world.match.id, world.manager.id, false, now);
+  });
+
+  it("lets the manager mark a never-locked match not played immediately at kickoff", async () => {
+    const world = await seed(false);
+    await harness.db.update(matches).set({ status: "filling", lockedAt: null, minPlayers: 20 }).where(eq(matches.id, world.match.id));
+    await expect(act(world.match.id, world.manager.id, false, new Date(KICKOFF.getTime() - 1))).rejects.toMatchObject({ code: "rsvp_closed" });
+    await act(world.match.id, world.manager.id, false, KICKOFF);
+    expect(await row(world.match.id)).toMatchObject({ status: "cancelled", endedAt: null, lockedAt: null });
+  });
+
+  it("opens ratings for an actually played unlocked match after the manager ends it", async () => {
+    const world = await seed();
+    const now = new Date(KICKOFF.getTime() + 40 * 60_000);
+    vi.setSystemTime(now);
+    await harness.db.update(matches).set({ status: "filling", lockedAt: null, minPlayers: 20 }).where(eq(matches.id, world.match.id));
+    await harness.db.update(matchPlayers).set({ attendance: "present", checkedInAt: KICKOFF }).where(eq(matchPlayers.matchId, world.match.id));
+    await endMatch(harness.db, null, { matchId: world.match.id, actorId: world.manager.id });
+    expect((await createMatchService(harness.db).get(world.match.id, world.host.id)).viewer.canRate).toBe(true);
+    await expect(submitRating(harness.db, { matchId: world.match.id, raterId: world.host.id, playerId: world.roster[1]!.id,
+      input: { stars: 4 }, now })).resolves.toBeDefined();
+  });
 
   it("removes existing no-shows, suppresses every result surface and restores attendance on undo by another controller", async () => {
     const w = await seed();

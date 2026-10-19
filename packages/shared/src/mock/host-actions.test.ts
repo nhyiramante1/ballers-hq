@@ -38,6 +38,17 @@ function firstMatchId(seed: MockState): string {
 }
 
 describe("cancelMatch", () => {
+  it("preserves the separate organiser draft-withdrawal exception without exposing published-match actions", async () => {
+    const seed = hostedState();
+    const match = seed.matches[0]!;
+    match.status = "draft";
+    match.organizerId = seed.currentUserId;
+    match.kickoffAt = seed.now.toISOString();
+    const api = createMockApi(seed);
+    expect((await api.getMatch(match.id)).viewer).toMatchObject({ canCancelMatch: false, canEndMatch: false, canMarkNotPlayed: false });
+    expect((await api.cancelMatch(match.id)).status).toBe("cancelled");
+  });
+
   it("cancels a filling match for its host", async () => {
     const seed = matchWithStatus("filling");
     const api = createMockApi(seed);
@@ -96,6 +107,78 @@ describe("cancelMatch", () => {
 });
 
 describe("endMatch", () => {
+  it.each(["owner", "manager", "member"] as const)("uses %s authority rather than host identity across controller actions", async role => {
+    const seed = hostedState();
+    const match = seed.matches[0]!;
+    const squad = seed.squads.find(candidate => candidate.id === match.squad.id)!;
+    match.hostId = "another-host";
+    squad.memberRoles = { ...squad.memberRoles, [seed.currentUserId]: role };
+    match.status = "filling";
+    match.lockedAt = null;
+    match.endedAt = null;
+    match.kickoffAt = new Date(seed.now.getTime() + 60_000).toISOString();
+    const before = createMockApi(seed);
+    expect((await before.getMatch(match.id)).viewer.canCancelMatch).toBe(role !== "member");
+    if (role === "member") await expect(before.cancelMatch(match.id)).rejects.toMatchObject({ code: "forbidden" });
+    else expect((await before.cancelMatch(match.id)).status).toBe("cancelled");
+    match.kickoffAt = seed.now.toISOString();
+    const during = createMockApi(seed);
+    expect((await during.getMatch(match.id)).viewer).toMatchObject({ canEndMatch: role !== "member", canMarkNotPlayed: role !== "member" });
+    if (role === "member") {
+      await expect(during.endMatch(match.id)).rejects.toMatchObject({ code: "forbidden" });
+      await expect(during.setMatchNotPlayed(match.id)).rejects.toMatchObject({ code: "forbidden" });
+    } else {
+      expect((await during.endMatch(match.id)).status).toBe("completed");
+      expect((await during.setMatchNotPlayed(match.id)).status).toBe("cancelled");
+    }
+  });
+
+  it.each([90, 180])("uses the clock for never-locked %s-minute matches and denies cancellation from kickoff", async durationMin => {
+    const seed = hostedState();
+    const match = seed.matches[0]!;
+    match.status = "filling";
+    match.lockedAt = null;
+    match.durationMin = durationMin;
+    match.kickoffAt = seed.now.toISOString();
+    match.endedAt = null;
+    const api = createMockApi(seed);
+    const detail = await api.getMatch(match.id);
+    expect(detail.status).toBe("live");
+    expect(detail.viewer).toMatchObject({ canCancelMatch: false, canEndMatch: true, canMarkNotPlayed: true });
+    await expect(api.cancelMatch(match.id)).rejects.toMatchObject({ code: "rsvp_closed" });
+    expect(await api.endMatch(match.id)).toMatchObject({ status: "completed", endedAt: seed.now.toISOString() });
+  });
+
+  it("rejects cancellation on a stale filling match after kickoff without a preceding read", async () => {
+    const seed = hostedState();
+    seed.matches[0]!.status = "filling";
+    seed.matches[0]!.kickoffAt = seed.now.toISOString();
+    await expect(createMockApi(seed).cancelMatch(firstMatchId(seed))).rejects.toMatchObject({ code: "rsvp_closed" });
+  });
+
+  it("can end a stale unlocked match without a preceding read", async () => {
+    const seed = hostedState();
+    seed.matches[0]!.status = "filling";
+    seed.matches[0]!.endedAt = null;
+    seed.matches[0]!.kickoffAt = seed.now.toISOString();
+    expect((await createMockApi(seed).endMatch(firstMatchId(seed))).status).toBe("completed");
+  });
+
+  it("stops manual Full time at the safety close and keeps not played available", async () => {
+    const seed = hostedState();
+    const match = seed.matches[0]!;
+    match.status = "filling";
+    match.endedAt = null;
+    match.durationMin = 180;
+    match.kickoffAt = new Date(seed.now.getTime() - 180 * 60_000).toISOString();
+    const api = createMockApi(seed);
+    await expect(createMockApi(seed).endMatch(match.id)).rejects.toMatchObject({ code: "rsvp_closed" });
+    expect((await api.getMatch(match.id)).viewer).toMatchObject({ canCancelMatch: false, canEndMatch: false, canMarkNotPlayed: true });
+    await expect(api.endMatch(match.id)).resolves.toMatchObject({ status: "completed" });
+    expect((await api.setMatchNotPlayed(match.id)).status).toBe("cancelled");
+    await expect(api.endMatch(match.id)).rejects.toMatchObject({ code: "rsvp_closed" });
+  });
+
   function liveHostedState(): MockState {
     const seed = hostedState();
     const match = seed.matches[0];
@@ -162,10 +245,11 @@ describe("endMatch", () => {
     delete legacy.endedAt;
     const viewer = legacy.viewer as Record<string, unknown>;
     delete viewer.canEndMatch;
+    delete viewer.canCancelMatch;
 
     expect(matchDetailSchema.parse(legacy)).toMatchObject({
       endedAt: null,
-      viewer: { canEndMatch: false },
+      viewer: { canEndMatch: false, canCancelMatch: false },
     });
   });
 });

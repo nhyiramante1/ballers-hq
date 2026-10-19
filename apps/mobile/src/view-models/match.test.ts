@@ -339,7 +339,7 @@ describe('match view model', () => {
 });
 
 describe('cancelAvailability', () => {
-  it('offers cancellation to the host of a fillable match', () => {
+    it('offers cancellation to an authorized controller of a fillable match', () => {
     expect(cancelAvailability('filling', true, 3)).not.toBeNull();
   });
 
@@ -347,7 +347,7 @@ describe('cancelAvailability', () => {
     expect(cancelAvailability(status, true, 3)).not.toBeNull();
   });
 
-  it('is hidden from everyone who is not the host', () => {
+    it('is hidden without cancellation authority', () => {
     expect(cancelAvailability('filling', false, 3)).toBeNull();
   });
 

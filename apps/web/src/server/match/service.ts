@@ -1220,6 +1220,8 @@ async function loadDetail(
       lineupPreferenceRevision: null,
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
+      canCancelMatch: authority.canManageMatch && status !== "draft" && status !== "cancelled" &&
+        base.match.endedAt === null && now < base.match.kickoffAt,
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
       canUndoFullTime: authority.canManageMatch && undoUntil !== null && now < undoUntil && now >= base.match.endedAt!,
       canMarkNotPlayed: authority.canManageMatch && status !== "cancelled" && status !== "draft" && now >= base.match.kickoffAt,

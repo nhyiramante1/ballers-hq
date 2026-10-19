@@ -540,7 +540,7 @@ export function kickoffPartsFromText(dateText: string, timeText: string, timeZon
 }
 
 /**
- * Whether the host may still call this ball off, and what to warn them about.
+ * Whether the server-authorized controller may still call this ball off, and what to warn them about.
  *
  * **Mirrors `assertCancellationAllowed` in `apps/web/src/server/qstash/service.ts` rather
  * than inventing a parallel rule.** The server refuses a `draft` — telling you to discard it
@@ -556,10 +556,10 @@ export function kickoffPartsFromText(dateText: string, timeText: string, timeZon
  */
 export function cancelAvailability(
   status: MatchSummary['status'],
-  isHost: boolean,
+  canCancelMatch: boolean,
   confirmedCount: number,
 ): { warning: string } | null {
-  if (!isHost) return null;
+  if (!canCancelMatch) return null;
   // `cancelled` is excluded because there is nothing left to do, not because it would fail:
   // the server treats a repeat as idempotent, which is right for a double-tap and pointless
   // as a button.

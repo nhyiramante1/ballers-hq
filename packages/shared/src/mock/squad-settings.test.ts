@@ -453,8 +453,8 @@ describe("item 10 mock runtime parity", () => {
         .every(player => player.team === null && player.lineupSlot === null)).toBe(true);
       expect(detail.squadMatchSettings?.awayConfirmed).toBe(2);
     }
-    await api.cancelMatch(f.match.id);
-    const repeated = await api.cancelMatch(f.match.id);
+    await api.setMatchNotPlayed(f.match.id);
+    const repeated = await api.setMatchNotPlayed(f.match.id);
     expect(repeated.players.filter(player => player.squadId === f.away.id)
       .every(player => player.lineupSlot === null)).toBe(true);
     expect(repeated.viewer.viewerSquadId).toBe(f.home.id);
