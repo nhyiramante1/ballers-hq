@@ -1,4 +1,5 @@
 import { MIN_MVP_BALLOTS, type Attendance } from "../types";
+export { PODIUM_SHIRT_PAIRS, podiumShirtPairs, type PodiumShirtPair } from './podium-shirts';
 
 export type MvpParticipant = {
   id: string;
