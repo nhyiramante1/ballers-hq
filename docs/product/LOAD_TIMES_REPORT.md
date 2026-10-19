@@ -115,3 +115,39 @@ whose only job is "is there a ball on" spends five seconds not answering.
    making the requests".
 5. **Transfer is not the bottleneck; the bundle still is for a cold start.** 1.04 MB gzipped of JS
    before any of this begins.
+
+## Finding 5 — nothing is cached, so every tab switch pays again
+
+Same session, measured per navigation.
+
+| navigation | API requests | span | `/api/matches/{id}` | `/api/matches` |
+|---|---|---|---|---|
+| Home, first load | **53** | 5.45 s | 38 | 1 (3.59 s) |
+| → Squad | **87** | 7.59 s | **76** | 2 (4.30 s avg) |
+| → back to Home | **42** | 4.52 s | 38 | 1 (3.28 s) |
+| **three screens** | **182** | — | **152** | 4 |
+
+Suspect (c) confirmed: **no cache between Home and the match screens, or between tabs.** Returning
+to a screen you were on four seconds ago re-fetches all 38 details and re-runs the 3.3 s list.
+
+The Squad tab is the worst because it pays the N+1 **twice** (76 detail fetches): it mounts its own
+`useMatches` alongside Home's, and neither shares the result.
+
+## Finding 6 — suspect (d) is ruled out: the Squad screen's own queries are cheap
+
+| Squad-specific endpoint | count | avg |
+|---|---|---|
+| `/api/squads` | 2 | 220 ms |
+| `/api/squads/{id}/members` | 2 | 699 ms |
+| `/api/blocks` | 1 | 225 ms |
+
+**Under 1.2 s of Squad-specific work inside a 7.6 s screen.** The Squad tab is not slow because of
+squad queries; it is slow because it re-runs the match N+1. Fixing (a) and (c) fixes Squad without
+touching a squad query. Worth stating plainly so nobody optimises the wrong four endpoints.
+
+## Finding 7 — `/api/me` is fetched 3-5 times per navigation
+
+Five on first Home, four on Squad, three on return. The profile does not change between the first
+and fifth call in the same second, and at **0.7-1.8 s each** it is among the slowest endpoints.
+Same shape as `get-session` ×2 live / ×8 on the dev server: a per-consumer fetch where one
+per session would do.
