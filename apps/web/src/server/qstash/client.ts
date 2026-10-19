@@ -1,4 +1,12 @@
-export { reminderTimes, type ReminderKind } from "@campus-ball/shared/reminders";
+export {
+  REMINDER_KINDS,
+  arrivalNudgeSchedule,
+  isArrivalNudge,
+  isReminderKind,
+  reminderTimes,
+  type ArrivalNudgeKind,
+  type ReminderKind,
+} from "@campus-ball/shared/reminders";
 
 export type QStashSchedule = {
   scheduleId: string;

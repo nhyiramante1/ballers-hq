@@ -7,6 +7,10 @@ import { LOCALE } from "@campus-ball/shared/config";
 import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import {
   MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
+  arrivalNudgeBody,
+  arrivalNudgeMinutes,
+  isArrivalNudge,
+  type ArrivalNudgeKind,
   type ReminderKind,
 } from "@campus-ball/shared/reminders";
 import type { ApnsSender, PushNotification } from "./apns";
@@ -36,6 +40,13 @@ type MatchFacts = {
   timezone: string;
   squadName?: string;
   needed?: number;
+  /**
+   * Confirmed players who have actually turned up — #273. Optional for the same reason
+   * `needed` is: only the arrival nudges read it, and every other kind would have to invent a
+   * value. Zero is a truthful answer ("nobody is here yet"), so the `?? 0` fallback below is
+   * not papering over a missing load.
+   */
+  arrived?: number;
 };
 export type ReminderMatchState = "filling" | "locked" | "at_risk" | "live";
 
@@ -52,6 +63,75 @@ function kickoffTime(match: MatchFacts): string {
     // screen, which is worse than the same error inside the app -- nobody opens it to check.
     timeZone: match.timezone,
   }).format(match.kickoffAt);
+}
+
+/**
+ * **Whether this player is already at the pitch, by either of the two ways that can be true.**
+ *
+ * Checking in writes `checked_in_at`. **Being vouched for does not** — it writes
+ * `attendance = 'present'` and leaves the timestamp null, which is exactly the gap #273 was
+ * filed against: the nudge filter tested the timestamp, so a player the squad had vouched for
+ * kept being asked where they were, by name, every ten minutes.
+ *
+ * `late` counts as arrived too. It is the attendance value for somebody who turned up after
+ * kickoff, so a player marked late is the *most* likely to still be receiving these.
+ *
+ * Shared with the arrived count below so the push's "{N} are already here" and its recipient
+ * list can never disagree about what "here" means. Codex Third's #271 is changing vouch to
+ * record an arrival time; when that lands, the `checkedInAt` half of this becomes sufficient
+ * and the `attendance` half becomes belt-and-braces rather than load-bearing — it should stay
+ * either way, because a historical vouch written before that change still has a null timestamp.
+ */
+function hasArrived(player: { checkedInAt: Date | null; attendance: string }): boolean {
+  return player.checkedInAt !== null ||
+    player.attendance === "present" || player.attendance === "late";
+}
+
+/**
+ * How many confirmed players are actually at the pitch.
+ *
+ * **Counted through `hasArrived`, not through a `where` clause**, which is the whole point: a SQL
+ * predicate here would be a second definition of "arrived" and the first time the two disagreed
+ * the push would announce a number its own recipient list contradicts — telling six people that
+ * seven are here while chasing one of the seven.
+ *
+ * Guests and host-added rows are included when they have arrived. They are on the pitch, and the
+ * sentence is about how many people are waiting, not how many accounts are.
+ */
+async function arrivedCount(db: Db, matchId: string): Promise<number> {
+  const roster = await db
+    .select({
+      rsvp: matchPlayers.rsvp,
+      isVerified: matchPlayers.isVerified,
+      checkedInAt: matchPlayers.checkedInAt,
+      attendance: matchPlayers.attendance,
+    })
+    .from(matchPlayers)
+    .where(eq(matchPlayers.matchId, matchId));
+  return roster.filter((player) => countsAsConfirmed(player) && hasArrived(player)).length;
+}
+
+/**
+ * One nudge in the arrival series.
+ *
+ * **The title carries the elapsed time and the body carries the question**, so six pushes in
+ * forty minutes do not stack up on a lock screen as six identical-looking rows. The minutes come
+ * from the kind's scheduled offset rather than from `now`: QStash promises not-before, not
+ * punctuality, and a message delayed by a retry must not announce a lateness that contradicts
+ * its own schedule.
+ */
+function arrivalNudgePush(kind: ArrivalNudgeKind, match: MatchFacts): PushNotification {
+  const minutes = arrivalNudgeMinutes(kind);
+  return {
+    title: `Kicked off ${minutes} min ago`,
+    body: arrivalNudgeBody(kind, {
+      waiting: match.arrived ?? 0,
+      minutes,
+      venueName: match.venueName,
+    }),
+    slug: match.slug,
+    categoryIdentifier: MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
+  };
 }
 
 /**
@@ -105,12 +185,23 @@ const PUSH_COPY: Record<ReminderKind, ((match: MatchFacts, state: ReminderMatchS
     slug: match.slug,
     categoryIdentifier: MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
   }),
-  checkin_nudge: (match) => ({
-    title: "You're at the pitch?",
-    body: `Check in at ${match.venueName} so your match counts.`,
-    slug: match.slug,
-    categoryIdentifier: MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
-  }),
+  /**
+   * **The six arrival nudges, written out one per line — #273.**
+   *
+   * Spelled individually rather than generated into the `Record`, because the one property this
+   * map exists for is that a new `ReminderKind` fails to compile here. A computed spread would
+   * hand that property back: the next kind added to the series would quietly acquire copy
+   * instead of stopping the build and asking what it should say.
+   *
+   * Each entry knows only its own kind, which is how `arrivalNudgeBody` can pick a line that
+   * never repeats within a match without anything being stored per player.
+   */
+  checkin_nudge: (match) => arrivalNudgePush("checkin_nudge", match),
+  arrival_nudge_15: (match) => arrivalNudgePush("arrival_nudge_15", match),
+  arrival_nudge_20: (match) => arrivalNudgePush("arrival_nudge_20", match),
+  arrival_nudge_30: (match) => arrivalNudgePush("arrival_nudge_30", match),
+  arrival_nudge_40: (match) => arrivalNudgePush("arrival_nudge_40", match),
+  arrival_nudge_50: (match) => arrivalNudgePush("arrival_nudge_50", match),
   attendance_close: null,
 };
 
@@ -274,13 +365,17 @@ export async function reminderRecipients(
       rsvp: matchPlayers.rsvp,
       isVerified: matchPlayers.isVerified,
       checkedInAt: matchPlayers.checkedInAt,
+      // #273. `attendance` is here because `checkedInAt` alone does not mean "has not arrived":
+      // a vouch records `present` without a check-in time, so filtering on the timestamp kept
+      // nudging people the squad had already vouched for. See `hasArrived`.
+      attendance: matchPlayers.attendance,
     })
     .from(matchPlayers)
     .where(eq(matchPlayers.matchId, matchId));
 
   const userIds = roster
     .filter((player) => countsAsConfirmed(player) &&
-      (kind !== "checkin_nudge" || player.checkedInAt === null))
+      (!isArrivalNudge(kind) || !hasArrived(player)))
     .flatMap((player) => (player.userId ? [player.userId] : []));
   if (userIds.length === 0) return [];
 
@@ -449,15 +544,28 @@ export async function sendReminderPush(
   // part of the claim/send race without holding a database lock across an APNs network call.
   if (row.cancelledAt) return skippedResult("cancelled");
 
+  /**
+   * **Only the arrival nudges pay for this query.** The count is what makes "7 are already at
+   * Phi Chi Field" a true sentence rather than a guess, and a wrong number on a lock screen is
+   * worse than no number — but every other reminder kind would be buying a round trip it never
+   * reads, so it is fetched behind the same predicate that decides whether the copy wants it.
+   *
+   * The person being nudged is never in this count by construction: they are receiving it
+   * *because* `hasArrived` is false for them.
+   */
+  const arrived = isArrivalNudge(args.kind) ? await arrivedCount(db, args.matchId) : undefined;
   const notification = isNoAnswerKind(args.kind)
     ? null
-    : reminderNotification(args.kind, row, args.status);
+    : reminderNotification(args.kind, { ...row, arrived }, args.status);
   if (!isNoAnswerKind(args.kind) && !notification) return skippedResult("match_missing");
 
   const candidateDevices = isNoAnswerKind(args.kind)
     ? await noAnswerReminderRecipients(db, args.matchId, args.status)
     : await reminderRecipients(db, args.matchId, args.kind);
-  const category = args.kind === "checkin_nudge" ? "check_in" : "match_calls";
+  // #273. The whole arrival series belongs to `check_in`, not just the +10: these are the
+  // "are you coming" pushes, and somebody who has turned that category off has turned off
+  // being chased about turning up, whichever nudge in the series is firing.
+  const category = isArrivalNudge(args.kind) ? "check_in" : "match_calls";
   const eligibleUserIds = new Set(await eligibleNotificationUserIds(
     db,
     candidateDevices.map((device) => device.userId),

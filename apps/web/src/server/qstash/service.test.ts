@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { QStashClient } from "./client";
+import { REMINDER_KINDS, type QStashClient } from "./client";
 import {
   cancellationResults,
   assertCancellationAllowed,
@@ -107,11 +107,13 @@ describe("publishReminderPair", () => {
     expect(cancel).toHaveBeenCalledWith("first");
   });
 
-  it("publishes all six kinds with independent stable ids", async () => {
+  it("publishes every kind with independent stable ids", async () => {
+    // Was "all six" and six mocked resolutions. #273 adds five arrival nudges, so the mock
+    // returns a generated id per call instead of a fixed ladder — a ladder would silently
+    // hand `undefined` to calls past its end the next time the schedule grows.
+    let published = 0;
     const publish = vi.fn<QStashClient["publish"]>()
-      .mockResolvedValueOnce("first").mockResolvedValueOnce("second")
-      .mockResolvedValueOnce("third").mockResolvedValueOnce("fourth")
-      .mockResolvedValueOnce("fifth").mockResolvedValueOnce("sixth");
+      .mockImplementation(async () => `message-${published += 1}`);
     const result = await publishReminderPair({ publish, cancel: vi.fn() }, {
       matchId: "match-1", kickoffAt: new Date("2026-08-14T20:00:00Z"), durationMin: 90,
       destination: "https://x.test",
@@ -119,7 +121,10 @@ describe("publishReminderPair", () => {
     });
     expect(result.map((message) => message.kind)).toEqual([
       "no_answer_5h", "no_answer_short_2h",
-      "reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close",
+      "reconfirm_2h", "final_20m",
+      "checkin_nudge", "arrival_nudge_15", "arrival_nudge_20",
+      "arrival_nudge_30", "arrival_nudge_40", "arrival_nudge_50",
+      "attendance_close",
     ]);
     // Tied to the rule rather than restating the format. This assertion previously spelled
     // out `match-1:reconfirm_2h` and friends, which pinned the colon QStash rejects — so it
@@ -132,14 +137,28 @@ describe("publishReminderPair", () => {
       reminderDeduplicationId("match-1", "reconfirm_2h"),
       reminderDeduplicationId("match-1", "final_20m"),
       reminderDeduplicationId("match-1", "checkin_nudge"),
+      reminderDeduplicationId("match-1", "arrival_nudge_15"),
+      reminderDeduplicationId("match-1", "arrival_nudge_20"),
+      reminderDeduplicationId("match-1", "arrival_nudge_30"),
+      reminderDeduplicationId("match-1", "arrival_nudge_40"),
+      reminderDeduplicationId("match-1", "arrival_nudge_50"),
       reminderDeduplicationId("match-1", "attendance_close"),
     ]);
+    // The invariant the series depends on: eleven messages, eleven distinct ids. One shared id
+    // would have QStash collapse two nudges into one and the asking would quietly stop.
+    const ids = publish.mock.calls.map(([call]) => call.deduplicationId);
+    expect(new Set(ids).size).toBe(ids.length);
     expect(publish.mock.calls.map(([call]) => JSON.parse(call.body))).toEqual([
       { matchId: "match-1", kind: "no_answer_5h", scheduledFor: "2026-08-14T15:00:00.000Z" },
       { matchId: "match-1", kind: "no_answer_short_2h", scheduledFor: "2026-08-14T18:00:00.000Z" },
       { matchId: "match-1", kind: "reconfirm_2h", scheduledFor: "2026-08-14T18:00:00.000Z" },
       { matchId: "match-1", kind: "final_20m", scheduledFor: "2026-08-14T19:40:00.000Z" },
       { matchId: "match-1", kind: "checkin_nudge", scheduledFor: "2026-08-14T20:10:00.000Z" },
+      { matchId: "match-1", kind: "arrival_nudge_15", scheduledFor: "2026-08-14T20:15:00.000Z" },
+      { matchId: "match-1", kind: "arrival_nudge_20", scheduledFor: "2026-08-14T20:20:00.000Z" },
+      { matchId: "match-1", kind: "arrival_nudge_30", scheduledFor: "2026-08-14T20:30:00.000Z" },
+      { matchId: "match-1", kind: "arrival_nudge_40", scheduledFor: "2026-08-14T20:40:00.000Z" },
+      { matchId: "match-1", kind: "arrival_nudge_50", scheduledFor: "2026-08-14T20:50:00.000Z" },
       { matchId: "match-1", kind: "attendance_close", scheduledFor: "2026-08-14T21:50:00.000Z" },
     ]);
   });
@@ -155,23 +174,33 @@ describe("publishReminderPair", () => {
     });
 
     expect(result.map((message) => message.kind)).toEqual([
-      "no_answer_5h", "reconfirm_2h", "final_20m", "checkin_nudge", "attendance_close",
+      "no_answer_5h", "reconfirm_2h", "final_20m",
+      "checkin_nudge", "arrival_nudge_15", "arrival_nudge_20",
+      "arrival_nudge_30", "arrival_nudge_40", "arrival_nudge_50",
+      "attendance_close",
     ]);
     expect(result[0]?.notBefore).toBe("2026-08-14T19:00:00.000Z");
+    // A late call still gets the full arrival series: it is anchored to kickoff, not to when
+    // the ball was called, so calling at 18:30 for a 20:00 kickoff loses none of the asking.
+    expect(result.filter((message) => message.kind.startsWith("arrival_nudge")).length).toBe(5);
   });
 });
 
 describe("parseReminderBody", () => {
-  it("accepts only the six scheduled reminder kinds", () => {
-    expect(parseReminderBody('{"matchId":"m","kind":"no_answer_5h"}'))
-      .toEqual({ matchId: "m", kind: "no_answer_5h" });
-    expect(parseReminderBody('{"matchId":"m","kind":"no_answer_short_2h"}'))
-      .toEqual({ matchId: "m", kind: "no_answer_short_2h" });
-    expect(parseReminderBody('{"matchId":"m","kind":"final_20m"}')).toEqual({ matchId: "m", kind: "final_20m" });
-    expect(parseReminderBody('{"matchId":"m","kind":"attendance_close"}'))
-      .toEqual({ matchId: "m", kind: "attendance_close" });
-    expect(parseReminderBody('{"matchId":"m","kind":"checkin_nudge"}'))
-      .toEqual({ matchId: "m", kind: "checkin_nudge" });
+  /**
+   * **Every kind the scheduler can publish must be a kind this accepts, and that is now
+   * asserted from the vocabulary rather than from a list someone has to remember to extend.**
+   *
+   * The previous version named six literals. That was the whole of `ReminderKind` at the time,
+   * so it looked exhaustive and was only right by coincidence: #273's five arrival nudges were
+   * published by `publishReminderPair`, delivered by QStash, and would have been refused here
+   * as an invalid payload — a reminder that fires and is then thrown away, with nothing failing
+   * except the squad not being asked.
+   */
+  it("accepts every kind the scheduler can publish, and nothing else", () => {
+    for (const kind of REMINDER_KINDS) {
+      expect(parseReminderBody(`{"matchId":"m","kind":"${kind}"}`)).toEqual({ matchId: "m", kind });
+    }
     expect(() => parseReminderBody('{"matchId":"m","kind":"cancel"}')).toThrowError(
       expect.objectContaining({ code: "validation_failed" }),
     );
