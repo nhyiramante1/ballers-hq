@@ -187,12 +187,13 @@ function PlayerMarker({
   const { scale, ...position } = markerPosition(player, peers, angled, oneSide);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
   const preferredLabel = compactPreferredPosition(preferredPosition);
-  const dragGesture = useLineupDragGesture({
+  const { gesture: dragGesture, onPress: press } = useLineupDragGesture({
     enabled: interaction !== undefined,
     onDrop: interaction?.onDrop,
     onDragStart: interaction?.onDragStart,
     onDragMove: interaction?.onDragMove,
     onDragEnd: interaction?.onDragEnd,
+    onPress: interaction?.onPress,
   });
   return (
     <GestureDetector gesture={dragGesture}>
@@ -201,9 +202,9 @@ function PlayerMarker({
         collapsable={false}
         accessibilityRole={interaction ? 'button' : undefined}
         accessibilityLabel={markerLabel(player, isViewer)}
-        accessibilityHint={interaction ? 'Press and hold, then drag left or right for precise placement; or tap and then tap a position to append.' : undefined}
+        accessibilityHint={interaction ? 'Drag to move or swap this player. Or tap, then tap a position. Scroll using space around the shirts.' : undefined}
         accessibilityState={interaction ? { selected: interaction.selected } : undefined}
-        onPress={interaction?.onPress}
+        onPress={interaction ? press : undefined}
         style={[
           styles.markerBox,
           sizedMarkerBox(DENSITY_FACTOR[density] * scale),

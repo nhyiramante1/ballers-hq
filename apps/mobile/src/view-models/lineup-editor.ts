@@ -27,11 +27,19 @@ export function lineupTargetFromKey(key: string | null): LineupTarget | null {
  * Target measurement and pointer movement both use viewport coordinates. Keeping this one
  * hit test authoritative prevents the hover marker and the eventual drop from disagreeing.
  */
-export function lineupTargetKeyAt(rects: LineupTargetRects, x: number, y: number): string | null {
+export function lineupTargetKeyAt(rects: LineupTargetRects, x: number, y: number, snapDistance = 0): string | null {
   for (const [key, rect] of Object.entries(rects)) {
     if (x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) return key;
   }
-  return null;
+  let nearest: string | null = null;
+  let distance = snapDistance;
+  for (const [key, rect] of Object.entries(rects)) {
+    const dx = Math.max(rect.x - x, 0, x - rect.x - rect.width);
+    const dy = Math.max(rect.y - y, 0, y - rect.y - rect.height);
+    const gap = Math.hypot(dx, dy);
+    if (gap <= distance) { distance = gap; nearest = key; }
+  }
+  return nearest;
 }
 
 export function dragGhostPoint(
@@ -78,8 +86,9 @@ export function lineupDropPlacement(
   playerId: string,
   x: number,
   y: number,
+  snapDistance = 0,
 ): { target: LineupTarget; insertionIndex: number } | null {
-  const targetKey = lineupTargetKeyAt(rects, x, y);
+  const targetKey = lineupTargetKeyAt(rects, x, y, snapDistance);
   const target = lineupTargetFromKey(targetKey);
   const targetRect = targetKey ? rects[targetKey] : undefined;
   if (!target || !targetRect) return null;
@@ -147,6 +156,18 @@ export function substituteLineupPlayer(assignments: LineupAssignment[], incoming
   if (assignments.some((assignment) => assignment.playerId === incomingId)) return assignments;
   return assignments.map((assignment) => assignment.playerId === outgoingId
     ? { ...assignment, playerId: incomingId, slot: { ...assignment.slot } } : assignment);
+}
+
+/** A direct shirt-on-shirt drop swaps exact slots; a bench shirt substitutes instead. */
+export function swapLineupPlayers(assignments: LineupAssignment[], incomingId: string, outgoingId: string): LineupAssignment[] {
+  if (incomingId === outgoingId) return assignments;
+  const incoming = assignments.find(player => player.playerId === incomingId);
+  const outgoing = assignments.find(player => player.playerId === outgoingId);
+  if (!outgoing) return assignments;
+  if (!incoming) return substituteLineupPlayer(assignments, incomingId, outgoingId);
+  return assignments.map(player => player.playerId === incomingId
+    ? { ...player, team: outgoing.team, slot: { ...outgoing.slot } }
+    : player.playerId === outgoingId ? { ...player, team: incoming.team, slot: { ...incoming.slot } } : player);
 }
 
 /** Moves both already-assigned and pool players without mutating the editor's current state. */

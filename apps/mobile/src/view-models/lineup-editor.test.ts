@@ -8,6 +8,7 @@ import {
   dragGhostPoint,
   benchLineupPlayer,
   substituteLineupPlayer,
+  swapLineupPlayers,
   lineupDropPlacement,
   editorDropSlot,
   lineupEditorState,
@@ -30,6 +31,16 @@ describe('pitch and bench moves', () => {
     expect(substituteLineupPlayer(rows, 'bench', 'p2')).toEqual([rows[0], { ...rows[1], playerId: 'bench' }, rows[2]]);
     expect(substituteLineupPlayer(rows, 'p1', 'p2')).toBe(rows);
   });
+  it('swaps two exact slots across teams without changing team sizes or mutating inputs', () => {
+    const initial: LineupAssignment[] = [...rows, { playerId: 'away', team: 'b', slot: { position: 'gk', ordinal: 1 } }];
+    const next = swapLineupPlayers(initial, 'p2', 'away');
+    expect(next.find(p => p.playerId === 'p2')).toMatchObject({ team: 'b', slot: { position: 'gk', ordinal: 1 } });
+    expect(next.find(p => p.playerId === 'away')).toMatchObject({ team: 'a', slot: { position: 'mid', ordinal: 2 } });
+    expect(initial[1]?.team).toBe('a');
+    expect(swapLineupPlayers(rows, 'bench', 'p2')).toEqual(substituteLineupPlayer(rows, 'bench', 'p2'));
+    expect(swapLineupPlayers(rows, 'p1', 'p1')).toBe(rows);
+    expect(swapLineupPlayers(rows, 'p1', 'absent')).toBe(rows);
+  });
 });
 
 describe('lineup drag geometry', () => {
@@ -43,6 +54,15 @@ describe('lineup drag geometry', () => {
     expect(lineupTargetKeyAt(rects, 320, 140)).toBe('b:def');
     expect(lineupTargetFromKey(lineupTargetKeyAt(rects, 120, 325))).toEqual({ team: 'a', position: 'fwd' });
     expect(lineupTargetKeyAt(rects, 120, 299)).toBeNull();
+  });
+  it('snaps within twelve points, chooses the nearest zone, and refuses a distant drop', () => {
+    expect(lineupTargetKeyAt(rects, 120, 299, 12)).toBe('a:fwd');
+    expect(lineupTargetKeyAt(rects, 8, 325, 12)).toBe('a:fwd');
+    expect(lineupTargetKeyAt(rects, 7, 325, 12)).toBeNull();
+    expect(lineupTargetKeyAt(rects, 120, 200, 12)).toBeNull();
+    const near = { 'pitch:a:mid': { x: 0, y: 0, width: 100, height: 40 }, 'pitch:a:def': { x: 0, y: 50, width: 100, height: 40 } };
+    expect(lineupTargetKeyAt(near, 50, 43, 12)).toBe('pitch:a:mid');
+    expect(lineupDropPlacement(near, [], 'p1', 50, 43, 12)?.target).toEqual({ team: 'a', position: 'mid' });
   });
 
   it('needs no scroll-offset correction after targets are measured in the viewport', () => {
