@@ -798,6 +798,9 @@ function recompute(
         firstCommittedAt: player.firstCommittedAt ?? null,
         arrangedArrivalAt: player.arrangedArrivalAt ?? null,
         addedAfterFullTimeAt: player.addedAfterFullTimeAt ?? null,
+        // #273: the server always projects these, null until someone answers "On my way".
+        onMyWayAt: player.onMyWayAt ?? null,
+        onMyWayEtaMin: player.onMyWayEtaMin ?? null,
         commitment: arrivalCommitment(player, match.kickoffAt),
         arrivalExcused: player.addedAfterFullTimeAt != null,
         canVouchAttendance:
