@@ -1,6 +1,6 @@
 import { events, matches, type Db } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
-import { LINEUP_GRACE_MS } from "@campus-ball/shared/match-rules";
+import { LINEUP_GRACE_MS, OPEN_MATCH_CAP_MIN, matchScheduledEnd } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
 import { loadSquadMatchAuthority } from "./authority";
@@ -73,6 +73,8 @@ export async function endMatch(db: Db, client: QStashClient | null, args: {
   actorId: string;
   /** Test-only clock. Production samples after the row lock is held. */
   now?: Date;
+  /** Server-only signed cap job. Never populated from match API input. */
+  automatic?: boolean;
 }): Promise<EndMatchOutcome> {
   const result = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
@@ -80,7 +82,7 @@ export async function endMatch(db: Db, client: QStashClient | null, args: {
     if (!match) throw new Error("Locked match row is unavailable");
     const now = args.now ?? new Date();
     const authority = await loadSquadMatchAuthority(tx, match, args.actorId, now);
-    if (!authority.canManageMatch) {
+    if (!args.automatic && !authority.canManageMatch) {
       throw new ApiError("forbidden", "Only the caller or a squad owner or manager can end this match");
     }
 
@@ -90,13 +92,19 @@ export async function endMatch(db: Db, client: QStashClient | null, args: {
       throw new ApiError("rsvp_closed", "A match cannot end before kickoff");
     }
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    if (status !== "live") {
+    const cap = matchScheduledEnd(match.kickoffAt, OPEN_MATCH_CAP_MIN);
+    if (args.automatic && (match.durationMin !== OPEN_MATCH_CAP_MIN || now < cap ||
+        match.cancelledAt !== null || loaded.facts.publishedAt === null || loaded.facts.ratingsRevealedAt !== null)) {
+      throw new ApiError("rsvp_closed", "Automatic close is not due for this match");
+    }
+    if (status !== "live" && !(args.automatic && status === "completed")) {
       throw new ApiError("rsvp_closed", "This match has already ended");
     }
 
-    const ratingsRevealAt = new Date(now.getTime() + RATING_WINDOW_MS);
+    const endedAt = args.automatic ? cap : now;
+    const ratingsRevealAt = new Date(endedAt.getTime() + RATING_WINDOW_MS);
     await tx.update(matches).set({
-      endedAt: now,
+      endedAt,
       ratingsRevealAt,
       status: "completed",
       updatedAt: now,
@@ -104,11 +112,11 @@ export async function endMatch(db: Db, client: QStashClient | null, args: {
     await tx.insert(events).values({
       kind: "match.ended",
       matchId: args.matchId,
-      userId: args.actorId,
+      userId: args.automatic ? null : args.actorId,
       createdAt: now,
-      payload: { endedAt: now.toISOString(), ratingsRevealAt: ratingsRevealAt.toISOString() },
+      payload: { endedAt: endedAt.toISOString(), ratingsRevealAt: ratingsRevealAt.toISOString(), ...(args.automatic ? { automatic: true } : {}) },
     });
-    return { outcome: "ended" as const, endedAt: now };
+    return { outcome: "ended" as const, endedAt };
   });
   if (result.outcome === "ended") scheduleResultCardWarm(db, args.matchId);
   if (client) await rescheduleAttendanceClose(db, client, args.matchId, result.endedAt);

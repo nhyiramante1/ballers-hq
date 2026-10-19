@@ -1,5 +1,6 @@
 import type { RoleKind, TeamMode } from '@campus-ball/shared';
-import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
+import { OPEN_MATCH_CAP_MIN } from '@campus-ball/shared/match-rules';
+import { TIMEZONE } from '@campus-ball/shared/config';
 import type { OffAppOpponentMatch, Squad, Venue } from '@campus-ball/shared/contract';
 import { createMatchInput, createSquadMatchInput } from '@campus-ball/shared/contract';
 import type { SquadSearchResult } from '@campus-ball/shared/contract';
@@ -17,7 +18,7 @@ import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
 import { useTheme } from '@/hooks/use-theme';
-import { defaultKickoffParts, kickoffIsoFromParts, type KickoffParts } from '@/view-models/match';
+import { defaultKickoffParts, kickoffIsoFromParts } from '@/view-models/match';
 import { KickoffPicker } from '@/components/create/kickoff-picker';
 import { Field } from '@/components/create/form-field';
 import { VenueList } from '@/components/create/venue-list';
@@ -37,26 +38,6 @@ const TEAM_CHOICES: readonly { mode: TeamMode; label: string }[] = [
 ];
 
 const roleOptions: RoleKind[] = ['ball', 'cones', 'bibs'];
-
-/**
- * "Ends around 5:30 PM", or an empty string when the inputs are not yet a real time.
- *
- * Deliberately silent rather than showing an error: the kickoff fields have their own
- * validation, and a second complaint about the same half-typed input is noise.
- */
-function matchEndsLabel(kickoff: KickoffParts, durationText: string, timeZone: string): string {
-  const kickoffAt = kickoffIsoFromParts(kickoff, timeZone);
-  const minutes = Number(durationText);
-  if (kickoffAt === null || !Number.isInteger(minutes) || minutes <= 0) return '';
-  const ends = new Date(new Date(kickoffAt).getTime() + minutes * 60_000);
-  const time = new Intl.DateTimeFormat(LOCALE, {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: TIMEZONE,
-  }).format(ends);
-  return `Ends around ${time} · check-in closes then`;
-}
 
 export default function CreateMatchScreen() {
   const params = useLocalSearchParams<{ squadId?: string }>();
@@ -78,7 +59,6 @@ export default function CreateMatchScreen() {
   // named rather than hidden: near midnight a squad many hours away can be offered the wrong
   // “today” until the host looks at the field, which is visible and editable.
   const [kickoffAt, setKickoffAt] = useState(() => defaultKickoffParts(TIMEZONE));
-  const [durationMin, setDurationMin] = useState('90');
   const [minPlayers, setMinPlayers] = useState('10');
   const [maxPlayers, setMaxPlayers] = useState('14');
   // Owner, 2026-09-29: auto-balance is the default; "draft" never had a captains' pick behind it and is gone.
@@ -117,10 +97,6 @@ export default function CreateMatchScreen() {
   const offAppMatchGeneration = useRef(0);
 
   const fieldStyle = [styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }];
-  // Shown under the duration field. Check-in closes at kickoff + this, and CB-6 marks a
-  // confirmed player who never checked in as no_show at the same moment — so a wrong
-  // duration does not just mislabel the match, it marks people absent who were still
-  // playing. Showing the resulting end time makes that consequence visible up front.
   /**
    * The clock the host is typing in: the selected squad's, not the device's.
    *
@@ -132,7 +108,6 @@ export default function CreateMatchScreen() {
   const homeSquadName = homeSquad?.name ?? 'Your squad';
   const homeSquadCrest = homeSquad?.crest ?? null;
   const createTimeZone = squads.find((squad) => squad.id === squadId)?.timezone ?? TIMEZONE;
-  const endsAtLabel = matchEndsLabel(kickoffAt, durationMin, createTimeZone);
 
   const toggleRole = (role: RoleKind) => setRequiredRoles((current) => current.includes(role) ? current.filter((item) => item !== role) : [...current, role]);
 
@@ -292,11 +267,7 @@ export default function CreateMatchScreen() {
       setIssues({ kickoffAt: 'That time does not exist on that day. Pick another.' });
       return;
     }
-    const duration = Number(durationMin);
-    if (!Number.isInteger(duration) || duration <= 0) {
-      setIssues({ durationMin: 'Match length must be a whole number of minutes.' });
-      return;
-    }
+    const duration = OPEN_MATCH_CAP_MIN;
     const maximum = maxPlayers.trim() === '' ? null : Number(maxPlayers);
     const minimum = Number(minPlayers);
     if (maximum !== null && maximum < minimum) {
@@ -604,10 +575,7 @@ export default function CreateMatchScreen() {
       {!againstSquad && <Field label="Match title (optional)" error={issues.title}><TextInput accessibilityLabel="Match title" value={title} onChangeText={setTitle} maxLength={60} placeholder="e.g. Friday under the lights" placeholderTextColor={theme.textSecondary} style={fieldStyle} /></Field>}
       <ThemedText type="caption" themeColor="textSecondary">Local time</ThemedText>
       {issues.kickoffAt ? <ThemedText type="caption" themeColor="warning">{issues.kickoffAt}</ThemedText> : null}
-      <Field label="Match length (minutes)" error={issues.durationMin}>
-        <TextInput accessibilityLabel="Match length in minutes" keyboardType="number-pad" value={durationMin} onChangeText={setDurationMin} style={fieldStyle} />
-        <ThemedText type="caption" themeColor="textSecondary">{endsAtLabel}</ThemedText>
-      </Field>
+      <ThemedText type="caption" themeColor="textSecondary">The host, owner or a manager presses Full time when play ends. Forgotten matches close automatically after 3 hours.</ThemedText>
       <View style={styles.twoColumns}><Field label="Players to lock" side error={issues.minPlayers}><TextInput accessibilityLabel="Players to lock" keyboardType="number-pad" value={minPlayers} onChangeText={setMinPlayers} style={fieldStyle} /></Field><Field label="Maximum (optional)" side error={issues.maxPlayers}><TextInput accessibilityLabel="Maximum players" keyboardType="number-pad" value={maxPlayers} onChangeText={setMaxPlayers} style={fieldStyle} /></Field></View>
       {!againstSquad && <Field label="Teams" error={issues.teamMode}><View style={styles.options}>{TEAM_CHOICES.map(({ mode, label }) => <Choice key={mode} label={label} selected={teamMode === mode} onPress={() => setTeamMode(mode)} />)}</View></Field>}
       <Field label="Required roles" error={issues.requiredRoles}><View style={styles.options}>{roleOptions.map((role) => <Choice key={role} label={role} selected={requiredRoles.includes(role)} onPress={() => toggleRole(role)} />)}</View></Field>

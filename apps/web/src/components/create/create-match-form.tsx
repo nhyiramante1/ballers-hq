@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { TIMEZONE } from "@campus-ball/shared/config";
 import { useRouter } from "next/navigation";
 import type { RoleKind, TeamMode } from "@campus-ball/shared";
+import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { createMatchInput } from "@campus-ball/shared/contract";
 import type { Squad, Venue } from "@campus-ball/shared/contract";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,6 @@ import {
   DEFAULT_KICKOFF_TIME,
   defaultKickoffDate,
   kickoffIso,
-  matchEndsLabel,
 } from "@/view-models/create-match";
 
 const ROLE_OPTIONS: RoleKind[] = ["ball", "cones", "bibs"];
@@ -48,7 +48,6 @@ export function CreateMatchForm() {
   const [squadId, setSquadId] = useState<string | null>(null);
   const [kickoffDate, setKickoffDate] = useState(defaultKickoffDate);
   const [kickoffTime, setKickoffTime] = useState(DEFAULT_KICKOFF_TIME);
-  const [durationMin, setDurationMin] = useState("90");
   const [minPlayers, setMinPlayers] = useState("10");
   const [maxPlayers, setMaxPlayers] = useState("14");
   const [teamMode, setTeamMode] = useState<TeamMode>("auto");
@@ -117,7 +116,6 @@ export function CreateMatchForm() {
   const selectedSquad = squads?.find((squad) => squad.id === squadId) ?? null;
   const zone = selectedSquad?.timezone ?? TIMEZONE;
   const kickoffAt = kickoffIso(kickoffDate, kickoffTime, zone);
-  const endsAt = matchEndsLabel(kickoffAt, durationMin, zone);
 
   const toggleRole = (role: RoleKind) =>
     setRequiredRoles((current) =>
@@ -143,11 +141,7 @@ export function CreateMatchForm() {
       setIssues({ kickoffAt: "Pick a real date and time." });
       return;
     }
-    const duration = Number(durationMin);
-    if (!Number.isInteger(duration) || duration <= 0) {
-      setIssues({ durationMin: "Match length must be a whole number of minutes." });
-      return;
-    }
+    const duration = OPEN_MATCH_CAP_MIN;
     const maximum = maxPlayers.trim() === "" ? null : Number(maxPlayers);
     const minimum = Number(minPlayers);
     if (maximum !== null && maximum < minimum) {
@@ -338,14 +332,7 @@ export function CreateMatchForm() {
         </p>
       </div>
 
-      <Field label="How long (minutes)" error={issues.durationMin} hint={endsAt}>
-        <input
-          inputMode="numeric"
-          value={durationMin}
-          onChange={(e) => setDurationMin(e.target.value)}
-          className={inputClass}
-        />
-      </Field>
+      <p className="text-sm text-foreground-muted">The host, owner or a manager presses Full time when play ends. Forgotten matches close automatically after 3 hours.</p>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Players to lock" error={issues.minPlayers}>

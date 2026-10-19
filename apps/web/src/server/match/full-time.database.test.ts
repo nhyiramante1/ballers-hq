@@ -1,5 +1,5 @@
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
-import { events, matchPlayers, matches, squads, users, venues } from "@campus-ball/db";
+import { events, matchPlayers, matches, profiles, pushTokens, squads, users, venues } from "@campus-ball/db";
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,11 @@ import { adjudicateNoShows } from "./attendance";
 import { checkIn } from "./check-in";
 import { loadMatchForUpdate } from "./repository";
 import { deriveStatus, matchEndsAt } from "./state";
+import { handleFullTimeJob, publishFullTimeJobs } from "../qstash/full-time";
+import * as pushRuntime from "../push/runtime";
+import { scheduleMatchReminders } from "../qstash/service";
+import type { QStashClient } from "../qstash/client";
+import { adoptOpenEndedMatches } from './open-ended-rollout';
 
 const RATING_WINDOW_MS = 24 * 60 * 60_000;
 
@@ -23,7 +28,7 @@ describe("full time against a real database", () => {
     await harness?.close();
   });
 
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
   async function seed() {
     const [host, stranger] = await harness.db.insert(users).values([
@@ -63,6 +68,92 @@ describe("full time against a real database", () => {
     });
     return { host: host!, stranger: stranger!, match: match! };
   }
+
+  it("stays live past a legacy 90-minute length, then persists the cap end once even on a delayed retry", async () => {
+    const { match } = await seed();
+    await harness.db.update(matches).set({ durationMin: 180 }).where(eq(matches.id, match.id));
+    const loaded = await harness.db.transaction(tx => loadMatchForUpdate(tx, match.id));
+    expect(deriveStatus(loaded.facts, loaded.players, loaded.roles, new Date("2026-10-14T22:00:00Z"))).toBe("live");
+    const job = { matchId: match.id, kind: "automatic_full_time" as const, scheduledFor: "2026-10-14T23:00:00.000Z" };
+    await expect(handleFullTimeJob(harness.db, null, job, new Date("2026-10-14T22:59:59Z"))).rejects.toMatchObject({ code: "rsvp_closed" });
+    await handleFullTimeJob(harness.db, null, job, new Date("2026-10-14T23:05:00Z"));
+    await handleFullTimeJob(harness.db, null, job, new Date("2026-10-14T23:06:00Z"));
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(stored?.endedAt?.toISOString()).toBe(job.scheduledFor);
+    expect(stored?.ratingsRevealAt?.toISOString()).toBe("2026-10-15T23:00:00.000Z");
+    const ended = await harness.db.select().from(events).where(and(eq(events.matchId, match.id), eq(events.kind, "match.ended")));
+    expect(ended).toHaveLength(1);
+    expect(ended[0]?.userId).toBeNull();
+  });
+
+  it("warns only the host once before the cap and skips the warning after manual full time", async () => {
+    const { host, match } = await seed();
+    await harness.db.update(matches).set({ durationMin: 180 }).where(eq(matches.id, match.id));
+    await harness.db.insert(profiles).values({ userId: host.id, displayName: 'Caller' });
+    await harness.db.insert(pushTokens).values({ userId: host.id, token: 'host-warning-token', platform: 'ios' });
+    const send = vi.fn(async (tokens: readonly string[]) => tokens.map(token => ({ token, status: 200, outcome: 'delivered' as const })));
+    vi.spyOn(pushRuntime, 'bestEffortApnsSender').mockReturnValue(send);
+    const warning = { matchId: match.id, kind: 'full_time_nudge' as const, scheduledFor: '2026-10-14T22:45:00.000Z' };
+    await handleFullTimeJob(harness.db, null, warning, new Date(warning.scheduledFor));
+    await handleFullTimeJob(harness.db, null, warning, new Date(warning.scheduledFor));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0]).toEqual(['host-warning-token']);
+    await endMatch(harness.db, null, { matchId: match.id, actorId: host.id, now: new Date('2026-10-14T22:50:00Z') });
+    await handleFullTimeJob(harness.db, null, warning, new Date('2026-10-14T22:51:00Z'));
+    const cap = { ...warning, kind: 'automatic_full_time' as const, scheduledFor: '2026-10-14T23:00:00.000Z' };
+    await handleFullTimeJob(harness.db, null, cap, new Date(cap.scheduledFor));
+    expect(send).toHaveBeenCalledTimes(1);
+    const [stored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(stored?.endedAt?.toISOString()).toBe('2026-10-14T22:50:00.000Z');
+  });
+
+  it("schedules both cap jobs and compensates every published reminder if a cap job fails", async () => {
+    vi.stubEnv('BETTER_AUTH_URL', 'https://ball.example');
+    const { match } = await seed();
+    let sequence = 0;
+    const publish = vi.fn<QStashClient['publish']>(async () => `job-${++sequence}`);
+    const cancel = vi.fn(async () => undefined);
+    const client = { publish, cancel } as unknown as QStashClient;
+    await publishFullTimeJobs(client, { matchId: match.id, kickoffAt: match.kickoffAt });
+    expect(publish.mock.calls.map(call => call[0].notBefore.toISOString()))
+      .toEqual(['2026-10-14T22:45:00.000Z', '2026-10-14T23:00:00.000Z']);
+    publish.mockClear();
+    publish.mockImplementation(async () => {
+      if (publish.mock.calls.length === 8) throw new Error('cap scheduling failed');
+      return `scheduled-${publish.mock.calls.length}`;
+    });
+    await expect(scheduleMatchReminders(harness.db, client, {
+      matchId: match.id, kickoffAt: match.kickoffAt, durationMin: 180,
+      now: new Date('2026-10-14T10:00:00Z'),
+    })).rejects.toThrow('cap scheduling failed');
+    expect(cancel).toHaveBeenCalledTimes(7);
+  });
+
+  it('previews and upgrades existing live timing once, preserves history and retries interrupted scheduling', async () => {
+    vi.stubEnv('BETTER_AUTH_URL', 'https://ball.example');
+    const { match } = await seed();
+    const now = new Date('2026-10-14T22:00:00Z');
+    expect(await adoptOpenEndedMatches(harness.db, null, false, now)).toEqual([
+      { id: match.id, previousDurationMin: 90, status: 'preview' },
+    ]);
+    const [untouched] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(untouched?.durationMin).toBe(90);
+    const publish = vi.fn<QStashClient['publish']>().mockRejectedValueOnce(new Error('rollout interrupted'))
+      .mockImplementation(async () => `rollout-${publish.mock.calls.length}`);
+    const client = { publish, cancel: vi.fn(async () => undefined) } as unknown as QStashClient;
+    await expect(adoptOpenEndedMatches(harness.db, client, true, now)).rejects.toThrow('rollout interrupted');
+    const retryAt = new Date('2026-10-14T23:05:00Z');
+    expect(await adoptOpenEndedMatches(harness.db, null, false, retryAt)).toHaveLength(1);
+    expect(await adoptOpenEndedMatches(harness.db, client, true, retryAt)).toHaveLength(1);
+    expect(await adoptOpenEndedMatches(harness.db, client, true, now)).toEqual([]);
+    const [updated] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(updated?.durationMin).toBe(180);
+    expect(updated?.ratingsRevealAt?.toISOString()).toBe('2026-10-15T23:00:00.000Z');
+    await harness.db.update(matches).set({ status: 'completed', durationMin: 90 }).where(eq(matches.id, match.id));
+    expect(await adoptOpenEndedMatches(harness.db, client, true, now)).toEqual([]);
+    const [historic] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(historic?.durationMin).toBe(90);
+  });
 
   it("records the immutable actual end and moves status and reveal timing to it", async () => {
     const { host, match } = await seed();

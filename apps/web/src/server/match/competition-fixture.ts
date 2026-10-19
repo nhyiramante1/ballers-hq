@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { matchRoles, matches, venues } from "@campus-ball/db";
 import type { CreateSquadMatchInput } from "@campus-ball/shared";
 
@@ -67,7 +68,7 @@ export async function insertCompetitionFixture(
     competitionRound: args.competition.round,
     venueId: args.input.venueId,
     kickoffAt: args.kickoffAt,
-    durationMin: args.input.durationMin,
+    durationMin: OPEN_MATCH_CAP_MIN,
     minPlayers: 4,
     homeMinPlayers: 2,
     awayMinPlayers: 2,
@@ -79,7 +80,7 @@ export async function insertCompetitionFixture(
     teamMode: "none",
     title: args.title,
     notes: args.notes,
-    ratingsRevealAt: scheduledRatingRevealAt(args.kickoffAt, args.input.durationMin),
+    ratingsRevealAt: scheduledRatingRevealAt(args.kickoffAt, OPEN_MATCH_CAP_MIN),
     status: "filling",
   });
   if (args.input.requiredRoles.length > 0) {
@@ -108,5 +109,5 @@ export async function insertCompetitionFixture(
   });
   await recordEvent(tx, { kind: "match.published", matchId: args.id, userId: args.organizerUserId });
 
-  return { matchId: args.id, kickoffAt: args.kickoffAt, durationMin: args.input.durationMin };
+  return { matchId: args.id, kickoffAt: args.kickoffAt, durationMin: OPEN_MATCH_CAP_MIN };
 }

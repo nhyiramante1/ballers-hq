@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { matchPlayers, matches, squadMembers, squads, venues, type Db } from "@campus-ball/db";
 import type { PitchClash, PitchClashInput } from "@campus-ball/shared";
 import { matchTitle } from "@campus-ball/shared/match-title";
+import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 
 /**
  * Finds half-open time-window overlaps without turning the venue record into a booking system.
@@ -13,7 +14,7 @@ export async function findPitchClashes(
   input: PitchClashInput,
 ): Promise<PitchClash[]> {
   const proposedStart = new Date(input.kickoffAt);
-  const proposedEnd = new Date(proposedStart.getTime() + input.durationMin * 60_000);
+  const proposedEnd = new Date(proposedStart.getTime() + OPEN_MATCH_CAP_MIN * 60_000);
   const rows = await db.select({
     id: matches.id,
     hostId: matches.hostId,

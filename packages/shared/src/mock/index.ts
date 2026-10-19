@@ -1,4 +1,4 @@
-import { checkInAttendance } from "../match-rules";
+import { checkInAttendance, OPEN_MATCH_CAP_MIN } from "../match-rules";
 import type {
   AddPlayerInput,
   FeedbackReceipt,
@@ -491,8 +491,8 @@ function playerRate(player: MockPlayerFixture | undefined): number {
 function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
   revealedAt: Readonly<Record<string, string>>,
 ): boolean {
-  return !match.squadMatchSettings || (revealedAt[match.id] === undefined &&
-    now.getTime() < new Date(match.kickoffAt).getTime() + (match.durationMin + 24 * 60) * 60_000);
+  return (!match.squadMatchSettings && match.durationMin !== OPEN_MATCH_CAP_MIN) || (revealedAt[match.id] === undefined &&
+    now.getTime() < mockMatchEndsAt(match).getTime() + 24 * 60 * 60_000);
 }
 
 const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
@@ -580,6 +580,14 @@ function recompute(
   /** Mirrors `matches.resultReportedBy`, keyed by match id. */
   reportedBy: Readonly<Record<string, string>> = {},
 ): MatchDetail {
+  if (match.durationMin === OPEN_MATCH_CAP_MIN && !['draft', 'cancelled', 'settled'].includes(match.status) &&
+      now >= new Date(match.kickoffAt)) {
+    const end = mockMatchEndsAt(match);
+    if (now >= end) {
+      match.endedAt ??= end.toISOString();
+      match.status = revealedAt[match.id] ? 'settled' : 'completed';
+    } else match.status = 'live';
+  }
   if (match.awaySquad && match.status !== "cancelled" && match.status !== "draft") {
     const end = mockMatchEndsAt(match).getTime();
     if (now.getTime() >= end) match = { ...match, status: revealedAt[match.id] ? "settled" : "completed" };
@@ -919,7 +927,7 @@ function mockMaySeeIdentity(
 }
 
 function publicMatch(match: MatchDetail, state: MockState, viewerId: string | null): PublicMatch {
-  const ratingsCloseAt = new Date(new Date(match.kickoffAt).getTime() + (match.durationMin + 24 * 60) * 60_000);
+  const ratingsCloseAt = new Date(mockMatchEndsAt(match).getTime() + 24 * 60 * 60_000);
   const finished = match.status === "completed" || match.status === "settled";
   const closesAt = lineupClosesAt(new Date(match.kickoffAt), match.durationMin,
     match.endedAt ? new Date(match.endedAt) : null);
@@ -2268,7 +2276,7 @@ export function createMockApi(
       const parsed = pitchClashInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Choose a valid pitch and time");
       const proposedStart = new Date(parsed.data.kickoffAt).getTime();
-      const proposedEnd = proposedStart + parsed.data.durationMin * 60_000;
+      const proposedEnd = proposedStart + OPEN_MATCH_CAP_MIN * 60_000;
       const clashes = state.matches.flatMap((match): PitchClash[] => {
         if (match.id === parsed.data.excludeMatchId || match.status === "cancelled" ||
             match.venue.id !== parsed.data.venueId) return [];
@@ -2290,6 +2298,7 @@ export function createMockApi(
     },
 
     async createMatch(input) {
+      input = { ...input, durationMin: OPEN_MATCH_CAP_MIN };
       const parsed = createMatchInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError("validation_failed", "Invalid match input");
       input = parsed.data;
@@ -2386,6 +2395,7 @@ export function createMockApi(
     },
 
     async createSquadMatch(input) {
+      input = { ...input, durationMin: OPEN_MATCH_CAP_MIN };
       if ((input.title && containsObjectionableText(input.title)) ||
           (input.notes && containsObjectionableText(input.notes))) {
         throw new ApiClientError("validation_failed", "Match text contains language that is not allowed");
@@ -2843,7 +2853,7 @@ export function createMockApi(
           ? "Only a home squad controller can report this result"
           : "Only the match organiser can report this result");
       }
-      const endsAt = new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
+      const endsAt = mockMatchEndsAt(match);
       const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
       if (state.now < endsAt) {
         throw new ApiClientError("validation_failed", "The result can be reported after the final whistle");
@@ -3176,7 +3186,7 @@ export function createMockApi(
         throw new ApiClientError("match_cancelled", "This match was cancelled");
       }
       if (!acceptsMatchActions(match.status) ||
-          isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin)) {
+          isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin, match.endedAt ? new Date(match.endedAt) : null)) {
         throw new ApiClientError("rsvp_closed", "RSVPs are closed");
       }
       const currentHostId = match.hostId;
@@ -3311,7 +3321,7 @@ export function createMockApi(
       if (!match.squadMatchSettings) throw new ApiClientError("forbidden", "This match uses legacy shared lineups");
       contextForCurrentViewer(match, "write", input.sideSquadId);
       if (match.status === "cancelled") throw new ApiClientError("match_cancelled", "This match was cancelled");
-      if (isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin)) {
+      if (isPastScheduledEnd(state.now, new Date(match.kickoffAt), match.durationMin, match.endedAt ? new Date(match.endedAt) : null)) {
         throw new ApiClientError("rsvp_closed", "Sharing closes when the match ends");
       }
       if (input.expectedSettingsRevision !== match.squadMatchSettings.revision) {
