@@ -1,0 +1,117 @@
+{
+  "capturedAt": "2026-10-19T01:28:49.959Z",
+  "records": [
+    {
+      "name": "a-squad-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "a-squad-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "a-intra-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "a-intra-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "a-unplayed-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "a-unplayed-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "a-history-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 6,
+      "pageErrors": []
+    },
+    {
+      "name": "a-history-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 6,
+      "pageErrors": []
+    },
+    {
+      "name": "b-squad-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "b-squad-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "b-intra-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "b-intra-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "b-unplayed-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "b-unplayed-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 0,
+      "pageErrors": []
+    },
+    {
+      "name": "b-history-390",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 6,
+      "pageErrors": []
+    },
+    {
+      "name": "b-history-1440",
+      "oneResult": true,
+      "overflow": false,
+      "historyTaps": 6,
+      "pageErrors": []
+    }
+  ]
+}

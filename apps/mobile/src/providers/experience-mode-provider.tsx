@@ -120,7 +120,11 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     mountedRef.current = true;
     const timers = timersRef.current;
-    dispatchRef.current({ type: 'launch', storedSession: hasStoredAuthSession() });
+    // #268 design-only entry: always a fictional guest world, never an account session.
+    const design = __DEV__ && typeof window !== 'undefined'
+      && ['a', 'b'].includes(new URLSearchParams(window.location.search).get('homeDesign') ?? '');
+    if (design) dispatchRef.current({ type: 'chose', mode: 'guest' });
+    else dispatchRef.current({ type: 'launch', storedSession: hasStoredAuthSession() });
 
     /**
      * **The second chance a finite backoff needs.** A launch with no signal gives up after three
