@@ -253,6 +253,8 @@ describe('the lineup view toggle on the real match screen', () => {
         viewer: { ...base.viewer, canRate: true, canVoteMvp: true, hasRatedTeammates: true, ratingsReceivedCount: 4 },
       };
       const shown = render(finished);
+      expect(shown.markup).not.toContain('Hidden until everyone has had their say.');
+      expect(seams.sections).not.toContain('Your ratings');
       expect(seams.sections[0]).toBe('EZ DUB🤷‍♂️');
       expect(seams.sections.filter(section => section === 'EZ DUB🤷‍♂️')).toHaveLength(1);
       expect(seams.sections).not.toContain('Share the result');

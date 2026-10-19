@@ -16,7 +16,7 @@ import { Screen } from '@/components/ui/screen';
 import { YourRunCard } from '@/components/home/your-run-card';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { yourRun } from '@/view-models/home-result-banner';
+import { yourRun, resultReportedScore } from '@/view-models/home-result-banner';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { homeDesignFixtures, type HomeDesignFixtures, type HomeDesignScene } from './home-redesign-fixtures';
 
@@ -95,7 +95,7 @@ function ResultArtwork({ match }: { match: MatchDetail }) {
     <View style={styles.artTop}><ThemedText type="caption" style={{ color: ink }}>FULL TIME</ThemedText><ThemedText type="caption" style={{ color: ink }}>{away ? 'SQUAD v SQUAD' : 'SQUAD GAME'}</ThemedText></View>
     <View style={styles.artIdentity}>
       <View style={styles.squadIdentity}><SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={64} /><ThemedText type="smallBold" style={[styles.squadName, { color: ink }]}>{match.squad.name}</ThemedText></View>
-      {away ? <><View style={styles.score}><ThemedText type="title" style={{ color: ink }}>{match.result?.homeScore != null && match.result?.awayScore != null ? `${match.result.homeScore} : ${match.result.awayScore}` : '—'}</ThemedText><ThemedText type="caption" style={{ color: ink }}>{match.result?.status === 'pending' ? 'PENDING' : 'FULL TIME'}</ThemedText></View><View style={styles.squadIdentity}><SquadCrestMark name={away.name} crest={away.crest} size={64} /><ThemedText type="smallBold" style={[styles.squadName, { color: ink }]}>{away.name}</ThemedText></View></> : <View style={styles.singleCopy}><ThemedText type="title" style={{ color: ink }}>Squad game</ThemedText><ThemedText type="small" style={{ color: ink }}>Full time. Your game counts.</ThemedText></View>}
+      {away ? <><View style={styles.score}><ThemedText type="title" style={{ color: ink }}>{resultReportedScore(match)}</ThemedText><ThemedText type="caption" style={{ color: ink }}>{match.result?.status === 'pending' ? 'PENDING' : 'FULL TIME'}</ThemedText></View><View style={styles.squadIdentity}><SquadCrestMark name={away.name} crest={away.crest} size={64} /><ThemedText type="smallBold" style={[styles.squadName, { color: ink }]}>{away.name}</ThemedText></View></> : <View style={styles.singleCopy}><ThemedText type="title" style={{ color: ink }}>{match.title?.trim() || match.squad.name}</ThemedText><ThemedText type="title" style={{ color: ink }}>{resultReportedScore(match)}</ThemedText></View>}
     </View>
     <View style={styles.artFoot}><ThemedText type="caption" style={{ color: ink }}>BALLERS HQ</ThemedText><ThemedText type="small" style={{ color: ink }}>Played today</ThemedText></View>
   </View>;

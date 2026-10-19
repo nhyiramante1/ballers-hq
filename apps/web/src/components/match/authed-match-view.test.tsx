@@ -85,6 +85,12 @@ const match = (overrides: Partial<MatchDetail> = {}): MatchDetail => ({
 });
 
 describe("AuthedMatchView", () => {
+  it.each(['no_show', 'present', 'late'] as const)('does not present a late RSVP as arrival for %s', attendance => {
+    const detail = match({ status: 'completed', players: [player({ id: 'walk', commitment: 'walk_in', attendance,
+      firstCommittedAt: '2026-08-16T12:02:00.000Z', checkedInAt: null })] });
+    const html = renderToStaticMarkup(<AuthedMatchView viewerId={null} match={detail} />);
+    expect(html.includes('Joined on the day')).toBe(attendance !== 'no_show');
+  });
   it("offers the RSVP control on a match that is still open", () => {
     const html = renderToStaticMarkup(<AuthedMatchView viewerId={null} match={match()} />);
     expect(html).toContain("rsvp-controls");

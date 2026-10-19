@@ -6,7 +6,7 @@ import { SquadCrestMark } from '@/components/squad/squad-crest';
 import { kickoffLabel } from '@/components/ui/match-card';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { resultPending, resultScore } from '@/view-models/home-result-banner';
+import { resultPending, resultReportedScore } from '@/view-models/home-result-banner';
 
 export function HomeResultArtwork({ match }: { match: MatchDetail }) {
   const theme = useTheme();
@@ -15,17 +15,17 @@ export function HomeResultArtwork({ match }: { match: MatchDetail }) {
   const homeColour = match.squad.crest ? CREST_COLOUR_HEX[match.squad.crest.primary] : '#24553d';
   const awayColour = away?.crest ? CREST_COLOUR_HEX[away.crest.primary] : '#384953';
   const ink = '#ffffff';
-  const score = resultScore(match);
+  const score = resultReportedScore(match);
   const pending = resultPending(match);
   return <View testID="home-result-artwork" accessibilityLabel={away ? 'Latest played squad-versus-squad result' : 'Latest played single-squad result'} style={[styles.art, { backgroundColor: theme.backgroundElement }]}>
     <View style={styles.artBands}>
       <View style={[styles.band, { backgroundColor: match.squad.crest?.primary === 'white' ? '#7c8784' : homeColour === '#000000' ? '#4a5058' : homeColour }]} />
       {away ? <View style={[styles.band, { backgroundColor: away.crest?.primary === 'white' ? '#7c8784' : awayColour === '#000000' ? '#4a5058' : awayColour }]} /> : null}
     </View>
-    <View style={styles.artTop}><ThemedText type="caption" style={{ color: ink }}>FULL TIME</ThemedText><ThemedText type="caption" style={{ color: ink, flexShrink: 1, textAlign: 'right' }}>{away ? 'SQUAD v SQUAD' : singleTitle}</ThemedText></View>
+    <View style={styles.artTop}><ThemedText type="caption" style={{ color: ink }}>FULL TIME</ThemedText>{away && <ThemedText type="caption" style={{ color: ink, flexShrink: 1, textAlign: 'right' }}>{match.title?.trim() || 'SQUAD v SQUAD'}</ThemedText>}</View>
     <View style={styles.artIdentity}>
-      <View style={styles.squadIdentity}><SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={64} /><ThemedText type="smallBold" style={[styles.squadName, { color: ink }]}>{match.squad.name}</ThemedText></View>
-      {away ? <><View style={styles.score}><ThemedText type={score.length > 7 ? "smallBold" : "title"} style={{ color: ink }}>{score}</ThemedText><ThemedText type="caption" style={{ color: ink }}>{pending ? 'PENDING' : 'FULL TIME'}</ThemedText></View><View style={styles.squadIdentity}><SquadCrestMark name={away.name} crest={away.crest} size={64} /><ThemedText type="smallBold" style={[styles.squadName, { color: ink }]}>{away.name}</ThemedText></View></> : <View style={styles.singleCopy}><ThemedText type="title" style={{ color: ink }}>{singleTitle}</ThemedText><ThemedText type="small" style={{ color: ink }}>Full time. Your game counts.</ThemedText></View>}
+      <View style={styles.squadIdentity}><SquadCrestMark name={match.squad.name} crest={match.squad.crest} size={64} />{(away || singleTitle !== match.squad.name) && <ThemedText type="smallBold" style={[styles.squadName, { color: ink }]}>{match.squad.name}</ThemedText>}</View>
+      {away ? <>{score && <View style={styles.score}><ThemedText type={score.length > 7 ? "smallBold" : "title"} style={{ color: ink }}>{score}</ThemedText>{pending && <ThemedText type="caption" style={{ color: ink }}>PENDING</ThemedText>}</View>}<View style={styles.squadIdentity}><SquadCrestMark name={away.name} crest={away.crest} size={64} /><ThemedText type="smallBold" style={[styles.squadName, { color: ink }]}>{away.name}</ThemedText></View></> : <View style={styles.singleCopy}><ThemedText type="title" style={{ color: ink }}>{singleTitle}</ThemedText>{score && <ThemedText type="title" style={{ color: ink }}>{score}</ThemedText>}{score && pending && <ThemedText type="caption" style={{ color: ink }}>PENDING</ThemedText>}</View>}
     </View>
     <View style={styles.artFoot}><ThemedText type="caption" style={{ color: ink }}>BALLERS HQ</ThemedText><ThemedText type="small" style={{ color: ink }}>{kickoffLabel(match.kickoffAt, match.squad.timezone)}</ThemedText></View>
   </View>;

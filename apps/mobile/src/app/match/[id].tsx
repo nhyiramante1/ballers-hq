@@ -992,9 +992,8 @@ export default function MatchDetailScreen() {
         you were calculated, sent to the device, and discarded. This is §12's unreachable-code rule
         for the fourth time — after CV-72, CV-68 and CV-77 — and the longest-lived of them.
 
-        **All three states render, deliberately.** Handling only `revealed` would leave the same
-        hole in a new place: `pending` and `not_enough` are the states a real person spends most of
-        their time in, and a section that vanishes cannot explain why.
+        #301: the open rating card already handles pending ratings. Do not add a second,
+        actionless "Your ratings" section just to repeat the hidden-until-reveal explanation.
 
         **`not_enough` never says how many rated you.** `MIN_RATERS_TO_APPLY` is 3 so a rating
         cannot be traced to a person; "one more and it shows" would leak exactly what the
@@ -1005,13 +1004,8 @@ export default function MatchDetailScreen() {
         and building one would undo the anonymity the whole rating design is built on. CV-161 moves
         that list behind an explicit tap so ten names do not become a paragraph in this long screen.
       */}
-      {!matchRevealAvailable(match) && match.ratingReceived && (
+      {!matchRevealAvailable(match) && match.ratingReceived && match.ratingReceived.status !== 'pending' && (
         <Section title="Your ratings">
-          {match.ratingReceived.status === 'pending' && (
-            <ThemedText themeColor="textSecondary">
-              Hidden until everyone has had their say.
-            </ThemedText>
-          )}
           {match.ratingReceived.status === 'not_enough' && (
             <ThemedText themeColor="textSecondary">
               Too few people rated this match to show a figure without saying who gave what.

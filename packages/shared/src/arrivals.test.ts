@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalAttendance, arrivalCommitment, validArrangedArrival, arrangedArrivalFromClock } from './arrivals';
+import { arrivalAttendance, arrivalCommitment, arrivalLabel, validArrangedArrival, arrangedArrivalFromClock } from './arrivals';
 import { countsAsConfirmed } from './match-rules';
 import { punctualityMinutes, showRate } from './reliability';
 const kickoff = new Date('2026-10-20T21:00:00Z');
 const at = (m: number) => new Date(kickoff.getTime() + m * 60_000);
 describe('fair arrival policy', () => {
+  it('does not confuse a post-kickoff RSVP with having played, before or after full time', () => {
+    const walk = { firstCommittedAt: at(2), commitment: 'walk_in', checkedInAt: null };
+    for (const attendance of ['unknown', 'no_show']) {
+      expect(arrivalLabel({ ...walk, attendance })).toBeNull();
+      expect(arrivalLabel({ firstCommittedAt: at(2), checkedInAt: null, attendance }, kickoff.toISOString())).toBeNull();
+    }
+    // An explicit no-show must not be overridden by a stale check-in timestamp.
+    expect(arrivalLabel({ ...walk, attendance: 'no_show', checkedInAt: at(3) })).toBeNull();
+    expect(arrivalLabel({ ...walk, checkedInAt: at(3) })).toBe('Joined on the day');
+    expect(arrivalLabel({ firstCommittedAt: at(2), checkedInAt: at(3) }, kickoff.toISOString())).toBe('Joined on the day');
+    for (const attendance of ['present', 'late']) expect(arrivalLabel({ ...walk, attendance })).toBe('Joined on the day');
+    expect(arrivalLabel({ addedAfterFullTimeAt: at(200), attendance: 'present' })).toBe('Added after full time');
+  });
   it('uses the squad clock and handles an overnight game without assuming the browser timezone', () => {
     expect(arrangedArrivalFromClock('2026-10-20T21:00:00Z', '18:00', 'America/New_York')).toBe('2026-10-20T22:00:00.000Z');
     expect(arrangedArrivalFromClock('2026-10-21T03:30:00Z', '00:30', 'America/New_York')).toBe('2026-10-21T04:30:00.000Z');
