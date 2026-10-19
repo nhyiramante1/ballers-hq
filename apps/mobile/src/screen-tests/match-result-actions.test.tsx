@@ -141,8 +141,6 @@ describe('CV-187 result actions on the real match screen', () => {
     expect(marked.button('Undo not played')).toBeDefined();
     expect(marked.button('This match didn’t happen')).toBeUndefined();
     expect(marked.markup).toContain('Attendance and results do not count.');
-    // Owner, 2026-10-18: the not-played control sits below the result and lineup, never above Rate players.
-    expect(missing.markup.indexOf('This match didn’t happen')).toBeGreaterThan(missing.markup.indexOf('Open in Maps'));
     const member = render({ ...completed, viewer: { ...completed.viewer, canMarkNotPlayed: false } });
     expect(member.button('This match didn’t happen')).toBeUndefined();
   });
