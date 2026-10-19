@@ -1,13 +1,22 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { createRevealedMatchApi } from '@/screen-tests/fixtures/revealed-match';
-import { HOME_REVEAL_WINDOW_MS, homeRevealMvp, latestHomeReveal } from './home-reveal';
+import { HOME_REVEAL_WINDOW_MS, homeRevealMvp, latestHomeReveal, newerMatchHasKickedOff } from './home-reveal';
 
 const now = new Date('2026-10-15T23:00:00Z');
 let match: MatchDetail;
 beforeAll(async () => { [match] = await createRevealedMatchApi().listMatches(); });
 
 describe('Home reveal window', () => {
+  it('demotes at a newer kickoff, not before it, and ignores cancelled/draft/unplayed games', () => {
+    const revealed = { ...match, kickoffAt: new Date(now.getTime() - 86400000).toISOString() };
+    const newer = { ...match, id: 'newer', status: 'locked' as const, kickoffAt: now.toISOString() };
+    expect(newerMatchHasKickedOff([revealed, newer], revealed, new Date(now.getTime() - 1))).toBe(false);
+    expect(newerMatchHasKickedOff([revealed, newer], revealed, now)).toBe(true);
+    for (const override of [{ status: 'cancelled' as const }, { status: 'draft' as const }, { notPlayedAt: now.toISOString() }, { kickoffAt: 'invalid' }, { kickoffAt: revealed.kickoffAt }]) {
+      expect(newerMatchHasKickedOff([revealed, { ...newer, ...override }], revealed, now)).toBe(false);
+    }
+  });
   it('starts at the persisted actual reveal, not kickoff or an inferred rating deadline', () => {
     const revealed = { ...match, kickoffAt: '2026-01-01T00:00:00Z', ratingsRevealedAt: now.toISOString() };
     expect(latestHomeReveal([revealed], now)).toBe(revealed);

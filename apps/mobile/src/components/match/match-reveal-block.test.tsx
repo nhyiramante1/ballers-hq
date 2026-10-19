@@ -8,7 +8,9 @@ const theme = vi.hoisted(() => ({ mode: 'dark' as 'dark' | 'light' }));
 vi.mock('@/providers/theme-preference-provider', () => ({ useThemePreference: () => theme }));
 
 vi.mock('expo-image', () => ({ Image: ({ source, style }: { source: { uri?: string }; style: { aspectRatio?: number } }) => createElement('img', { src: source?.uri, alt: 'podium', 'data-aspect-ratio': style.aspectRatio }) }));
-vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
+const seams = vi.hoisted(() => ({ focus: [] as (() => void)[], markSeen: vi.fn() }));
+vi.mock('expo-router', () => ({ router: { push: vi.fn() }, useFocusEffect: (callback: () => void) => { seams.focus.push(callback); } }));
+vi.mock('@/lib/reveal-seen-store', () => ({ markRevealSeen: seams.markSeen }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ me: vi.fn() }) }));
 
@@ -26,6 +28,21 @@ describe('tonight finished-match reveal', () => {
     theme.mode = 'dark';
   });
 
+  it('records seen only when an available reveal is opened on the focused match screen', async () => {
+    const api = createRevealedMatchApi();
+    const [match] = await api.listMatches();
+    const viewer = await api.me();
+    seams.focus = [];
+    seams.markSeen.mockClear();
+    renderToStaticMarkup(<MatchRevealBlock match={match} viewerId={viewer.id} />);
+    expect(seams.markSeen).not.toHaveBeenCalled();
+    seams.focus.at(-1)!();
+    expect(seams.markSeen).toHaveBeenCalledWith(viewer.id, match.id);
+    seams.markSeen.mockClear();
+    renderToStaticMarkup(<MatchRevealBlock match={{ ...match, ratingReceived: { status: 'pending' }, mvpResult: { status: 'pending' } }} viewerId={viewer.id} />);
+    seams.focus.at(-1)!();
+    expect(seams.markSeen).not.toHaveBeenCalled();
+  });
   it('does not display even a supplied podium version before the actual reveal', async () => {
     const [match] = await createRevealedMatchApi().listMatches();
     const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, ratingReceived: { status: 'pending' }, mvpResult: { status: 'pending' }, podiumCardVersion: 'pv1-test' } as typeof match} viewerId={null} />);
