@@ -1,3 +1,4 @@
+import { loadResultCardData } from "./result-card";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
@@ -78,6 +79,37 @@ describe("CV-187 first result report", () => {
     const after = await service.get(f.match.id, f.homeOwner.id);
     expect(after.viewer.canCorrectResult).toBe(true);
     expect(after.viewer.canDisputeResult).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("lets the home side score a squad-only game, final at once, named by kit (owner, 2026-10-18)", async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({ awaySquadId: null, awaySquadAcceptedAt: null, opponentName: null,
+      teamAColour: "black", teamBColour: "white" }).where(eq(matches.id, f.match.id));
+    const now = new Date(end.getTime() + 60_000);
+    const service = createMatchService(harness.db);
+    vi.setSystemTime(now);
+    expect((await service.get(f.match.id, f.homeOwner.id)).viewer.canReportResult).toBe(true);
+    expect((await service.get(f.match.id, f.member.id)).viewer.canReportResult).toBe(false);
+
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.homeOwner.id, now,
+      input: { kind: "score", expectedRevision: 0, homeScore: 3, awayScore: 1 } }, null)).resolves.toEqual({ revision: 1 });
+    const [row] = await harness.db.select().from(matches).where(eq(matches.id, f.match.id));
+    expect(projectMatchResult(row!, now)).toMatchObject({ status: "final", homeScore: 3, awayScore: 1 });
+    const after = await service.get(f.match.id, f.homeOwner.id);
+    expect(after.viewer.canCorrectResult).toBe(true);
+    expect(after.viewer.canDisputeResult).toBe(false);
+    await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.homeOwner.id, now,
+      input: { kind: "score", expectedRevision: 1, homeScore: 3, awayScore: 2 } }, null)).resolves.toEqual({ revision: 2 });
+
+    // The card is drawn only for a match somebody played (#270).
+    await harness.db.delete(matchPlayers).where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.host.id)));
+    await harness.db.insert(matchPlayers).values({ matchId: f.match.id, userId: f.host.id, squadId: f.match.squadId,
+      source: "app", rsvp: "in", attendance: "present", isVerified: true });
+    const card = await loadResultCardData(harness.db, row!.slug, now);
+    expect(card?.score).toEqual({ home: 3, away: 2, pending: false });
+    expect(card?.home).toMatchObject({ name: "Black", kit: "black", crest: null });
+    expect(card?.away).toMatchObject({ name: "White", kit: "white", crest: null });
     vi.useRealTimers();
   });
 
@@ -263,13 +295,12 @@ describe("CV-187 first result report", () => {
       .resolves.toEqual({ revision: 1 });
   });
 
-  it.each(["ordinary", "pending", "declined", "cancelled"] as const)(
+  // An ordinary squad-only match can now carry a score (#280); its test is above.
+  it.each(["pending", "declined", "cancelled"] as const)(
     "refuses a result for a %s match before writing",
     async (state) => {
       const f = await seed();
-      await harness.db.update(matches).set(state === "ordinary"
-        ? { awaySquadId: null, awaySquadAcceptedAt: null }
-        : state === "pending" ? { awaySquadAcceptedAt: null }
+      await harness.db.update(matches).set(state === "pending" ? { awaySquadAcceptedAt: null }
           : state === "declined" ? { awaySquadAcceptedAt: null, awaySquadDeclinedAt: new Date() }
             : { cancelledAt: new Date() }).where(eq(matches.id, f.match.id));
       await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.host.id,

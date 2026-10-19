@@ -1,7 +1,7 @@
 import type { MatchResult } from '@campus-ball/shared/contract';
 import { describe, expect, it } from 'vitest';
 
-import { finalMatchResultValue, matchResultDraftChanged, matchResultValue, resultDeadlineLabel } from './match-result';
+import { finalMatchResultValue, matchResultDraftChanged, matchResultValue, resultDeadlineLabel, resultSideNames } from './match-result';
 
 const result: MatchResult = {
   status: 'pending',
@@ -41,5 +41,18 @@ describe('match result presentation', () => {
     expect(matchResultDraftChanged(result, unchanged)).toBe(false);
     expect(matchResultDraftChanged(result, { ...unchanged, awayScore: 2 })).toBe(true);
     expect(matchResultDraftChanged(result, { ...unchanged, kind: 'outcome' })).toBe(true);
+  });
+});
+
+describe('squad-only game sides (owner, 2026-10-18)', () => {
+  const base = { squad: { name: 'Jama Black Stars' }, awaySquad: null, opponentName: null };
+  it('names the two sides by kit, or Team A and Team B without a lineup', () => {
+    expect(resultSideNames({ ...base, lineup: { teamColours: { a: 'black', b: 'white' } } })).toEqual({ home: 'Black', away: 'White' });
+    expect(resultSideNames(base)).toEqual({ home: 'Team A', away: 'Team B' });
+    expect(resultSideNames({ ...base, opponentName: 'Caucasian Invasion' })).toEqual({ home: 'Jama Black Stars', away: 'Caucasian Invasion' });
+  });
+  it('reads a squad-only score as Black 3-1 White', () => {
+    expect(matchResultValue({ ...base, lineup: { teamColours: { a: 'black', b: 'white' } },
+      result: { status: 'final', outcome: 'home_win', homeScore: 3, awayScore: 1, forfeitedSide: null } as never })).toBe('Black 3-1 White');
   });
 });
