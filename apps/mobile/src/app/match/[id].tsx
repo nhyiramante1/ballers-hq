@@ -202,7 +202,7 @@ export default function MatchDetailScreen() {
         {confirmingNotPlayed && <AlertDialog title="Restore this match?" message="Restore its recorded attendance and results."
           onDismiss={() => setConfirmingNotPlayed(false)} actions={[
             { label: 'Keep as is', onPress: () => setConfirmingNotPlayed(false) },
-            { label: 'Confirm', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(true); } },
+            { label: 'Confirm', emphasis: 'preferred', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(true); } },
           ]} />}
         {error != null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not update this match.')}</ThemedText>}
       </Screen>
@@ -475,6 +475,7 @@ export default function MatchDetailScreen() {
         actions={[
           ...ARRIVAL_ETA_MINUTES.map((minutes) => ({
             label: `${minutes} min`,
+            emphasis: 'preferred' as const,
             onPress: () => { setChoosingEta(false); void sayOnMyWay({ etaMinutes: minutes }); },
           })),
           { label: 'Cancel', onPress: () => setChoosingEta(false) },
@@ -504,7 +505,7 @@ export default function MatchDetailScreen() {
         message="The match returns to live and its attendance and ratings deadlines move back to the open-ended schedule."
         onDismiss={() => setConfirmingFullTimeUndo(false)} actions={[
           { label: 'Keep ended', onPress: () => setConfirmingFullTimeUndo(false) },
-          { label: 'Undo Full time', onPress: () => { setConfirmingFullTimeUndo(false); void undoFullTime(); } },
+          { label: 'Undo Full time', emphasis: 'preferred', onPress: () => { setConfirmingFullTimeUndo(false); void undoFullTime(); } },
         ]} />}
       <MatchRatingCard match={match} />
       {confirmingFullTime && (
@@ -539,7 +540,7 @@ export default function MatchDetailScreen() {
         message={match.viewer.canUndoNotPlayed ? 'Restore its recorded attendance and results.' : 'Remove attendance penalties, ratings and results. A match controller can undo this within 72 hours.'}
         onDismiss={() => setConfirmingNotPlayed(false)} actions={[
           { label: 'Keep as is', onPress: () => setConfirmingNotPlayed(false) },
-          { label: 'Confirm', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(match.viewer.canUndoNotPlayed === true); } },
+          { label: 'Confirm', emphasis: match.viewer.canUndoNotPlayed ? 'preferred' : 'destructive', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(match.viewer.canUndoNotPlayed === true); } },
         ]} />}
       {finished && !match.attendanceUnrecorded && (
         <>
@@ -1226,7 +1227,7 @@ export default function MatchDetailScreen() {
       )}
       {undoCandidate && <AlertDialog title="Undo attendance vouch?" message={`${undoCandidate.name} will be marked absent. You can redo this.`} onDismiss={() => setUndoCandidate(null)} actions={[
         { label: 'Keep vouch', onPress: () => setUndoCandidate(null) },
-        { label: 'Undo vouch', onPress: () => {
+        { label: 'Undo vouch', emphasis: 'destructive', onPress: () => {
           const candidate = undoCandidate;
           setUndoCandidate(null);
           void undoVouchForPlayer(candidate.id).then(updated => { if (updated) setUndoNotice(candidate); });
