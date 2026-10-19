@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   checkAndApplyLaunchUpdate,
@@ -14,6 +14,112 @@ function client(overrides: Partial<LaunchUpdateClient> = {}) {
     ...overrides,
   } satisfies LaunchUpdateClient;
 }
+
+describe('bounded production update safety', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  const available = () => ({
+    ...client(),
+    updateId: 'old',
+    reloadAsync: vi.fn(async () => undefined),
+    checkForUpdateAsync: vi.fn(async () => ({ isAvailable: true, isRollBackToEmbedded: false })),
+    fetchUpdateAsync: vi.fn(async () => ({ isNew: true, isRollBackToEmbedded: false, manifest: { id: 'new' } })),
+  });
+
+  it('skips the service entirely when offline', async () => {
+    const updates = available();
+    await expect(checkAndApplyLaunchUpdate(updates, { isOnline: async () => false })).resolves.toBe('offline');
+    expect(updates.checkForUpdateAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(['network', 'check', 'fetch', 'storage'] as const)('times out a hung %s without any late reload', async phase => {
+    vi.useFakeTimers();
+    let finish: () => void = () => undefined;
+    const held = new Promise<void>(resolve => { finish = resolve; });
+    const updates = available();
+    const check = updates.checkForUpdateAsync;
+    const fetch = updates.fetchUpdateAsync;
+    if (phase === 'check') updates.checkForUpdateAsync = vi.fn(async () => { await held; return check(); });
+    if (phase === 'fetch') updates.fetchUpdateAsync = vi.fn(async () => { await held; return fetch(); });
+    const download = vi.fn();
+    const set = vi.fn(async () => undefined);
+    const result = checkAndApplyLaunchUpdate(updates, {
+      isOnline: async () => { if (phase === 'network') await held; return true; },
+      onDownloading: download,
+      attemptStore: { get: async () => { if (phase === 'storage') await held; return null; }, set },
+    });
+    await vi.advanceTimersByTimeAsync(8000);
+    await expect(result).resolves.toBe('deferred');
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+    if (phase === 'network' || phase === 'check') expect(download).not.toHaveBeenCalled();
+  });
+
+  it('announces downloading before fetching and persists the target before reload', async () => {
+    const updates = available();
+    const calls: string[] = [];
+    updates.fetchUpdateAsync.mockImplementation(async () => {
+      calls.push('fetch'); return { isNew: true, isRollBackToEmbedded: false, manifest: { id: 'new' } };
+    });
+    updates.reloadAsync.mockImplementation(async () => { calls.push('reload'); });
+    await expect(checkAndApplyLaunchUpdate(updates, {
+      onDownloading: () => { calls.push('downloading'); },
+      attemptStore: { get: async () => null, set: async target => { calls.push(`store:${target}`); } },
+    })).resolves.toBe('reloading');
+    expect(calls).toEqual(['downloading', 'fetch', 'store:new', 'reload']);
+  });
+
+  it('does not repeatedly reload a failing target across JS restarts', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let stored: string | null = null;
+    const attemptStore = { get: async () => stored, set: async (target: string) => { stored = target; } };
+    const first = available();
+    first.reloadAsync.mockRejectedValue(new Error('native reload failed'));
+    await expect(checkAndApplyLaunchUpdate(first, { attemptStore })).resolves.toBe('failed');
+    const restarted = available();
+    await expect(checkAndApplyLaunchUpdate(restarted, { attemptStore })).resolves.toBe('deferred');
+    expect(restarted.reloadAsync).not.toHaveBeenCalled();
+    expect(stored).toBe('new');
+  });
+
+  it('contains secure storage errors instead of risking a reload loop', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const updates = available();
+    await expect(checkAndApplyLaunchUpdate(updates, {
+      attemptStore: { get: async () => null, set: async () => { throw new Error('storage locked'); } },
+    })).resolves.toBe('failed');
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it('checks safety again after storing the target', async () => {
+    const updates = available();
+    let safe = true;
+    await expect(checkAndApplyLaunchUpdate(updates, {
+      canReload: () => safe,
+      attemptStore: { get: async () => null, set: async () => { safe = false; } },
+    })).resolves.toBe('deferred');
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+
+  it('contains network detection errors without requesting an update', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const updates = available();
+    await expect(checkAndApplyLaunchUpdate(updates, { isOnline: async () => { throw new Error('network unavailable'); } }))
+      .resolves.toBe('failed');
+    expect(updates.checkForUpdateAsync).not.toHaveBeenCalled();
+  });
+
+  it('guards rollback reloads with a persistent target too', async () => {
+    const updates = available();
+    updates.fetchUpdateAsync.mockResolvedValue({ isNew: false, isRollBackToEmbedded: true, manifest: { id: 'unused' } });
+    await expect(checkAndApplyLaunchUpdate(updates, {
+      attemptStore: { get: async () => 'embedded:old', set: vi.fn() },
+    })).resolves.toBe('deferred');
+    expect(updates.reloadAsync).not.toHaveBeenCalled();
+  });
+});
 
 describe('launch update runtime', () => {
   it('does nothing when updates are unavailable in the current runtime', async () => {
