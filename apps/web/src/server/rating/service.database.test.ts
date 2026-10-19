@@ -701,6 +701,38 @@ describe("rating write and reveal against a real database", () => {
       });
   });
 
+  it('projects only qualifying revealed recap aggregates and prefers the latest settled correction', async () => {
+    const world = await seedWorld(new Date(NOW.getTime() + 60_000));
+    for (const raterId of [world.rater.id, world.secondRater.id, world.thirdRater.id]) {
+      await submitRating(harness.db, { matchId: world.match.id, playerId: world.rateePlayer.id,
+        raterId, input: { stars: 4 }, now: NOW });
+    }
+    for (const raterId of [world.rater.id, world.thirdRater.id]) {
+      await submitRating(harness.db, { matchId: world.match.id, playerId: world.secondPlayer.id,
+        raterId, input: { stars: 5 }, now: NOW });
+    }
+    await harness.db.insert(ratings).values({ matchId: world.match.id,
+      raterId: world.secondRater.id, rateeId: world.secondRater.id, overall: 99 });
+    const service = createMatchService(harness.db);
+    expect((await service.get(world.match.id, world.rater.id)).recapRatings).toEqual([]);
+    await harness.db.update(matches).set({ ratingsRevealedAt: new Date(Date.now() - 60_000) })
+      .where(eq(matches.id, world.match.id));
+    expect((await service.get(world.match.id, world.rater.id)).recapRatings)
+      .toEqual([{ playerId: world.rateePlayer.id, dayRating: 80 }]);
+    await harness.db.insert(events).values([
+      { matchId: world.match.id, kind: 'rating.lateness.corrected',
+        payload: { revision: 2, players: { [world.ratee.id]: { adjustedDayScore: 73.4 } } } },
+      { matchId: world.match.id, kind: 'rating.lateness.applied',
+        payload: { revision: 1, players: { [world.ratee.id]: { adjustedDayScore: 76 } } } },
+    ]);
+    const corrected = (await service.get(world.match.id, world.rater.id)).recapRatings;
+    expect(corrected).toEqual([{ playerId: world.rateePlayer.id, dayRating: 73 }]);
+    expect(Object.keys(corrected![0]!)).toEqual(['playerId', 'dayRating']);
+    await harness.db.update(matches).set({ ratingsRevealedAt: new Date(Date.now() + 60_000) })
+      .where(eq(matches.id, world.match.id));
+    expect((await service.get(world.match.id, world.rater.id)).recapRatings).toEqual([]);
+  });
+
   it.each(["rater_blocks_ratee", "ratee_blocks_rater"] as const)(
     "refuses a rating when participants block in either direction: %s",
     async (direction) => {

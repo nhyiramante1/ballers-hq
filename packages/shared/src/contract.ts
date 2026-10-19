@@ -857,6 +857,10 @@ export const matchDetailSchema = matchSummarySchema.extend({
   roles: z.array(matchRoleSchema),
   /** Null when this viewer did not check in and therefore could not receive a rating. */
   ratingReceived: receivedRatingResultSchema.nullable(),
+  recapRatings: z.array(z.object({
+    playerId: id,
+    dayRating: z.number().int().min(20).max(100),
+  })).optional(),
   /** Hidden tallies before reveal; after reveal only awards or an insufficient outcome escape. */
   mvpResult: z.preprocess(
     (value) => value === undefined ? null : value,

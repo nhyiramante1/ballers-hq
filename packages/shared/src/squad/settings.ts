@@ -225,6 +225,8 @@ export function projectSquadMatchDetail(detail: MatchDetail, args: {
     // A neutral organiser never receives roster rows. Shared sheets use the deliberately small
     // projection above, which has no account id, RSVP, check-in, attendance, badge, or rating.
     players: detail.viewer.isOrganizer ? [] : players,
+    recapRatings: detail.viewer.isOrganizer ? [] : detail.recapRatings?.filter(rating =>
+      !(settings || args.awayAvailable === false) || visible.some(player => player.id === rating.playerId)),
     organizerTeamSheets,
     viewer: {
       ...detail.viewer,
