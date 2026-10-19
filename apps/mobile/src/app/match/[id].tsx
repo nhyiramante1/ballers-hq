@@ -211,7 +211,7 @@ export default function MatchDetailScreen() {
   const open = acceptsActions(match.status);
   // `counts.confirmed` includes the host, and the rule uses that to avoid writing
   // "all 1 confirmed players" when nobody else has answered yet.
-  const cancelOffer = cancelAvailability(match.status, match.viewer.isHost, match.counts.confirmed);
+  const cancelOffer = cancelAvailability(match.status, match.viewer.canCancelMatch === true, match.counts.confirmed);
   const viewedSide = viewedSquadId(match, viewerId);
   const squadSideConfirmed = match.squadMatchSettings
     ? viewedSide === match.squad.id

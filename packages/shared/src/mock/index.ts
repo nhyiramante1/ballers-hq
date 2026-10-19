@@ -624,11 +624,12 @@ function recompute(
     delete (revealedAt as Record<string, string>)[match.id];
     if (match.status === "settled") match = { ...match, status: "completed" };
   }
-  if (match.durationMin === OPEN_MATCH_CAP_MIN && !['draft', 'cancelled', 'settled'].includes(match.status) &&
+  if ((match.durationMin === OPEN_MATCH_CAP_MIN || (!match.awaySquad && match.status !== 'completed')) &&
+      !['draft', 'cancelled', 'settled'].includes(match.status) &&
       now >= new Date(match.kickoffAt)) {
     const end = mockMatchEndsAt(match);
     if (now >= end) {
-      if (!match.endedAt) {
+      if (!match.endedAt && match.durationMin === OPEN_MATCH_CAP_MIN) {
         match.endedAt = end.toISOString();
         match.endedBy = { userId: null, displayName: "Automatic safety close", automatic: true };
         match.fullTimeUndoUntil = null;
@@ -865,6 +866,10 @@ function recompute(
       ...match.viewer,
       canManageMatch: isOrganizer || (match.organizerId == null &&
         (controlsHome || (responseStatus === "accepted" && controlsAway))),
+      canCancelMatch: (isOrganizer || (match.organizerId == null &&
+        (controlsHome || (responseStatus === "accepted" && controlsAway)))) &&
+        !["draft", "cancelled", "completed", "settled"].includes(match.status) && !match.endedAt &&
+        now < new Date(match.kickoffAt),
       canEndMatch: (isOrganizer || (match.organizerId == null &&
         (controlsHome || (responseStatus === "accepted" && controlsAway)))) &&
         match.status === "live" && !match.endedAt,
@@ -3533,7 +3538,8 @@ export function createMockApi(
       if (match.status === "draft" && !isOrganizer) {
         throw new ApiClientError("rsvp_closed", "Discard unpublished drafts instead of cancelling them");
       }
-      if (match.status === "live" || match.status === "completed" || match.status === "settled") {
+      if (match.status === "live" || match.status === "completed" || match.status === "settled" ||
+          (match.status !== "draft" && state.now >= new Date(match.kickoffAt))) {
         throw new ApiClientError("rsvp_closed", "This match can no longer be cancelled");
       }
       match.status = "cancelled";
@@ -3612,11 +3618,13 @@ export function createMockApi(
       if (!controlsMatch(match)) {
         throw new ApiClientError("forbidden", "Only the caller or a squad owner or manager can end this match");
       }
+      if (match.status === "cancelled") throw new ApiClientError("rsvp_closed", "This match was cancelled");
       if (match.endedAt) return detailForCurrentViewer(match);
       if (state.now < new Date(match.kickoffAt)) {
         throw new ApiClientError("rsvp_closed", "A match cannot end before kickoff");
       }
-      if (match.status !== "live") {
+      if (["draft", "completed", "settled"].includes(match.status) ||
+          state.now >= new Date(Date.parse(match.kickoffAt) + match.durationMin * 60_000)) {
         throw new ApiClientError("rsvp_closed", "This match has already ended");
       }
       match.endedAt = state.now.toISOString();

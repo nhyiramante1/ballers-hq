@@ -6,6 +6,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { prefetchResultCards } from '@/lib/prefetch-result-cards';
 import { subscribeToFocusedMatchRefresh } from '@/hooks/match-notification-refresh';
 import { createRefreshTracker } from '@/hooks/use-match-refresh';
+import { startMatchLiveRefresh } from '@/hooks/match-live-refresh';
 import { createMatchMutationGuard } from '@/hooks/match-mutation-guard';
 import {
   requestAutomaticCheckInScan,
@@ -13,7 +14,6 @@ import {
 } from '@/lib/automatic-check-in-events';
 import {
   createLiveLineupRevisionTracker,
-  liveRefreshMs,
   type LiveLineupRevisionSource,
 } from '@/view-models/live-match';
 
@@ -84,10 +84,7 @@ export function useMatch(matchId: string) {
    */
   useFocusEffect(useCallback(() => {
     if (match === null) return;
-    const every = liveRefreshMs(match, new Date());
-    if (every === null) return;
-    const timer = setInterval(() => { void refreshMatch('live'); }, every);
-    return () => clearInterval(timer);
+    return startMatchLiveRefresh(match, () => refreshMatch('live'));
   }, [match, refreshMatch]));
 
   // Match screens remain mounted underneath check-in and sign-in routes. Refreshing on

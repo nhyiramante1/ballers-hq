@@ -34,7 +34,7 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'match' }),
   useFocusEffect: vi.fn(),
 }));
-vi.mock('@/components/ui/screen', () => ({ Screen: passThrough }));
+vi.mock('@/components/ui/screen', () => ({ Screen: ({ children, wideContext }: { children?: unknown; wideContext?: unknown }) => [children, wideContext] }));
 vi.mock('@/components/ui/section', () => ({ Section: sectionThrough }));
 vi.mock('@/components/themed-text', () => ({ ThemedText: passThrough }));
 vi.mock('@/components/ui/action-button', () => ({
@@ -127,6 +127,20 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it.each([false, true])('offers call off to a non-host controller before kickoff and Full time after kickoff (wide=%s)', async wide => {
+    seams.wide = wide;
+    const base = await baseMatch();
+    render({ ...base, status: 'filling', viewer: { ...base.viewer, isHost: false, canManageMatch: true, canCancelMatch: true, canEndMatch: false, canMarkNotPlayed: false } });
+    expect(seams.buttons.some(button => button.label === 'Cancel this match')).toBe(true);
+    render({ ...base, status: 'filling', viewer: { ...base.viewer, isHost: false, canManageMatch: true, canCancelMatch: false, canEndMatch: true, canMarkNotPlayed: true } });
+    expect(seams.buttons.some(button => button.label === 'Cancel this match')).toBe(false);
+    expect(seams.buttons.some(button => button.label === 'Full time')).toBe(true);
+    expect(seams.buttons.some(button => button.label === 'This match didn’t happen')).toBe(true);
+    render({ ...base, viewer: { ...base.viewer, isHost: true, canCancelMatch: false, canEndMatch: false, canMarkNotPlayed: false } });
+    expect(seams.buttons.some(button => button.label === 'Cancel this match' || button.label === 'Full time')).toBe(false);
+    seams.wide = false;
+  });
+
   it.each([false, true])('opens account profiles using user ids and shows only revealed match scores (wide=%s)', async wide => {
     seams.wide = wide;
     const state = createReviewFixtureState(FIXTURE_ANCHOR);
