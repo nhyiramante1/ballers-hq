@@ -11,6 +11,14 @@ vi.mock('@/lib/launch-splash', () => ({ launchSplash: { release: vi.fn() } }));
 import { UpdateGateSurface } from './update-runtime';
 
 describe('update gate surface', () => {
+  it('only covers mounted children after an explicit restart request', () => {
+    const markup = renderToStaticMarkup(<UpdateGateSurface phase="ready" opened restarting onInteraction={() => undefined}>
+      <span>APP</span>
+    </UpdateGateSurface>);
+    expect(markup).toContain('APP');
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain('Restarting…');
+  });
   it('keeps interactive children unmounted on cold launch and shows the branded download label', () => {
     const markup = renderToStaticMarkup(<UpdateGateSurface phase="downloading" opened={false} onInteraction={() => undefined}>
       <span>APP</span>
