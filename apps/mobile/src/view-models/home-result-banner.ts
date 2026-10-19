@@ -32,6 +32,7 @@ export function latestHomeResult<T extends MatchSummary>(
   // yesterday's revealed game while today's was waiting for its reveal). A completed match's card
   // says "Ratings are open"; the strip window runs 72 hours from full time.
   return [...matches]
+    .filter(match => !match.notPlayedAt && !match.attendanceUnrecorded)
     .filter((match) => match.status === 'completed' || match.status === 'settled')
     .filter((match) => {
       const ended = resultEndsAt(match).getTime();
@@ -84,6 +85,7 @@ export function yourRun(
 ): YourRun | null {
   if (!viewer) return null;
   const played = [...matches]
+    .filter(match => !match.notPlayedAt && !match.attendanceUnrecorded)
     .filter((match) => match.status === 'completed' || match.status === 'settled')
     .sort((a, b) => new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime());
   let streak = 0;

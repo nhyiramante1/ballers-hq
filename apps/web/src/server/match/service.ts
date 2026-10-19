@@ -3,6 +3,7 @@ import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAc
 import { lineupContext } from "../lineup/context";
 import { loadResultCardData } from "./result-card";
 import { loadPodiumCardData } from "./podium-card";
+import { notPlayedState, NOT_PLAYED_UNDO_MS } from "./not-played-state";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
@@ -1046,7 +1047,8 @@ async function loadDetail(
   const mvpContests = acceptedSquadContest
     ? [homeRef, awayRef]
     : [null];
-  const mvpResult = status !== "completed" && status !== "settled"
+  const recordedAttendance = players.some(player => player.checkedInAt !== null || player.attendance === "present" || player.attendance === "late");
+  const mvpResult = !recordedAttendance || (status !== "completed" && status !== "settled")
     ? null
     : base.match.ratingsRevealedAt === null
       ? { status: "pending" as const }
@@ -1081,8 +1083,11 @@ async function loadDetail(
         now,
       )
     : null;
+  const notPlayed = await notPlayedState(db, base.match);
   const detail: MatchDetail = {
-    ratingsRevealedAt: base.match.ratingsRevealedAt?.toISOString() ?? null,
+    notPlayedAt: notPlayed?.createdAt.toISOString() ?? null,
+    attendanceUnrecorded: (status === "completed" || status === "settled") && !recordedAttendance,
+    ratingsRevealedAt: recordedAttendance ? base.match.ratingsRevealedAt?.toISOString() ?? null : null,
     podiumCardVersion: base.match.ratingsRevealedAt !== null
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
     organizerTrail,
@@ -1170,6 +1175,9 @@ async function loadDetail(
       isHost: base.match.hostId === userId,
       canManageMatch: authority.canManageMatch,
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
+      canMarkNotPlayed: authority.canManageMatch && status !== "cancelled" && status !== "draft" && now >= base.match.kickoffAt,
+      canUndoNotPlayed: authority.canManageMatch && notPlayed !== null &&
+        now.getTime() < notPlayed.createdAt.getTime() + NOT_PLAYED_UNDO_MS,
       canManageGuests: authority.canManageRoster,
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
@@ -1266,6 +1274,8 @@ async function loadDetail(
 
 function summary(detail: MatchDetail): MatchSummary {
   return {
+    notPlayedAt: detail.notPlayedAt ?? null,
+    attendanceUnrecorded: detail.attendanceUnrecorded ?? false,
     ratingsRevealedAt: detail.ratingsRevealedAt ?? null,
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,

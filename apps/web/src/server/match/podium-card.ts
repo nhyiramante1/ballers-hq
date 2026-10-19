@@ -6,6 +6,7 @@ import { mvpContestKey } from '@campus-ball/shared/mvp';
 import { displayRating, engineScoreToRatingStars } from '@campus-ball/shared/rating';
 import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
+import { hasMatchAttendance } from './played';
 
 export type PodiumCandidate = {
   nickname?: string | null;
@@ -73,6 +74,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
   if (!base || base.match.ratingsRevealedAt === null || base.match.ratingsRevealedAt > now || base.match.cancelledAt !== null ||
       !['completed', 'settled'].includes(base.match.status)) return null;
   const match = base.match;
+  if (!await hasMatchAttendance(db, match.id)) return null;
   const [away] = match.awaySquadId === null ? [] : await db.select({ name: squads.name, suspendedAt: squads.suspendedAt })
     .from(squads).where(eq(squads.id, match.awaySquadId));
   if (match.awaySquadId !== null && match.awaySquadAcceptedAt !== null && (!away || away.suspendedAt !== null)) return null;

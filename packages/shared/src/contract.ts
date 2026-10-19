@@ -459,6 +459,8 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  canMarkNotPlayed: z.boolean().optional(),
+  canUndoNotPlayed: z.boolean().optional(),
   /** Caller or active owner/manager who may decide the pending guests visible to this viewer. */
   canManageGuests: z.preprocess(
     (value) => value === undefined ? false : value,
@@ -716,6 +718,8 @@ export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
 export const matchSummarySchema = z.object({
   ratingsRevealedAt: isoDateTime.nullable().optional(),
+  notPlayedAt: isoDateTime.nullable().optional(),
+  attendanceUnrecorded: z.boolean().optional(),
   /** Public poster content fingerprint; absent on older servers, null before a result card exists. */
   resultCardVersion: z.string().nullable().optional(),
   /** Revealed public podium fingerprint; absent on older servers, null until reveal. */
@@ -1827,6 +1831,7 @@ export const routes = {
   match: (matchId: string) => `/api/matches/${matchId}`,
   reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
   endMatch: (matchId: string) => `/api/matches/${matchId}/full-time`,
+  notPlayed: (matchId: string) => `/api/matches/${matchId}/not-played`,
   disputeMatchResult: (matchId: string) => `/api/matches/${matchId}/result/dispute`,
   withdrawMatchResultDispute: (matchId: string) => `/api/matches/${matchId}/result/dispute/withdraw`,
   acceptSquadMatch: (matchId: string) => `/api/matches/${matchId}/opponent/accept`,

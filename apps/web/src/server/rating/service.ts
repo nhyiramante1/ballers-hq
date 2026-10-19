@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   accounts,
   events,
@@ -27,6 +27,7 @@ import { attendanceWasClosed, everyoneSubmitted, playedRatingUserIds, submittedR
 import { notifyRatingsRevealed } from "../push/rating-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { scheduleResultCardWarm } from "../match/result-card-warm";
+import { hasMatchAttendance } from "../match/played";
 
 export { ratingWindowIsOpen } from "./window";
 
@@ -216,6 +217,16 @@ export async function maybeRevealRatingsEarly(db: Db, matchId: string, now?: Dat
   }
 }
 
+/** The scheduled reveal may already have skipped a match with no attendance. A late repair
+ * must not depend on that one-shot delivery being repeated. */
+export async function revealAfterAttendanceRepair(db: Db, matchId: string, now = new Date()): Promise<void> {
+  const [match] = await db.select({ revealAt: matches.ratingsRevealAt }).from(matches).where(eq(matches.id, matchId));
+  if (match?.revealAt && now >= match.revealAt) {
+    const outcome = await revealRatings(db, { matchId, now });
+    if (outcome.status === "revealed") await notifyRatingsRevealed(db, bestEffortApnsSender(), matchId);
+  } else await maybeRevealRatingsEarly(db, matchId, now);
+}
+
 type Aggregate = { rateeId: string; score: number; raterCount: number; stdDev: number | null };
 
 function ratingAggregates(rows: readonly { rateeId: string; overall: number }[]): Aggregate[] {
@@ -321,6 +332,9 @@ export async function revealRatings(
       awaySquadDeclinedAt: matches.awaySquadDeclinedAt,
     }).from(matches).where(eq(matches.id, args.matchId));
     if (!match) throw new ApiError("not_found", "Match not found");
+    if (loaded.facts.cancelledAt || !await hasMatchAttendance(tx, args.matchId)) {
+      return { status: "skipped", updatedPlayers: 0 };
+    }
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     const decision = ratingRevealDecision({ status, ...match, now });
     if (decision === "already_revealed") {
@@ -373,7 +387,7 @@ export async function revealRatings(
         raterCount: ratingHistory.raterCount,
       }).from(ratingHistory)
         .innerJoin(matches, eq(matches.id, ratingHistory.matchId))
-        .where(eq(ratingHistory.userId, aggregate.rateeId));
+        .where(and(eq(ratingHistory.userId, aggregate.rateeId), isNull(matches.cancelledAt)));
       /**
        * **Ordered by match END, which is the key reveals actually fire on — CV-61.**
        *

@@ -37,6 +37,10 @@ function settled(overrides: Partial<MatchSummary> = {}): MatchSummary {
 }
 
 describe('Home result selection', () => {
+  it('never promotes not-played or attendance-empty matches as results', () => {
+    expect(latestHomeResult([settled({ attendanceUnrecorded: true })], false, reveal)).toBeNull();
+    expect(latestHomeResult([settled({ notPlayedAt: reveal.toISOString() })], false, reveal)).toBeNull();
+  });
   it('starts at full time and keeps Last time for exactly 72 hours from it', () => {
     const match = settled();
     const ended = resultEndsAt(match);
@@ -95,6 +99,11 @@ describe('Home result selection', () => {
 });
 
 describe('Your run', () => {
+  it('ignores not-played and unrecorded matches instead of breaking or extending a streak', () => {
+    const ignored = settled({ notPlayedAt: reveal.toISOString(), viewer: { ...settled().viewer, attendance: 'no_show' } });
+    const unrecorded = settled({ attendanceUnrecorded: true });
+    expect(yourRun({ matchesPlayed: 1, showRate: 1 }, [ignored, unrecorded, settled()])?.streak).toBe(1);
+  });
   it('counts consecutive present or late appearances and keeps the show rate', () => {
     const matches = [
       settled({ id: 'latest', kickoffAt: '2026-10-09T12:00:00.000Z', viewer: { ...settled().viewer, attendance: 'late' } }),

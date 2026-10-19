@@ -11,8 +11,10 @@ import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { countsAsConfirmed, deriveStatus } from "./state";
 import { attendanceClosesAt } from "./attendance-window";
 import { notifyRatingPrompt } from "../push/rating-prompts";
-import { maybeRevealRatingsEarly } from "../rating/service";
+import { maybeRevealRatingsEarly, revealAfterAttendanceRepair } from "../rating/service";
 import { scheduleResultCardWarm } from "./result-card-warm";
+import { hasMatchAttendance } from "./played";
+import { notPlayedState } from "./not-played-state";
 
 type AttendancePlayer = {
   id: string;
@@ -185,6 +187,8 @@ export async function adjudicateNoShows(
   const now = args.now ?? new Date();
   const outcome = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
+    // A not-played match may be restored. Do not leave an irreversible skipped-close marker.
+    if (loaded.match && await notPlayedState(tx, loaded.match)) return { markedIds: [], transferredTo: null };
     if (now < await attendanceClosesAt(tx, { id: args.matchId, ...loaded.facts })) {
       throw new ApiError("rsvp_closed", "Attendance cannot close before the check-in window ends");
     }
@@ -217,6 +221,12 @@ export async function adjudicateNoShows(
         matchId: args.matchId,
         payload: { reason: "cancelled" },
       });
+      return { markedIds: [], transferredTo: null };
+    }
+
+    if (!await hasMatchAttendance(tx, args.matchId)) {
+      await recordEvent(tx, { kind: "attendance.close.adjudicated", matchId: args.matchId,
+        payload: { markedPlayerIds: [], reason: "nobody_present" } });
       return { markedIds: [], transferredTo: null };
     }
 
@@ -466,6 +476,7 @@ export async function vouchAttendance(
     return decision;
   });
   scheduleResultCardWarm(db, args.matchId);
+  await revealAfterAttendanceRepair(db, args.matchId, now);
   return decision;
 }
 

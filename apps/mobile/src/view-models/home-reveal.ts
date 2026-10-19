@@ -4,6 +4,7 @@ export const HOME_REVEAL_WINDOW_MS = 48 * 60 * 60_000;
 
 export function latestHomeReveal(matches: readonly MatchDetail[], now = new Date()): MatchDetail | null {
   return matches.filter(match => {
+    if (match.notPlayedAt || match.attendanceUnrecorded) return false;
     if (!match.ratingsRevealedAt || (match.status !== 'completed' && match.status !== 'settled')) return false;
     const revealed = Date.parse(match.ratingsRevealedAt);
     return Number.isFinite(revealed) && now.getTime() >= revealed && now.getTime() < revealed + HOME_REVEAL_WINDOW_MS;

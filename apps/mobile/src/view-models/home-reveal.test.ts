@@ -11,6 +11,8 @@ describe('Home reveal window', () => {
   it('starts at the persisted actual reveal, not kickoff or an inferred rating deadline', () => {
     const revealed = { ...match, kickoffAt: '2026-01-01T00:00:00Z', ratingsRevealedAt: now.toISOString() };
     expect(latestHomeReveal([revealed], now)).toBe(revealed);
+    expect(latestHomeReveal([{ ...revealed, attendanceUnrecorded: true }], now)).toBeNull();
+    expect(latestHomeReveal([{ ...revealed, notPlayedAt: now.toISOString() }], now)).toBeNull();
     expect(latestHomeReveal([{ ...revealed, ratingsRevealedAt: null }], now)).toBeNull();
     expect(latestHomeReveal([{ ...revealed, ratingsRevealedAt: undefined }], now)).toBeNull();
     expect(latestHomeReveal([{ ...revealed, ratingsRevealedAt: new Date(now.getTime() + 1).toISOString() }], now)).toBeNull();

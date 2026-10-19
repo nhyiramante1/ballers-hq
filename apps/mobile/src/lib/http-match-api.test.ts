@@ -784,3 +784,16 @@ describe('targeted player ping transport', () => {
     );
   });
 });
+
+describe('not played transport', () => {
+  it.each([false, true])('posts the mark/undo choice (%s) and parses the returned detail', async undo => {
+    const mock = createMockApi(createFixtureState());
+    const [summary] = await mock.listMatches();
+    const detail = await mock.getMatch(summary!.id);
+    const fetcher = vi.fn(async () => Response.json(detail));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    await expect(api.setMatchNotPlayed(detail.id, undo)).resolves.toMatchObject({ id: detail.id });
+    expect(fetcher).toHaveBeenCalledWith(`https://ball.example/api/matches/${detail.id}/not-played`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ undo }) }));
+  });
+});

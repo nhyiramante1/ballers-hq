@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { AuthedMatchView } from "./authed-match-view";
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 /**
  * `RsvpControls` is a client component using `useRouter`, which this renderer has not got.

@@ -115,6 +115,22 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it('offers not-played and undo only from server capabilities and explains missing attendance without a result poster', async () => {
+    const base = await baseMatch();
+    const completed = { ...base, status: 'completed' as const, attendanceUnrecorded: true,
+      viewer: { ...base.viewer, canMarkNotPlayed: true, canUndoNotPlayed: false } };
+    const missing = render(completed);
+    expect(missing.markup).toContain('No attendance recorded');
+    expect(missing.button('This match didn’t happen')).toBeDefined();
+    expect(missing.button('Undo not played')).toBeUndefined();
+    const marked = render({ ...completed, status: 'cancelled', notPlayedAt: FIXTURE_ANCHOR.toISOString(),
+      viewer: { ...completed.viewer, canMarkNotPlayed: false, canUndoNotPlayed: true } });
+    expect(marked.button('Undo not played')).toBeDefined();
+    expect(marked.button('This match didn’t happen')).toBeUndefined();
+    expect(marked.markup).toContain('Attendance and results do not count.');
+    const member = render({ ...completed, viewer: { ...completed.viewer, canMarkNotPlayed: false } });
+    expect(member.button('This match didn’t happen')).toBeUndefined();
+  });
   it('does not label a finished match lineup provisional when lockedAt is absent', async () => {
     const base = await baseMatch();
     for (const status of ['completed', 'settled'] as const) {
