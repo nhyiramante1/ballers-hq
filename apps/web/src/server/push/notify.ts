@@ -4,7 +4,11 @@ import {
   venues, type Db,
 } from "@campus-ball/db";
 import { LOCALE } from "@campus-ball/shared/config";
-import { countsAsConfirmed } from "@campus-ball/shared/match-rules";
+import {
+  countsAsConfirmed,
+  onMyWayIsPending,
+  playerHasArrived,
+} from "@campus-ball/shared/match-rules";
 import {
   MATCH_CHECK_IN_NOTIFICATION_CATEGORY,
   arrivalNudgeBody,
@@ -65,32 +69,11 @@ function kickoffTime(match: MatchFacts): string {
   }).format(match.kickoffAt);
 }
 
-/**
- * **Whether this player is already at the pitch, by either of the two ways that can be true.**
- *
- * Checking in writes `checked_in_at`. **Being vouched for does not** — it writes
- * `attendance = 'present'` and leaves the timestamp null, which is exactly the gap #273 was
- * filed against: the nudge filter tested the timestamp, so a player the squad had vouched for
- * kept being asked where they were, by name, every ten minutes.
- *
- * `late` counts as arrived too. It is the attendance value for somebody who turned up after
- * kickoff, so a player marked late is the *most* likely to still be receiving these.
- *
- * Shared with the arrived count below so the push's "{N} are already here" and its recipient
- * list can never disagree about what "here" means. Codex Third's #271 is changing vouch to
- * record an arrival time; when that lands, the `checkedInAt` half of this becomes sufficient
- * and the `attendance` half becomes belt-and-braces rather than load-bearing — it should stay
- * either way, because a historical vouch written before that change still has a null timestamp.
- */
-function hasArrived(player: { checkedInAt: Date | null; attendance: string }): boolean {
-  return player.checkedInAt !== null ||
-    player.attendance === "present" || player.attendance === "late";
-}
 
 /**
  * How many confirmed players are actually at the pitch.
  *
- * **Counted through `hasArrived`, not through a `where` clause**, which is the whole point: a SQL
+ * **Counted through `playerHasArrived`, not through a `where` clause**, which is the whole point: a SQL
  * predicate here would be a second definition of "arrived" and the first time the two disagreed
  * the push would announce a number its own recipient list contradicts — telling six people that
  * seven are here while chasing one of the seven.
@@ -108,7 +91,7 @@ async function arrivedCount(db: Db, matchId: string): Promise<number> {
     })
     .from(matchPlayers)
     .where(eq(matchPlayers.matchId, matchId));
-  return roster.filter((player) => countsAsConfirmed(player) && hasArrived(player)).length;
+  return roster.filter((player) => countsAsConfirmed(player) && playerHasArrived(player)).length;
 }
 
 /**
@@ -367,15 +350,31 @@ export async function reminderRecipients(
       checkedInAt: matchPlayers.checkedInAt,
       // #273. `attendance` is here because `checkedInAt` alone does not mean "has not arrived":
       // a vouch records `present` without a check-in time, so filtering on the timestamp kept
-      // nudging people the squad had already vouched for. See `hasArrived`.
+      // nudging people the squad had already vouched for. See `playerHasArrived` in match-rules.
       attendance: matchPlayers.attendance,
+      // #273. A standing "on my way" pauses the asking until its ETA runs out.
+      onMyWayAt: matchPlayers.onMyWayAt,
+      onMyWayEtaMin: matchPlayers.onMyWayEtaMin,
     })
     .from(matchPlayers)
     .where(eq(matchPlayers.matchId, matchId));
 
+  /**
+   * **A promise still standing silences this nudge; a lapsed one does not — #273.**
+   *
+   * The owner's rule is that "on my way" pauses the asking *until the ETA passes*, so the test is
+   * `onMyWayIsPending` rather than "did they ever answer". Somebody who said five minutes half an
+   * hour ago has stopped answering, and getting asked again is the entire point of the series.
+   *
+   * `now` is taken once for the whole fan-out so every recipient is judged against the same
+   * instant. Taking it per player would let a slow query drop one person's nudge and keep
+   * another's on nothing but timing.
+   */
+  const now = new Date();
   const userIds = roster
     .filter((player) => countsAsConfirmed(player) &&
-      (!isArrivalNudge(kind) || !hasArrived(player)))
+      (!isArrivalNudge(kind) ||
+        (!playerHasArrived(player) && !onMyWayIsPending(player, now))))
     .flatMap((player) => (player.userId ? [player.userId] : []));
   if (userIds.length === 0) return [];
 
@@ -551,7 +550,7 @@ export async function sendReminderPush(
    * reads, so it is fetched behind the same predicate that decides whether the copy wants it.
    *
    * The person being nudged is never in this count by construction: they are receiving it
-   * *because* `hasArrived` is false for them.
+   * *because* `playerHasArrived` is false for them.
    */
   const arrived = isArrivalNudge(args.kind) ? await arrivedCount(db, args.matchId) : undefined;
   const notification = isNoAnswerKind(args.kind)

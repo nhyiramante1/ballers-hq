@@ -275,6 +275,76 @@ export const ALL_MATCH_STATUSES: readonly MatchStatus[] = MATCH_STATUS;
  */
 export type ConfirmablePlayer = { rsvp: Rsvp; isVerified: boolean };
 
+/** The two fields that answer "is this player at the pitch", and nothing else. */
+export type ArrivablePlayer = { checkedInAt: unknown; attendance: Attendance };
+
+/**
+ * **Whether this player has turned up, by either of the two ways that can be true — #273.**
+ *
+ * Checking in writes `checked_in_at`. **A vouch does not** — it sets `attendance` to `present`
+ * and leaves the timestamp null. #273 was filed partly because the arrival-nudge filter tested
+ * only the timestamp, so a player the squad had already vouched for kept being asked where they
+ * were every ten minutes.
+ *
+ * `late` counts as arrived: it is the attendance value for somebody who came after kickoff, which
+ * makes them the *most* likely to still be receiving nudges.
+ *
+ * ## Why it lives here
+ *
+ * Three surfaces need this one answer and they must never disagree: the server's recipient filter
+ * decides who is asked, the arrived count inside the push says how many are already there, and
+ * the formation pitch dims the ones who are not. Two copies of that rule means a notification
+ * telling six people that seven are waiting while chasing one of the seven, or a pitch showing a
+ * player as absent to the same squad the server has stopped asking about. `countsAsConfirmed`'s
+ * docblock above is the precedent and the warning: a client transcription of a server rule drifted
+ * twice in one week.
+ *
+ * `checkedInAt` is `unknown` rather than `Date | null` on purpose. The server holds a `Date`, the
+ * contract hands the client an ISO string, and the mock uses both — so the structural type takes
+ * whatever each has and the rule only ever asks whether it is absent.
+ */
+export function playerHasArrived(player: ArrivablePlayer): boolean {
+  const checkedIn = player.checkedInAt !== null && player.checkedInAt !== undefined;
+  return checkedIn || player.attendance === "present" || player.attendance === "late";
+}
+
+/** The pair written by "on my way". Either both are set or neither is; the check enforces it. */
+export type OnMyWayPlayer = {
+  onMyWayAt?: string | Date | null;
+  onMyWayEtaMin?: number | null;
+};
+
+/**
+ * When the promise runs out, or `null` if none was made — #273.
+ *
+ * Derived rather than stored, so the stated ETA stays the thing the squad is shown and the expiry
+ * cannot drift from it. Accepts a string or a `Date` for the same reason `playerHasArrived` takes
+ * `unknown`: the server holds a `Date` and the contract hands the client an ISO string.
+ */
+export function onMyWayExpiresAt(player: OnMyWayPlayer): Date | null {
+  if (!player.onMyWayAt || !player.onMyWayEtaMin) return null;
+  const said = player.onMyWayAt instanceof Date ? player.onMyWayAt : new Date(player.onMyWayAt);
+  if (Number.isNaN(said.getTime())) return null;
+  return new Date(said.getTime() + player.onMyWayEtaMin * 60_000);
+}
+
+/**
+ * **Whether a player's "on my way" is still standing — the rule that pauses the nudges.**
+ *
+ * The owner's instruction is that "on my way" pauses the asking *until the ETA passes*, so this
+ * is deliberately not "did they ever say it". Somebody who promised five minutes half an hour ago
+ * has stopped answering, and the whole point of #273 is that those people get asked again.
+ *
+ * **At the expiry instant exactly, the promise is over.** Stated here rather than left to a `<`
+ * versus `<=` at two call sites, because the nudge filter and the match screen must agree on the
+ * boundary — one showing "on my way" while the other has resumed chasing them is the kind of
+ * disagreement a squad notices and nobody can explain.
+ */
+export function onMyWayIsPending(player: OnMyWayPlayer, now: Date): boolean {
+  const expiresAt = onMyWayExpiresAt(player);
+  return expiresAt !== null && now.getTime() < expiresAt.getTime();
+}
+
 /**
  * A roster row that occupies one of the places — CN-16.
  *

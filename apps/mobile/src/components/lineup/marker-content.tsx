@@ -1,6 +1,7 @@
 import type { Position } from '@campus-ball/shared';
 import { START_RATING } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
+import { playerHasArrived } from '@campus-ball/shared/match-rules';
 import type { Team } from '@campus-ball/shared';
 import { StyleSheet, View } from 'react-native';
 
@@ -66,12 +67,30 @@ export function markerBox(factor: number): { width: number; height: number } {
   return { width: 72 * factor, height: 50 * factor };
 }
 
+/**
+ * **Who is actually here, drawn on the pitch — #273, owner 2026-10-18.**
+ *
+ * Kickoff was 5 PM and much of the squad arrived long after it. Standing at the pitch, the useful
+ * question is not who is in the lineup but who is *present*, and the lineup was answering the
+ * first while being read for the second.
+ *
+ * **Off unless the caller asks**, and the match screen asks only once the match is live. Before
+ * kickoff nobody has arrived, so dimming every marker would turn the whole pitch grey and read as
+ * a rendering fault rather than as information. It also leaves the lineup editor — where this
+ * would be pure noise — untouched by default.
+ *
+ * **Dimmed, not hidden, and the slot stays.** A missing marker says "not picked"; a faded one
+ * says "picked, not here yet", which is the distinction the person waiting cares about. The clock
+ * is drawn as well as the fade because colour alone is not an accessible signal, and a shirt at
+ * 45% opacity on a green pitch is easy to misread as a rendering artefact.
+ */
 export function LineupMarkerContent({
   player,
   colour,
   isViewer,
   density = 'standard',
   scale = 1,
+  showArrival = false,
 }: {
   player: MatchPlayer;
   colour: TeamColours[Team];
@@ -79,11 +98,21 @@ export function LineupMarkerContent({
   density?: MarkerDensity;
   /** Perspective size from the angled pitch; multiplies the density factor. */
   scale?: number;
+  /** Live matches only: fade and flag the players who have not turned up — #273. */
+  showArrival?: boolean;
 }) {
   const f = DENSITY_FACTOR[density] * scale;
   const px = (value: number) => value * f;
+  const awaited = showArrival && !playerHasArrived(player);
   return (
-    <View style={[styles.content, markerBox(f)]}>
+    <View style={[styles.content, markerBox(f), awaited && styles.awaited]}>
+      {awaited && (
+        <ThemedText
+          accessibilityLabel={`${player.displayName} has not arrived yet`}
+          style={[styles.awaitedClock, { left: px(2), top: px(1), fontSize: px(11), lineHeight: px(13) }]}>
+          🕐
+        </ThemedText>
+      )}
       <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }]}>
         <PlayerJersey colour={colour} number={player.jerseyNo} scale={f} />
         {isViewer && (
@@ -112,6 +141,13 @@ export function LineupMarkerContent({
 }
 
 const styles = StyleSheet.create({
+  /**
+   * 45%: enough that the shirt colour and the name are still legible — the squad needs to know
+   * *who* is missing, not merely that somebody is — while clearly reading as secondary to the
+   * players standing on the pitch.
+   */
+  awaited: { opacity: 0.45 },
+  awaitedClock: { position: 'absolute', zIndex: 2 },
   content: { position: 'relative' },
   positionLabel: { position: 'absolute', color: 'rgba(255,255,255,0.58)', fontWeight: '800' },
   jerseyWrap: { position: 'absolute' },

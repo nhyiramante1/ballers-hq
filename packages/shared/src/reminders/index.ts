@@ -96,6 +96,20 @@ export function isMatchCheckInAction(value: string): value is MatchCheckInAction
 export const ARRIVAL_ETA_MINUTES = [5, 10, 20] as const;
 export type ArrivalEtaMinutes = (typeof ARRIVAL_ETA_MINUTES)[number];
 
+/**
+ * Narrows a column read to the three the contract admits.
+ *
+ * `on_my_way_eta_min` is a plain `integer` with a check constraint, so Postgres guarantees the
+ * value and TypeScript cannot see that it does. Rather than loosen the contract to `number` —
+ * which would let a client render "47 min" that nothing in the product can produce — the
+ * projection narrows here and maps anything else to `null`. **Showing no ETA is the right failure
+ * for an impossible one:** the line is a courtesy, and a silent omission beats a number the squad
+ * would have to decide whether to trust.
+ */
+export function isArrivalEtaMinutes(value: unknown): value is ArrivalEtaMinutes {
+  return typeof value === "number" && (ARRIVAL_ETA_MINUTES as readonly number[]).includes(value);
+}
+
 const NO_ANSWER_LEAD_MS = 5 * 60 * 60_000;
 const RECONFIRM_LEAD_MS = 2 * 60 * 60_000;
 const FINAL_LEAD_MS = 20 * 60_000;

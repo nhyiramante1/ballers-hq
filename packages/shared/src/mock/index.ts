@@ -1,4 +1,4 @@
-import { checkInAttendance, OPEN_MATCH_CAP_MIN } from "../match-rules";
+import { checkInAttendance, OPEN_MATCH_CAP_MIN, playerHasArrived } from "../match-rules";
 import type {
   AddPlayerInput,
   FeedbackReceipt,
@@ -18,6 +18,7 @@ import type {
   SquadOpponentSuggestion,
   OffAppOpponentMatch,
   CheckInInput,
+  OnMyWayInput,
   ClaimRoleInput,
   CreateMatchInput,
   CreateSquadMatchInput,
@@ -272,6 +273,8 @@ export interface MatchApi {
   claimRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   releaseRole(matchId: string, input: ClaimRoleInput): Promise<MatchDetail>;
   checkIn(matchId: string, input: CheckInInput): Promise<MatchDetail>;
+  /** #273. The gentle answer to an arrival nudge: coming, roughly this soon. */
+  sayOnMyWay(matchId: string, input: OnMyWayInput): Promise<MatchDetail>;
   tapInAsGuest(slug: string, input: GuestTapInInput): Promise<PublicMatch>;
   me(): Promise<MyProfile>;
   /**
@@ -3516,6 +3519,33 @@ export function createMockApi(
         throw new ApiClientError("forbidden", "Only the claimant can release this role");
       }
       matchRole.claimedBy = null;
+      return updated(match);
+    },
+
+    /**
+     * #273. Mirrors `sayOnMyWay` on the server, refusal for refusal, because the mock is what
+     * the review fixtures and the demo run against — a laxer mock would let a screen be built
+     * against states the real endpoint rejects.
+     *
+     * Deliberately **not** a check-in: no geofence, no window, no attendance. Only arriving
+     * decides whether the match counted, and this is a courtesy to the people waiting.
+     */
+    async sayOnMyWay(matchId, input) {
+      const match = findMatch(matchId);
+      const rosterPlayer = currentRosterPlayer(match);
+      if (!rosterPlayer || !countsAsConfirmed(rosterPlayer)) {
+        throw new ApiClientError("forbidden", "Only a confirmed player can say they are on the way");
+      }
+      if (playerHasArrived(rosterPlayer)) {
+        throw new ApiClientError("already_checked_in", "You are already down as here");
+      }
+      if (!acceptsMatchActions(match.status)) {
+        throw new ApiClientError("rsvp_closed", "This match is no longer taking changes");
+      }
+      // Saying it again replaces: someone who said five minutes and is still walking can say
+      // twenty. Nothing clears the pair, so a lapsed promise stays visible as what it was.
+      rosterPlayer.onMyWayAt = state.now.toISOString();
+      rosterPlayer.onMyWayEtaMin = input.etaMinutes;
       return updated(match);
     },
 

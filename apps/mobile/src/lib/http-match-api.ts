@@ -30,6 +30,7 @@ import {
   competitionSchema,
   competitionDetailSchema,
   type CheckInInput,
+  type OnMyWayInput,
   type AddPlayerInput,
   type ClaimRoleInput,
   type CreateMatchInput,
@@ -409,6 +410,10 @@ export function createHttpMatchApi({
       post(routes.releaseRole(encodeURIComponent(matchId)), input, matchDetailSchema),
     checkIn: (matchId, input: CheckInInput) =>
       post(routes.checkIn(encodeURIComponent(matchId)), input, matchDetailSchema),
+    // #273. Returns the whole match detail, like checkIn, so the screen renders the server's
+    // own projection of "On my way - 10 min" rather than a locally guessed one.
+    sayOnMyWay: (matchId, input: OnMyWayInput) =>
+      post(routes.onMyWay(encodeURIComponent(matchId)), input, matchDetailSchema),
     tapInAsGuest: (slug, input: GuestTapInInput) =>
       post(routes.guestTapIn(encodeURIComponent(slug)), input, publicMatchSchema),
     me: () => request(routes.me, myProfileSchema),
