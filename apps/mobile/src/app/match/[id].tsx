@@ -484,14 +484,13 @@ export default function MatchDetailScreen() {
         />
       )}
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
-      {(match.notPlayedAt || match.attendanceUnrecorded || match.viewer.canMarkNotPlayed || match.viewer.canUndoNotPlayed) && (
+      {/* The explanation stays at the top when it changes what the screen means; the controls to mark or
+          restore a match live at the bottom, so Rate players leads a finished match (owner, 2026-10-18). */}
+      {(match.notPlayedAt || match.attendanceUnrecorded) && (
         <Section title={match.notPlayedAt ? 'This match didn’t happen' : 'Match played status'}>
-          {(match.notPlayedAt || match.attendanceUnrecorded) && <ThemedText themeColor="textSecondary">
+          <ThemedText themeColor="textSecondary">
             {match.notPlayedAt ? 'Attendance and results do not count.' : 'No attendance recorded. Results stay hidden until someone is confirmed as having played.'}
-          </ThemedText>}
-          {(match.viewer.canMarkNotPlayed || match.viewer.canUndoNotPlayed) && <ActionButton
-            label={match.viewer.canUndoNotPlayed ? 'Undo not played' : 'This match didn’t happen'} tone="secondary"
-            disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />}
+          </ThemedText>
         </Section>
       )}
       {confirmingNotPlayed && <AlertDialog title={match.viewer.canUndoNotPlayed ? 'Restore this match?' : 'This match didn’t happen?'}
@@ -1082,6 +1081,13 @@ export default function MatchDetailScreen() {
           });
         }}
       />
+      {(match.viewer.canMarkNotPlayed || match.viewer.canUndoNotPlayed) && (
+        <Section title="Match played status">
+          <ActionButton
+            label={match.viewer.canUndoNotPlayed ? 'Undo not played' : 'This match didn’t happen'} tone="secondary"
+            disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />
+        </Section>
+      )}
       {(match.viewer.canManageMatch === true || match.notes != null) && (
         <Section title="Match details">
           {match.viewer.canManageMatch === true ? editingDetails ? (
