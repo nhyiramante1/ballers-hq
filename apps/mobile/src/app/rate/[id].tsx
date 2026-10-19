@@ -206,8 +206,8 @@ export default function RateMatchScreen() {
         wideContext={<RateWideContext match={detail} />}>
         <ThemedText type="title">Ratings are closed</ThemedText>
         <ThemedText themeColor="textSecondary">
-          You can rate the people you played with for a day after the final whistle, and only if
-          you checked in.
+          Active squad members can rate the players for a day after the final whistle,
+          even if they did not play.
         </ThemedText>
       </Screen>
     );

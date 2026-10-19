@@ -31,6 +31,7 @@ export type MatchRatingAggregate = {
 
 export type RatingParticipant = {
   userId: string | null;
+  activeSquadMember?: boolean;
   checkedInAt: Date | string | null;
   attendance: Attendance;
   /** Persisted side on this match, not current squad membership. */
@@ -83,7 +84,7 @@ function participantsMayRate(
     rater?.userId &&
     ratee?.userId &&
     windowOpen &&
-    attended(rater) &&
+    (rater.activeSquadMember ?? attended(rater)) &&
     attended(ratee) &&
     rater.userId !== ratee.userId,
   );

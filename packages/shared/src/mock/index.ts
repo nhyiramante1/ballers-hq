@@ -124,6 +124,7 @@ import {
   ratingStarsToEngineScore,
   receivedRatingResult,
   showAsRatingCandidateToViewer,
+  type RatingParticipant,
 } from "../rating";
 import { canVoteForMvp, mvpContestKey, settleMvpContest } from "../mvp";
 import { LEGACY_SQUAD_HANDLE, normalizeSquadHandle, resolveSquadLineupContext,
@@ -553,6 +554,24 @@ function mockResult(match: MatchDetail, now: Date): MatchResult | null {
   };
 }
 
+function mockRatingMember(match: MatchDetail, squads: readonly MockSquad[],
+  players: readonly MockPlayerFixture[], userId: string): RatingParticipant | null {
+  if (match.organizerId === userId) return null;
+  const profile = players.find(player => player.id === userId);
+  if (!profile || profile.suspendedAt != null) return null;
+  const memberSides = squads.filter(squad => squad.archivedAt === null && squad.suspendedAt == null &&
+    squad.memberIds.includes(userId) && (squad.id === match.squad.id ||
+      (squad.id === match.awaySquad?.id && match.opponentResponse?.status === "accepted")));
+  const roster = match.players.find(player => player.userId === userId);
+  const side = memberSides.find(squad => squad.id === roster?.squadId)
+    ?? memberSides.find(squad => squad.id === match.squad.id) ?? memberSides[0];
+  return side ? {
+    userId, squadId: roster?.squadId === match.squad.id || roster?.squadId === match.awaySquad?.id
+      ? roster?.squadId ?? side.id : side.id, activeSquadMember: true,
+    checkedInAt: roster?.checkedInAt ?? null, attendance: roster?.attendance ?? "unknown",
+  } : null;
+}
+
 function recompute(
   match: MatchDetail,
   players: MockPlayerFixture[],
@@ -623,7 +642,7 @@ function recompute(
     attended(currentPlayer) &&
     (match.status === "completed" || match.status === "settled");
   const receivedRatings = ratings
-    .filter((rating) => rating.matchId === match.id && rating.rateeId === currentUserId)
+    .filter((rating) => rating.matchId === match.id && rating.rateeId === currentUserId && rating.raterId !== rating.rateeId)
     .map((rating) => ({
       raterName: (() => {
         const rater = players.find((player) => player.id === rating.raterId);
@@ -860,7 +879,7 @@ function recompute(
        * in engine units as the server does, so the conversion belongs on this side of the seam.
        */
       ratingsGiven: ratings
-        .filter((rating) => rating.matchId === match.id && rating.raterId === currentUserId)
+        .filter((rating) => rating.matchId === match.id && rating.raterId === currentUserId && rating.raterId !== rating.rateeId)
         .flatMap((rating) => {
           const row = match.players.find((player) => player.userId === rating.rateeId);
           return row ? [{ playerId: row.id, stars: engineScoreToRatingStars(rating.overall) }] : [];
@@ -869,18 +888,17 @@ function recompute(
       // presenting the match as untouched. Keeping the fixture's seeded `false` here made the
       // newly reachable demo route loop back into the same prompt after a successful rating.
       hasRatedTeammates: ratings.some(
-        (rating) => rating.matchId === match.id && rating.raterId === currentUserId,
+        (rating) => rating.matchId === match.id && rating.raterId === currentUserId && rating.raterId !== rating.rateeId,
       ),
       ratingsReceivedCount: revealedAt[match.id] === undefined && match.status === "completed" &&
         settingsRatingWindowIsOpen(match, now, revealedAt) && currentPlayer !== undefined && attended(currentPlayer)
         ? new Set(ratings.filter((rating) => rating.matchId === match.id &&
-            rating.rateeId === currentUserId).map((rating) => rating.raterId)).size : null,
+            rating.rateeId === currentUserId && rating.raterId !== rating.rateeId).map((rating) => rating.raterId)).size : null,
       canRate:
         revealedAt[match.id] === undefined &&
         match.status === "completed" &&
         settingsRatingWindowIsOpen(match, now, revealedAt) &&
-        currentPlayer !== undefined &&
-        attended(currentPlayer),
+        mockRatingMember(match, squads, players, currentUserId) !== null,
     },
   };
 }
@@ -1516,7 +1534,7 @@ export function createMockApi(
   function hasActiveProfileAccount(userId: string | null): userId is string {
     return userId !== null &&
       !state.deletedUserIds.includes(userId) &&
-      state.players.some((player) => player.id === userId);
+      state.players.some((player) => player.id === userId && player.suspendedAt == null);
   }
 
   function contextForCurrentViewer(match: MatchDetail, operation: "read" | "write" | "preference", requestedSquadId?: string) {
@@ -1557,12 +1575,12 @@ export function createMockApi(
       return controlsPlayerSide(canonical, squadId);
     });
     const viewer = match.players.find((player) => player.userId === state.currentUserId);
-    const activeViewer = viewer && hasActiveProfileAccount(state.currentUserId)
-      ? viewer
-      : viewer ? { ...viewer, userId: null } : null;
+    const activeViewer = hasActiveProfileAccount(state.currentUserId)
+      ? mockRatingMember(canonical, state.squads, state.players, state.currentUserId) : null;
     const windowOpen = match.status === "completed" &&
+      state.ratingsRevealedAt[match.id] === undefined &&
       settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
-      viewer !== undefined && attended(viewer);
+      activeViewer !== null;
     const remindSides = reachSideIds(canonical);
     const remindSquadId = context.viewerSquadId
       ? remindSides.includes(context.viewerSquadId) ? context.viewerSquadId : null
@@ -1597,7 +1615,7 @@ export function createMockApi(
             rateeAllowsCrossSquadRatings: profile?.allowCrossSquadRatings ?? false,
           },
         ),
-        showAsMvpCandidateToViewer: canVoteForMvp(activeViewer, player, {
+        showAsMvpCandidateToViewer: canVoteForMvp(viewer, player, {
           windowOpen,
           // A viewer-safe read may omit a block the viewer created, but never disclose that the
           // candidate blocked them. The write below still checks both directions.
@@ -1611,7 +1629,9 @@ export function createMockApi(
       };
     });
     const voteKey = `${match.id}:${state.currentUserId}`;
-    const selectedMvpPlayerId = state.mvpVotes?.[voteKey] ?? null;
+    const storedMvpPlayerId = state.mvpVotes?.[voteKey] ?? null;
+    const selectedMvpPlayerId = match.players.some(player => player.id === storedMvpPlayerId &&
+      player.userId !== state.currentUserId) ? storedMvpPlayerId : null;
     const acceptedAway = match.opponentResponse?.status === "accepted" ? match.awaySquad : null;
     const mvpResult = match.status !== "completed" && match.status !== "settled"
       ? null
@@ -1629,7 +1649,7 @@ export function createMockApi(
                 homeSquadId: match.squad.id,
                 awaySquadId: acceptedAway?.id ?? null,
               };
-              if (!voter || !candidate || mvpContestKey(voter, context) !== mvpContestKey(candidate, context)) return [];
+              if (!voter || !candidate || candidate.userId === voterUserId || mvpContestKey(voter, context) !== mvpContestKey(candidate, context)) return [];
               if (squad !== null && mvpContestKey(voter, context) !== squad.id) return [];
               return [{ candidatePlayerId }];
             });
@@ -1660,6 +1680,7 @@ export function createMockApi(
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
         : null,
       viewer: { ...match.viewer,
+        canRate: windowOpen,
         canOfferOrganizer: match.viewer.canOfferOrganizer === true &&
           (organizerOffers[match.id] == null || !organizerCandidateAvailable(organizerOffers[match.id]!)),
         canAcceptOrganizerOffer: organizerOffers[match.id] === state.currentUserId &&
@@ -3758,12 +3779,13 @@ export function createMockApi(
       const match = findMatch(matchId);
       const status = recompute(match, state.players, state.squads, state.currentUserId,
         state.now, state.ratings, state.ratingsRevealedAt).status;
-      if (status !== "completed" || !settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt)) {
+      if (status !== "completed" || state.ratingsRevealedAt[match.id] !== undefined ||
+          !settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt)) {
         throw new ApiClientError("rsvp_closed", "The rating window is not open");
       }
-      const rater = currentRosterPlayer(match);
-      if (!rater || !attended(rater)) {
-        throw new ApiClientError("forbidden", "Only a checked-in player may rate");
+      const rater = mockRatingMember(match, state.squads, state.players, state.currentUserId);
+      if (!rater) {
+        throw new ApiClientError("forbidden", "Only an active squad member may rate");
       }
       const ratee = match.players.find((player) => player.id === playerId);
       if (!ratee) throw new ApiClientError("not_found", "Player not found");

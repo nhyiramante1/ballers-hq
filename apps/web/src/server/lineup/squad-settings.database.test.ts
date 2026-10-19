@@ -714,7 +714,7 @@ describe("item 10 canonical database composition", () => {
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: homeRow.id, raterId: f.host.id, input: { stars: 4 }, now: end }))
       .rejects.toMatchObject({ code: "forbidden" });
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: f.roster[0]!.id, raterId: f.homeMember.id, input: { stars: 4 }, now: end }))
-      .rejects.toMatchObject({ code: "rsvp_closed" });
+      .resolves.toMatchObject({ playerId: f.roster[0]!.id });
     await expect(checkIn(harness.db, { matchId: f.match.id, userId: f.homeMember.id, input, now: new Date(end.getTime() + 20 * 60_000) }))
       .rejects.toMatchObject({ code: "outside_checkin_window" });
     await checkIn(harness.db, { matchId: f.match.id, userId: f.homeMember.id, input, now: new Date(end.getTime() - 1) });
@@ -725,7 +725,7 @@ describe("item 10 canonical database composition", () => {
     expect(await canonical(f.match.id)).toEqual(before);
     expect(await submitRating(harness.db, { matchId: f.match.id, playerId: homeRow.id, raterId: f.host.id, input: { stars: 4 }, now: end }))
       .toMatchObject({ playerId: homeRow.id, stars: 4 });
-    expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, f.match.id))).toHaveLength(1);
+    expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, f.match.id))).toHaveLength(2);
     vi.setSystemTime(revealAt);
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: homeRow.id, raterId: f.host.id, input: { stars: 5 }, now: revealAt }))
       .rejects.toMatchObject({ code: "rsvp_closed" });

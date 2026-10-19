@@ -1,6 +1,37 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import { accounts, events, matchPlayers, profiles, ratings } from "@campus-ball/db";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { accounts, events, matchPlayers, matches, profiles, ratings, squadMembers, squads } from "@campus-ball/db";
+import type { RatingParticipant } from "@campus-ball/shared/rating";
 import type { DbLike } from "../match/repository";
+
+export async function ratingMembers(db: DbLike, matchId: string): Promise<RatingParticipant[]> {
+  const [match] = await db.select().from(matches).where(eq(matches.id, matchId));
+  if (!match) return [];
+  const sideIds = [match.squadId, ...(match.awaySquadId && match.awaySquadAcceptedAt && !match.awaySquadDeclinedAt
+    ? [match.awaySquadId] : [])];
+  const members = await db.select({ userId: squadMembers.userId, squadId: squadMembers.squadId })
+    .from(squadMembers)
+    .innerJoin(squads, eq(squads.id, squadMembers.squadId))
+    .innerJoin(profiles, eq(profiles.userId, squadMembers.userId))
+    .innerJoin(accounts, eq(accounts.userId, squadMembers.userId))
+    .where(and(inArray(squadMembers.squadId, sideIds), isNull(squads.archivedAt),
+      isNull(squads.suspendedAt), isNull(profiles.suspendedAt)));
+  const roster = await db.select().from(matchPlayers).where(eq(matchPlayers.matchId, matchId));
+  const byUser = new Map<string, RatingParticipant>();
+  for (const member of members) {
+    if (member.userId === match.organizerUserId) continue;
+    const player = roster.find(candidate => candidate.userId === member.userId);
+    const existing = byUser.get(member.userId);
+    if (existing && (existing.squadId === player?.squadId ||
+      (member.squadId !== player?.squadId && member.squadId !== match.squadId))) continue;
+    byUser.set(member.userId, {
+      userId: member.userId,
+      squadId: player?.squadId && sideIds.includes(player.squadId) ? player.squadId : member.squadId,
+      activeSquadMember: true,
+      checkedInAt: player?.checkedInAt ?? null, attendance: player?.attendance ?? "unknown",
+    });
+  }
+  return [...byUser.values()];
+}
 
 /** Explicit adjudicated attendance, active profile, and a real sign-in account; never guests. */
 export async function playedRatingUserIds(db: DbLike, matchId: string): Promise<string[]> {
@@ -14,7 +45,7 @@ export async function playedRatingUserIds(db: DbLike, matchId: string): Promise<
 
 export async function submittedRatingUserIds(db: DbLike, matchId: string): Promise<Set<string>> {
   const rows = await db.select({ userId: ratings.raterId }).from(ratings)
-    .where(eq(ratings.matchId, matchId));
+    .where(and(eq(ratings.matchId, matchId), ne(ratings.raterId, ratings.rateeId)));
   return new Set(rows.map((row) => row.userId));
 }
 

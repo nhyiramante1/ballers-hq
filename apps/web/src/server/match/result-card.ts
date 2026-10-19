@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import {
   matchMvpAwards,
   matchPlayers,
@@ -270,7 +270,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       .orderBy(desc(ratingHistory.matchScore), desc(ratingHistory.raterCount), asc(profiles.displayName));
     const candidateIds = candidateRows.map((candidate) => candidate.userId);
     const dayRows = candidateIds.length === 0 ? [] : await db.select({ userId: ratings.rateeId, score: ratings.overall })
-      .from(ratings).where(and(eq(ratings.matchId, row.id), inArray(ratings.rateeId, candidateIds)));
+      .from(ratings).where(and(eq(ratings.matchId, row.id), inArray(ratings.rateeId, candidateIds), ne(ratings.raterId, ratings.rateeId)));
     const dayRatings = new Map(candidateIds.map(userId => [userId,
       resultCardDayRating(dayRows.filter(rating => rating.userId === userId).map(rating => rating.score))]));
     const blockRows = candidateIds.length === 0 || participantIds.length === 0

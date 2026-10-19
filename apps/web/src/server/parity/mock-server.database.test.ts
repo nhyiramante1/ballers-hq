@@ -1232,7 +1232,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     }
   });
 
-  it("Slice 3: a claimed pending guest cannot check in or rate before approval", async () => {
+  it("Slice 3: a claimed pending guest needs approval to play but an active member can rate", async () => {
     const { state, match, home } = squadWorld();
     match.kickoffAt = new Date(NOW.getTime() + 10 * 60_000).toISOString();
     const guest = first(match.players.filter(row => row.userId !== match.hostId && row.squadId === home.id), "claimed guest");
@@ -1251,13 +1251,11 @@ describe("mock/server parity probe for historically divergent operations", () =>
     await harness.db.update(matches).set({ ratingsRevealAt: new Date(ratingNow.getTime() + 60 * 60_000) }).where(eq(matches.id, match.id));
     const ratingMock = createMockApi({ ...guestState, now: ratingNow,
       matches: [{ ...match, status: "completed" }] });
-    // Existing ordinary rating guards use different codes for no check-in. Assert
-    // each refusal explicitly; do not normalize it into an invented parity claim.
-    expect((await captureError(() => ratingMock.ratePlayer(match.id, teammate.id, { stars: 4 }))).code).toBe("forbidden");
-    expect((await captureError(() => submitRating(harness.db, { matchId: match.id, playerId: teammate.id, raterId: guest.userId!, input: { stars: 4 }, now: ratingNow }))).code).toBe("rsvp_closed");
+    expect(await ratingMock.ratePlayer(match.id, teammate.id, { stars: 4 })).toEqual(
+      await submitRating(harness.db, { matchId: match.id, playerId: teammate.id, raterId: guest.userId!, input: { stars: 4 }, now: ratingNow }));
     expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, guest.id)))[0])
       .toMatchObject({ isVerified: false, checkedInAt: null });
-    expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, match.id))).toHaveLength(0);
+    expect(await harness.db.select().from(ratings).where(eq(ratings.matchId, match.id))).toHaveLength(1);
     const hostMock = createMockApi(state);
     const approved = await hostMock.approveGuest(match.id, guest.id);
     await approveGuest(harness.db, { matchId: match.id, playerId: guest.id, hostId: match.hostId, now: NOW });

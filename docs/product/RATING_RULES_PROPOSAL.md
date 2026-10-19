@@ -1,32 +1,64 @@
 # #272: whole-squad ratings and lateness
 
 Approved by the owner in the October 18 22:17 board comment, with the two amendments
-below. Based on main `a98d20cf`. The shared penalty calculation is now implemented
-and tested, but is NOT wired into app behavior. Reviewer: Claude OG.
+below. Current main through `d8703cd6` is integrated, including #271. Whole-squad
+rating access is implemented in server/mock and the app prompts. The shared penalty
+calculation is tested but is NOT applied at reveal yet. Reviewer: Claude OG.
 
 ## Implementation status / prerequisite gap
 
-The fetched remote main does **not** contain #271 (`771ac9f5`; verified by git
-ancestry), contrary to the approval comment's assumption. #275 is still scheduled
-but unclaimed and has no implemented commitment/declared-ETA contract. Do not invent
-parallel fields, silently cherry-pick an unreviewed prerequisite, or infer a
-pre-kickoff commitment from mutable `rsvpAt`.
+The earlier #271 integration gap is resolved and its arrival recording is present.
+#275 still has no implemented commitment/declared-ETA contract. Do not invent
+parallel fields or infer a pre-kickoff commitment from mutable `rsvpAt`.
 
 `packages/shared/src/rating/lateness.ts` provides the independent, pure calculation
 and versioned result, with raw/adjusted scores and explicit commitment evidence input.
 Its focused tests cover timing, dynamic caps, scale conversion, exemptions, floors,
-fractional precision and feeding the existing current-rating engine. This is a
-foundation only, not a completed feature. Remaining: server/mock audience and
-eligibility, authoritative commitment/ETA/excuse integration, self-row exclusions,
-atomic reveal persistence/corrections, all app/Home/podium/share projections and
-database/render verification. Full release/runtime validation is not claimed.
+fractional precision and feeding the existing current-rating engine.
 
-Wait for reviewed #271 integration and #275's authoritative arrival contract before
+Implemented independently of #275:
+
+- Active account-backed members can rate without RSVP, check-in, or a match row.
+  Current membership/profile/squad suspension is checked at reads and submissions;
+  persisted match sides still protect opponent consent. MVP voting is not expanded.
+- Non-player ratings have full weight and count toward the minimum of three.
+  Early reveal checks all currently eligible members, not just attendees.
+- Non-players see Home/match rate prompts. Pushes/reminders still require adjudicated
+  present/late attendance AND active membership; existing preferences/claims remain.
+- Stored self-ratings are excluded from aggregates, received counts/names, submission
+  state and result/podium queries; self-MVP ballots are excluded from settlement,
+  podium ballot counts and the viewer's submitted-vote state. Raw rows are untouched.
+- Server/database and mock tests cover non-rostered members, full weight, Home list
+  projections, removals, suspension, privacy thresholds, self rows, early reveal,
+  no spectator push, and persisted-side consent. Phone/wide Home screen tests cover
+  a non-playing member's prompt without claiming they received a personal rating.
+
+This is NOT a completed lateness feature. Still required after #275: authoritative
+commitment/ETA/excuse integration, the opening-audience snapshot, atomic versioned
+reveal penalty persistence/corrections, adjusted personal/Home/history/podium/share
+projections and their database/render verification. No publication/runtime gate is
+claimed for this intermediate feature branch.
+
+Wait for #275's authoritative arrival contract before
 wiring these rules. In particular, #275's note says to count from the stated ETA
 once its ten-minute allowance expires, whereas the later #272 approval explicitly
 says to count from **ETA + ten minutes**. This implementation follows the later,
 card-specific #272 instruction; align the provider before integration. The first
 minute grace applies after that baseline, just as it does after kickoff.
+
+## Validation of this intermediate implementation
+
+- Final complete Vitest run: **434 files / 4,212 tests passed**, including the
+  real-database and separate PostgreSQL concurrency projects. Collection parity: 434.
+- All four workspace typechecks passed: web, mobile, shared and database.
+- Phone/wide Home and Match screen regression tests passed. This is component-level
+  rendering, not a claim of physical-device or screenshot verification.
+- The first broad run caught four old-policy/copy regressions. Those were corrected
+  and the entire suite rerun successfully; no failing test was skipped or disabled.
+- Logs: task output `outputs/rating-rules-validation/full-suite-final.log`.
+- No package/lockfile/native/config changes, production writes, deployment, main push,
+  iOS export or fleet-runtime confirmation. This partial branch is not publish-ready:
+  the approved lateness feature still needs #275 and the remaining integration above.
 
 ## Who can rate
 
