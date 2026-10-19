@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactNode } from 'react';
+import type { PropsWithChildren, ReactNode, Ref } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewProps, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -50,7 +50,9 @@ type ScreenProps = PropsWithChildren<{
    */
   scrollResetKey?: string;
   /** Scroll handlers a page owns, such as `usePullToRefresh`'s. Passed straight to the ScrollView. */
-  scrollProps?: Pick<ScrollViewProps, 'onScroll' | 'onScrollEndDrag' | 'scrollEventThrottle'>;
+  scrollRef?: Ref<ScrollView>;
+  scrollProps?: Pick<ScrollViewProps, 'onScroll' | 'onScrollBeginDrag' | 'onScrollEndDrag' |
+    'onMomentumScrollEnd' | 'onTouchCancel' | 'onContentSizeChange' | 'onLayout' | 'scrollEventThrottle'>;
   /** Optional desktop context rail. It is omitted entirely below the web-wide boundary. */
   wideContext?: ReactNode;
   /** Opts this screen into the desktop shell while preserving narrow web and native layouts. */
@@ -72,6 +74,7 @@ export function Screen({
   presentedAsModal = false,
   placeholder = false,
   scrollResetKey,
+  scrollRef,
   scrollProps,
   wideContext,
   wideLayout = false,
@@ -207,6 +210,7 @@ export function Screen({
         <ScrollView
           // A new key is a new scroll view, starting at the top (`scrollResetKey`).
           key={scrollResetKey}
+          ref={scrollRef}
           {...scrollProps}
           scrollEnabled={scrollEnabled}
           showsVerticalScrollIndicator={Platform.OS !== 'web'}

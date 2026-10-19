@@ -213,6 +213,7 @@ export default function SquadScreen() {
     <Screen
       scrollResetKey={`${selectedId ?? 'none'}:${view}`}
       scrollProps={pull.scrollProps}
+      scrollRef={pull.scrollRef}
       leadingControl={!wideWeb ? viewTabs : undefined}
       wideLayout
       wideContext={state === 'ready' && selected ? (

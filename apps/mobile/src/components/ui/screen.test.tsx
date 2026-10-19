@@ -126,6 +126,15 @@ describe('Screen scroll ownership', () => {
     expect(scrollView?.props.scrollEventThrottle).toBe(16);
   });
 
+  it('connects recovery to the actual ScrollView ref, geometry and gesture endpoints', () => {
+    const scrollRef = { current: null };
+    const handler = vi.fn();
+    const scrollProps = { onLayout: handler, onContentSizeChange: handler, onScrollBeginDrag: handler,
+      onMomentumScrollEnd: handler, onTouchCancel: handler };
+    const output = findByType(Screen({ children: 'home', scrollRef, scrollProps }), ScrollView);
+    expect(output?.props).toMatchObject({ ...scrollProps, ref: scrollRef });
+  });
+
   it('starts a fresh scroll view at the top when the page says its content changed', () => {
     // Owner, 2026-09-28: a shorter squad list left iOS scrolled past the end — a blank white screen.
     expect(findByType(Screen({ children: 'squad', scrollResetKey: 'a:members' }), ScrollView)?.key).toBe('a:members');

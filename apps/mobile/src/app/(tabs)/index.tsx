@@ -128,7 +128,7 @@ export function HomeScreen() {
   </View>;
 
   return (
-    <Screen scrollProps={pull.scrollProps} wideLayout
+    <Screen scrollRef={pull.scrollRef} scrollProps={pull.scrollProps} wideLayout
       wideContext={state === 'ready' ? <View style={styles.hero}>
         {prompts}
         {next && <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} showCheckIn={false} />}
