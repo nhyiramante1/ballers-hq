@@ -27,7 +27,7 @@ vi.mock('react-native', () => ({
   AppState: { get currentState() { return seams.state; }, addEventListener: () => ({ remove: vi.fn() }) },
 }));
 vi.mock('expo-router', () => ({ usePathname: () => seams.path }));
-vi.mock('expo-updates', () => ({ get isEnabled() { return seams.enabled; }, channel: 'production', updateId: 'installed',
+vi.mock('expo-updates', () => ({ get isEnabled() { return seams.enabled; }, channel: 'production', updateId: 'installed', runtimeVersion: 'test-runtime',
   checkForUpdateAsync: seams.check, fetchUpdateAsync: seams.fetch, reloadAsync: seams.reload,
 }));
 vi.mock('expo-network', () => ({ getNetworkStateAsync: async () => ({ isConnected: true, isInternetReachable: true }) }));
