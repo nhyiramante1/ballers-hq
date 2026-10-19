@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { arrivalAttendance, arrivalCommitment, validArrangedArrival, arrangedArrivalFromClock } from './arrivals';
+import { countsAsConfirmed } from './match-rules';
+import { punctualityMinutes, showRate } from './reliability';
+const kickoff = new Date('2026-10-20T21:00:00Z');
+const at = (m: number) => new Date(kickoff.getTime() + m * 60_000);
+describe('fair arrival policy', () => {
+  it('uses the squad clock and handles an overnight game without assuming the browser timezone', () => {
+    expect(arrangedArrivalFromClock('2026-10-20T21:00:00Z', '18:00', 'America/New_York')).toBe('2026-10-20T22:00:00.000Z');
+    expect(arrangedArrivalFromClock('2026-10-21T03:30:00Z', '00:30', 'America/New_York')).toBe('2026-10-21T04:30:00.000Z');
+    for (const clock of ['25:00','17:00','16:00','noon']) expect(arrangedArrivalFromClock('2026-10-20T21:00:00Z',clock,'America/New_York')).toBeNull();
+  });
+  it('allows ETA exactly 30 minutes before kickoff and rejects the next millisecond, invalid or past ETAs', () => {
+    expect(validArrangedArrival(kickoff, at(-30), at(60))).toBe(true);
+    expect(validArrangedArrival(kickoff, new Date(at(-30).getTime()+1), at(60))).toBe(false);
+    for (const eta of [kickoff, at(181), new Date('invalid')]) expect(validArrangedArrival(kickoff, at(-31), eta)).toBe(false);
+  });
+  it('keeps arranged arrivals off the threshold until recorded arrival', () => {
+    const p = {rsvp:'in' as const,isVerified:true,arrangedArrivalAt:at(60),checkedInAt:null};
+    expect(countsAsConfirmed(p)).toBe(false);
+    expect(countsAsConfirmed({...p,checkedInAt:at(60)})).toBe(true);
+  });
+  it('classifies immutable commitment and safely retains unknown legacy records', () => {
+    expect(arrivalCommitment({}, kickoff)).toBe('unknown');
+    expect(arrivalCommitment({firstCommittedAt:at(-1)},kickoff)).toBe('before_kickoff');
+    expect(arrivalCommitment({firstCommittedAt:kickoff},kickoff)).toBe('walk_in');
+  });
+  it('uses ETA plus ten minutes and the first-minute grace; walk-ins and post-full-time adds are present', () => {
+    const p={firstCommittedAt:at(-60),arrangedArrivalAt:at(30)};
+    expect(arrivalAttendance(p,kickoff,at(40))).toBe('present');
+    expect(arrivalAttendance(p,kickoff,new Date(at(41).getTime()-1))).toBe('present');
+    expect(arrivalAttendance(p,kickoff,at(41))).toBe('late');
+    expect(arrivalAttendance({firstCommittedAt:at(20)},kickoff,at(20))).toBe('present');
+    expect(arrivalAttendance({addedAfterFullTimeAt:at(200)},kickoff,at(200))).toBe('present');
+  });
+  it('gives walk-ins show credit without punctuality credit', () => {
+    const history=[{kickoffAt:kickoff,attendance:'present' as const,checkedInAt:at(20),firstCommittedAt:at(20)}];
+    expect(showRate(history)).toBeGreaterThan(0.8);
+    expect(punctualityMinutes(history)).toBeNull();
+  });
+});

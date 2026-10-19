@@ -11,7 +11,7 @@ export type LoadedMatch = {
   /** Locked source row for write paths that own facts beyond the lifecycle projection. */
   match?: typeof matches.$inferSelect;
   facts: MatchFacts;
-  players: (PlayerFacts & { id: string; userId: string | null; rsvpAt: Date })[];
+  players: (PlayerFacts & { id: string; userId: string | null; rsvpAt: Date; firstCommittedAt?: Date | null; commitmentTracked?: boolean; arrangedArrivalAt?: Date | null; checkedInAt?: Date | null })[];
   roles: RoleFacts[];
 };
 
@@ -82,6 +82,10 @@ export async function loadMatchForUpdate(
       isVerified: p.isVerified,
       squadId: p.squadId,
       rsvpAt: p.rsvpAt,
+      firstCommittedAt: p.firstCommittedAt,
+      commitmentTracked: p.commitmentTracked,
+      arrangedArrivalAt: p.arrangedArrivalAt,
+      checkedInAt: p.checkedInAt,
     })),
     roles: roleRows.map((r) => ({
       kind: r.kind,

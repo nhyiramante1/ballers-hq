@@ -18,6 +18,7 @@ export async function POST(
       userId,
       requested: input.rsvp,
       squadId: input.squadId,
+      arrangedArrivalAt: input.arrangedArrivalAt,
     });
     return matchDetailSchema.parse(await createMatchService().get(id, userId));
   });

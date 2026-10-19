@@ -655,6 +655,10 @@ export const matchPlayers = pgTable(
 
     rsvp: text("rsvp").$type<Rsvp>().notNull(),
     rsvpAt: timestamp("rsvp_at", { withTimezone: true }).notNull().defaultNow(),
+    firstCommittedAt: timestamp("first_committed_at", { withTimezone: true }),
+    commitmentTracked: boolean("commitment_tracked").notNull().default(false),
+    arrangedArrivalAt: timestamp("arranged_arrival_at", { withTimezone: true }),
+    addedAfterFullTimeAt: timestamp("added_after_full_time_at", { withTimezone: true }),
     source: text("source").$type<PlayerSource>().notNull().default("app"),
     /**
      * Web guests start false and need host approval. Unverified players are counted

@@ -37,6 +37,8 @@ vi.mock("./vouch-button", () => ({
   ),
 }));
 
+vi.mock("./add-player-controls", () => ({ AddPlayerControls: () => null }));
+
 vi.mock("./guest-approval-controls", () => ({
   GuestApprovalControls: ({ displayName }: { displayName: string }) => (
     <span aria-label={`Guest controls for ${displayName}`}>Approve Reject</span>

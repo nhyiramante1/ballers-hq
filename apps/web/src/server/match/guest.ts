@@ -1,3 +1,4 @@
+import { arrivalCommitment } from "@campus-ball/shared/arrivals";
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import {
   matchPlayers,
@@ -165,14 +166,14 @@ export function decideGuestRejection(args: {
 type ClaimPlayer = Pick<
   typeof matchPlayers.$inferSelect,
   "id" | "rsvp" | "isVerified" | "checkedInAt" | "attendance"
->;
+> & Partial<Pick<typeof matchPlayers.$inferSelect, "firstCommittedAt" | "commitmentTracked" | "arrangedArrivalAt" | "addedAfterFullTimeAt">>;
 
 export type ShadowClaimPlan =
   | {
       kind: "merge";
       memberId: string;
       shadowId: string;
-      patch: Pick<ClaimPlayer, "isVerified" | "checkedInAt" | "attendance"> & { updatedAt: Date };
+      patch: Pick<ClaimPlayer, "isVerified" | "checkedInAt" | "attendance" | "firstCommittedAt" | "commitmentTracked" | "arrangedArrivalAt" | "addedAfterFullTimeAt"> & { updatedAt: Date };
     }
   | {
       kind: "attach";
@@ -194,6 +195,13 @@ export function planShadowClaim(
     memberId: member.id,
     shadowId: shadow.id,
     patch: {
+      ...(member.commitmentTracked !== undefined || shadow.commitmentTracked !== undefined ? {
+        firstCommittedAt: [member.firstCommittedAt, shadow.firstCommittedAt].filter((date): date is Date => date != null).sort((a,b)=>a.getTime()-b.getTime())[0] ?? null,
+        // A missing legacy first commitment remains unknown unless a durable earlier pledge exists.
+        commitmentTracked: (member.commitmentTracked ?? false) && (shadow.commitmentTracked ?? false),
+        arrangedArrivalAt: member.arrangedArrivalAt ?? shadow.arrangedArrivalAt ?? null,
+        addedAfterFullTimeAt: member.addedAfterFullTimeAt ?? shadow.addedAfterFullTimeAt ?? null,
+      } : {}),
       isVerified: member.isVerified || shadow.isVerified,
       checkedInAt: member.checkedInAt ?? shadow.checkedInAt,
       attendance: member.attendance === "unknown" ? shadow.attendance : member.attendance,
@@ -301,6 +309,7 @@ export async function getPublicMatch(
   const playerFacts = confirmedCandidateRows.map((row) => ({
     rsvp: row.player.rsvp,
     isVerified: row.player.isVerified,
+    arrangedArrivalAt: row.player.arrangedArrivalAt, checkedInAt: row.player.checkedInAt,
     squadId: row.player.squadId,
   }));
   const roleFacts = roleRows.map((row) => ({
@@ -452,6 +461,7 @@ export async function tapInAsGuest(
   input: GuestTapInInput,
 ): Promise<PublicMatch> {
   assertPublicMatchWritable(slug);
+  const now = new Date();
   const snapHandle = input.snapHandle ? normalizedSnapHandle(input.snapHandle) : null;
   const guestName = normalizeGuestName(input.name);
   const created = await db.transaction(async (tx) => {
@@ -503,6 +513,7 @@ export async function tapInAsGuest(
       guestJerseyNo: input.jerseyNo,
       guestPreferredPosition: input.preferredPosition,
       rsvp: "in",
+      rsvpAt: now, firstCommittedAt: now, commitmentTracked: true,
       source: "web_guest",
       isVerified: false,
       squadId: rosterSquadId,
@@ -589,6 +600,7 @@ export async function approveGuest(
     await tx.update(matchPlayers).set({
       isVerified: true,
       squadId: rosterSquadId,
+      ...(arrivalCommitment(guest, match.kickoffAt) === "walk_in" && !guest.checkedInAt ? { checkedInAt: guest.firstCommittedAt!, attendance: "present" as const } : {}),
       updatedAt: now,
     }).where(
       and(eq(matchPlayers.id, args.playerId), eq(matchPlayers.matchId, args.matchId)),

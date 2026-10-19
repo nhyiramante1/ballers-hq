@@ -46,6 +46,8 @@ export type MatchFacts = {
 };
 
 export type PlayerFacts = {
+  arrangedArrivalAt?: Date | string | null;
+  checkedInAt?: Date | string | null;
   rsvp: Rsvp;
   /** Web guests are false until a host approves them. */
   isVerified: boolean;

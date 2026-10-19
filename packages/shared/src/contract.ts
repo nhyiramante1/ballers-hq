@@ -207,6 +207,11 @@ export const matchPlayerSchema = z.object({
   avatarUrl: z.string().nullable(),
   rsvp: z.enum(RSVP),
   rsvpAt: isoDateTime,
+  firstCommittedAt: isoDateTime.nullable().optional(),
+  commitment: z.enum(["before_kickoff", "walk_in", "unknown"]).optional(),
+  arrangedArrivalAt: isoDateTime.nullable().optional(),
+  addedAfterFullTimeAt: isoDateTime.nullable().optional(),
+  arrivalExcused: z.boolean().optional(),
   source: z.enum(PLAYER_SOURCE),
   /** False until a host approves a web guest. Unverified never count as confirmed. */
   isVerified: z.boolean(),
@@ -219,6 +224,7 @@ export const matchPlayerSchema = z.object({
   attendanceVouchedBy: z.object({
     userId: id,
     displayName: z.string(),
+    at: isoDateTime.optional(),
   }).nullable().optional(),
   team: z.enum(TEAM).nullable(),
   lineupSlot: lineupSlotSchema.nullable(),
@@ -266,6 +272,7 @@ export type MatchRole = z.infer<typeof matchRoleSchema>;
 export const matchCountsSchema = z.object({
   /** Verified players with rsvp `in` or `conditional`. This is the headline number. */
   confirmed: z.number().int().nonnegative(),
+  comingLater: z.number().int().nonnegative().optional(),
   /** Web guests awaiting host approval. Displayed separately, never folded in. */
   guestsPending: z.number().int().nonnegative(),
   /** Sum of individual show rates over confirmed players. Null before any history. */
@@ -1395,6 +1402,7 @@ export type CancelMatchInput = z.infer<typeof cancelMatchInput>;
 /** `waitlist` is server-assigned only — a client may not request it. */
 export const rsvpInput = z.object({
   rsvp: z.enum(["in", "conditional", "out"]),
+  arrangedArrivalAt: isoDateTime.nullable().optional(),
   squadId: id.optional(),
 });
 export type RsvpInput = z.infer<typeof rsvpInput>;
