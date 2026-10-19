@@ -1,3 +1,5 @@
+import { canRemoveFromHistory, historyRemovalAvailableAt } from '@campus-ball/shared/history-visibility';
+import { visibleInHistory, hiddenHistoryState } from './history-visibility';
 import { loadLatenessAudits } from "../rating/lateness";
 import { ratingAdjustment } from "@campus-ball/shared/rating";
 import { controlledRosterSquadIds } from "./squad-side";
@@ -1135,7 +1137,11 @@ async function loadDetail(
   const automaticEnd = !!clockEvent?.payload && typeof clockEvent.payload === "object" &&
     "automatic" in clockEvent.payload && clockEvent.payload.automatic === true;
   const notPlayed = await notPlayedState(db, base.match);
+  const hiddenAt = base.match.cancelledAt ? await hiddenHistoryState(db, matchId) : null;
+  const removalAt = base.match.cancelledAt && authority.canManageMatch && !hiddenAt
+    ? historyRemovalAvailableAt(base.match.cancelledAt, notPlayed?.createdAt) : null;
   const detail: MatchDetail = {
+    hiddenFromHistoryAt: hiddenAt?.toISOString() ?? null,
     endedBy: clockEvent?.kind === "match.ended" ? {
       userId: clockEvent.userId,
       displayName: automaticEnd ? "Automatic safety close" : endedActor?.suspendedAt
@@ -1248,6 +1254,9 @@ async function loadDetail(
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
       canUndoFullTime: authority.canManageMatch && undoUntil !== null && now < undoUntil && now >= base.match.endedAt!,
       canMarkNotPlayed: authority.canManageMatch && status !== "cancelled" && status !== "draft" && now >= base.match.kickoffAt,
+      historyRemovalAvailableAt: removalAt?.toISOString() ?? null,
+      canRemoveFromHistory: canRemoveFromHistory({ cancelled: base.match.cancelledAt != null,
+        controller: authority.canManageMatch, hiddenAt, availableAt: removalAt, now }),
       canUndoNotPlayed: authority.canManageMatch && notPlayed !== null &&
         now.getTime() < notPlayed.createdAt.getTime() + NOT_PLAYED_UNDO_MS,
       canManageGuests: authority.canManageRoster,
@@ -1682,6 +1691,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .innerJoin(squads, eq(squads.id, matches.squadId))
         .where(and(
           ne(matches.status, "draft"),
+          visibleInHistory(db),
           isNull(squads.suspendedAt),
           visibleToViewer(db, userId),
           modeFilter,
@@ -1693,6 +1703,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
         .innerJoin(squads, eq(squads.id, matches.squadId))
         .where(and(
           eq(matches.status, "draft"),
+          visibleInHistory(db),
           isNull(squads.suspendedAt),
           modeFilter,
           or(

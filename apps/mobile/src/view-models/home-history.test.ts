@@ -28,3 +28,16 @@ describe('Home history and participation', () => {
     expect(hasPlayedEvidence({ ...absent, counts: { ...absent.counts, checkedIn: 1 } })).toBe(true);
   });
 });
+
+it('removes a retained cancelled record from Home and squad history via the shared list source',async()=>{
+  const seed=createReviewFixtureState(FIXTURE_ANCHOR),cancelled=seed.matches.find(row=>row.slug==='review-squad-completed');
+  if(!cancelled)throw new Error('Missing fixture');
+  cancelled.status='cancelled';cancelled.notPlayedAt=null;cancelled.hostId=seed.currentUserId;
+  const local=createMockApi(seed);
+  expect(homeHistory(await local.listMatches()).some(row=>row.id===cancelled.id)).toBe(true);
+  await local.removeFromHistory(cancelled.id);
+  const listed=await local.listMatches();
+  expect(homeHistory(listed).some(row=>row.id===cancelled.id)).toBe(false);
+  expect(listed.filter(row=>row.squad.id===cancelled.squad.id).some(row=>row.id===cancelled.id)).toBe(false);
+  expect((await local.getMatch(cancelled.id)).hiddenFromHistoryAt).toBeDefined();
+});

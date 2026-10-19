@@ -493,6 +493,8 @@ export const matchViewerSchema = z.object({
   canUndoFullTime: z.boolean().optional(),
   canMarkNotPlayed: z.boolean().optional(),
   canUndoNotPlayed: z.boolean().optional(),
+  canRemoveFromHistory: z.boolean().optional(),
+  historyRemovalAvailableAt: isoDateTime.nullable().optional(),
   /** Caller or active owner/manager who may decide the pending guests visible to this viewer. */
   canManageGuests: z.preprocess(
     (value) => value === undefined ? false : value,
@@ -845,6 +847,7 @@ export const organizerTrailEntrySchema = z.object({
 export type OrganizerTrailEntry = z.infer<typeof organizerTrailEntrySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
+  hiddenFromHistoryAt: isoDateTime.nullable().optional(),
   /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */
   organizerName: z.preprocess(
     (value) => value === undefined ? null : value,
@@ -1897,6 +1900,7 @@ export const routes = {
   reportMatchResult: (matchId: string) => `/api/matches/${matchId}/result`,
   endMatch: (matchId: string) => `/api/matches/${matchId}/full-time`,
   undoFullTime: (matchId: string) => `/api/matches/${matchId}/full-time/undo`,
+  removeFromHistory: (matchId: string) => `/api/matches/${matchId}/remove-from-history`,
   notPlayed: (matchId: string) => `/api/matches/${matchId}/not-played`,
   disputeMatchResult: (matchId: string) => `/api/matches/${matchId}/result/dispute`,
   withdrawMatchResultDispute: (matchId: string) => `/api/matches/${matchId}/result/dispute/withdraw`,

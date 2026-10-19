@@ -176,6 +176,7 @@ export function useMatch(matchId: string) {
     cancelMatch: () => mutate(() => api.cancelMatch(matchId)),
     endMatch: () => mutate(() => api.endMatch(matchId)),
     undoFullTime: () => mutate(() => api.undoFullTime(matchId)),
+    removeFromHistory: () => mutate(() => api.removeFromHistory(matchId)),
     setMatchNotPlayed: (undo = false) => mutate(() => api.setMatchNotPlayed(matchId, undo)),
     /**
      * CV-185. The away squad's answer, through `mutate` like every other write — so a refusal

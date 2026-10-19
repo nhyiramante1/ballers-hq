@@ -29,7 +29,8 @@
     "./linking-config": "./src/linking-config.ts",
     "./lineup": "./src/lineup/index.ts",
     "./handles": "./src/handles/index.ts",
-    "./player-name": "./src/player-name/index.ts"
+    "./player-name": "./src/player-name/index.ts",
+    "./history-visibility": "./src/history-visibility.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
