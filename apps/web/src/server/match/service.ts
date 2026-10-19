@@ -517,7 +517,24 @@ async function loadDetail(
   matchId: string,
   userId: string,
   options: { now?: Date; allowUnavailableAwaySquad?: boolean; sideSquadId?: string;
-    supportsTwoSidedResultDisputes?: boolean; supportsSocialPlatform?: boolean } = {},
+    supportsTwoSidedResultDisputes?: boolean; supportsSocialPlatform?: boolean;
+    /**
+     * **#279 fix 2. Skips the two share-card version stamps, and with them ~16 queries.**
+     *
+     * `resultCardVersion` is `sha256` of the fully assembled card, so producing it means building
+     * the whole card — `loadResultCardData` is ~9 queries, `loadPodiumCardData` ~7 — and then
+     * throwing the card away and keeping the hash. `loadDetail` never returns the card itself.
+     *
+     * That is defensible for one match. It was being paid **for every match in the list**, and
+     * then again for every match the client re-fetched, because `list` builds each summary by
+     * calling `loadDetail`. The measured cost was the largest single item on Home.
+     *
+     * **The hash cannot be made cheap without making it wrong.** It is used as an `immutable`
+     * one-year cache key for the OG image (`resultCardCacheHeaders`), so a stamp that missed any
+     * input would serve a stale card for a year. The fix is therefore not a cheaper hash but
+     * fewer of them: skip the stamp where nothing reads it.
+     */
+    skipCardVersions?: boolean } = {},
 ): Promise<MatchDetail> {
   const now = options.now ?? new Date();
   const [base] = await db
@@ -1152,14 +1169,14 @@ async function loadDetail(
     notPlayedAt: notPlayed?.createdAt.toISOString() ?? null,
     attendanceUnrecorded: (status === "completed" || status === "settled") && !recordedAttendance,
     ratingsRevealedAt: recordedAttendance ? base.match.ratingsRevealedAt?.toISOString() ?? null : null,
-    podiumCardVersion: base.match.ratingsRevealedAt !== null
+    podiumCardVersion: base.match.ratingsRevealedAt !== null && !options.skipCardVersions
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
     organizerTrail,
     organizerName,
     organizerSquadContacts,
     organizerCheckInCounts,
     headToHead,
-    resultCardVersion: status === "completed" || status === "settled"
+    resultCardVersion: (status === "completed" || status === "settled") && !options.skipCardVersions
       ? (await loadResultCardData(db, base.match.slug, now))?.version ?? null : null,
     opponentName: base.match.opponentName,
     title: base.match.title,
@@ -1686,7 +1703,11 @@ export function createMatchService(db: Db = getDb()): MatchService {
                 .where(eq(matchPlayers.userId, userId))),
             );
       const rows = await db
-        .select({ id: matches.id, hostId: matches.hostId })
+        // `status` joins the projection for #279 fix 2: it decides which single row gets a
+        // share-card stamp. The cached column, not a derived status — `list` already filters on
+        // it one line down, and the cost of it being stale here is one card cached for 60
+        // seconds instead of a year, never a wrong card.
+        .select({ id: matches.id, hostId: matches.hostId, status: matches.status })
         .from(matches)
         .innerJoin(squads, eq(squads.id, matches.squadId))
         .where(and(
@@ -1719,11 +1740,27 @@ export function createMatchService(db: Db = getDb()): MatchService {
         ))
         .orderBy(asc(matches.kickoffAt));
       const visibleRows = excludeDemoMatches(rows);
+      /**
+       * **#279 fix 2. One card stamp per list, not one per match.**
+       *
+       * Home draws exactly one played-result card — the latest — and that is the only summary
+       * whose `resultCardVersion` is read. Every other finished match in the list was paying ~16
+       * queries to produce a hash nothing asked for, and `rows` is ordered by kickoff, so the
+       * last finished row is the one Home will show.
+       *
+       * **Kept rather than dropped entirely** because the stamp is what makes the OG image
+       * cacheable as `immutable`; without it the banner's poster falls back to a 60-second cache
+       * and is re-rendered far more often. Keeping it for the one card that is actually displayed
+       * preserves that and discards the rest.
+       */
+      const stamped = [...visibleRows].reverse()
+        .find((row) => row.status === "completed" || row.status === "settled")?.id ?? null;
       return Promise.all([...hostedDrafts, ...visibleRows]
         .map(async (row) => summary(await loadDetail(db, row.id, userId, {
           allowUnavailableAwaySquad: true,
           supportsTwoSidedResultDisputes,
           supportsSocialPlatform,
+          skipCardVersions: row.id !== stamped,
         }))));
     },
 
