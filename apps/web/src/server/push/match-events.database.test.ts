@@ -532,7 +532,7 @@ describe("transactional match notifications against a real database", () => {
     expect(fake.calls.filter(call => call.notification.title === "New ball called")).toHaveLength(0);
   });
 
-  it("does not announce neutral organizer drafts but does announce a carried-acceptance fixture to home", async () => {
+  it("keeps drafts silent and announces carried-acceptance fixtures to both squads once, excluding creator", async () => {
     const world = await creationWorld();
     const organizer = await player("CreationOrganizer");
     const fake = sender();
@@ -552,8 +552,58 @@ describe("transactional match notifications against a real database", () => {
     });
     expect(fixture.status).toBe("filling");
     expect(fake.calls).toHaveLength(1);
-    expect([...fake.calls[0]!.tokens].sort()).toEqual(["token-Host", "token-Audience"].sort());
+    expect([...fake.calls[0]!.tokens].sort()).toEqual([
+      "token-Host", "token-Audience", "token-CreationAwayOwner", "token-CreationAwayMember",
+    ].sort());
     expect(fake.calls[0]?.notification.title).toBe("New ball called");
+    expect(fake.calls[0]?.notification).toMatchObject({ slug: fixture.slug, mode: "playing" });
+    expect(new Set(fake.calls[0]!.tokens).size).toBe(fake.calls[0]!.tokens.length);
+  });
+
+  it.each(["matchCallsNotificationsEnabled", "matchNotificationsEnabled"] as const)("respects %s for away members on carried fixtures", async (preference) => {
+    const world = await creationWorld();
+    const organizer = await player("FixtureOrganizer");
+    await harness.db.update(profiles).set({ [preference]: false }).where(eq(profiles.userId, world.awayMember.id));
+    const [competition] = await harness.db.insert(competitions).values({
+      organizerUserId: organizer.id, name: "Notification Competition", format: "league",
+    }).returning();
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    await createMatchService(harness.db).createSquadMatch({ ...world.input, asOrganizer: true }, organizer.id, {
+      competitionId: competition!.id, round: 1,
+      homeResponse: { at: new Date(), by: world.host.id },
+      awayResponse: { at: new Date(), by: world.awayOwner.id },
+    });
+    expect(fake.calls).toHaveLength(1);
+    expect([...fake.calls[0]!.tokens].sort()).toEqual([
+      "token-Host", "token-Audience", "token-CreationAwayOwner",
+    ].sort());
+  });
+
+  it("does not announce a carried fixture deleted by failed scheduling and preserves it on delivery failure", async () => {
+    const world = await creationWorld();
+    const organizer = await player("FixtureOrganizer");
+    const [competition] = await harness.db.insert(competitions).values({
+      organizerUserId: organizer.id, name: "Durable Competition", format: "league",
+    }).returning();
+    const context = {
+      competitionId: competition!.id, round: 1,
+      homeResponse: { at: new Date(), by: world.host.id },
+      awayResponse: { at: new Date(), by: world.awayOwner.id },
+    };
+    const input = { ...world.input, asOrganizer: true };
+    const fake = sender();
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(fake.send);
+    const client = vi.spyOn(qstashClient, "qstashClientFromEnv").mockReturnValue({} as NonNullable<ReturnType<typeof qstashClient.qstashClientFromEnv>>);
+    vi.spyOn(qstashService, "scheduleMatchReminders").mockRejectedValue(new Error("scheduling failed"));
+    await expect(createMatchService(harness.db).createSquadMatch(input, organizer.id, context)).rejects.toThrow("scheduling failed");
+    expect(fake.calls).toHaveLength(0);
+    expect(await harness.db.select().from(matches).where(eq(matches.competitionId, competition!.id))).toHaveLength(0);
+    client.mockReturnValue(null);
+    vi.spyOn(runtime, "bestEffortApnsSender").mockReturnValue(async () => { throw new Error("APNs failed"); });
+    const fixture = await createMatchService(harness.db).createSquadMatch(input, organizer.id, context);
+    expect(fixture.status).toBe("filling");
+    expect(await harness.db.select().from(matches).where(eq(matches.id, fixture.id))).toHaveLength(1);
   });
 
   it("does not announce a call deleted by failed scheduling and preserves creation on delivery failure", async () => {

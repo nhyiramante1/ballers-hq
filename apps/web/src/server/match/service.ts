@@ -1784,7 +1784,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           }
         }
         // Carried acceptances make this a published fixture, not a neutral draft.
-        await notifyMatchCreated(db, bestEffortApnsSender(), id, userId);
+        await notifySquadMatchAccepted(db, bestEffortApnsSender(), id, userId, true);
         // The notifier itself also verifies carried acceptance, keeping direct callers safe.
         await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
         return loadDetail(db, id, userId);
