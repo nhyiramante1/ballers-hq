@@ -1,5 +1,6 @@
 import type { MatchSummary, PlayerSummary } from '@campus-ball/shared/contract';
 
+import { hasPlayedEvidence } from '@/view-models/home-history';
 import { showRateCopy } from '@/view-models/player';
 
 const RATING_WINDOW_MS = 24 * 60 * 60_000;
@@ -17,25 +18,20 @@ export function resultEndsAt(match: EndableMatch): Date {
   return new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
 }
 
-/**
- * Latest match whose ratings are out. **Every settled match qualifies, not only a final result**
- * (Claude OG at merge, 2026-10-13): most games are single-squad with no result at all, and a reported
- * score sits pending for days, so a final-only rule would almost never show the banner. The Poster
- * itself already says PENDING, FULL TIME or the final score.
- */
+/** One most recently finished game with participation; an older reveal never selects its artwork. */
 export function latestHomeResult<T extends MatchSummary>(
   matches: readonly T[],
-  hasUpcoming: boolean,
+  _hasUpcoming: boolean,
   now: Date = new Date(),
 ): T | null {
   // **The most recent finished match leads, from full time** (owner, 2026-10-14: Home showed
   // yesterday's revealed game while today's was waiting for its reveal). A completed match's card
-  // says "Ratings are open"; the strip window runs 72 hours from full time.
+  // says "Ratings are open". #268 keeps one latest played card regardless of age.
   return [...matches]
-    .filter((match) => match.status === 'completed' || match.status === 'settled')
+    .filter((match) => (match.status === 'completed' || match.status === 'settled') && hasPlayedEvidence(match))
     .filter((match) => {
       const ended = resultEndsAt(match).getTime();
-      return now.getTime() >= ended && (!hasUpcoming || now.getTime() <= ended + HOME_RESULT_STRIP_WINDOW_MS);
+      return now.getTime() >= ended;
     })
     .sort((a, b) => resultEndsAt(b).getTime() - resultEndsAt(a).getTime())[0] ?? null;
 }
@@ -84,7 +80,7 @@ export function yourRun(
 ): YourRun | null {
   if (!viewer) return null;
   const played = [...matches]
-    .filter((match) => match.status === 'completed' || match.status === 'settled')
+    .filter((match) => (match.status === 'completed' || match.status === 'settled') && hasPlayedEvidence(match))
     .sort((a, b) => new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime());
   let streak = 0;
   for (const match of played) {

@@ -13,10 +13,12 @@ export function HomeWideContext({
   match,
   following,
   viewerId,
+  showCheckIn = true,
 }: {
   match: MatchDetail;
   following: MatchDetail | null;
   viewerId: string | null;
+  showCheckIn?: boolean;
 }) {
   const theme = useTheme();
   const squad = homeWideSquad(match, viewerId);
@@ -24,7 +26,7 @@ export function HomeWideContext({
 
   return (
     <View style={styles.column} accessibilityLabel="Home context">
-      <HomeCheckInCall match={match} />
+      {showCheckIn && <HomeCheckInCall match={match} />}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open ${squad.name} squad`}

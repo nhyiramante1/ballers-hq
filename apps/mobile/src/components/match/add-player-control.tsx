@@ -5,6 +5,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { MinTouchTarget, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AddPlayerAvailability } from '@campus-ball/shared/match-rules';
+import type { PlayerSummary } from '@campus-ball/shared/contract';
 
 /**
  * The host writes down somebody who is not on the app.
@@ -36,6 +37,8 @@ export function AddPlayerControl({
   onCancel,
   onChangeName,
   onSubmit,
+  members = [],
+  onAddMember,
 }: {
   /** `null` hides the control entirely — not the host, or the match is closed. */
   availability: AddPlayerAvailability | null;
@@ -46,6 +49,8 @@ export function AddPlayerControl({
   onCancel: () => void;
   onChangeName: (value: string) => void;
   onSubmit: () => void;
+  members?: readonly PlayerSummary[];
+  onAddMember?: (userId: string) => void;
 }) {
   const theme = useTheme();
   if (!availability) return null;
@@ -56,7 +61,7 @@ export function AddPlayerControl({
 
   if (!open) {
     return (
-      <ActionButton label="Add someone without the app" tone="secondary" onPress={onOpen} />
+      <ActionButton label="Add someone who played or is coming" tone="secondary" disabled={disabled} onPress={onOpen} />
     );
   }
 
@@ -68,11 +73,16 @@ export function AddPlayerControl({
         autoFocus
         value={name}
         onChangeText={onChangeName}
-        placeholder="Their name"
+        placeholder="Search squad members or enter a guest name"
         placeholderTextColor={theme.textSecondary}
         editable={!disabled}
         style={[styles.field, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
       />
+      {onAddMember && name.trim().length > 0 && members.filter(member =>
+        member.displayName.toLocaleLowerCase().includes(name.trim().toLocaleLowerCase()),
+      ).slice(0, 10).map(member => (
+        <ActionButton key={member.id} label={`Add ${member.displayName} from squad`} tone="secondary" disabled={disabled} onPress={() => onAddMember(member.id)} />
+      ))}
       {/**
         * Said before the tap, not after. `decideAddPlayer` waitlists rather than refusing
         * when the match is at its cap, so the add still succeeds — but a host who writes
@@ -91,10 +101,10 @@ export function AddPlayerControl({
         </ThemedText>
       )}
       <ThemedText type="caption" themeColor="textSecondary">
-        They count toward the threshold straight away — adding them is you vouching for them.
+        Choose a squad member so they can rate and be rated, or add a guest below. After kickoff, adding someone records their arrival now.
       </ThemedText>
       <ActionButton
-        label={disabled ? 'Adding…' : 'Add them'}
+        label={disabled ? 'Adding…' : 'Add as guest'}
         disabled={disabled || tooShort}
         onPress={onSubmit}
       />

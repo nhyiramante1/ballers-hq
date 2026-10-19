@@ -11,7 +11,7 @@ export async function adoptOpenEndedMatches(db: Db, client: QStashClient | null,
     inArray(matches.status, ['draft', 'filling', 'locked', 'at_risk', 'live']),
     or(
       gt(matches.kickoffAt, new Date(now.getTime() - OPEN_MATCH_CAP_MIN * 60_000)),
-      sql`${matches.kickoffAt} + (${matches.durationMin} * interval '1 minute') > ${now}`,
+      sql`${matches.kickoffAt} + (${matches.durationMin} * interval '1 minute') > ${now.toISOString()}::timestamptz`,
       and(
         exists(db.select({ id: events.id }).from(events).where(and(eq(events.matchId, matches.id), eq(events.kind, 'match.open_ended.adopted')))),
         notExists(db.select({ id: events.id }).from(events).where(and(eq(events.matchId, matches.id), eq(events.kind, 'match.open_ended.scheduled')))),

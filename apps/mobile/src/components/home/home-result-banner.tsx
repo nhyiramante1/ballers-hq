@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
 
+import { HomeResultArtwork } from '@/components/home/home-result-artwork';
 import { ResultCardPoster, ShareResultButton } from '@/components/match/result-card-share';
 import { RatedByProgress } from '@/components/rating/rating-progress';
 import { ThemedText } from '@/components/themed-text';
@@ -65,7 +66,7 @@ export function HomeResultBanner({
   return (
     <View testID="home-result-banner" style={styles.full}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open last match" onPress={open}>
-        <ResultCardPoster slug={match.slug} version={resultCardVersion(match)} />
+        <HomeResultArtwork match={match} />
       </Pressable>
       <RatedByProgress viewer={match.viewer} />
       {timeline}

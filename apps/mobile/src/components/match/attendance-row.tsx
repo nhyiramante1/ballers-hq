@@ -35,13 +35,14 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
 }) {
   const theme = useTheme();
   const chipColor = row.tone === 'warning' ? theme.warning : theme.textSecondary;
+  const label = row.vouchedBy ? `${row.player.attendance === 'late' ? 'Late' : 'Played'} · vouched` : row.label;
   return (
-    <View accessibilityLabel={`${row.player.displayName}, ${row.vouchedBy ? 'Played · vouched' : row.label}`} style={styles.row}>
+    <View accessibilityLabel={`${row.player.displayName}, ${label}`} style={styles.row}>
       <Avatar displayName={row.player.displayName} avatarUrl={row.player.avatarUrl} size="sm" />
       <ThemedText type="smallBold" numberOfLines={1} style={styles.name}>{row.player.displayName}</ThemedText>
       <View style={[styles.chip, { borderColor: chipColor }]}>
         <ThemedText type="caption" style={{ color: chipColor }}>
-          {row.vouchedBy ? 'Played · vouched' : row.label}
+          {label}
         </ThemedText>
       </View>
       {onVouch && (
@@ -49,8 +50,9 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
           accessibilityRole="button"
           accessibilityLabel={`Vouch for ${row.player.displayName}`}
           disabled={disabled}
+          accessibilityState={{ disabled }}
           onPress={onVouch}
-          style={styles.action}>
+          style={[styles.action, disabled && styles.pending]}>
           <ThemedText type="small" themeColor="primary">Vouch</ThemedText>
         </Pressable>
       )}
@@ -59,8 +61,9 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
           accessibilityRole="button"
           accessibilityLabel={`Undo vouch for ${row.player.displayName}`}
           disabled={disabled}
+          accessibilityState={{ disabled }}
           onPress={onUndoVouch}
-          style={styles.action}>
+          style={[styles.action, disabled && styles.pending]}>
           <ThemedText type="small" themeColor="primary">Undo</ThemedText>
         </Pressable>
       )}
@@ -78,4 +81,5 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.half,
   },
   action: { paddingVertical: Spacing.one, minHeight: 44, justifyContent: 'center' },
+  pending: { opacity: 0.45 },
 });

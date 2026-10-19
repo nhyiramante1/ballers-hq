@@ -10,7 +10,7 @@ const metadata = { venueName: "Pitch", kickoffAt: "2026-10-15T12:00:00Z", timezo
 
 describe("complete public result-card version", () => {
   it("is stable across repeat reads, property order and an already-attached version", () => {
-    expect(resultCardVersion(card, metadata)).toMatch(/^rp5-/);
+    expect(resultCardVersion(card, metadata)).toMatch(/^rp6-/);
     expect(resultCardVersion({ ...card, version: "old" }, metadata)).toBe(resultCardVersion(card, metadata));
     expect(resultCardVersion({ ...card, home: { crest: null, name: "Home" } }, metadata)).toBe(resultCardVersion(card, metadata));
   });
@@ -39,4 +39,8 @@ describe("complete public result-card version", () => {
     expect(resultCardCacheHeaders("obsolete", version)["Cache-Control"]).toBe("no-store");
     expect(resultCardCacheHeaders("fake")["CDN-Cache-Control"]).toBe("no-store");
   });
+});
+
+it('invalidates a single-squad poster when its displayed match title changes', () => {
+  expect(resultCardVersion({ ...card, title: 'EZ DUB' }, metadata)).not.toBe(resultCardVersion({ ...card, title: 'Rematch' }, metadata));
 });

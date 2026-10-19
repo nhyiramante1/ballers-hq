@@ -464,6 +464,7 @@ export const matchViewerSchema = z.object({
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
   ),
+  canAddPlayer: z.boolean().optional(),
   isOrganizer: z.preprocess(
     (value) => value === undefined ? false : value,
     z.boolean().optional(),
@@ -1548,6 +1549,7 @@ export const guestTapInInput = z.object({
 export type GuestTapInInput = z.infer<typeof guestTapInInput>;
 
 export const addPlayerInput = z.object({
+  userId: id.optional(),
   name: z.preprocess(
     (value) => typeof value === "string" && value.trim() === "" ? undefined : value,
     z.string().trim().min(2).max(40).optional(),
@@ -1555,7 +1557,7 @@ export const addPlayerInput = z.object({
   jerseyNo: z.number().int().min(1).max(99).optional(),
   preferredPosition: z.enum(POSITION).optional(),
   squadId: id.optional(),
-}).refine((input) => input.name !== undefined || input.jerseyNo !== undefined, {
+}).refine((input) => input.userId !== undefined || input.name !== undefined || input.jerseyNo !== undefined, {
   message: "Enter a name or jersey number",
   path: ["name"],
 });

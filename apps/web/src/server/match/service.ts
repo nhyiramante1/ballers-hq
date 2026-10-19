@@ -80,6 +80,7 @@ import {
   notifySquadMatchInvited,
 } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { attendanceClosesAt } from "./attendance-window";
 import { loadMatchForUpdate, recordEvent, type DbLike } from "./repository";
 import { isOffAppResultMatch, RESULT_WINDOW_MS } from "./result";
 import { canChallengeMatchResult, canReportMatchResult } from "@campus-ball/shared/match-result-authority";
@@ -887,10 +888,10 @@ async function loadDetail(
       : { ...player, userId: null };
     const preference = playerViewById.get(player.id)?.profile?.allowCrossSquadRatings ?? false;
     const vouch = player.userId ? latestVouchBySubject.get(player.userId) : undefined;
-    const activeVouch = player.attendance === "present" ? vouch : undefined;
+    const activeVouch = player.attendance === "present" || player.attendance === "late" ? vouch : undefined;
     return {
       ...player,
-      canVouchAttendance: !hostFinalizedAttendanceIds.has(player.id) && canVouchAttendance({
+      canVouchAttendance: (base.match.hostId === userId || !hostFinalizedAttendanceIds.has(player.id)) && canVouchAttendance({
         status,
         isHost: base.match.hostId === userId,
         isSelf: player.userId !== null && player.userId === userId,
@@ -1171,6 +1172,8 @@ async function loadDetail(
       canManageMatch: authority.canManageMatch,
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
       canManageGuests: authority.canManageRoster,
+      canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) &&
+        (now < base.match.kickoffAt || now < await attendanceClosesAt(db, base.match)),
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
         (base.match.organizerOfferUserId === null || !pendingOrganizerOfferAvailable) &&

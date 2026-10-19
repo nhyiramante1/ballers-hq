@@ -13,6 +13,7 @@ import { attendanceClosesAt } from "./attendance-window";
 import { notifyRatingPrompt } from "../push/rating-prompts";
 import { maybeRevealRatingsEarly } from "../rating/service";
 import { scheduleResultCardWarm } from "./result-card-warm";
+import { checkInAttendance } from "@campus-ball/shared/match-rules";
 
 type AttendancePlayer = {
   id: string;
@@ -411,7 +412,7 @@ export async function vouchAttendance(
       eq(events.matchId, args.matchId),
       eq(events.kind, "attendance.vouch_undone"),
     ));
-    if (undoRows.some((event) => {
+    if (match.hostId !== args.reporterId && undoRows.some((event) => {
       const undo = attendanceVouchUndo(event.payload);
       return undo?.playerId === args.playerId && undo.byHost;
     })) {
@@ -450,7 +451,7 @@ export async function vouchAttendance(
       target: [attendanceReports.matchId, attendanceReports.subjectId, attendanceReports.reporterId],
       set: { kind: "vouch", createdAt: now },
     }).returning({ id: attendanceReports.id }) : [{ id: args.playerId }];
-    await tx.update(matchPlayers).set({ attendance: "present", updatedAt: now }).where(and(
+    await tx.update(matchPlayers).set({ attendance: checkInAttendance(loaded.facts.kickoffAt, now), checkedInAt: now, updatedAt: now }).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
       inArray(matchPlayers.attendance, ["no_show", "unknown"]),
@@ -461,6 +462,7 @@ export async function vouchAttendance(
         matchId: args.matchId,
         userId: subject.userId,
         payload: { playerId: args.playerId, reporterId: args.reporterId },
+        createdAt: now,
       });
     }
     return decision;
@@ -500,17 +502,23 @@ export async function undoAttendanceVouch(
     if (!vouch || (match.hostId !== args.reporterId && vouch.reporterId !== args.reporterId)) {
       throw new ApiError("forbidden", "Only the host or the person who vouched may undo it");
     }
-    if (subject.attendance !== "present") return "already_resolved";
+    if (subject.attendance !== "present" && subject.attendance !== "late") return "already_resolved";
 
-    await tx.update(matchPlayers).set({ attendance: "no_show", updatedAt: now }).where(and(
+    await tx.update(matchPlayers).set({ attendance: "no_show", checkedInAt: null, updatedAt: now }).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
-      eq(matchPlayers.attendance, "present"),
+      inArray(matchPlayers.attendance, ["present", "late"]),
+    ));
+    await tx.delete(attendanceReports).where(and(
+      eq(attendanceReports.matchId, args.matchId),
+      eq(attendanceReports.subjectId, subject.userId),
+      eq(attendanceReports.kind, "vouch"),
     ));
     await recordEvent(tx, {
       kind: "attendance.vouch_undone",
       matchId: args.matchId,
       userId: subject.userId,
+      createdAt: now,
       payload: {
         playerId: args.playerId,
         reporterId: args.reporterId,

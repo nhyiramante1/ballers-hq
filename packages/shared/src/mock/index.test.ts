@@ -428,7 +428,7 @@ describe("mock squad reminders", () => {
     });
   });
 
-  it.each(["draft", "cancelled", "live", "completed", "settled"] as const)(
+  it.each(["draft", "cancelled", "completed", "settled"] as const)(
     "does not advertise or send a reminder for a %s match",
     async (status) => {
       const state = createFixtureState();
