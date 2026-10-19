@@ -238,8 +238,8 @@ describe('what the lineup editor hands its own controls', () => {
   });
 
   /** The ordinary-match control: both sides owned, so balance is a rule again. */
-  it('keeps Save disabled on an unbalanced ordinary match, and enables it when balanced', () => {
-    const ordinary = { ...squadMatch(), awaySquad: null };
+  it('keeps Save disabled on an unbalanced ordinary match before kickoff, and enables it when balanced', () => {
+    const ordinary = { ...squadMatch(), awaySquad: null, kickoffAt: new Date(Date.now() + 86_400_000).toISOString() };
     ordinary.players = ordinary.players.map((row) => ({ ...row, squadId: null }));
     expect((renderEditor('h1', ordinary), saveControl().disabled)).toBe(true);
 
@@ -252,6 +252,12 @@ describe('what the lineup editor hands its own controls', () => {
       (entry) => ['h1', 'h2', 'h3', 'a1', 'a2', 'a3'].includes(entry.playerId),
     ));
     expect(saveControl().disabled).toBe(false);
+  });
+
+  it('saves uneven sides after kickoff, when the lineup records who actually played (owner, 2026-10-19)', () => {
+    const played = { ...squadMatch(), awaySquad: null, kickoffAt: new Date(Date.now() - 3_600_000).toISOString() };
+    played.players = played.players.map((row) => ({ ...row, squadId: null }));
+    expect((renderEditor('h1', played), saveControl().disabled)).toBe(false);
   });
 
   it('offers only the home pitch and allows a complete 5-v-0 off-app lineup', () => {

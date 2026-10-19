@@ -261,7 +261,10 @@ export default function LineupEditorScreen() {
    * they are simply not drawn on, or offered by, this pitch.
    */
   const teamCounts = teams.map((team) => assignments?.filter((assignment) => assignment.team === team).length ?? 0);
-  const balanced = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
+  const evenSides = Math.abs((teamCounts[0] ?? 0) - (teamCounts[1] ?? 0)) <= 1;
+  // **Uneven sides — owner, 2026-10-19.** Balance is a planning rule. After kickoff the editor records
+  // who actually played on each side, and the server accepts any split then, so Save must too.
+  const balanced = evenSides || (!!match && Date.now() >= new Date(match.kickoffAt).getTime());
 
   const editorState = lineupEditorState({
     editable,
@@ -880,7 +883,7 @@ export default function LineupEditorScreen() {
         `flexDirection: 'row'`, so a sentence cannot live in it, and the team headings themselves
         are CV-172's to change.
       */}
-      {complete && balanced && unevenNote !== null && (
+      {complete && evenSides && unevenNote !== null && (
         <ThemedText type="small" themeColor="textSecondary">{unevenNote}</ThemedText>
       )}
 
