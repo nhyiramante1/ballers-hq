@@ -1,5 +1,7 @@
 # Home redesign review · board #268 · stage 1
 
+Archived proposal: owner selected **B**, with match-title fallback and Show less. See [implementation review](HOME_IMPLEMENTATION_REVIEW.md) for current code and evidence.
+
 Recommendation: **A — result first**, after urgent actions on phone. It matches the owner's proposed order and makes today's finished game easy to find. Choose A or B before production implementation.
 
 These are screenshots of the real Expo app with fictional, typed MatchDetail/MyProfile fixtures. They retain the Floodlit theme, actual app navigation, check-in callout, squad crests, next-match formation card, compact history rows and Your run. They are design previews, not a live rollout.

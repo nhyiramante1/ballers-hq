@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import type { MatchDetail } from '@campus-ball/shared/contract';
+import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
+import { hasPlayedEvidence, homeHistory } from './home-history';
+
+const api = createMockApi(createReviewFixtureState(FIXTURE_ANCHOR));
+describe('Home history and participation', () => {
+  it('retains all old finished matches and excludes only the featured result', async () => {
+    const base = await api.getMatchBySlug('review-squad-completed');
+    const matches = Array.from({ length: 26 }, (_, n) => ({ ...base, id: `past-${n}`,
+      kickoffAt: new Date(Date.UTC(2024, 0, n + 1)).toISOString(), status: 'settled' as const }));
+    const history = homeHistory([...matches, { ...base, id: 'next', status: 'live' }], 'past-25');
+    expect(history).toHaveLength(25);
+    expect(history[0].id).toBe('past-24');
+    expect(history.at(-1)?.id).toBe('past-0');
+    expect(homeHistory(matches)).toHaveLength(26);
+    expect(matches[0].id).toBe('past-0');
+  });
+  it('retains called-off games as history without treating RSVP as participation', async () => {
+    const base = await api.getMatchBySlug('review-squad-completed');
+    const absent: MatchDetail = { ...base, status: 'settled', counts: { ...base.counts, confirmed: 2, checkedIn: 0 },
+      viewer: { ...base.viewer, attendance: 'no_show', hasCheckedIn: false },
+      players: base.players.slice(0, 2).map(p => ({ ...p, checkedInAt: null, attendance: 'no_show' })) };
+    expect(hasPlayedEvidence(absent)).toBe(false);
+    expect(homeHistory([absent, { ...absent, id: 'called-off', status: 'cancelled' }])).toHaveLength(2);
+    expect(hasPlayedEvidence({ ...absent, players: [{ ...absent.players[0], attendance: 'present' }] })).toBe(true);
+    expect(hasPlayedEvidence({ ...absent, players: [{ ...absent.players[0], attendance: 'late' }] })).toBe(true);
+    expect(hasPlayedEvidence({ ...absent, counts: { ...absent.counts, checkedIn: 1 } })).toBe(true);
+  });
+});

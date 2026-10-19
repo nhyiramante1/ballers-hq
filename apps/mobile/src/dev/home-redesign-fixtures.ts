@@ -27,13 +27,13 @@ export async function homeDesignFixtures(scene: HomeDesignScene): Promise<HomeDe
     counts: { ...base.counts, confirmed: base.players.length, checkedIn: base.players.length },
     players: base.players.map(player => ({ ...player, attendance: 'present', checkedInAt: at(minutes - 80) })),
     viewer: { ...base.viewer, rsvp: 'in', attendance: 'present', hasCheckedIn: true, canRate: true,
-      hasRatedTeammates: false, ratingsReceivedCount: 3 },
+      hasRatedTeammates: false, hasRatingCandidates: true, hasVotedMvp: false, ratingsReceivedCount: 3 },
   });
   const latest = completed(scene === 'intra' ? ordinary : squad, 'latest-played', -120);
   latest.result = { status: 'final', reportClosesAt: at(-120), revision: 1, outcome: 'home_win',
     forfeitedSide: null, homeScore: 3, awayScore: 1, reportedAt: at(-120), challengeClosesAt: at(-60),
     disputeWindowOpen: false, disputedBySide: null, forfeitSuggestedFor: [] };
-  if (scene === 'intra') { latest.awaySquad = null; latest.result = null; }
+  if (scene === 'intra') { latest.awaySquad = null; latest.opponentName = null; latest.result = null; latest.title = 'EZ DUB'; }
   const revealed = { ...completed(squad, 'earlier-reveal', -1500), status: 'settled',
     ratingsRevealedAt: at(-60),
     viewer: { ...squad.viewer, attendance: 'present', hasCheckedIn: true, hasRatedTeammates: true, canRate: false },
