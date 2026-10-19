@@ -31,5 +31,10 @@ describe("the public pitch-location page", () => {
     expect(html).toContain("Search a park or address");
     expect(html).toContain("Use this spot");
     expect(html).toContain("42.929500, -85.589200");
+    expect(html).toContain('aria-label="Map view"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain(">Standard</button>");
+    expect(html).toContain(">Satellite</button>");
+    expect(html).toContain(">Hybrid</button>");
   });
 });
