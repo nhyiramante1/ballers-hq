@@ -1,62 +1,47 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 
-const controls = vi.hoisted(() => ({
-  enabled: true,
-  result: 'reloading' as 'reloading' | 'current' | 'failed' | 'deferred',
-  setReady: vi.fn(),
-}));
-
-vi.mock('expo-updates', () => ({
-  get isEnabled() { return controls.enabled; },
-}));
-vi.mock('react', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('react')>();
-  return {
-    ...actual,
-    useEffect: ((effect: () => void | (() => void)) => { effect(); }) as typeof actual.useEffect,
-    useState: ((<Value,>(initial: Value) => [initial, controls.setReady]) as unknown) as typeof actual.useState,
-  };
-});
-vi.mock('@/components/ui/loading-ball', () => ({ LoadingBall: 'loading-ball' }));
+vi.mock('expo-network', () => ({}));
+vi.mock('expo-router', () => ({ usePathname: () => '/' }));
+vi.mock('expo-updates', () => ({}));
+vi.mock('@/components/ui/loading-ball', () => ({ LoadingBall: ({ label }: { label: string }) => <span>{label}</span> }));
 vi.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ background: '#101713' }) }));
-vi.mock('@/lib/app-updates', () => ({
-  LAUNCH_UPDATE_BUDGET_MS: 1500,
-  checkAndApplyLaunchUpdate: vi.fn(async () => controls.result),
-}));
+vi.mock('@/lib/launch-splash', () => ({ launchSplash: { release: vi.fn() } }));
 
-import { LaunchUpdateGate } from './update-runtime';
+import { UpdateGateSurface } from './update-runtime';
 
-describe('LaunchUpdateGate', () => {
-  beforeEach(() => {
-    controls.enabled = true;
-    controls.result = 'reloading';
-    controls.setReady.mockClear();
-    vi.useFakeTimers();
+describe('update gate surface', () => {
+  it('keeps interactive children unmounted on cold launch and shows the branded download label', () => {
+    const markup = renderToStaticMarkup(<UpdateGateSurface phase="downloading" opened={false} onInteraction={() => undefined}>
+      <span>APP</span>
+    </UpdateGateSurface>);
+    expect(markup).toContain('Downloading update…');
+    expect(markup).not.toContain('APP');
   });
 
-  afterEach(() => vi.useRealTimers());
-
-  it('releases after five seconds when reload resolves without replacing the runtime', async () => {
-    LaunchUpdateGate({ children: 'APP' });
-    await Promise.resolve();
-
-    await vi.advanceTimersByTimeAsync(4999);
-    expect(controls.setReady).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(controls.setReady).toHaveBeenCalledWith(true);
+  it('preserves mounted children but hides them from accessibility during a foreground check', () => {
+    const markup = renderToStaticMarkup(<UpdateGateSurface phase="checking" opened onInteraction={() => undefined}>
+      <span>APP</span>
+    </UpdateGateSurface>);
+    expect(markup).toContain('APP');
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).toContain('Checking for updates…');
   });
 
-  it('releases immediately after a contained check failure', async () => {
-    controls.result = 'failed';
-    LaunchUpdateGate({ children: 'APP' });
-    await Promise.resolve();
-
-    expect(controls.setReady).toHaveBeenCalledWith(true);
+  it('does not flash a loading screen for a short background transition', () => {
+    const markup = renderToStaticMarkup(<UpdateGateSurface phase="covered" opened onInteraction={() => undefined}>
+      <span>APP</span>
+    </UpdateGateSurface>);
+    expect(markup).toContain('APP');
+    expect(markup).not.toContain('updates…');
   });
 
-  it('does not run the launch hold when updates are disabled', () => {
-    controls.enabled = false;
-
-    expect(LaunchUpdateGate({ children: 'APP' })).toBe('APP');
+  it('releases all loading and accessibility holds when ready', () => {
+    const markup = renderToStaticMarkup(<UpdateGateSurface phase="ready" opened onInteraction={() => undefined}>
+      <span>APP</span>
+    </UpdateGateSurface>);
+    expect(markup).toContain('APP');
+    expect(markup).not.toContain('aria-hidden="true"');
+    expect(markup).not.toContain('updates…');
   });
 });

@@ -1,3 +1,4 @@
+import { trackAppMutation } from './app-update-safety';
 import {
   feedbackReceiptSchema,
   apiErrorSchema,
@@ -154,7 +155,7 @@ export function createHttpMatchApi({
     return new ApiClientError('internal_error', `The match server refused that (${status}).`);
   }
 
-  async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
+  async function requestCore<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
     let response: Response;
     // Hoisted out of the try because the 401 rule below needs to know whether this request
     // actually carried a credential.
@@ -224,6 +225,12 @@ export function createHttpMatchApi({
       throw new ApiClientError('validation_failed', 'The match server returned invalid data');
     }
     return parsed.data;
+  }
+
+  async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
+    const finish = trackAppMutation(init?.method);
+    try { return await requestCore(path, schema, init); }
+    finally { finish(); }
   }
 
   function post<TInput, TOutput>(path: string, input: TInput, schema: ZodType<TOutput>) {

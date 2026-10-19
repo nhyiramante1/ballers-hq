@@ -4,8 +4,23 @@ import { isMissingFailure } from '@/view-models/load-failure';
 import { matchDetailSchema } from '@campus-ball/shared/contract';
 import { createFixtureState, createMockApi, createReviewFixtureState } from '@campus-ball/shared/mock';
 import { createHttpMatchApi } from './http-match-api';
+import { appMutationPending } from './app-update-safety';
 
 describe('createHttpMatchApi', () => {
+  it('blocks foreground reloads until a real write finishes, including failure cleanup', async () => {
+    let rejectRequest: (error: Error) => void = () => undefined;
+    const fetcher = vi.fn(() => new Promise<Response>((_resolve, reject) => { rejectRequest = reject; }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    expect(appMutationPending()).toBe(false);
+    const request = api.setRsvp('match-id', { rsvp: 'in' });
+    const assertion = expect(request).rejects.toThrow();
+    expect(appMutationPending()).toBe(true);
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
+    rejectRequest(new Error('offline'));
+    await assertion;
+    expect(appMutationPending()).toBe(false);
+  });
+
   it('keeps every competition read and write on C1 contract routes', async () => {
     const mock = createMockApi(createReviewFixtureState(new Date('2026-09-26T12:00:00.000Z')));
     const competitions = await mock.listCompetitions!();
