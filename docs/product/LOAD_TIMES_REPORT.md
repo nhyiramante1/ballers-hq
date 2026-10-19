@@ -74,3 +74,44 @@ is never returned by `loadDetail`.
 
 Every refresh pays it again. This is the single biggest lever and it needs no behaviour change:
 Home renders from summaries, and the version stamp becomes something cheap.
+
+## Finding 4 — live, signed-in Home: the real numbers
+
+Measured on `ball.nhyiramante.com/app`, owner's account, warm bundle cache (entry JS served from
+cache, 82 ms). **One Home load.**
+
+| | |
+|---|---|
+| First contentful paint | **308 ms** (the spinner) |
+| Last API response | **5,454 ms** |
+| **API requests** | **53** |
+
+Those 53, grouped:
+
+| path | count | transferred | avg | total server+network |
+|---|---|---|---|---|
+| `/api/matches/{id}` | **38** | 82.7 KB | **791 ms** | 30,040 ms |
+| `/api/me` | **5** | 4.4 KB | **1,815 ms** | 9,074 ms |
+| `/api/matches` | 1 | 6.6 KB | **3,588 ms** | 3,588 ms |
+| `/api/auth/get-session` | 2 | 1.5 KB | 173 ms | 346 ms |
+| `/api/invitations` | 1 | 0.3 KB | 507 ms | 507 ms |
+| `/api/og/match/…` | 6 | 0 KB (cached) | 5 ms | 27 ms |
+
+**Read the gap between paint and content: 308 ms to a spinner, 5.4 s to the answer.** The screen
+whose only job is "is there a ball on" spends five seconds not answering.
+
+### What the numbers say that the code alone did not
+
+1. **`/api/matches` takes 3.6 s by itself.** The list call is not cheap glue in front of the N+1 —
+   it is already the single slowest request, because it does `loadDetail` × 38 server-side,
+   including the card-version hashing in Finding 3.
+2. **38 detail fetches at 791 ms average.** Parallel, so not 30 s of wall clock — but 30 s of
+   server work and 38 connections for a screen that renders one hero card and a list of rows.
+3. **`/api/me` is requested five times**, at **1.8 s average** — the slowest endpoint per call.
+   Five identical profile fetches in one load is pure duplication, and it is the worst one to
+   duplicate.
+4. **82.7 KB across the 38 detail responses** is small. **The cost is per-request latency and
+   server work, not payload** — which rules out "shrink the JSON" as the fix and points at "stop
+   making the requests".
+5. **Transfer is not the bottleneck; the bundle still is for a cold start.** 1.04 MB gzipped of JS
+   before any of this begins.
