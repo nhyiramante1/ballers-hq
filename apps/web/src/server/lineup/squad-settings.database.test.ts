@@ -678,7 +678,8 @@ describe("item 10 canonical database composition", () => {
     expect((await f.service.list(f.host.id)).some(match => match.id === f.match.id)).toBe(true);
     await adjudicateNoShows(harness.db, { matchId: f.match.id, now: new Date(now.getTime() + 20 * 60_000) });
     const afterRows = await canonical(f.match.id);
-    expect(afterRows.map((row) => row.attendance)).toEqual(beforeRows.map(() => "no_show"));
+    // #270 (owner-approved): nobody attended, so the close marks nobody absent; rows stay as they were.
+    expect(afterRows.map((row) => row.attendance)).toEqual(beforeRows.map((row) => row.attendance));
     expect(afterRows.map(({ attendance: _attendance, updatedAt: _updatedAt, ...row }) => row))
       .toEqual(beforeRows.map(({ attendance: _attendance, updatedAt: _updatedAt, ...row }) => row));
     await expect(submitRating(harness.db, { matchId: f.match.id, playerId: f.roster[1]!.id,
@@ -687,7 +688,7 @@ describe("item 10 canonical database composition", () => {
     expect(await harness.db.select().from(profiles).orderBy(profiles.userId)).toEqual(beforeProfiles);
     expect((await harness.db.select().from(events).where(and(
       eq(events.matchId, f.match.id), eq(events.kind, "attendance.close.adjudicated"),
-    )))[0]?.payload).toMatchObject({ snapshotSource: "confirmed_at_close" });
+    )))[0]?.payload).toMatchObject({ markedPlayerIds: [], reason: "nobody_present" });
     await harness.db.update(matches).set({ awaySquadAcceptedAt: now, awayMinPlayers: 5 }).where(eq(matches.id, f.match.id));
     await expect(f.service.get(f.match.id, f.host.id)).rejects.toMatchObject({ code: "not_found" });
     await expect(adjudicateNoShows(harness.db, { matchId: f.match.id, now })).rejects.toMatchObject({ code: "not_found" });
