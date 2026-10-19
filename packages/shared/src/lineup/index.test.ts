@@ -304,6 +304,15 @@ describe("fillLineupFormation", () => {
     )).toBeLessThanOrEqual(1);
   });
 
+  it("automatically leaves three of thirteen confirmations on the bench for five-a-side", () => {
+    const roster = Array.from({ length: 13 }, (_, i) => candidate(`p${i + 1}`, new Date(Date.UTC(2026, 9, 19, 12, i)).toISOString()));
+    const generated = fillLineupFormation(roster, null, null, 10);
+    expect(generated).toHaveLength(10);
+    expect(generated.filter(p => p.team === 'a')).toHaveLength(5);
+    expect(generated.filter(p => p.team === 'b')).toHaveLength(5);
+    expect(roster.filter(p => !generated.some(a => a.playerId === p.playerId)).map(p => p.playerId)).toEqual(['p11', 'p12', 'p13']);
+  });
+
   it("keeps valid hand-arranged slots while an ordinary pitch grows", () => {
     const firstFive = Array.from({ length: 5 }, (_, index) => candidate(
       `p${index + 1}`,

@@ -110,7 +110,12 @@ export function lineupView(match: ViewedMatch, viewerId: string | null): LineupV
   return otherSideIsPlaced ? 'both-sides' : 'own-side-only';
 }
 
-/** The players drawn on a single-side pitch: the viewed squad's, and only those placed. */
+/** Both pitch renderers and their bench must partition this same visible roster. */
+export function visibleLineupPlayers(match: ViewedMatch, viewerId: string | null): MatchPlayer[] {
+  return lineupView(match, viewerId) === 'own-side-only' ? ownSidePlayers(match, viewerId) : match.players;
+}
+
+/** The viewed squad's whole roster, including substitutes with no slot. */
 export function ownSidePlayers(match: ViewedMatch, viewerId: string | null): MatchPlayer[] {
   // A typed opponent has no away roster. Even legacy ordinary rows with no squadId belong to
   // this one home side; any old team-b placement must be rebuilt rather than drawn as ours.

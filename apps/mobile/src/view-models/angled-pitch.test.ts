@@ -15,6 +15,16 @@ import {
 } from './angled-pitch';
 
 describe('angledPoint', () => {
+  it.each(['a', 'b'] as const)('keeps flat one-side markers inside the same full-width bands for side %s', (team) => {
+    const top = team === 'a' ? 63 : 25;
+    const band = angledBand({ topPercent: top, heightPercent: 12 }, team, false);
+    const point = projectedMarkerPoint({ xPercent: 30, yPercent: top + 6 }, team, false, true);
+    expect(point).toEqual({ xPercent: 30, yPercent: ownHalfAcrossPitch(top + 6, team), scale: 1 });
+    expect(band.leftPercent).toBe(0);
+    expect(band.widthPercent).toBe(100);
+    expect(point.yPercent).toBeGreaterThanOrEqual(band.topPercent);
+    expect(point.yPercent).toBeLessThanOrEqual(band.topPercent + band.heightPercent);
+  });
   it('leaves the near edge alone', () => {
     const near = angledPoint({ xPercent: 20, yPercent: 100 });
     expect(near).toEqual({ xPercent: 20, yPercent: 100, scale: 1 });

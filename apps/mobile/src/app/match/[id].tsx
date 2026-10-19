@@ -31,11 +31,11 @@ import { BackButton } from '@/components/ui/back-button';
 import { Section } from '@/components/ui/section';
 import { Screen } from '@/components/ui/screen';
 import { StatusPill } from '@/components/ui/status-pill';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { MatchupStrip } from '@/components/match/matchup-strip';
 import { mapsUrl } from '@/view-models/venues';
 import { acceptChoice, invitationBanner, invitationBannerApplies, invitationSide, organiserAcceptChoice, organiserInvitationBanner } from '@/view-models/invitation-banner';
-import { lineupView, lineupViewToggle, ownSidePlayers, viewedSquadId } from '@/view-models/lineup-view';
+import { lineupView, lineupViewToggle, visibleLineupPlayers, viewedSquadId } from '@/view-models/lineup-view';
 import { benchPlayers } from '@/view-models/bench';
 import { lineupEditingOpen, lineupGraceNotice, liveUpdateNotice } from '@/view-models/live-match';
 import { checkInPrompt } from '@/view-models/check-in-prompt';
@@ -236,6 +236,7 @@ export default function MatchDetailScreen() {
   // nobody, and telling them how to correct a mark they cannot touch is a dead instruction.
   const canCorrect = review?.rows.some((row) => row.canVouch) ?? false;
   const canEditLineup = match.viewer.canEditLineup ?? match.viewer.isHost;
+  const lineupPlayers = visibleLineupPlayers(match, viewerId);
   const offAppOpponent = match.awaySquad == null && match.opponentName != null;
   /**
    * **Nothing to generate from — owner, 2026-09-15: "when I hit regenerate nothing happens".** After
@@ -791,7 +792,7 @@ export default function MatchDetailScreen() {
         {lineupView(match, viewerId) === 'own-side-only' ? (
           // Angled or flat, the viewer's saved choice (owner, 2026-09-30); the switch sits above it.
           <OneSidePitch
-            players={ownSidePlayers(match, viewerId)}
+            players={lineupPlayers}
             opponentName={offAppOpponent ? match.opponentName : null}
             squadName={viewedSquadId(match, viewerId) === match.squad.id
               ? match.squad.name
@@ -808,7 +809,7 @@ export default function MatchDetailScreen() {
           />
         ) : (
           <FormationPitch
-            players={match.players}
+            players={lineupPlayers}
             viewerId={viewerId}
             generated={match.lineup.generatedAt !== null}
             editing={match.lockedAt === null}
@@ -822,13 +823,20 @@ export default function MatchDetailScreen() {
           placed — before that, nobody is benched.
         */}
         {(() => {
-          const bench = benchPlayers(ownSidePlayers(match, viewerId));
+          // Partition the very same roster the pitch above receives, including both teams when
+          // both are visible. Attendance filtering belongs upstream for both pitch and bench.
+          const bench = benchPlayers(lineupPlayers);
           return bench.length === 0 ? null : (
             <View style={styles.bench}>
               <ThemedText type="caption" themeColor="textSecondary">{`BENCH · ${bench.length}`}</ThemedText>
-              <ThemedText type="small">
-                {bench.map((player) => player.displayName).join(' · ')}
-              </ThemedText>
+              <View style={styles.benchPlayers}>
+                {bench.map((player) => (
+                  <View key={player.id} style={[styles.benchPlayer, { borderColor: theme.border }]}>
+                    <ThemedText type="small">{`${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${player.displayName}`}</ThemedText>
+                  </View>
+                ))}
+              </View>
+              {lineupOpen && canEditLineup && <ActionButton label="Manage bench / substitutions" tone="secondary" onPress={() => router.push(`/lineup/${match.id}` as never)} />}
             </View>
           );
         })()}
@@ -1189,6 +1197,8 @@ const styles = StyleSheet.create({
   mvpResult: { gap: Spacing.one },
   mapsLink: { alignSelf: 'flex-start', paddingVertical: Spacing.one },
   bench: { gap: Spacing.one },
+  benchPlayers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  benchPlayer: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.two },
   viewChoiceRow: { flexDirection: 'row', gap: Spacing.two },
   viewChoiceOption: { flex: 1 },
   acceptChoices: { gap: Spacing.two },

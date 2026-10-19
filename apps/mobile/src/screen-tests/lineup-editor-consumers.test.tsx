@@ -93,6 +93,9 @@ import { USE_INITIAL_SCREEN_STATE } from '@/test-support/static-screen-state';
 import { renderStaticScreen } from '@/test-support/screen-render';
 import { createMockApi } from '@campus-ball/shared/mock';
 import LineupScreen from '@/app/lineup/[id]';
+import { setPitchStyle } from '@/lib/pitch-style';
+
+afterEach(() => setPitchStyle('angled'));
 
 type TestElement = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
@@ -285,6 +288,29 @@ describe('what the lineup editor hands its own controls', () => {
     expect(markup).toContain('Bench');
     // The bench is named even when nobody is on it, so a manager can find it mid-match.
     expect(renderEditorWith(squadMatch(), 'h1', assignments)).toContain('Everyone confirmed is on the pitch');
+  });
+
+  it('does not repeat on-pitch players as cards below the bench', () => {
+    const markup = renderEditorWith(squadMatch(), 'h1', assignments.filter((row) => row.playerId !== 'h5'));
+    expect(markup).toContain('h5');
+    expect(markup).not.toContain('h2');
+    expect(markup).toContain('lineup-bench');
+  });
+
+  it('keeps the same side and bench in flat editing mode without requiring balanced squads', () => {
+    setPitchStyle('flat');
+    const markup = renderEditor('h1');
+    expect(pitchProps().angled).toBe(false);
+    expect((seams.pitch.at(-1) as { oneSide: boolean }).oneSide).toBe(true);
+    expect(pitchProps().players.map(row => row.id).sort()).toEqual(HOME_IDS);
+    expect(saveControl().disabled).toBe(false);
+    expect(markup).toContain('Bench');
+  });
+
+  it('does not expose editing to a viewer without lineup permission', () => {
+    renderEditor('h1', { ...squadMatch(), viewer: { ...squadMatch().viewer, canEditLineup: false, isHost: false } });
+    expect(seams.pitch).toHaveLength(0);
+    expect(seams.buttons.some(p => p.label === 'Save lineup')).toBe(false);
   });
 
   /**

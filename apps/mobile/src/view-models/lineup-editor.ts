@@ -137,6 +137,18 @@ export function normalizeLineupAssignments(assignments: LineupAssignment[]): Lin
   return next;
 }
 
+/** Removing a middle shirt must close its row's ordinals before the server validates Save. */
+export function benchLineupPlayer(assignments: LineupAssignment[], playerId: string): LineupAssignment[] {
+  return normalizeLineupAssignments(assignments.filter((assignment) => assignment.playerId !== playerId));
+}
+
+/** A substitution keeps the outgoing shirt's exact team and slot. */
+export function substituteLineupPlayer(assignments: LineupAssignment[], incomingId: string, outgoingId: string): LineupAssignment[] {
+  if (assignments.some((assignment) => assignment.playerId === incomingId)) return assignments;
+  return assignments.map((assignment) => assignment.playerId === outgoingId
+    ? { ...assignment, playerId: incomingId, slot: { ...assignment.slot } } : assignment);
+}
+
 /** Moves both already-assigned and pool players without mutating the editor's current state. */
 export function placeLineupPlayer(
   assignments: LineupAssignment[],
