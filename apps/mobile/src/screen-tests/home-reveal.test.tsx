@@ -4,6 +4,7 @@ import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { createRevealedMatchApi } from './fixtures/revealed-match';
 
 const seams = vi.hoisted(() => ({ matches: [] as MatchDetail[], viewer: null as MyProfile | null, wide: false, push: vi.fn(), buttons: [] as { label: string; onPress: () => void }[] }));
+vi.mock('@/dev/home-implementation-preview', () => ({ HomeImplementationPreview: ({ children }: { children: import('react').ReactNode }) => children }));
 vi.mock('expo-router', () => ({ router: { push: seams.push }, useFocusEffect: vi.fn() }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('expo-image', () => ({ Image: () => null }));
@@ -17,8 +18,8 @@ vi.mock('@/hooks/use-matches', () => ({ useMatches: () => ({ matches: seams.matc
 vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wide }));
 vi.mock('@/hooks/use-pull-to-refresh', () => ({ usePullToRefresh: () => ({ scrollProps: {}, stage: 'idle' }) }));
 vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ browseAsGuest: vi.fn() }) }));
-vi.mock('@/components/ui/screen', () => ({ Screen: ({ children }: { children: import('react').ReactNode }) => children }));
-vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: ({ timeline }: { timeline?: import('react').ReactNode }) => <>result-banner-marker{timeline}result-actions-marker</> }));
+vi.mock('@/components/ui/screen', () => ({ Screen: ({ children, wideContext }: { children: import('react').ReactNode; wideContext?: import('react').ReactNode }) => <>{seams.wide && wideContext}{children}</> }));
+vi.mock('@/components/home/home-result-banner', () => ({ HomeResultBanner: ({ match, timeline }: { match: MatchDetail; timeline?: import('react').ReactNode }) => <>result-banner-marker{`result-for-${match.id}`}{timeline}result-actions-marker</> }));
 vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: ({ match }: { match: MatchDetail }) => `share-current-${match.id}` }));
 vi.mock('@/components/home/home-wide-context', () => ({ HomeWideContext: () => null }));
 vi.mock('@/components/home/your-run-card', () => ({ YourRunCard: () => null }));
@@ -30,7 +31,7 @@ import { HomeScreen } from '@/app/(tabs)/index';
 
 let match: MatchDetail;
 beforeAll(async () => {
-  const api = createRevealedMatchApi();
+  const api = createRevealedMatchApi(new Date('2026-10-15T12:00:00Z'));
   [match] = await api.listMatches();
   seams.viewer = await api.me();
 });
@@ -120,4 +121,41 @@ describe('actual Home after reveal', () => {
     seams.buttons.find(button => button.label === 'View match')!.onPress();
     expect(seams.push).toHaveBeenCalledWith('/match/upcoming');
   });
+});
+
+describe('#268 one latest result, independent of the reveal', () => {
+  it.each([false, true])('keeps the newer played game while an older rating reveal is visible (wide %s)', wide => {
+    seams.wide = wide;
+    const now = Date.now();
+    const older = { ...match, id: 'older-reveal', endedAt: new Date(now - 86400000).toISOString(), ratingsRevealedAt: new Date(now - 1000).toISOString() };
+    const latest = { ...match, id: 'latest-played', status: 'completed' as const, endedAt: new Date(now - 3600000).toISOString(), ratingsRevealedAt: null };
+    seams.matches = [older, latest];
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(html.match(/result-banner-marker/g)).toHaveLength(1);
+    expect(html).toContain('result-for-latest-played');
+    expect(html).not.toContain('result-for-older-reveal');
+    expect(html).toContain('Your rating is in');
+    expect(html).toContain('home-history-older-reveal');
+    expect(html).not.toContain('home-history-latest-played');
+  });
+  it.each([false, true])('suppresses all result and rating prompts when nobody played (wide %s)', wide => {
+    seams.wide = wide;
+    seams.matches = [{ ...match, endedAt: new Date(Date.now() - 3600000).toISOString(), ratingsRevealedAt: new Date().toISOString(),
+      counts: { ...match.counts, confirmed: 2, checkedIn: 0 },
+      players: match.players.slice(0, 2).map(p => ({ ...p, checkedInAt: null, attendance: 'no_show' })),
+      viewer: { ...match.viewer, attendance: 'no_show', canRate: true, hasRatedTeammates: false },
+    }];
+    const html = renderToStaticMarkup(<HomeScreen />);
+    for (const text of ['result-banner-marker', 'Your rating is in', 'Results are out', 'See the podium', 'Rate players']) expect(html).not.toContain(text);
+    expect(html).toContain(`home-history-${match.id}`);
+  });
+});
+
+it.each([false, true])('puts an available rating action ahead of the current match (wide %s)', wide => {
+  seams.wide = wide;
+  render(false, { viewer: { ...match.viewer, canRate: true, hasRatingCandidates: true, hasRatedTeammates: false, hasVotedMvp: false } }, true);
+  const html = renderToStaticMarkup(<HomeScreen />);
+  expect(html).toContain('home-rate-prompt');
+  expect(html.indexOf('home-rate-prompt')).toBeLessThan(html.indexOf('upcoming-marker'));
+  expect(html).toContain('Rate players');
 });

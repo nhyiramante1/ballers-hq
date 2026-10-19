@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
 vi.mock('@/hooks/use-theme', () => ({ useTheme: () => ({ backgroundElement: '#fff', border: '#ddd' }) }));
 vi.mock('@/components/themed-text', () => ({ ThemedText: ({ children }: { children?: unknown }) => children ?? null }));
+vi.mock('@/components/home/home-result-artwork', () => ({ HomeResultArtwork: () => 'result-poster-marker' }));
 vi.mock('@/components/match/result-card-share', () => ({
   ResultCardPoster: () => 'result-poster-marker',
   ShareResultButton: () => 'share-button-marker',

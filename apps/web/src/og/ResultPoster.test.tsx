@@ -32,3 +32,28 @@ describe('result poster day-rating scale', () => {
     expect(html).not.toContain('9.8 / 10');
   });
 });
+
+describe('#268 single-squad shared poster', () => {
+  it.each(['feed', 'story'] as const)('renders a complete full-time badge and titled single-squad card (%s)', async format => {
+    for (const theme of ['dark', 'light'] as const) {
+      const single = { ...card, title: 'EZ DUB', away: null, opponentName: null, result: null, score: null, mvp: null };
+      const element = <ResultPoster match={match} card={single} format={format} theme={theme} dayLabel="Sun, Oct 18" kickoffTime="5:00 PM" />;
+      const html = renderToStaticMarkup(element);
+      expect(html).toContain('EZ DUB');
+      expect(html).toContain('FULL TIME');
+      expect(html).toContain('width:62%');
+      const response = new ImageResponse(element, { ...resultPosterSize(format), fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }] });
+      const bytes = Buffer.from(await response.arrayBuffer());
+      expect(bytes.readUInt32BE(20)).toBe(resultPosterSize(format).height);
+      if (process.env.HOME_EVIDENCE_DIR) {
+        await mkdir(process.env.HOME_EVIDENCE_DIR, { recursive: true });
+        await writeFile(join(process.env.HOME_EVIDENCE_DIR, `single-${format}-${theme}.png`), bytes);
+      }
+    }
+  });
+  it('uses the squad name when a single-squad match has no title', () => {
+    const html = renderToStaticMarkup(<ResultPoster match={match} card={{ ...card, title: ' ', opponentName: null, score: null }} format="feed" theme="dark" dayLabel="Sun" kickoffTime="5PM" />);
+    expect(html).toContain('Home');
+    expect(html).not.toContain('SQUAD GAME');
+  });
+});

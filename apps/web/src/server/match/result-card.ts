@@ -48,6 +48,7 @@ export type ResultCardSquad = {
 
 export type ResultCardData = {
   version?: string;
+  title?: string | null;
   id: string;
   status: MatchStatus;
   home: ResultCardSquad;
@@ -204,6 +205,7 @@ export function resultCardBlockedCandidateIds(
 export async function loadResultCardData(db: Db, slug: string, now = new Date()): Promise<ResultCardData | null> {
   const [row] = await db.select({
     id: matches.id,
+    title: matches.title,
     status: matches.status,
     kickoffAt: matches.kickoffAt,
     venueName: venues.name,
@@ -343,6 +345,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
 
   const card: ResultCardData = {
     id: row.id,
+    title: row.title,
     status: row.status,
     home: {
       name: row.homeName,
