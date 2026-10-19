@@ -1,3 +1,4 @@
+import { arrivalAttendance } from "@campus-ball/shared/arrivals";
 import { and, eq, isNull } from "drizzle-orm";
 import { matchPlayers, matches, profiles, venues } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
@@ -102,6 +103,7 @@ export async function checkIn(
         rsvp: matchPlayers.rsvp,
         isVerified: matchPlayers.isVerified,
         checkedInAt: matchPlayers.checkedInAt,
+        firstCommittedAt: matchPlayers.firstCommittedAt, arrangedArrivalAt: matchPlayers.arrangedArrivalAt, addedAfterFullTimeAt: matchPlayers.addedAfterFullTimeAt,
       })
       .from(matchPlayers)
       .where(
@@ -138,6 +140,7 @@ export async function checkIn(
       bypassGeofence: env.checkInGeofenceBypass,
     });
 
+    decision.attendance = arrivalAttendance(player, loaded.facts.kickoffAt, now);
     await tx
       .update(matchPlayers)
       .set({

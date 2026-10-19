@@ -1,3 +1,6 @@
+import { arrivalAttendance } from "@campus-ball/shared/arrivals";
+import { loadSquadMatchAuthority } from "./authority";
+import { controlledRosterSquadIds } from "./squad-side";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { attendanceReports, events, matchPlayers, matches, type Db } from "@campus-ball/db";
 import type { Attendance, MatchStatus, PlayerSource, Rsvp } from "@campus-ball/shared";
@@ -133,9 +136,9 @@ export function canVouchAttendance(args: {
   subjectAttendance: Attendance;
   subjectConfirmed?: boolean;
 }): boolean {
-  return args.status === "completed" && !args.isSelf &&
+  return (args.status === "completed" || args.status === "live") && !args.isSelf &&
     isRepairableAttendance(args.subjectAttendance, args.subjectConfirmed === true) &&
-    args.isTeammate && (args.isHost || (args.reporterAttended && args.hasVerifiedCheckIn));
+    args.isTeammate && (args.isHost || args.reporterAttended);
 }
 
 export function decideVouch(args: {
@@ -149,13 +152,10 @@ export function decideVouch(args: {
   subjectConfirmed?: boolean;
 }): VouchDecision {
   if (args.status === "settled") throw new ApiError("rsvp_closed", "Attendance review has closed");
-  if (args.status !== "completed") throw new ApiError("rsvp_closed", "Attendance review is not open");
+  if (args.status !== "completed" && args.status !== "live") throw new ApiError("rsvp_closed", "Attendance review is not open");
   if (args.isSelf) throw new ApiError("forbidden", "Only someone who took part may vouch for a teammate");
   if (!args.isTeammate || (!args.isHost && !args.reporterAttended)) {
     throw new ApiError("forbidden", "Only someone who took part may vouch for a teammate");
-  }
-  if (!args.isHost && !args.hasVerifiedCheckIn) {
-    throw new ApiError("forbidden", "Attendance repair requires a location-verified check-in");
   }
   if (!isRepairableAttendance(args.subjectAttendance, args.subjectConfirmed === true)) return "already_resolved";
   return "vouch";
@@ -266,7 +266,7 @@ export async function adjudicateNoShows(
     // Keep the locked roster for dropout accountability, and include players who confirmed
     // later so an unchecked late joiner does not remain unknown forever. Resolve guest claims
     // after combining both sources, deduplicating a player who appears in both.
-    const confirmedAtCloseIds = loaded.players.filter(countsAsConfirmed).map(player => player.id);
+    const confirmedAtCloseIds = loaded.players.filter(player => countsAsConfirmed(player) || (player.arrangedArrivalAt != null && player.rsvp === "in")).map(player => player.id);
     const snapshotPlayerIds = resolvedSnapshotPlayerIds([...rawSnapshotPlayerIds, ...confirmedAtCloseIds], claims);
 
     const playerRows = snapshotPlayerIds.length === 0 ? [] : await tx.select({
@@ -403,7 +403,7 @@ export async function vouchAttendance(
   const decision = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
-    const [match] = await tx.select({ hostId: matches.hostId, squadId: matches.squadId }).from(matches)
+    const [match] = await tx.select().from(matches)
       .where(eq(matches.id, args.matchId));
     const [subject] = await tx.select({
       userId: matchPlayers.userId,
@@ -411,6 +411,7 @@ export async function vouchAttendance(
       attendance: matchPlayers.attendance,
       rsvp: matchPlayers.rsvp,
       isVerified: matchPlayers.isVerified,
+      firstCommittedAt: matchPlayers.firstCommittedAt, arrangedArrivalAt: matchPlayers.arrangedArrivalAt, addedAfterFullTimeAt: matchPlayers.addedAfterFullTimeAt,
     }).from(matchPlayers).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
@@ -437,14 +438,14 @@ export async function vouchAttendance(
         eq(matchPlayers.matchId, args.matchId),
         eq(matchPlayers.userId, args.reporterId),
       ));
+    const authority = await loadSquadMatchAuthority(tx, match, args.reporterId, now);
+    const controlsSubject = authority.canManageRoster && (match.awaySquadId === null || controlledRosterSquadIds(match, authority).includes(subject.squadId ?? match.squadId));
     const decision = decideVouch({
       status,
-      isHost: match.hostId === args.reporterId,
+      isHost: controlsSubject,
       isSelf: subject.userId === args.reporterId,
-      isTeammate: (subject.squadId ?? match.squadId) === (reporter?.squadId ?? match.squadId),
-      reporterAttended: reporter !== undefined && (
-        reporter.checkedInAt !== null || reporter.attendance === "present" || reporter.attendance === "late"
-      ),
+      isTeammate: controlsSubject || (subject.squadId ?? match.squadId) === (reporter?.squadId ?? match.squadId),
+      reporterAttended: reporter !== undefined && reporter.checkedInAt !== null,
       hasVerifiedCheckIn: await hasLocationVerifiedCheckIn(tx, args.matchId),
       subjectAttendance: subject.attendance,
       subjectConfirmed: (subject.rsvp === "in" || subject.rsvp === "conditional") && subject.isVerified,
@@ -461,7 +462,7 @@ export async function vouchAttendance(
       target: [attendanceReports.matchId, attendanceReports.subjectId, attendanceReports.reporterId],
       set: { kind: "vouch", createdAt: now },
     }).returning({ id: attendanceReports.id }) : [{ id: args.playerId }];
-    await tx.update(matchPlayers).set({ attendance: checkInAttendance(loaded.facts.kickoffAt, now), checkedInAt: now, updatedAt: now }).where(and(
+    await tx.update(matchPlayers).set({ attendance: arrivalAttendance(subject, loaded.facts.kickoffAt, now), checkedInAt: now, updatedAt: now }).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
       inArray(matchPlayers.attendance, ["no_show", "unknown"]),

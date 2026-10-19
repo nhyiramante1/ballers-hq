@@ -28,8 +28,8 @@ describe('compact attendance record', () => {
     const tree = AttendanceRow({ row, onUndoVouch: undo });
     const html = renderToStaticMarkup(tree);
     expect(html).toContain('Played · vouched');
-    expect(html).not.toContain('Vouched by');
-    expect(html).not.toContain('Mante');
+    expect(html).toContain('Vouched by');
+    expect(html).toContain('Mante');
     expect(html).toContain('Undo');
     findAction(tree, `Undo vouch for ${row.player.displayName}`)?.props.onPress();
     expect(undo).toHaveBeenCalledOnce();

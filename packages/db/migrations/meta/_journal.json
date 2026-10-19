@@ -281,6 +281,13 @@
       "when": 1792029536508,
       "tag": "0039_full_time",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1792378424298,
+      "tag": "0040_fair_arrivals",
+      "breakpoints": true
     }
   ]
 }

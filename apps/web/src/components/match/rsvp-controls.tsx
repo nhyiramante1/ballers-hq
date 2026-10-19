@@ -1,5 +1,6 @@
 "use client";
 
+import { arrangedArrivalFromClock } from "@campus-ball/shared/arrivals";
 import { routes } from "@campus-ball/shared/contract";
 import type { MatchDetail, RsvpInput } from "@campus-ball/shared/contract";
 import { useRouter } from "next/navigation";
@@ -26,10 +27,12 @@ const CHOICES: { value: RsvpInput['rsvp']; label: string; hint: string }[] = [
 
 type RsvpControlsProps = {
   match: Pick<MatchDetail, "id" | "squad" | "awaySquad" | "opponentResponse"> & {
+    kickoffAt?: string;
+    arrangedArrivalAt?: string | null;
     viewer: Pick<MatchDetail["viewer"], "rsvp" | "sideSelectionNeeded" | "viewerSquadId">;
   };
   /** Injected in tests so the choice logic is assertable without a network. */
-  submit?: (matchId: string, rsvp: RsvpInput['rsvp'], squadId?: string) => Promise<void>;
+  submit?: (matchId: string, rsvp: RsvpInput['rsvp'], squadId?: string, arrangedArrivalAt?: string | null) => Promise<void>;
 };
 
 export function RsvpControls(props: RsvpControlsProps) {
@@ -45,6 +48,8 @@ function RsvpChoices({ match, submit = defaultSubmit }: RsvpControlsProps) {
   const [error, setError] = useState<string | null>(null);
   const [chosenSquadId, setChosenSquadId] = useState<string | null>(null);
   const [committedSquadId, setCommittedSquadId] = useState<string | null>(null);
+  const [clock, setClock] = useState("");
+  const eta = match.kickoffAt ? arrangedArrivalFromClock(match.kickoffAt, clock, squad.timezone) : null;
   const submitting = useRef(false);
   const sideNeeded = viewer.sideSelectionNeeded === true && viewer.viewerSquadId == null && awaySquad != null
     && match.opponentResponse?.status === "accepted";
@@ -53,7 +58,7 @@ function RsvpChoices({ match, submit = defaultSubmit }: RsvpControlsProps) {
   const validSide = selectedSquadId === squad.id || (awaySquad != null && selectedSquadId === awaySquad.id);
   const fixedSquad = [squad, awaySquad].find((side) => side?.id === fixedSquadId);
 
-  async function choose(rsvp: RsvpInput['rsvp']) {
+  async function choose(rsvp: RsvpInput['rsvp'], arrangedArrivalAt?: string | null) {
     if (submitting.current) return;
     setError(null);
     if (sideNeeded && !validSide) {
@@ -64,7 +69,7 @@ function RsvpChoices({ match, submit = defaultSubmit }: RsvpControlsProps) {
     submitting.current = true;
     setPending(rsvp);
     try {
-      await submit(matchId, rsvp, squadId);
+      await submit(matchId, rsvp, squadId, arrangedArrivalAt);
       if (squadId) setCommittedSquadId(squadId);
       router.refresh();
     } catch (cause) {
@@ -98,6 +103,7 @@ function RsvpChoices({ match, submit = defaultSubmit }: RsvpControlsProps) {
       {awaySquad && fixedSquad && (
         <p className="text-sm text-foreground-muted">Representing {fixedSquad.name}. Your side cannot be changed for this match.</p>
       )}
+      {match.arrangedArrivalAt && <p className="text-sm text-foreground-muted">In, arriving ~{new Date(match.arrangedArrivalAt).toLocaleTimeString("en-US", {hour:"numeric",minute:"2-digit",timeZone:squad.timezone})}</p>}
       <div className="flex flex-wrap gap-2">
         {CHOICES.map((choice) => {
           const selected = current === choice.value;
@@ -117,21 +123,30 @@ function RsvpChoices({ match, submit = defaultSubmit }: RsvpControlsProps) {
           );
         })}
       </div>
+      {match.kickoffAt && Date.now() <= Date.parse(match.kickoffAt)-30*60_000 && <details className="text-sm text-foreground-muted">
+        <summary className="cursor-pointer">Coming late</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <label>Arrival time ({squad.timezone})<input type="time" aria-label="Arranged arrival time" value={clock} onChange={event=>setClock(event.target.value)} className="ml-2 rounded-xl border border-border bg-background px-3 py-2" /></label>
+          <p>Does not count toward the lock until you arrive. Declare at least 30 minutes before kickoff.</p>
+          {match.arrangedArrivalAt && <Button variant="secondary" disabled={pending !== null} onClick={()=>void choose("in",null)}>Arriving on time instead</Button>}
+          <Button disabled={pending !== null || !eta || (sideNeeded && !validSide)} onClick={()=>{if(eta)void choose('in',eta);}}>In, arriving ~{clock || '…'}</Button>
+        </div>
+      </details>}
       <p className="text-sm text-foreground-muted">
         {current === "waitlist"
           ? "You are on the waitlist. A place frees up and you are in."
-          : CHOICES.find((choice) => choice.value === current)?.hint ?? "You have not answered yet."}
+          : current === "in" && match.arrangedArrivalAt ? "On the bench until you arrive." : CHOICES.find((choice) => choice.value === current)?.hint ?? "You have not answered yet."}
       </p>
       {error && <p role="alert" className="text-sm text-warning">{error}</p>}
     </div>
   );
 }
 
-export async function defaultSubmit(matchId: string, rsvp: RsvpInput['rsvp'], squadId?: string): Promise<void> {
+export async function defaultSubmit(matchId: string, rsvp: RsvpInput['rsvp'], squadId?: string, arrangedArrivalAt?: string | null): Promise<void> {
   const response = await fetch(routes.rsvp(encodeURIComponent(matchId)), {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ rsvp, ...(squadId ? { squadId } : {}) }),
+    body: JSON.stringify({ rsvp, ...(squadId ? { squadId } : {}), ...(arrangedArrivalAt !== undefined ? { arrangedArrivalAt } : {}) }),
   });
   if (!response.ok) {
     const body: { message?: string } | null = await response.json().catch(() => null);

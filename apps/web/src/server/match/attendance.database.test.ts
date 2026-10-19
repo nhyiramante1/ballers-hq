@@ -383,7 +383,7 @@ describe("played never-locked attendance against a real database", () => {
     await addPlayer(harness.db, { matchId: world.match.id, hostId: world.host.id, userId: newcomer.id, now: new Date(now.getTime() + 1000) });
     const rows = await harness.db.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, world.match.id), eq(matchPlayers.userId, newcomer.id)));
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ source: "app", rsvp: "in", attendance: "late", checkedInAt: now });
+    expect(rows[0]).toMatchObject({ source: "app", rsvp: "in", attendance: "present", checkedInAt: now });
     if (ended) {
       await expect(submitRating(harness.db, { matchId: world.match.id, playerId: world.absent.id, raterId: newcomer.id, input: { stars: 4 }, now }))
         .rejects.toMatchObject({ code: "forbidden" });
@@ -393,6 +393,8 @@ describe("played never-locked attendance against a real database", () => {
       await expect(submitRating(harness.db, { matchId: world.match.id, playerId: rows[0]!.id, raterId: world.host.id, input: { stars: 4 }, now }))
         .resolves.toMatchObject({ playerId: rows[0]!.id });
     }
+    await addPlayer(harness.db, { matchId: world.match.id, hostId: world.host.id, name: "Evening Guest", now: new Date(now.getTime() + 120 * 60_000) });
+    await harness.db.update(matches).set({ratingsRevealedAt:now}).where(eq(matches.id,world.match.id));
     await expect(addPlayer(harness.db, { matchId: world.match.id, hostId: world.host.id, name: "Closed Guest", now: new Date(now.getTime() + 120 * 60_000) }))
       .rejects.toMatchObject({ code: "rsvp_closed" });
   });
@@ -409,7 +411,7 @@ describe("played never-locked attendance against a real database", () => {
     await expect(addPlayer(harness.db, { matchId: world.match.id, hostId: world.player.id, userId: outsider.id, now }))
       .rejects.toMatchObject({ code: "forbidden" });
     expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.guestName, "Walk-on Guest")))[0])
-      .toMatchObject({ attendance: "late", checkedInAt: now, source: "host_added" });
+      .toMatchObject({ attendance: "present", checkedInAt: now, source: "host_added" });
     expect((await createMatchService(harness.db).get(world.match.id, world.player.id)).viewer.canAddPlayer).toBe(true);
   });
 

@@ -91,7 +91,7 @@ describe("vouchForPlayer", () => {
   });
 
   /** Somebody who did not check in has no more standing than the record already has. */
-  it("refuses a non-host who did not check in", async () => {
+  it("allows a squad controller who did not check in", async () => {
     const { seed, matchId, subjectId } = completedWithNoShow();
     const match = seed.matches.find((entry) => entry.id === matchId)!;
     match.hostId = "10000000-0000-4000-8000-000000000009";
@@ -102,7 +102,7 @@ describe("vouchForPlayer", () => {
     }
     const api = createMockApi(seed);
 
-    await expectCode(api.vouchForPlayer(matchId, subjectId), "forbidden");
+    expect((await api.vouchForPlayer(matchId, subjectId)).players.find(player => player.id === subjectId)?.attendance).not.toBe("no_show");
   });
 
   it("says not_found for a player who is not on the match", async () => {

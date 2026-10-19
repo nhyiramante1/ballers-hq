@@ -245,10 +245,10 @@ describe("attendanceReview", () => {
     viewerId,
   });
 
-  it("is silent on every match that has not been played out", () => {
+  it("is silent before kickoff and on cancelled matches", () => {
     // Not merely "not yet": on `cancelled` there is no attendance to review at all, and
     // rendering an empty record over a match nobody played implies one was taken.
-    for (const status of ["draft", "filling", "locked", "at_risk", "live", "cancelled"] as const) {
+    for (const status of ["draft", "filling", "locked", "at_risk", "cancelled"] as const) {
       expect(review(status, [played, absent])).toBeNull();
     }
   });
