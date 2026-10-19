@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { APP_NAME } from '@campus-ball/shared/config';
@@ -43,6 +43,8 @@ import { HomeRevealNotice } from '@/components/home/home-reveal-notice';
 import { HomeMatchTimeline } from '@/components/home/home-match-timeline';
 import { homeTimelineNeedsRefresh, latestFinishedTimeline } from '@/view-models/home-match-timeline';
 import { useHomeTimelineClock } from '@/hooks/use-home-timeline-clock';
+import { HomeRedesignPreview } from '@/dev/home-redesign-preview';
+import type { HomeDesignScene } from '@/dev/home-redesign-fixtures';
 
 /**
  * **The first tab follows the account's mode — owner, 2026-09-26.** Organising shows Fixtures;
@@ -50,7 +52,13 @@ import { useHomeTimelineClock } from '@/hooks/use-home-timeline-clock';
  * swaps whole components instead of changing which hooks one component calls.
  */
 export default function FirstTab() {
-  return useAppMode().appMode === 'organizing' ? <FixturesHome /> : <HomeScreen />;
+  const { appMode } = useAppMode();
+  const { homeDesign, scene } = useLocalSearchParams<{ homeDesign?: string; scene?: string }>();
+  if (__DEV__ && (homeDesign === 'a' || homeDesign === 'b')) {
+    const fixtureScene: HomeDesignScene = scene === 'intra' || scene === 'unplayed' || scene === 'history' ? scene : 'squad';
+    return <HomeRedesignPreview option={homeDesign} scene={fixtureScene} />;
+  }
+  return appMode === 'organizing' ? <FixturesHome /> : <HomeScreen />;
 }
 
 export function HomeScreen() {
