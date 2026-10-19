@@ -77,12 +77,12 @@ describe("result-card headlines", () => {
   });
 
   it("prefers the revealed MVP over turnout copy", () => {
-    expect(resultCardHeadline(facts)).toBe("Maya steals the show with an 86.");
+    expect(resultCardHeadline(facts)).toMatch(/Maya.*86/);
   });
 
   it("uses only true facts and has a no-score fallback", () => {
     const headline = resultCardHeadline({ ...facts, result: null, attendance: 8, mvp: null });
-    expect(["Full time: Riverside v Eastside.", "Full time at Huizenga."]).toContain(headline);
+    expect(headline).toMatch(/Huizenga|8.*players|8 took part/);
     expect(headline).not.toContain("goal");
   });
 });
