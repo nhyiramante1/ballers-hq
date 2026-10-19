@@ -28,6 +28,9 @@ export function latestHomeResult<T extends MatchSummary>(
   // yesterday's revealed game while today's was waiting for its reveal). A completed match's card
   // says "Ratings are open". #268 keeps one latest played card regardless of age.
   return [...matches]
+    // #270 contract first (not played, or nobody present at close), then #268's evidence gate for
+    // finished matches whose attendance has not closed yet.
+    .filter(match => !match.notPlayedAt && !match.attendanceUnrecorded)
     .filter((match) => (match.status === 'completed' || match.status === 'settled') && hasPlayedEvidence(match))
     .filter((match) => {
       const ended = resultEndsAt(match).getTime();
@@ -80,6 +83,9 @@ export function yourRun(
 ): YourRun | null {
   if (!viewer) return null;
   const played = [...matches]
+    // #270 contract first (not played, or nobody present at close), then #268's evidence gate for
+    // finished matches whose attendance has not closed yet.
+    .filter(match => !match.notPlayedAt && !match.attendanceUnrecorded)
     .filter((match) => (match.status === 'completed' || match.status === 'settled') && hasPlayedEvidence(match))
     .sort((a, b) => new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime());
   let streak = 0;

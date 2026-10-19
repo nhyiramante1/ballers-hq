@@ -3,6 +3,7 @@ import { attendanceReview, fullTimeAttribution } from "@campus-ball/shared/match
 import { UndoFullTimeButton } from "./undo-full-time-button";
 
 import { RsvpControls } from "./rsvp-controls";
+import { NotPlayedControl } from "./not-played-control";
 import { VouchButton } from "./vouch-button";
 import { GuestApprovalControls } from "./guest-approval-controls";
 import { formatKickoff } from "@/view-models/public-match";
@@ -66,6 +67,8 @@ export function AuthedMatchView({ match, viewerId }: {
         <p>{endedLabel}</p>
         {match.viewer.canUndoFullTime && match.fullTimeUndoUntil && <UndoFullTimeButton matchId={match.id} until={match.fullTimeUndoUntil} />}
       </section>}
+      <NotPlayedControl matchId={match.id} notPlayedAt={match.notPlayedAt} attendanceUnrecorded={match.attendanceUnrecorded}
+        canMarkNotPlayed={match.viewer.canMarkNotPlayed} canUndoNotPlayed={match.viewer.canUndoNotPlayed} />
       <section aria-label="Turnout" className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
         <p className="text-4xl font-semibold text-foreground">
           {match.counts.confirmed}

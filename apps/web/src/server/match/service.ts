@@ -4,6 +4,7 @@ import { lineupContext } from "../lineup/context";
 import { loadResultCardData } from "./result-card";
 import { loadPodiumCardData } from "./podium-card";
 import { latestClockEvent, manualFullTimeUndoUntil } from "./clock-record";
+import { notPlayedState, NOT_PLAYED_UNDO_MS } from "./not-played-state";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
 import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
@@ -1053,7 +1054,8 @@ async function loadDetail(
   const mvpContests = acceptedSquadContest
     ? [homeRef, awayRef]
     : [null];
-  const mvpResult = status !== "completed" && status !== "settled"
+  const recordedAttendance = players.some(player => player.checkedInAt !== null || player.attendance === "present" || player.attendance === "late");
+  const mvpResult = !recordedAttendance || (status !== "completed" && status !== "settled")
     ? null
     : base.match.ratingsRevealedAt === null
       ? { status: "pending" as const }
@@ -1096,6 +1098,7 @@ async function loadDetail(
         .where(eq(users.id, clockEvent.userId)) : [];
   const automaticEnd = !!clockEvent?.payload && typeof clockEvent.payload === "object" &&
     "automatic" in clockEvent.payload && clockEvent.payload.automatic === true;
+  const notPlayed = await notPlayedState(db, base.match);
   const detail: MatchDetail = {
     endedBy: clockEvent?.kind === "match.ended" ? {
       userId: clockEvent.userId,
@@ -1104,7 +1107,9 @@ async function loadDetail(
       automatic: automaticEnd,
     } : null,
     fullTimeUndoUntil: undoUntil?.toISOString() ?? null,
-    ratingsRevealedAt: base.match.ratingsRevealedAt?.toISOString() ?? null,
+    notPlayedAt: notPlayed?.createdAt.toISOString() ?? null,
+    attendanceUnrecorded: (status === "completed" || status === "settled") && !recordedAttendance,
+    ratingsRevealedAt: recordedAttendance ? base.match.ratingsRevealedAt?.toISOString() ?? null : null,
     podiumCardVersion: base.match.ratingsRevealedAt !== null
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
     organizerTrail,
@@ -1193,6 +1198,9 @@ async function loadDetail(
       canManageMatch: authority.canManageMatch,
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
       canUndoFullTime: authority.canManageMatch && undoUntil !== null && now < undoUntil && now >= base.match.endedAt!,
+      canMarkNotPlayed: authority.canManageMatch && status !== "cancelled" && status !== "draft" && now >= base.match.kickoffAt,
+      canUndoNotPlayed: authority.canManageMatch && notPlayed !== null &&
+        now.getTime() < notPlayed.createdAt.getTime() + NOT_PLAYED_UNDO_MS,
       canManageGuests: authority.canManageRoster,
       canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) &&
         (now < base.match.kickoffAt || now < await attendanceClosesAt(db, base.match)),
@@ -1294,6 +1302,8 @@ function summary(detail: MatchDetail): MatchSummary {
   return {
     endedBy: detail.endedBy ?? null,
     fullTimeUndoUntil: detail.fullTimeUndoUntil ?? null,
+    notPlayedAt: detail.notPlayedAt ?? null,
+    attendanceUnrecorded: detail.attendanceUnrecorded ?? false,
     ratingsRevealedAt: detail.ratingsRevealedAt ?? null,
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,

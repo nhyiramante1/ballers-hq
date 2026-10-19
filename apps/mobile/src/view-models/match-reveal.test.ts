@@ -13,6 +13,8 @@ beforeAll(async () => {
 
 describe('real-match reveal data', () => {
   it('requires a finished, actually revealed result, never just the scheduled clock', () => {
+    expect(matchRevealAvailable({ ...match, attendanceUnrecorded: true })).toBe(false);
+    expect(matchRevealAvailable({ ...match, notPlayedAt: new Date().toISOString() })).toBe(false);
     expect(matchRevealAvailable(match)).toBe(true);
     expect(matchRevealAvailable({ ...match, status: 'live' })).toBe(false);
     expect(matchRevealAvailable({ ...match, ratingReceived: { status: 'pending' }, mvpResult: { status: 'pending' } })).toBe(false);

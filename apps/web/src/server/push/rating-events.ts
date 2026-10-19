@@ -15,6 +15,7 @@ import { loadResultCardData, withRating } from "../match/result-card";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 import { playedRatingUserIds } from "../rating/participants";
+import { hasMatchAttendance } from "../match/played";
 
 export type RatingRevealPushResult = PushDeliveryResult & {
   eligiblePlayers: number;
@@ -117,6 +118,11 @@ export async function notifyRatingsRevealed(
   let slug: string | undefined;
   let personalRecipientIds: string[] = [];
   try {
+    const [match] = await db.select({ cancelledAt: matches.cancelledAt, revealedAt: matches.ratingsRevealedAt })
+      .from(matches).where(eq(matches.id, matchId));
+    if (!match || match.cancelledAt || !match.revealedAt || !await hasMatchAttendance(db, matchId)) {
+      return { eligiblePlayers: 0, configured, sent: 0, failed: 0, retired: 0 };
+    }
     const rows = await db.select({
       userId: ratingHistory.userId,
       slug: matches.slug,

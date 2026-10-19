@@ -64,7 +64,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, updateDetails, setRsvp, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -134,6 +134,7 @@ export default function MatchDetailScreen() {
   const [undoCandidate, setUndoCandidate] = useState<{ id: string; name: string } | null>(null);
   const [undoNotice, setUndoNotice] = useState<{ id: string; name: string } | null>(null);
   const [confirmingFullTimeUndo, setConfirmingFullTimeUndo] = useState(false);
+  const [confirmingNotPlayed, setConfirmingNotPlayed] = useState(false);
 
   if (loading) return <CenteredLoadingScreen label="Loading match…" />;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
@@ -181,10 +182,18 @@ export default function MatchDetailScreen() {
         ) : undefined}>
         <View style={styles.heading}>
           <ThemedText type="caption" themeColor="warning">BALL CALLED OFF</ThemedText>
-          <ThemedText type="title">{cancellation.title}</ThemedText>
+          <ThemedText type="title">{match.notPlayedAt ? 'This match didn’t happen' : cancellation.title}</ThemedText>
           <ThemedText>{match.venue.name}</ThemedText>
-          <ThemedText themeColor="textSecondary">{cancellation.body}</ThemedText>
+          <ThemedText themeColor="textSecondary">{match.notPlayedAt ? 'Attendance and results do not count.' : cancellation.body}</ThemedText>
         </View>
+        {match.viewer.canUndoNotPlayed && <ActionButton label="Undo not played" tone="secondary"
+          disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />}
+        {confirmingNotPlayed && <AlertDialog title="Restore this match?" message="Restore its recorded attendance and results."
+          onDismiss={() => setConfirmingNotPlayed(false)} actions={[
+            { label: 'Keep as is', onPress: () => setConfirmingNotPlayed(false) },
+            { label: 'Confirm', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(true); } },
+          ]} />}
+        {error != null && <ThemedText themeColor="warning">{loadFailureMessage(error, 'Could not restore this match.')}</ThemedText>}
       </Screen>
     );
   }
@@ -475,7 +484,23 @@ export default function MatchDetailScreen() {
         />
       )}
       {/* From full time, not only after the reveal (owner, 2026-10-14): the share is how the group chat hears ratings are open. */}
-      {finished && (
+      {(match.notPlayedAt || match.attendanceUnrecorded || match.viewer.canMarkNotPlayed || match.viewer.canUndoNotPlayed) && (
+        <Section title={match.notPlayedAt ? 'This match didn’t happen' : 'Match played status'}>
+          {(match.notPlayedAt || match.attendanceUnrecorded) && <ThemedText themeColor="textSecondary">
+            {match.notPlayedAt ? 'Attendance and results do not count.' : 'No attendance recorded. Results stay hidden until someone is confirmed as having played.'}
+          </ThemedText>}
+          {(match.viewer.canMarkNotPlayed || match.viewer.canUndoNotPlayed) && <ActionButton
+            label={match.viewer.canUndoNotPlayed ? 'Undo not played' : 'This match didn’t happen'} tone="secondary"
+            disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />}
+        </Section>
+      )}
+      {confirmingNotPlayed && <AlertDialog title={match.viewer.canUndoNotPlayed ? 'Restore this match?' : 'This match didn’t happen?'}
+        message={match.viewer.canUndoNotPlayed ? 'Restore its recorded attendance and results.' : 'Remove attendance penalties, ratings and results. A match controller can undo this within 72 hours.'}
+        onDismiss={() => setConfirmingNotPlayed(false)} actions={[
+          { label: 'Keep as is', onPress: () => setConfirmingNotPlayed(false) },
+          { label: 'Confirm', onPress: () => { setConfirmingNotPlayed(false); void setMatchNotPlayed(match.viewer.canUndoNotPlayed === true); } },
+        ]} />}
+      {finished && !match.attendanceUnrecorded && (
         <>
           {matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />

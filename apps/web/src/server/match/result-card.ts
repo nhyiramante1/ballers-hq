@@ -228,7 +228,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     .innerJoin(squads, eq(squads.id, matches.squadId))
     .innerJoin(venues, eq(venues.id, matches.venueId))
     .where(eq(matches.slug, slug));
-  if (!row) return null;
+  if (!row || row.cancelledAt) return null;
 
   const [away] = row.awaySquadId === null
     ? []
@@ -247,6 +247,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
   }).from(matchPlayers).where(eq(matchPlayers.matchId, row.id));
   const playedCount = attendanceRows.filter((player) =>
     player.checkedInAt !== null || player.attendance === "present" || player.attendance === "late").length;
+  if (playedCount === 0) return null;
   let mvp: ResultCardMvp | null = null;
   if (ratingsRevealed) {
     const participantRows = await db.select({ userId: matchPlayers.userId })

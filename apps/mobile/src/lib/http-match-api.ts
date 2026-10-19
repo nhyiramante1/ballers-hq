@@ -311,6 +311,8 @@ export function createHttpMatchApi({
       post(routes.endMatch(encodeURIComponent(matchId)), {}, matchDetailSchema),
     undoFullTime: (matchId) =>
       post(routes.undoFullTime(encodeURIComponent(matchId)), {}, matchDetailSchema),
+    setMatchNotPlayed: (matchId, undo = false) =>
+      post(routes.notPlayed(encodeURIComponent(matchId)), { undo }, matchDetailSchema),
     disputeMatchResult: (matchId, input) =>
       post(routes.disputeMatchResult(encodeURIComponent(matchId)), input, matchDetailSchema),
     withdrawMatchResultDispute: (matchId, input) =>

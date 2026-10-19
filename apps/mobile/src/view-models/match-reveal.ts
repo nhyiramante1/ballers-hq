@@ -16,6 +16,7 @@ export type PersonalRevealData = {
 };
 
 export function matchRevealAvailable(match: MatchDetail): boolean {
+  if (match.notPlayedAt || match.attendanceUnrecorded) return false;
   if (match.status !== 'completed' && match.status !== 'settled') return false;
   return (match.ratingReceived != null && match.ratingReceived.status !== 'pending')
     || match.mvpResult?.status === 'revealed';
