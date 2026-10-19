@@ -217,6 +217,25 @@ export const matchPlayerSchema = z.object({
   /** False until a host approves a web guest. Unverified never count as confirmed. */
   isVerified: z.boolean(),
   checkedInAt: isoDateTime.nullable(),
+  /**
+   * **"On my way", and when it was said — #273, under the owner's contract pass of 2026-10-18,
+   * authorized for this feature only.**
+   *
+   * Both `optional()` with an `undefined`-to-`null` preprocess, which is what makes this additive:
+   * a build-20 phone parsing a response from a server that predates these fields, or a newer
+   * client reading an older payload, both see `null` and show nothing rather than failing the
+   * whole match payload on a missing key.
+   *
+   * Two fields rather than one computed arrival instant, because the squad is shown the answer the
+   * player gave — "On my way · 10 min" — and a single expiry timestamp can say when a promise ran
+   * out but not what was promised. The screen needs both to show the promise, the time left, or
+   * that it lapsed.
+   */
+  onMyWayAt: z.preprocess(value => value === undefined ? null : value, isoDateTime.nullable().optional()),
+  onMyWayEtaMin: z.preprocess(
+    value => value === undefined ? null : value,
+    z.union([z.literal(5), z.literal(10), z.literal(20)]).nullable().optional(),
+  ),
   attendance: z.enum(ATTENDANCE),
   /** Server-stated attendance repair actions; absent on older servers keeps the legacy fallback. */
   canVouchAttendance: z.boolean().optional(),
@@ -1561,6 +1580,24 @@ export const checkInInput = z.object({
 });
 export type CheckInInput = z.infer<typeof checkInInput>;
 
+/**
+ * **Saying you are on your way, and roughly when — #273, owner's contract pass of 2026-10-18.**
+ *
+ * **No location, deliberately.** Check-in is geofenced because it is the claim that decides
+ * whether a match counted; this is a courtesy to the people waiting, and asking for a position
+ * fix from somebody walking to the pitch would be both unreliable and a privacy cost for a
+ * sentence on a screen.
+ *
+ * The three ETAs are a closed set rather than a free number, matching the three buttons the
+ * player is actually offered and the `match_players_on_my_way_complete` check in the database.
+ * A minute count typed by hand would have to be validated into the same three values anyway, and
+ * an arbitrary "47 minutes" is not an answer the squad can use.
+ */
+export const onMyWayInput = z.object({
+  etaMinutes: z.union([z.literal(5), z.literal(10), z.literal(20)]),
+});
+export type OnMyWayInput = z.infer<typeof onMyWayInput>;
+
 /** Public endpoint — no auth. Creates a shadow profile pending host approval. */
 export const guestTapInInput = z.object({
   name: z.string().trim().min(2).max(40),
@@ -1878,6 +1915,11 @@ export const routes = {
   claimRole: (matchId: string) => `/api/matches/${matchId}/roles/claim`,
   releaseRole: (matchId: string) => `/api/matches/${matchId}/roles/release`,
   checkIn: (matchId: string) => `/api/matches/${matchId}/checkin`,
+  /**
+   * #273. Beside `checkIn` because it answers the same question from the other side of the
+   * walk — "are you coming" rather than "are you here" — and the nudge that asks offers both.
+   */
+  onMyWay: (matchId: string) => `/api/matches/${matchId}/on-my-way`,
   addPlayer: (matchId: string) => `/api/matches/${matchId}/players`,
   /**
    * CB-33. `DELETE` on the same collection `addPlayer` posts to, because it is the same

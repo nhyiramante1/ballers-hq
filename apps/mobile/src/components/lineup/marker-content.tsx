@@ -1,6 +1,7 @@
 import type { Position } from '@campus-ball/shared';
 import { START_RATING } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
+import { playerHasArrived } from '@campus-ball/shared/match-rules';
 import type { Team } from '@campus-ball/shared';
 import { StyleSheet, View } from 'react-native';
 
@@ -66,12 +67,30 @@ export function markerBox(factor: number): { width: number; height: number } {
   return { width: 72 * factor, height: 50 * factor };
 }
 
+/**
+ * **Who is actually here, drawn on the pitch — #273, owner 2026-10-18.**
+ *
+ * Kickoff was 5 PM and much of the squad arrived long after it. Standing at the pitch, the useful
+ * question is not who is in the lineup but who is *present*, and the lineup was answering the
+ * first while being read for the second.
+ *
+ * **Off unless the caller asks**, and the match screen asks only once the match is live. Before
+ * kickoff nobody has arrived, so dimming every marker would turn the whole pitch grey and read as
+ * a rendering fault rather than as information. It also leaves the lineup editor — where this
+ * would be pure noise — untouched by default.
+ *
+ * **Dimmed, not hidden, and the slot stays.** A missing marker says "not picked"; a faded one
+ * says "picked, not here yet", which is the distinction the person waiting cares about. The clock
+ * is drawn as well as the fade because colour alone is not an accessible signal, and a shirt at
+ * 45% opacity on a green pitch is easy to misread as a rendering artefact.
+ */
 export function LineupMarkerContent({
   player,
   colour,
   isViewer,
   density = 'standard',
   scale = 1,
+  showArrival = false,
 }: {
   player: MatchPlayer;
   colour: TeamColours[Team];
@@ -79,12 +98,36 @@ export function LineupMarkerContent({
   density?: MarkerDensity;
   /** Perspective size from the angled pitch; multiplies the density factor. */
   scale?: number;
+  /** Live matches only: fade and flag the players who have not turned up — #273. */
+  showArrival?: boolean;
 }) {
   const f = DENSITY_FACTOR[density] * scale;
   const px = (value: number) => value * f;
+  const awaited = showArrival && !playerHasArrived(player);
   return (
+    /*
+      Spread rather than `awaited && styles.awaited`: that leaves a literal `false` in the style
+      array, and `angled-formation-pitch.test.tsx` introspects these entries with `'transform' in
+      style`, which throws on anything that is not an object. React Native tolerates falsy entries;
+      code that reads the array does not, so the array stays objects-only.
+    */
     <View style={[styles.content, markerBox(f)]}>
-      <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }]}>
+      {/*
+        **The clock sits outside the fade, and that is the whole point of it.**
+
+        It began as a child of the faded wrapper, so the badge compensating for the 45% opacity
+        was itself drawn at 45% — a grey smudge on a dim shirt, which is the exact failure the
+        badge exists to prevent. Opacity multiplies down a subtree and cannot be undone by a
+        child, so the fade now wraps the player and the flag is its sibling.
+      */}
+      {awaited && (
+        <ThemedText
+          accessibilityLabel={`${player.displayName} has not arrived yet`}
+          style={[styles.awaitedClock, { left: px(2), top: px(1), fontSize: px(12), lineHeight: px(14) }]}>
+          🕐
+        </ThemedText>
+      )}
+      <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }, ...(awaited ? [styles.awaited] : [])]}>
         <PlayerJersey colour={colour} number={player.jerseyNo} scale={f} />
         {isViewer && (
           <View
@@ -95,16 +138,16 @@ export function LineupMarkerContent({
         )}
       </View>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
-        style={[styles.positionLabel, { left: px(8), width: px(30), top: px(27), fontSize: px(player.preferredPositions?.[0] ? 7 : 6), lineHeight: px(10) }]}>
+        style={[styles.positionLabel, { left: px(8), width: px(30), top: px(27), fontSize: px(player.preferredPositions?.[0] ? 7 : 6), lineHeight: px(10) }, ...(awaited ? [styles.awaited] : [])]}>
         {compactPreferredPosition(player.preferredPositions?.[0] ?? null)}
       </ThemedText>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} maxFontSizeMultiplier={1.2}
-        style={[styles.ratingText, { right: px(14), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }]}>
+        style={[styles.ratingText, { right: px(14), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }, ...(awaited ? [styles.awaited] : [])]}>
         {player.rating ?? START_RATING}
       </ThemedText>
       <ThemedText
         numberOfLines={1}
-        style={[styles.playerName, { left: px(1), right: px(1), top: px(36), fontSize: px(10), lineHeight: px(12), textShadowRadius: px(3) }]}>
+        style={[styles.playerName, { left: px(1), right: px(1), top: px(36), fontSize: px(10), lineHeight: px(12), textShadowRadius: px(3) }, ...(awaited ? [styles.awaited] : [])]}>
         {compactLineupName(player.displayName)}
       </ThemedText>
     </View>
@@ -112,6 +155,13 @@ export function LineupMarkerContent({
 }
 
 const styles = StyleSheet.create({
+  /**
+   * 45%: enough that the shirt colour and the name are still legible — the squad needs to know
+   * *who* is missing, not merely that somebody is — while clearly reading as secondary to the
+   * players standing on the pitch.
+   */
+  awaited: { opacity: 0.45 },
+  awaitedClock: { position: 'absolute', zIndex: 2 },
   content: { position: 'relative' },
   positionLabel: { position: 'absolute', color: 'rgba(255,255,255,0.58)', fontWeight: '800' },
   jerseyWrap: { position: 'absolute' },

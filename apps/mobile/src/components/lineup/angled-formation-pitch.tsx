@@ -36,6 +36,7 @@ export function AngledFormationPitch({
   viewerId = null,
   opponentName = null,
   flat = false,
+  showArrival = false,
 }: {
   players: MatchPlayer[];
   squadName: string;
@@ -45,6 +46,8 @@ export function AngledFormationPitch({
   viewerId?: string | null;
   /** A typed off-app opponent has no hidden squad sheet to wait for. */
   opponentName?: string | null;
+  /** #273. Live matches only: fade and flag players who have not turned up. */
+  showArrival?: boolean;
   /**
    * **Drawn top-down instead of angled — owner, 2026-09-30:** *"an option to have the regular non
    * slanted pitch view for the only-one-team-on-the-pitch situations."* The same one side across the
@@ -115,6 +118,7 @@ export function AngledFormationPitch({
                 colour={colour}
                 isViewer={player.userId !== null && player.userId === viewerId}
                 scale={point.scale}
+                showArrival={showArrival}
               />
             </View>
           );

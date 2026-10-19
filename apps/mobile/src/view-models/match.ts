@@ -1,6 +1,6 @@
 import { LOCALE, TIMEZONE } from '@campus-ball/shared/config';
 import type { MatchDetail, MatchPlayer, MatchRole, MatchSummary } from '@campus-ball/shared/contract';
-import { acceptsMatchActions, countsAsConfirmed, isFinished, rsvpCountsAsConfirmed, showsInRecent } from '@campus-ball/shared/match-rules';
+import { acceptsMatchActions, countsAsConfirmed, isFinished, onMyWayIsPending, playerHasArrived, rsvpCountsAsConfirmed, showsInRecent } from '@campus-ball/shared/match-rules';
 import { dropOutCountsAsNoShow, dropOutCutoff } from '@campus-ball/shared/reminders';
 import { zonedParts, zonedWallTimeToUtc } from '@campus-ball/shared/time';
 
@@ -623,4 +623,35 @@ export function canRejectGuest(
     status !== 'settled' &&
     player.source === 'web_guest' &&
     !player.isVerified;
+}
+
+/**
+ * **What the squad reads under a name when somebody says they are on the way — #273.**
+ *
+ * Two forms, because a promise and a lapsed promise are different facts and the person reading
+ * this is deciding whether to keep waiting:
+ *
+ * - **Still standing:** `On my way · 10 min`. The answer as given.
+ * - **Lapsed:** `Said 10 min, 22 min ago`. Unflattering and true.
+ *
+ * **It does not vanish on expiry, and that is the decision in this function.** A disappeared
+ * promise is indistinguishable from never having answered, so hiding it would quietly convert
+ * "told us and did not come" into "said nothing" — flattering the one player it describes at the
+ * expense of the ten deciding whether to start without them. The dimmed markers on the pitch make
+ * the same trade for the same reason.
+ *
+ * Returns `null` once they arrive: `playerHasArrived` is then the whole story, and a stale ETA
+ * under the name of somebody standing on the pitch is noise.
+ */
+export function arrivalStatusLabel(
+  player: Pick<MatchPlayer, 'onMyWayAt' | 'onMyWayEtaMin' | 'checkedInAt' | 'attendance'>,
+  now: Date,
+): string | null {
+  if (playerHasArrived(player)) return null;
+  if (!player.onMyWayAt || !player.onMyWayEtaMin) return null;
+  if (onMyWayIsPending(player, now)) return `On my way · ${player.onMyWayEtaMin} min`;
+  const elapsedMin = Math.floor((now.getTime() - new Date(player.onMyWayAt).getTime()) / 60_000);
+  return elapsedMin >= 60
+    ? `Said ${player.onMyWayEtaMin} min, over an hour ago`
+    : `Said ${player.onMyWayEtaMin} min, ${elapsedMin} min ago`;
 }

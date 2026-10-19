@@ -37,7 +37,12 @@ import { isSignedOut, sharedLinkSignInHref } from '@/view-models/sign-in';
  * it in the stack would put a spinner behind the match, and back would land on it again.
  */
 export default function MatchBySlugScreen() {
-  const params = useLocalSearchParams<{ slug: string; checkin?: string }>();
+  const params = useLocalSearchParams<{
+    slug: string;
+    checkin?: string;
+    omw?: string;
+    notcoming?: string;
+  }>();
   const slug = typeof params.slug === 'string' ? params.slug : '';
   const api = useMatchApi();
   const [state, setState] = useState<'loading' | 'missing' | 'signedOut' | 'failed'>('loading');
@@ -49,9 +54,18 @@ export default function MatchBySlugScreen() {
     try {
       const match = await api.getMatchBySlug(slug);
       if (generation !== requestGeneration.current) return;
-      router.replace((params.checkin === '1'
-        ? `/check-in/${match.id}?action=1`
-        : `/match/${match.id}`) as never);
+      /**
+       * #273. The three answers on an arrival nudge land here, and only "I'm here" goes somewhere
+       * of its own: check-in needs the location screen. "On my way" and "Not coming" are a choice
+       * and a confirmation, so they open the match itself with a flag — the screen already holds
+       * the roster, the mutation and the house dialog, and a separate screen for each would be two
+       * more routes carrying one question apiece.
+       */
+      const destination = params.checkin === '1' ? `/check-in/${match.id}?action=1`
+        : params.omw === '1' ? `/match/${match.id}?omw=1`
+        : params.notcoming === '1' ? `/match/${match.id}?notcoming=1`
+        : `/match/${match.id}`;
+      router.replace(destination as never);
     } catch (cause) {
       if (generation !== requestGeneration.current) return;
       // Someone can follow a shared link without an account — that is the whole point of
@@ -62,7 +76,7 @@ export default function MatchBySlugScreen() {
       else if (isMissingFailure(cause)) setState('missing');
       else setState('failed');
     }
-  }, [api, params.checkin, slug]);
+  }, [api, params.checkin, params.omw, params.notcoming, slug]);
 
   useFocusEffect(useCallback(() => {
     void resolve();

@@ -667,6 +667,20 @@ export const matchPlayers = pgTable(
     isVerified: boolean("is_verified").notNull().default(true),
 
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+    /**
+     * **"On my way", and when they said it — #273.**
+     *
+     * Two columns rather than one `expected_arrival_at`, because the squad is shown the answer
+     * the player actually gave ("On my way · 10 min") and a single pre-computed instant cannot
+     * say what was promised, only when it runs out. Keeping both means the strip can show the
+     * promise, the time left, or that it has expired, without the server deciding which.
+     *
+     * Nothing clears these on arrival. `checked_in_at` and `attendance` already answer "are they
+     * here", and a cleared ETA would erase the one fact worth keeping: somebody who said five
+     * minutes three times and never came is exactly the signal the reliability maths is for.
+     */
+    onMyWayAt: timestamp("on_my_way_at", { withTimezone: true }),
+    onMyWayEtaMin: integer("on_my_way_eta_min"),
     attendance: text("attendance").$type<Attendance>().notNull().default("unknown"),
     team: text("team").$type<Team>(),
     /** A discrete slot is position + one-based ordinal, e.g. the second defender. */
@@ -691,6 +705,17 @@ export const matchPlayers = pgTable(
     check(
       "match_players_lineup_slot_complete",
       sql`(${t.team} is null and ${t.lineupPosition} is null and ${t.lineupOrdinal} is null) or (${t.team} is not null and ${t.lineupPosition} is not null and ${t.lineupOrdinal} > 0)`,
+    ),
+    /**
+     * Both or neither, and only the three ETAs the owner offers — #273. Modelled on the lineup
+     * slot check above for the same reason: a stated ETA with no timestamp cannot be aged out,
+     * and a timestamp with no ETA cannot be displayed, so either half alone is a row the feature
+     * has no way to read. The value check is here rather than only in app code because this is
+     * the one place a bad write cannot get past.
+     */
+    check(
+      "match_players_on_my_way_complete",
+      sql`(${t.onMyWayAt} is null and ${t.onMyWayEtaMin} is null) or (${t.onMyWayAt} is not null and ${t.onMyWayEtaMin} in (5, 10, 20))`,
     ),
   ],
 );

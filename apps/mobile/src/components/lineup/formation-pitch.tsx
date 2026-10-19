@@ -55,6 +55,7 @@ export function FormationPitch({
   teamColours = DEFAULT_TEAM_COLOURS,
   angled = false,
   oneSide = angled,
+  showArrival = false,
 }: {
   players: MatchPlayer[];
   viewerId: string | null;
@@ -63,6 +64,8 @@ export function FormationPitch({
   editing?: boolean;
   overlay?: ReactNode;
   playerInteraction?: (player: MatchPlayer) => PlayerMarkerInteraction;
+  /** #273. Live matches only: fade and flag players who have not turned up. */
+  showArrival?: boolean;
   teamColours?: TeamColours;
   /**
    * Draw one squad across the whole pitch, seen from behind the goal. A mode of this pitch
@@ -105,6 +108,7 @@ export function FormationPitch({
             teamColours={teamColours}
             angled={angled}
             oneSide={oneSide}
+            showArrival={showArrival}
           />
         ))}
       </View>
@@ -168,6 +172,7 @@ function PlayerMarker({
   teamColours,
   angled,
   oneSide,
+  showArrival,
 }: {
   player: AssignedPlayer;
   peers: AssignedPlayer[];
@@ -177,6 +182,7 @@ function PlayerMarker({
   teamColours: TeamColours;
   angled: boolean;
   oneSide: boolean;
+  showArrival: boolean;
 }) {
   const { scale, ...position } = markerPosition(player, peers, angled, oneSide);
   const preferredPosition = player.preferredPositions?.[0] ?? null;
@@ -214,6 +220,7 @@ function PlayerMarker({
           isViewer={isViewer}
           density={density}
           scale={scale}
+          showArrival={showArrival}
         />
       </Pressable>
     </GestureDetector>

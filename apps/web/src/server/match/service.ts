@@ -66,7 +66,11 @@ import {
   expectedTurnout,
   type MatchOutcome,
 } from "@campus-ball/shared/reliability";
-import { latestSchedulableEnd, remindersAreSchedulable } from "@campus-ball/shared/reminders";
+import {
+  isArrivalEtaMinutes,
+  latestSchedulableEnd,
+  remindersAreSchedulable,
+} from "@campus-ball/shared/reminders";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { ApiError } from "../errors";
 import { acceptableName, acceptableText } from "../moderation/name-filter";
@@ -400,6 +404,13 @@ function toMatchPlayer(
     source: row.source,
     isVerified: row.isVerified,
     checkedInAt: row.checkedInAt?.toISOString() ?? null,
+    /**
+     * #273. Projected for every player, not only the viewer: the squad standing at the pitch is
+     * the audience for "On my way · 10 min", and a viewer-only field would leave them looking at
+     * a roster that still says nothing while their phone has the answer.
+     */
+    onMyWayAt: row.onMyWayAt?.toISOString() ?? null,
+    onMyWayEtaMin: isArrivalEtaMinutes(row.onMyWayEtaMin) ? row.onMyWayEtaMin : null,
     attendance: row.attendance,
     team: row.team,
     lineupSlot: row.lineupPosition && row.lineupOrdinal

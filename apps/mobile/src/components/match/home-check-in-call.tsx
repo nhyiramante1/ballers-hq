@@ -17,5 +17,16 @@ export function HomeCheckInCall({ match }: { match: MatchSummary }) {
   }, []);
   const prompt = checkInPrompt(match, now);
   if (!prompt) return null;
-  return <CheckInCallout prompt={prompt} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />;
+  /**
+   * #273. The same three destinations the notification actions resolve to, so an answer means the
+   * same thing and lands in the same place whether it came from a lock screen or from Home.
+   */
+  return (
+    <CheckInCallout
+      prompt={prompt}
+      onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)}
+      onOnMyWay={() => router.push(`/match/${match.id}?omw=1` as never)}
+      onNotComing={() => router.push(`/match/${match.id}?notcoming=1` as never)}
+    />
+  );
 }

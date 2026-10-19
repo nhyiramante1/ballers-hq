@@ -6,6 +6,9 @@ vi.mock('expo-image', () => ({ Image: 'Image' }));
 
 
 vi.mock('expo-symbols', () => ({ SymbolView: (props: unknown) => ({ type: 'symbol-view', props }) }));
+
+/** One fixed instant, so an arrival label cannot make this suite depend on the wall clock. */
+const NOW = new Date('2026-08-14T20:30:00Z');
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
 vi.mock('@/components/ui/avatar', () => ({ Avatar: (props: unknown) => ({ type: 'avatar', props }) }));
 vi.mock('@/components/ui/reliability-badge', () => ({
@@ -33,7 +36,7 @@ describe('RosterRow action consequences', () => {
     if (!player) throw new Error('Missing pending guest fixture');
     const onReject = vi.fn();
 
-    const reject = buttons(RosterRow({ player, onReject }))
+    const reject = buttons(RosterRow({ now: NOW, player, onReject }))
       .find((button) => button.props.label === 'Reject');
     expect(reject?.props.tone).toBe('warning');
     reject?.props.onPress();
@@ -44,7 +47,7 @@ describe('RosterRow action consequences', () => {
     const player = createFixtureState().matches[0]?.players.find((candidate) => candidate.isVerified);
     if (!player) throw new Error('Missing verified player fixture');
 
-    const row = RosterRow({ player, squadRole: 'manager' }) as ReactElement<{
+    const row = RosterRow({ now: NOW, player, squadRole: 'manager' }) as ReactElement<{
       accessibilityLabel: string;
       children: unknown;
     }>;
@@ -67,8 +70,8 @@ describe('RosterRow action consequences', () => {
     const player = createFixtureState().matches[0]?.players.find((candidate) => candidate.isVerified);
     if (!player) throw new Error('Missing verified player fixture');
 
-    const marked = RosterRow({ player, blocked: true }) as ReactElement<{ accessibilityLabel: string }>;
-    const plain = RosterRow({ player, blocked: false }) as ReactElement<{ accessibilityLabel: string }>;
+    const marked = RosterRow({ now: NOW, player, blocked: true }) as ReactElement<{ accessibilityLabel: string }>;
+    const plain = RosterRow({ now: NOW, player, blocked: false }) as ReactElement<{ accessibilityLabel: string }>;
 
     expect(marked.props.accessibilityLabel).toContain(`${player.displayName}, blocked`);
     expect(marked.props.accessibilityLabel).not.toContain('Blocked player');

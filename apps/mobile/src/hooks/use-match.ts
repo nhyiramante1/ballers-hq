@@ -1,4 +1,4 @@
-import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, RemindSquadInput, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, SaveSideLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
+import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, OnMyWayInput, RemindSquadInput, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, SaveSideLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -164,6 +164,9 @@ export function useMatch(matchId: string) {
     error,
     refresh,
     setRsvp: (input: RsvpInput) => mutate(() => api.setRsvp(matchId, input)),
+    // #273. Goes through the same `mutate` as every other write, so the single-flight guard,
+    // the pending flag and the preserved error all behave exactly as the RSVP row's do.
+    sayOnMyWay: (input: OnMyWayInput) => mutate(() => api.sayOnMyWay(matchId, input)),
     remindSquad,
     updateDetails: (input: UpdateMatchDetailsInput) => mutate(() => api.updateMatchDetails(matchId, input)),
     transferHost: (input: TransferHostInput) => mutate(() => api.transferHost(matchId, input)),
