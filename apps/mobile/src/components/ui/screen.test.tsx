@@ -267,6 +267,15 @@ describe('CV-194 — the theme control starts the content flow', () => {
     expect(findByType(wrapper, ThemeToggle)).not.toBeNull();
   });
 
+  it('shares the theme row with the page header while allowing its name to shrink', () => {
+    const output = Screen({ children: 'body', leadingControl: 'BALLERS HQ · Marcus Hale · NEW MATCH' });
+    const wrapper = findParentOf(output, ThemeToggle);
+    expect(containsText(wrapper, 'BALLERS HQ · Marcus Hale · NEW MATCH')).toBe(true);
+    const styles = collectStyles(wrapper);
+    expect(styles).toContainEqual({ flex: 1, minWidth: 0 });
+    expect(countByType(output, ThemeToggle)).toBe(1);
+  });
+
   it('renders before the screen body', () => {
     const scrollView = findByType(Screen({ children: 'body' }), ScrollView);
     const content = scrollView?.props.children as TestElement;

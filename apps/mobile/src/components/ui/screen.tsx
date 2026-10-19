@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.two,
   },
-  leadingControl: { flexShrink: 1 },
+  leadingControl: { flex: 1, minWidth: 0 },
   pinned: { width: '100%', alignItems: 'center', borderBottomWidth: 1 },
   pinnedInner: {
     width: '100%',

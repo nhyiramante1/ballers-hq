@@ -154,6 +154,8 @@ function ProfileScreen() {
   return (
     <Screen
       wideLayout
+      leadingControl={!wideWeb && player ? <ActionButton label="Account" tone="secondary" style={styles.accountAction}
+        onPress={() => router.push('/account')} /> : undefined}
       wideContext={player ? (
         <ProfileWideContext
           profile={player}
@@ -222,17 +224,6 @@ function ProfileScreen() {
             <StatTile label="MVP awards" value={String(player.mvpAwards ?? 0)} />
           </View>
 
-          {/* Below the card, not beside it. This tab's subject is how you are doing;
-              account settings are a different thing that happens to belong to the same
-              person, and putting them at the end keeps the screen's one dominant object
-              intact. */}
-          {!wideWeb && (
-            <ActionButton
-              label="Account"
-              tone="secondary"
-              onPress={() => router.push('/account')}
-            />
-          )}
           {modeError && (
             <ThemedText accessibilityRole="alert" themeColor="warning">{modeError}</ThemedText>
           )}
@@ -243,6 +234,7 @@ function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  accountAction: { alignSelf: 'flex-start' },
   reliability: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   stats: { flexDirection: 'row', gap: Spacing.two },
 });

@@ -45,8 +45,8 @@ vi.mock('@/components/ui/reliability-badge', () => ({
   ReliabilityBadge: () => createElement('span', null, 'Reliability mark'),
 }));
 vi.mock('@/components/ui/screen', () => ({
-  Screen: ({ children, wideContext }: { children: ReactNode; wideContext?: ReactNode }) => (
-    createElement('div', null, children, layout.wide ? wideContext : null)
+  Screen: ({ children, wideContext, leadingControl }: { children: ReactNode; wideContext?: ReactNode; leadingControl?: ReactNode }) => (
+    createElement('div', null, leadingControl, children, layout.wide ? wideContext : null)
   ),
 }));
 

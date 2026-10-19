@@ -106,17 +106,20 @@ export function HomeScreen() {
 
   return (
     <Screen scrollRef={pull.scrollRef} scrollProps={pull.scrollProps} wideLayout
+      leadingControl={<View testID="home-header" style={styles.titleRow}>
+        <View style={styles.identity}>
+          <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
+          <ThemedText type="section" numberOfLines={1}>{homeTitle(viewer)}</ThemedText>
+        </View>
+        {state === 'ready' && <CornerActionButton glyph="+" label="NEW MATCH" accessibleLabel="Call a new match"
+          onPress={() => router.push('/create' as never)} />}
+      </View>}
       wideContext={state === 'ready' ? <View style={styles.hero}>
         {prompts}
         {next && <HomeWideContext match={next} following={rest[0] ?? null} viewerId={viewerId} showCheckIn={false} />}
         {run && <YourRunCard run={run} />}
       </View> : undefined}>
       <PullIndicator stage={pull.stage} />
-      <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
-      <View style={styles.titleRow}>
-        <ThemedText type="section" numberOfLines={1} style={styles.playerName}>{homeTitle(viewer)}</ThemedText>
-        {state === 'ready' && <CornerActionButton glyph="+" label="NEW MATCH" accessibleLabel="Call a new match" onPress={() => router.push('/create' as never)} />}
-      </View>
       {state === 'signed-out' && <View style={styles.empty}>
         <ThemedText themeColor="textSecondary">Your next ball is whatever the squad has called. Sign in to see it.</ThemedText>
         <ActionButton label="Sign in" onPress={() => router.push('/sign-in' as never)} />
@@ -164,11 +167,11 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  identity: { flex: 1, minWidth: 0, gap: Spacing.half },
   hero: { gap: Spacing.three },
   empty: { gap: Spacing.three },
   highlight: { gap: Spacing.two },
   stats: { flexDirection: 'row', gap: Spacing.two },
   upcoming: { gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
-  playerName: { flex: 1, minWidth: 0 },
 });

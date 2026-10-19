@@ -18,7 +18,7 @@ vi.mock('@/hooks/use-matches', () => ({ useMatches: () => ({ matches: seams.matc
 vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => seams.wide }));
 vi.mock('@/hooks/use-pull-to-refresh', () => ({ usePullToRefresh: () => ({ scrollProps: {}, stage: 'idle' }) }));
 vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ browseAsGuest: vi.fn() }) }));
-vi.mock('@/components/ui/screen', () => ({ Screen: ({ children, wideContext }: { children: import('react').ReactNode; wideContext?: import('react').ReactNode }) => <>{seams.wide && wideContext}{children}</> }));
+vi.mock('@/components/ui/screen', () => ({ Screen: ({ children, wideContext, leadingControl }: { children: import('react').ReactNode; wideContext?: import('react').ReactNode; leadingControl?: import('react').ReactNode }) => <>{leadingControl}{seams.wide && wideContext}{children}</> }));
 vi.mock('@/components/home/home-result-banner', async () => {
   const { MatchRatingCard } = await import('@/components/rating/match-rating-card');
   return { HomeResultBanner: ({ match, timeline }: { match: MatchDetail; timeline?: import('react').ReactNode }) => <><MatchRatingCard match={match} />result-banner-marker{`result-for-${match.id}`}{timeline}result-actions-marker</> };
@@ -30,6 +30,9 @@ vi.mock('@/components/organiser/fixtures-home', () => ({ FixturesHome: () => nul
 vi.mock('@/components/squad/squad-next-match', () => ({ SquadNextMatch: ({ showTimeline }: { showTimeline?: boolean }) => showTimeline ? 'upcoming-marker-with-timeline' : 'upcoming-marker' }));
 vi.mock('@/components/ui/match-row-compact', () => ({ MatchRowCompact: () => null }));
 vi.mock('@/components/ui/action-button', () => ({ ActionButton: (props: { label: string; onPress: () => void }) => { seams.buttons.push(props); return props.label; } }));
+vi.mock('@/components/ui/corner-action-button', () => ({ CornerActionButton: (props: { label: string; onPress: () => void }) => {
+  seams.buttons.push(props); return props.label;
+} }));
 import { HomeScreen } from '@/app/(tabs)/index';
 
 let match: MatchDetail;
@@ -51,6 +54,16 @@ function render(nonPlayer = false, extra: Partial<MatchDetail> = {}, upcoming = 
 }
 
 describe('actual Home after reveal', () => {
+  it('keeps the brand, player name and working New match action together in the shared header', () => {
+    const html = render();
+    expect(html).toContain('home-header');
+    expect(html).toContain('BALLERS HQ');
+    expect(html).toContain(seams.viewer!.nickname!);
+    seams.push.mockClear();
+    seams.buttons.find(button => button.label === 'NEW MATCH')!.onPress();
+    expect(seams.push).toHaveBeenCalledWith('/create');
+    expect(html.indexOf('home-header')).toBeLessThan(html.indexOf('result-banner-marker'));
+  });
   it.each([false, true])('offers a non-playing squad member the rate prompt (wide %s)', wide => {
     seams.wide = wide;
     seams.matches = [{ ...match, status: 'completed', ratingsRevealedAt: null,
