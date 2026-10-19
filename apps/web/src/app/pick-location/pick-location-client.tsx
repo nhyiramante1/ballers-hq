@@ -7,6 +7,8 @@ import { BallMark } from "@/components/brand/ball-mark";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/surfaces";
 import { pickerReturnUrl, type PickedCoordinate } from "./location";
+import { fitPickerViewport, MAP_VIEWS, readMapView, rememberMapView, type MapView } from "./map-view";
+import styles from "./pick-location.module.css";
 
 type MapKitCoordinate = PickedCoordinate;
 type MapKitPlace = { name?: string; formattedAddress?: string; coordinate: MapKitCoordinate };
@@ -17,6 +19,7 @@ type MapKitMarker = {
   addEventListener(type: "drag-end", listener: (event: { coordinate: MapKitCoordinate }) => void): void;
 };
 type MapKitMap = {
+  mapType: string;
   region: unknown;
   center: MapKitCoordinate;
   cameraDistance: number;
@@ -27,8 +30,9 @@ type MapKitMap = {
 type MapKitApi = {
   loadedLibraries: string[];
   ColorScheme: { Adaptive: "adaptive" };
+  MapType: Record<MapView, string>;
   Coordinate: new (latitude: number, longitude: number) => MapKitCoordinate;
-  Map: new (element: HTMLElement, options: { colorScheme: "adaptive" }) => MapKitMap;
+  Map: new (element: HTMLElement, options: { colorScheme: "adaptive"; mapType: string; showsMapTypeControl: boolean }) => MapKitMap;
   MarkerAnnotation: new (
     coordinate: MapKitCoordinate,
     options: { title: string; color: string },
@@ -63,6 +67,7 @@ export function PickLocationClient({
   previewStub?: boolean;
   previewTheme?: "light" | "dark";
 }) {
+  const pickerElement = useRef<HTMLElement>(null);
   const mapElement = useRef<HTMLDivElement>(null);
   const map = useRef<MapKitMap | null>(null);
   const marker = useRef<MapKitMarker | null>(null);
@@ -72,15 +77,27 @@ export function PickLocationClient({
   const [results, setResults] = useState<MapKitPlace[]>([]);
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [mapView, setMapView] = useState<MapView>("Standard");
+
+  useEffect(() => {
+    if (pickerElement.current && window.visualViewport) {
+      return fitPickerViewport(pickerElement.current, window.visualViewport);
+    }
+  }, [token]);
 
   useEffect(() => {
     if (!token || !mapElement.current) return;
-    if (previewStub) {
-      setCoordinate(initialCoordinate ?? DEFAULT_COORDINATE);
-      setMapState("ready");
-      return;
-    }
+    const preferredView = readMapView();
     let disposed = false;
+    if (previewStub) {
+      queueMicrotask(() => {
+        if (disposed) return;
+        setMapView(preferredView);
+        setCoordinate(initialCoordinate ?? DEFAULT_COORDINATE);
+        setMapState("ready");
+      });
+      return () => { disposed = true; };
+    }
 
     const initialize = () => {
       if (disposed || map.current || !mapElement.current || !window.mapkit) return;
@@ -90,6 +107,8 @@ export function PickLocationClient({
         const startCoordinate = new api.Coordinate(start.latitude, start.longitude);
         const nextMap = new api.Map(mapElement.current, {
           colorScheme: api.ColorScheme.Adaptive,
+          mapType: api.MapType[preferredView],
+          showsMapTypeControl: false,
         });
         nextMap.center = startCoordinate;
         nextMap.cameraDistance = initialCoordinate ? 2_500 : 12_000;
@@ -108,6 +127,7 @@ export function PickLocationClient({
         nextMap.addAnnotation(nextMarker);
         map.current = nextMap;
         marker.current = nextMarker;
+        setMapView(preferredView);
         setCoordinate(start);
         setMapState("ready");
       } catch {
@@ -202,17 +222,23 @@ export function PickLocationClient({
     window.location.assign(destination);
   }
 
+  function chooseMapView(view: MapView) {
+    if (map.current && window.mapkit) map.current.mapType = window.mapkit.MapType[view];
+    setMapView(view);
+    rememberMapView(view);
+  }
+
   return (
-    <main data-mode={previewTheme} className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
-      <header className="flex items-center gap-2.5 px-1 py-2">
+    <main ref={pickerElement} data-mode={previewTheme} className={`${styles.viewport} mx-auto flex w-full max-w-xl flex-col px-4 sm:px-6`}>
+      <header className={`${styles.brand} flex items-center gap-2.5 px-1 py-1`}>
         <BallMark size={26} className="text-primary" />
         <span className="text-sm font-bold uppercase tracking-[0.2em]">{APP_NAME}</span>
       </header>
 
       <section>
         <p className="label-caps">Choose a pitch</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Drop the pin on the pitch</h1>
-        <p className="mt-2 text-sm leading-relaxed text-foreground-muted">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight">Drop the pin on the pitch</h1>
+        <p className={`${styles.description} mt-2 text-sm leading-relaxed text-foreground-muted`}>
           Search nearby, then drag the pin to the exact playing area.
         </p>
       </section>
@@ -233,7 +259,7 @@ export function PickLocationClient({
           </Button>
         </div>
         {results.length > 0 ? (
-          <ul className="absolute z-20 mt-2 w-full overflow-hidden rounded-xl border border-border bg-panel shadow-xl">
+          <ul className={`${styles.results} absolute z-20 mt-2 w-full rounded-xl border border-border bg-panel shadow-xl`}>
             {results.map((place, index) => (
               <li key={`${place.name ?? "place"}-${index}`} className="border-b border-divider last:border-0">
                 <button
@@ -252,7 +278,15 @@ export function PickLocationClient({
         ) : null}
       </form>
 
-      <div className="relative min-h-[21rem] flex-1 overflow-hidden rounded-2xl border border-border bg-panel-raised">
+      <div className="flex gap-1" role="group" aria-label="Map view">
+        {MAP_VIEWS.map(view => <Button key={view} type="button" size="sm"
+          variant={mapView === view ? "primary" : "secondary"} className="min-w-0 flex-1 px-2"
+          aria-pressed={mapView === view} disabled={mapState !== "ready"} onClick={() => chooseMapView(view)}>
+          {view}
+        </Button>)}
+      </div>
+
+      <div className={`${styles.mapSurface} relative flex-1 overflow-hidden rounded-2xl border border-border bg-panel-raised`}>
         <div ref={mapElement} className="absolute inset-0" aria-label="Pitch location map" />
         {previewStub ? (
           <div
@@ -272,7 +306,7 @@ export function PickLocationClient({
           </div>
         ) : null}
         {mapState === "error" ? (
-          <div className="absolute inset-0 grid place-items-center bg-panel-raised p-8 text-center text-sm font-semibold text-foreground-muted">
+          <div className="absolute inset-0 grid place-items-center bg-panel-raised p-4 text-center text-sm font-semibold text-foreground-muted">
             The map could not load. Check your connection and try again.
           </div>
         ) : null}
@@ -283,7 +317,7 @@ export function PickLocationClient({
         <span>Drag the green pin</span>
       </div>
       {message ? <p className="text-sm text-warning" role="status">{message}</p> : null}
-      <Button size="lg" className="w-full" disabled={mapState !== "ready" || !coordinate} onClick={useSpot}>
+      <Button size="lg" className={`${styles.confirm} w-full`} disabled={mapState !== "ready" || !coordinate} onClick={useSpot}>
         Use this spot
       </Button>
     </main>

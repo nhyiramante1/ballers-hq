@@ -1,0 +1,54 @@
+:global(html):has(.viewport),
+:global(body):has(.viewport) {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.viewport {
+  position: fixed;
+  inset: var(--picker-top, 0px) 0 auto;
+  height: var(--picker-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  gap: clamp(8px, 1.5dvh, 20px);
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.viewport > :not(.mapSurface) {
+  flex-shrink: 0;
+}
+
+.mapSurface {
+  min-height: 0;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+.results {
+  max-height: min(16rem, calc(var(--picker-height, 100dvh) * 0.45));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.viewport[data-compact="true"] .brand,
+.viewport[data-compact="true"] .description {
+  display: none;
+}
+
+.viewport[data-compact="true"] h1 {
+  margin-top: 0.25rem;
+  font-size: 1.25rem;
+}
+
+.viewport[data-compact="true"] .confirm {
+  height: 44px;
+}
+
+@media (max-height: 640px) {
+  .brand, .description { display: none; }
+  .viewport h1 { margin-top: 0.25rem; font-size: 1.25rem; }
+  .confirm { height: 44px; }
+}
