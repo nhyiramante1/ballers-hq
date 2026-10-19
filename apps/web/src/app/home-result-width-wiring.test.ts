@@ -8,7 +8,7 @@ describe('Home lead result width', () => {
   it('shows one full-width latest-played card and never a compact second one', () => {
     const home = readFileSync(join(process.cwd(), 'apps/mobile/src/app/(tabs)/index.tsx'), 'utf8');
     expect(home.match(/<HomeResultBanner[\s>]/g)).toHaveLength(1);
-    expect(home).toContain('<HomeResultBanner match={homeResult} timeline={resultTimeline(homeResult.id)} showRatingCard={!promoteRating} />');
+    expect(home).toContain('<HomeResultBanner match={resultDetail ?? homeResult} timeline={resultTimeline(homeResult.id)} showRatingCard={!promoteRating} />');
     expect(home).not.toMatch(/<HomeResultBanner[^>]*(?:compact|posterWidth)/);
     expect(home.indexOf('home-current-match')).toBeLessThan(home.indexOf('<HomeResultBanner'));
   });
