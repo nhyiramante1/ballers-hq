@@ -51,6 +51,9 @@ function resultAuthoritySubject(match: LockedMatch): ResultAuthoritySubject {
  * on the other side can dispute it, so a report is final at once; the home side may still correct it
  * while the report window is open. It never counts toward squad records (those need an accepted
  * squad match on both sides).
+ *
+ * **A squad-only game can carry a score too** (owner, 2026-10-18): Team A v Team B inside one squad
+ * (no away squad, no named opponent). Same rules as off-app: final at once, the home side corrects.
  */
 export function isOffAppResultMatch(match: {
   awaySquadId: string | null;
@@ -58,8 +61,7 @@ export function isOffAppResultMatch(match: {
   organizerUserId: string | null;
   cancelledAt: Date | null;
 }): boolean {
-  return match.awaySquadId === null && match.opponentName !== null && match.organizerUserId === null &&
-    match.cancelledAt === null;
+  return match.awaySquadId === null && match.organizerUserId === null && match.cancelledAt === null;
 }
 
 async function assertActiveHomeSquad(tx: DbLike, match: LockedMatch) {

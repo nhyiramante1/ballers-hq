@@ -5,23 +5,37 @@ type ResultMatch = {
   awaySquad?: { name: string } | null;
   opponentName?: string | null;
   result?: MatchResult | null;
+  lineup?: { teamColours?: { a: string; b: string } } | null;
 };
+
+const kitName = (colour: string) => colour.charAt(0).toUpperCase() + colour.slice(1);
+
+/**
+ * Who the two sides are. A squad-only game (no away squad, no named opponent) is Team A v Team B
+ * inside one squad, named by its kits: "Black" and "White" (owner, 2026-10-18).
+ */
+export function resultSideNames(match: ResultMatch, awayFallback = 'Away squad'): { home: string; away: string } {
+  const colours = match.lineup?.teamColours;
+  if (!match.awaySquad && !match.opponentName) {
+    return colours ? { home: kitName(colours.a), away: kitName(colours.b) } : { home: 'Team A', away: 'Team B' };
+  }
+  return { home: match.squad.name, away: match.awaySquad?.name ?? match.opponentName ?? awayFallback };
+}
 
 /** The result as a scoreline first, falling back to the server's outcome-only forms. */
 export function matchResultValue(match: ResultMatch): string {
   const result = match.result;
   if (!result) return 'No result';
   if (result.forfeitedSide === 'both') return 'Both squads forfeited';
-  if (result.forfeitedSide === 'home') return `${(match.awaySquad?.name ?? match.opponentName ?? 'Away squad')} won by walkover`;
-  if (result.forfeitedSide === 'away') return `${match.squad.name} won by walkover`;
+  const sides = resultSideNames(match);
+  if (result.forfeitedSide === 'home') return `${sides.away} won by walkover`;
+  if (result.forfeitedSide === 'away') return `${sides.home} won by walkover`;
   if (!result.outcome) return 'No result';
   if (result.homeScore !== null && result.awayScore !== null) {
-    return `${match.squad.name} ${result.homeScore}-${result.awayScore} ${(match.awaySquad?.name ?? match.opponentName ?? 'Away')}`;
+    return `${sides.home} ${result.homeScore}-${result.awayScore} ${resultSideNames(match, 'Away').away}`;
   }
   if (result.outcome === 'draw') return 'Draw';
-  return result.outcome === 'home_win'
-    ? `${match.squad.name} won`
-    : `${(match.awaySquad?.name ?? match.opponentName ?? 'Away squad')} won`;
+  return result.outcome === 'home_win' ? `${sides.home} won` : `${sides.away} won`;
 }
 
 /** A short device-local deadline: weekday and time, deliberately without seconds. */

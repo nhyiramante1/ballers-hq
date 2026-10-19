@@ -630,7 +630,7 @@ export const matches = pgTable(
       ${t.resultRevision} = 0 or
       (${t.awaySquadId} is not null and ${t.awaySquadAcceptedAt} is not null and
        ${t.awaySquadDeclinedAt} is null and ${t.cancelledAt} is null) or
-      (${t.awaySquadId} is null and ${t.opponentName} is not null and ${t.cancelledAt} is null)
+      (${t.awaySquadId} is null and ${t.cancelledAt} is null)
     `),
   ],
 );

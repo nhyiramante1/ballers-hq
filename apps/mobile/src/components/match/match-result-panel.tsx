@@ -10,6 +10,7 @@ import {
   matchResultDraftChanged,
   matchResultValue,
   resultDeadlineLabel,
+  resultSideNames,
   type MatchResultDraft,
 } from '@/view-models/match-result';
 
@@ -24,7 +25,7 @@ type Props = {
 export function matchResultCopy(match: MatchDetail): string {
   const result = match.result;
   if (!result) return '';
-  const awaySquad = match.awaySquad?.name ?? match.opponentName ?? 'Away squad';
+  const { home: homeSquad, away: awaySquad } = resultSideNames(match);
   if (result.status === 'unreported') return 'No result has been reported yet.';
   if (result.status === 'closed_unreported') {
     return 'No result was reported before the deadline. This match does not count.';
@@ -32,7 +33,7 @@ export function matchResultCopy(match: MatchDetail): string {
   if (result.status === 'final') return 'This result is final.';
   const challenge = resultDeadlineLabel(result.challengeClosesAt);
   if (result.status === 'disputed') {
-    const disputingSquad = result.disputedBySide === 'home' ? match.squad.name : awaySquad;
+    const disputingSquad = result.disputedBySide === 'home' ? homeSquad : awaySquad;
     return result.disputeWindowOpen === true
       ? `${disputingSquad} disputed this result. It will not count unless they withdraw by ${challenge}.`
       : `${disputingSquad} disputed this result. This match does not count in either record.`;
@@ -53,8 +54,7 @@ export function matchResultCopy(match: MatchDetail): string {
 export function MatchResultPanel({ match, disabled, onReport, onDispute, onWithdraw }: Props) {
   const theme = useTheme();
   const result = match.result;
-  const homeName = match.squad.name;
-  const awayName = match.awaySquad?.name ?? match.opponentName ?? 'Away squad';
+  const { home: homeName, away: awayName } = resultSideNames(match);
   const [kind, setKind] = useState<'outcome' | 'score' | 'forfeit'>(() =>
     result?.forfeitedSide != null ? 'forfeit'
       : result?.outcome != null && result.homeScore === null ? 'outcome' : 'score');

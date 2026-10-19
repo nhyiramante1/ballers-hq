@@ -510,10 +510,15 @@ function mockMatchEndsAt(match: Pick<MatchDetail, "kickoffAt" | "durationMin" | 
     : new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
 }
 
+/** Off-app opponent or squad-only game: the home side alone reports, and it is final at once. */
+function mockHomeOnlyResult(match: MatchDetail): boolean {
+  return !match.awaySquad && match.organizerId == null && match.status !== "cancelled";
+}
+
 function mockResult(match: MatchDetail, now: Date): MatchResult | null {
-  if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+  if (!mockHomeOnlyResult(match) && (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
       (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
-      match.status === "cancelled") {
+      match.status === "cancelled")) {
     return null;
   }
   const reportClosesAt = new Date(
@@ -736,9 +741,11 @@ function recompute(
     Boolean(responseStatus === "accepted" && currentAwaySquad?.archivedAt === null &&
       currentAwaySquad.suspendedAt == null && currentAwaySquad.memberIds.includes(currentUserId));
   const visibleResult = result?.status === "final" || maySeeContestedResult ? result : null;
-  const activeResultSides =
-    currentSquad !== undefined && currentSquad.archivedAt === null && currentSquad.suspendedAt == null &&
-    storedAwaySquad !== undefined && storedAwaySquad.archivedAt === null && storedAwaySquad.suspendedAt == null;
+  const homeOnlyResult = mockHomeOnlyResult(match);
+  const homeSideActive = currentSquad !== undefined && currentSquad.archivedAt === null && currentSquad.suspendedAt == null;
+  const activeResultSides = homeOnlyResult ? homeSideActive :
+    homeSideActive && storedAwaySquad !== undefined && storedAwaySquad.archivedAt === null && storedAwaySquad.suspendedAt == null;
+  const resultSidesReady = homeOnlyResult || bothAccepted;
   const reportWindowOpen = result !== null && now < new Date(result.reportClosesAt);
   const challengeWindowOpen = result?.challengeClosesAt !== null && result?.challengeClosesAt !== undefined &&
     now < new Date(result.challengeClosesAt);
@@ -876,13 +883,13 @@ function recompute(
         match.lockedAt === null && controlsHome,
       canReportResult:
         canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
-        bothAccepted && match.status !== "cancelled" &&
+        resultSidesReady && match.status !== "cancelled" &&
         activeResultSides && result?.revision === 0 &&
         now >= mockMatchEndsAt(match) &&
         now < new Date(mockMatchEndsAt(match).getTime() + RESULT_WINDOW_MS),
       canCorrectResult:
         canReportMatchResult(resultAuthority, currentUserId, { controlsHome }) &&
-        bothAccepted && match.status !== "cancelled" &&
+        resultSidesReady && match.status !== "cancelled" &&
         activeResultSides && (result?.revision ?? 0) > 0 && reportWindowOpen,
       canDisputeResult:
         canChallengeMatchResult(resultAuthority, { controlsHome, controlsAway }) &&
@@ -2910,15 +2917,16 @@ export function createMockApi(
       if (!parsed.success) throw new ApiClientError("validation_failed", "Choose an outcome or a valid 0-99 score");
       const resultInput = parsed.data;
       const match = findMatch(matchId);
-      if (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
+      const homeOnly = mockHomeOnlyResult(match);
+      if (!homeOnly && (!match.awaySquad || match.opponentResponse?.status !== "accepted" ||
           (match.organizerId != null && match.homeSquadResponse?.status !== "accepted") ||
-          match.status === "cancelled") {
+          match.status === "cancelled")) {
         throw new ApiClientError("validation_failed", "Only an accepted squad match can have a result");
       }
       const home = state.squads.find((squad) => squad.id === match.squad.id);
       const away = state.squads.find((squad) => squad.id === match.awaySquad?.id);
-      if (!home || !away || home.archivedAt !== null || away.archivedAt !== null ||
-          home.suspendedAt != null || away.suspendedAt != null) {
+      if (!home || home.archivedAt !== null || home.suspendedAt != null ||
+          (!homeOnly && (!away || away.archivedAt !== null || away.suspendedAt != null))) {
         throw new ApiClientError("not_found", "Match not found");
       }
       const revision = match.result?.revision ?? 0;
@@ -2961,7 +2969,8 @@ export function createMockApi(
         homeScore,
         awayScore,
         reportedAt: state.now.toISOString(),
-        challengeClosesAt: new Date(state.now.getTime() + RESULT_CHALLENGE_MS).toISOString(),
+        // Home-only results are final at once: there is no other squad to dispute them.
+        challengeClosesAt: (homeOnly ? state.now : new Date(state.now.getTime() + RESULT_CHALLENGE_MS)).toISOString(),
         disputedBySide: match.result?.status === "disputed" ? match.result.disputedBySide : null,
         disputeWindowOpen: false,
         forfeitSuggestedFor: match.result?.forfeitSuggestedFor ?? [],

@@ -39,7 +39,13 @@ function squadColour(crest: SquadCrestChoice | null, fallback: string): string {
  * and pure white cannot carry the white names and score. A charcoal and a mid grey keep the kit's
  * character while the band stays visible and legible in both themes.
  */
-function bandColour(crest: SquadCrestChoice | null, fallback: string): string {
+/** Kit colours for a squad-only game's two sides; black and white are toned like crest bands. */
+const KIT_BAND: Record<string, string> = {
+  green: "#1d7635", white: "#7c8784", blue: "#1a56db", red: "#b42318", yellow: "#a87f00", black: "#4a5058",
+};
+
+function bandColour(crest: SquadCrestChoice | null, fallback: string, kit?: string): string {
+  if (kit && KIT_BAND[kit]) return KIT_BAND[kit];
   if (crest?.primary === "black") return "#4a5058";
   if (crest?.primary === "white") return "#7c8784";
   return squadColour(crest, fallback);
@@ -133,8 +139,8 @@ export function ResultPoster({
   const muted = dark ? "#aeb9b3" : "#596760";
   const divider = dark ? "#46504a" : "#a0a8a4";
   const primary = dark ? "#77d787" : "#1d7635";
-  const homeColour = bandColour(card.home.crest, "#1d7635");
-  const awayColour = away ? bandColour(away.crest, "#1a56db") : homeColour;
+  const homeColour = bandColour(card.home.crest, "#1d7635", card.home.kit);
+  const awayColour = away ? bandColour(away.crest, "#1a56db", away.kit) : homeColour;
   // The compact feed has a finite report budget. Wrapped headlines/names get a little
   // more report space; keep the owner-approved short-card proportions unchanged.
   const denseFeed = !story && (headline.length > 44 || (card.mvp?.name.length ?? 0) > 20);

@@ -288,6 +288,13 @@
       "when": 1792378424298,
       "tag": "0040_fair_arrivals",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1792391412139,
+      "tag": "0041_squad_only_result",
+      "breakpoints": true
     }
   ]
 }

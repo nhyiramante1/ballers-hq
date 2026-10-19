@@ -12,7 +12,7 @@ import {
   type Db,
 } from "@campus-ball/db";
 import { MIN_RATERS_TO_APPLY, type MatchStatus } from "@campus-ball/shared";
-import type { PublicMatchResult, SquadCrestChoice } from "@campus-ball/shared/contract";
+import type { PublicMatchResult, SquadCrestChoice, TeamColour } from "@campus-ball/shared/contract";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { engineScoreToRatingStars, formatRating100 } from "@campus-ball/shared/rating";
 import { squadCrest } from "@campus-ball/shared/squad";
@@ -44,7 +44,14 @@ export type ResultCardMvp = {
 export type ResultCardSquad = {
   name: string;
   crest: SquadCrestChoice | null;
+  /** A squad-only game's side, coloured by its kit rather than a crest (owner, 2026-10-18). */
+  kit?: TeamColour;
 };
+
+/** "Black", "White": how a squad-only game names its two sides when a score is reported. */
+export function kitSideName(colour: TeamColour): string {
+  return colour.charAt(0).toUpperCase() + colour.slice(1);
+}
 
 export type ResultCardData = {
   version?: string;
@@ -81,7 +88,8 @@ export function resultCardScore(row: {
   resultHomeScore: number | null;
   resultAwayScore: number | null;
 }, now: Date): ResultCardScore | null {
-  const offApp = row.awaySquadId === null && row.opponentName != null && row.cancelledAt === null;
+  // Off-app opponent or a squad-only game: no other squad to accept or dispute it.
+  const offApp = row.awaySquadId === null && row.cancelledAt === null;
   if (!offApp && (row.awaySquadId === null || row.awaySquadAcceptedAt === null || row.cancelledAt !== null)) return null;
   if (row.resultRevision === 0 || row.resultDisputedAt !== null) return null;
   if (row.resultHomeScore === null || row.resultAwayScore === null) return null;
@@ -220,6 +228,8 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     resultChallengeClosesAt: matches.resultChallengeClosesAt,
     resultHomeScore: matches.resultHomeScore,
     resultAwayScore: matches.resultAwayScore,
+    teamAColour: matches.teamAColour,
+    teamBColour: matches.teamBColour,
     homeName: squads.name,
     homeCrest: squads.crest,
     homeCrestPrimary: squads.crestPrimary,
@@ -344,21 +354,24 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     }
   }
 
+  const score = resultCardScore(row, now);
+  // A scored squad-only game shows its two kits as the two sides ("Black 3-1 White").
+  const kitSides = score !== null && row.awaySquadId === null && row.opponentName === null;
   const card: ResultCardData = {
     id: row.id,
     title: row.title,
     status: row.status,
-    home: {
+    home: kitSides ? { name: kitSideName(row.teamAColour), crest: null, kit: row.teamAColour } : {
       name: row.homeName,
       crest: squadCrest(row.homeCrest, row.homeCrestPrimary, row.homeCrestSecondary),
     },
-    away: away ? {
+    away: kitSides ? { name: kitSideName(row.teamBColour), crest: null, kit: row.teamBColour } : away ? {
       name: away.name,
       crest: squadCrest(away.crest, away.crestPrimary, away.crestSecondary),
     } : null,
     opponentName: row.opponentName,
     result: null,
-    score: resultCardScore(row, now),
+    score,
     playedCount,
     ratingsRevealed,
     mvp,
