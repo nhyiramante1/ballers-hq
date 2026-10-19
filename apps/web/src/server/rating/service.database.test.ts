@@ -291,7 +291,8 @@ describe("rating write and reveal against a real database", () => {
     const [storedMatch] = await harness.db.select().from(matches)
       .where(eq(matches.id, created.id));
 
-    expect(storedMatch?.ratingsRevealAt).toEqual(scheduledRatingRevealAt(kickoffAt, 90));
+    expect(created.durationMin).toBe(180);
+    expect(storedMatch?.ratingsRevealAt).toEqual(scheduledRatingRevealAt(kickoffAt, 180));
   });
 
   it("stores and corrects one pair through the unique index", async () => {

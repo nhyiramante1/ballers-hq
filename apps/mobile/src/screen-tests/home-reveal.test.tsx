@@ -87,9 +87,10 @@ describe('actual Home after reveal', () => {
   });
   it('hides the notice at expiry but keeps the result poster', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-10-15T23:00:00Z'));
+    const now = Date.now();
+    vi.setSystemTime(new Date(now));
     render();
-    vi.setSystemTime(new Date('2026-10-17T23:00:00Z'));
+    vi.setSystemTime(new Date(now + 48 * 60 * 60_000));
     const html = renderToStaticMarkup(<HomeScreen />);
     expect(html).not.toContain('Your rating is in');
     expect(html).toContain('result-banner-marker');

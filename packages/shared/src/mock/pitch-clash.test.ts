@@ -29,7 +29,8 @@ describe("mock pitch clash parity", () => {
       make("own", "2026-09-23T10:00:00Z", "filling", "Own fixture", true),
       make("public", "2026-09-23T10:30:00Z", "filling", "Public fixture", false),
       make("private", "2026-09-23T10:45:00Z", "draft", "Secret fixture", false),
-      make("adjacent", "2026-09-23T11:00:00Z", "filling", "Adjacent", false),
+      make("adjacent", "2026-09-23T13:15:00Z", "filling", "Adjacent", false),
+      make("inside-cap", "2026-09-23T12:15:00Z", "filling", "Inside cap", false),
       make("cancelled", "2026-09-23T10:30:00Z", "cancelled", "Cancelled", false),
       make("elsewhere", "2026-09-23T10:30:00Z", "filling", "Elsewhere", false, "other-venue"),
     ];
@@ -42,6 +43,7 @@ describe("mock pitch clash parity", () => {
       { relation: "own", title: "Own fixture" },
       { relation: "other", title: "Public fixture" },
       { relation: "other", title: null },
+      { relation: "other", title: "Inside cap" },
     ]);
   });
 });

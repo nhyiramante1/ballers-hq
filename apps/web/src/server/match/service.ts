@@ -4,6 +4,7 @@ import { lineupContext } from "../lineup/context";
 import { loadResultCardData } from "./result-card";
 import { loadPodiumCardData } from "./podium-card";
 import { lineupClosesAt } from "@campus-ball/shared/match-rules";
+import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
 import {
   attended,
@@ -1648,6 +1649,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async create(input, userId) {
+      input = { ...input, durationMin: OPEN_MATCH_CAP_MIN };
       const parsed = createMatchInput.safeParse(input);
       if (!parsed.success) throw new ApiError("validation_failed", "Invalid match input");
       input = parsed.data;
@@ -1740,6 +1742,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
     },
 
     async createSquadMatch(input, userId, competition) {
+      input = { ...input, durationMin: OPEN_MATCH_CAP_MIN };
       const title = input.title == null ? null : acceptableText(input.title, "Title");
       const notes = input.notes == null ? null : acceptableText(input.notes, "Notes");
       const asOrganizer = input.asOrganizer === true;

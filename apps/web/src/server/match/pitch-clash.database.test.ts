@@ -96,7 +96,8 @@ describe("pitch clash facts", () => {
     const f = await seed();
     const edited = await add(f, { slug: "edited", kickoffAt: "2026-09-23T10:15:00Z", own: true });
     await add(f, { slug: "ends-at-start", kickoffAt: "2026-09-23T09:15:00Z", durationMin: 60 });
-    await add(f, { slug: "starts-at-end", kickoffAt: "2026-09-23T11:00:00Z" });
+    await add(f, { slug: "starts-at-end", kickoffAt: "2026-09-23T13:15:00Z" });
+    await add(f, { slug: "inside-cap", kickoffAt: "2026-09-23T12:15:00Z" });
     await add(f, { slug: "cancelled", kickoffAt: "2026-09-23T10:30:00Z", status: "cancelled" });
     await add(f, { slug: "elsewhere", kickoffAt: "2026-09-23T10:30:00Z", venueId: f.elsewhere.id });
 
@@ -105,6 +106,6 @@ describe("pitch clash facts", () => {
       kickoffAt: "2026-09-23T10:15:00.000Z",
       durationMin: 45,
       excludeMatchId: edited.id,
-    })).resolves.toEqual([]);
+    })).resolves.toEqual([{ relation: 'other', title: 'Test Pitch' }]);
   });
 });

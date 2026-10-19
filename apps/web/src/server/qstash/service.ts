@@ -8,6 +8,8 @@ import { attendanceClosesAt } from "../match/attendance-window";
 import { notifyMatchCancelled } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { loadSquadMatchAuthority } from "../match/authority";
+import { publishFullTimeJobs } from "./full-time";
+import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import {
   ratingRevealAtForMatch,
   ratingRevealWasScheduled,
@@ -94,6 +96,7 @@ export async function publishReminderPair(client: Pick<QStashClient, "publish" |
   kickoffAt: Date;
   durationMin: number;
   destination: string;
+  deduplicationSuffix?: string;
   now?: Date;
 }): Promise<Scheduled[]> {
   const now = args.now ?? new Date();
@@ -114,7 +117,7 @@ export async function publishReminderPair(client: Pick<QStashClient, "publish" |
         destination: args.destination,
         body,
         notBefore: at,
-        deduplicationId: reminderDeduplicationId(args.matchId, kind),
+        deduplicationId: reminderDeduplicationId(args.matchId, kind) + (args.deduplicationSuffix ? `_${args.deduplicationSuffix}` : ""),
       });
       scheduled.push({ kind, messageId, notBefore: scheduledFor });
     }
@@ -129,10 +132,14 @@ export async function scheduleMatchReminders(db: Db, client: QStashClient, args:
   matchId: string;
   kickoffAt: Date;
   durationMin: number;
+  deduplicationSuffix?: string;
   now?: Date;
 }): Promise<void> {
-  const scheduled = await publishReminderPair(client, { ...args, destination: qstashCallbackUrl() });
+  const scheduled: Array<{ kind: string; messageId: string; notBefore: string }> =
+    await publishReminderPair(client, { ...args, destination: qstashCallbackUrl() });
   try {
+    const fullTime = args.durationMin === OPEN_MATCH_CAP_MIN ? await publishFullTimeJobs(client, args) : [];
+    scheduled.push(...fullTime);
     await db.insert(events).values(scheduled.map((message) => ({
       kind: "qstash.scheduled",
       matchId: args.matchId,

@@ -161,6 +161,9 @@ export function showsInRecent(
  * This remains the advertised end. A recorded final whistle is passed separately to the grace
  * helpers below so old matches and old clients retain this fallback.
  */
+/** Reservation and forgotten-match safety limit; Full time can end a match earlier. */
+export const OPEN_MATCH_CAP_MIN = 180;
+
 export function matchScheduledEnd(kickoffAt: Date, durationMin: number): Date {
   return new Date(kickoffAt.getTime() + durationMin * 60_000);
 }

@@ -32,7 +32,6 @@ describe("CreateMatchForm", () => {
       "Where",
       "Date",
       "Kickoff",
-      "How long (minutes)",
       "Players to lock",
       "Maximum (optional)",
       "Teams",
@@ -41,6 +40,9 @@ describe("CreateMatchForm", () => {
     ]) {
       expect(html).toContain(label);
     }
+    expect(html).not.toContain('How long (minutes)');
+    expect(html).toContain('Full time');
+    expect(html).toContain('3 hours');
   });
 
   it("uses native date and time inputs rather than parsed free text", () => {

@@ -10,6 +10,7 @@ import type {
 import { knockoutBracket, leagueTable, roundRobin } from "@campus-ball/shared/competition";
 import { isCountedSquadResult } from "@campus-ball/shared/squad-results";
 import { squadCrest } from "@campus-ball/shared/squad";
+import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 
 import { ApiError } from "../errors";
 import { toVenue } from "../venue/service";
@@ -271,7 +272,7 @@ export function createCompetitionService(db: Db) {
       if (existing.some(fixture => fixture.round === input.round) || pairings.length !== input.fixtures.length) {
         throw new ApiError("validation_failed", "Supply one time and venue for every unscheduled tie");
       }
-      input.fixtures.forEach(fixture => assertCreateTiming(new Date(fixture.kickoffAt), now, 90));
+      input.fixtures.forEach(fixture => assertCreateTiming(new Date(fixture.kickoffAt), now, OPEN_MATCH_CAP_MIN));
       const venueIds = [...new Set(input.fixtures.map(fixture => fixture.venueId))];
       const enteredSquadIds = entries.map(entry => entry.squadId);
       await assertCompetitionVenuesAvailable(tx, venueIds, enteredSquadIds);
@@ -286,7 +287,7 @@ export function createCompetitionService(db: Db) {
           input: {
           homeSquadId: home.squadId, awaySquadId: away.squadId,
           venueId: fixture.venueId, kickoffAt: fixture.kickoffAt,
-          durationMin: 90, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
+          durationMin: OPEN_MATCH_CAP_MIN, maxPlayers: null, teamMode: "none", requiredRoles: [], notes: null,
           asOrganizer: true,
           },
           organizerUserId: actorId,
