@@ -44,6 +44,17 @@ untouched. Check-in and attendance repairs use the same refresh. Controller addi
 full time may refresh during their existing authorized correction window. No new schema,
 API field, notification path, UI copy, or migration is introduced.
 
+## Reviewer follow-up (#304)
+
+The threshold-guest parity probe failed because its database seed discarded the guest's
+preferredPositions while the mock retained them. Both server placement functions already
+read guestPreferredPosition, and both mock placement functions already read preferredPositions.
+Dropping the preference from either implementation would remove requested guest behavior.
+The parity seed now persists guest jersey and primary preferred position, matching the existing
+guest-ingress mapping. The threshold-lock regression runs with no preference and each of gk,
+def, mid and fwd, verifies the stored input, and compares exact slots through approval, lock,
+withdrawal and recovery. All 80 tests in the parity probe pass with identical inputs.
+
 ## Validation and handoff
 
 Focused database tests cover generated/manual joins, smaller-side and rating-tie placement,
