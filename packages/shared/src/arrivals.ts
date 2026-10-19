@@ -1,4 +1,5 @@
 import { zonedParts, zonedWallTimeToUtc } from "./time";
+import { playerHasArrived } from './match-rules';
 /** Durable arrival semantics shared by server, mock and both clients. */
 export type ArrivalPlan = { firstCommittedAt?: Date | string | null; arrangedArrivalAt?: Date | string | null; addedAfterFullTimeAt?: Date | string | null };
 const ms = (value: Date | string) => new Date(value).getTime();
@@ -18,10 +19,14 @@ export function arrivalAttendance(plan: ArrivalPlan, kickoff: Date, arrived: Dat
 export function comingLater(player: { rsvp: string; isVerified: boolean; arrangedArrivalAt?: unknown; checkedInAt?: unknown }): boolean {
   return player.isVerified && player.rsvp === 'in' && player.arrangedArrivalAt != null && player.checkedInAt == null;
 }
-export function arrivalLabel(plan: ArrivalPlan & { checkedInAt?: unknown; commitment?: string }, kickoff?: string): string | null {
+export function arrivalLabel(plan: ArrivalPlan & { checkedInAt?: unknown; attendance?: string; commitment?: string }, kickoff?: string): string | null {
   if (plan.addedAfterFullTimeAt) return 'Added after full time';
-  if (plan.commitment === 'walk_in' || (kickoff && arrivalCommitment(plan, kickoff) === 'walk_in')) return 'Joined on the day';
-  if (plan.arrangedArrivalAt && plan.checkedInAt) return 'Came late by arrangement';
+  // A late RSVP is a commitment, not proof that the player reached the pitch. An explicit
+  // no-show wins even over a stale check-in; before arrival, do not claim a walk-in happened.
+  const played = plan.attendance !== 'no_show' && playerHasArrived({ checkedInAt: plan.checkedInAt,
+    attendance: plan.attendance === 'present' || plan.attendance === 'late' ? plan.attendance : 'unknown' });
+  if (played && (plan.commitment === 'walk_in' || (kickoff && arrivalCommitment(plan, kickoff) === 'walk_in'))) return 'Joined on the day';
+  if (played && plan.arrangedArrivalAt && plan.checkedInAt) return 'Came late by arrangement';
   return null;
 }
 

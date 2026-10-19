@@ -28,4 +28,15 @@ describe('settled arrival audit and presentation',()=>{
   expect(settledArrivalRating({...input,attendance:'no_show'}).penalty).toBe(0);
   const walk=settledArrivalRating({...input,firstCommittedAt:at(45)});expect(walk.penalty).toBe(0);expect(latenessSummary(walk)).toBe('Joined on the day');
  });
+ it('does not turn a walk-in exemption into an arrival claim without recorded arrival evidence',()=>{
+  for(const attendance of ['unknown','no_show']){
+   const audit=settledArrivalRating({...input,firstCommittedAt:at(2),checkedInAt:null,attendance});
+   expect(audit.reason).toBe('walk_in');expect(audit.penalty).toBe(0);expect(audit.minutesLate).toBeNull();
+   expect(latenessSummary(audit)).toBeNull();
+  }
+  const absent=settledArrivalRating({...input,firstCommittedAt:at(2),attendance:'no_show'});
+  expect(latenessSummary(absent)).toBeNull();
+  const onTime=settledArrivalRating({...input,firstCommittedAt:at(0),checkedInAt:at(0),attendance:'present'});
+  expect(onTime.minutesLate).toBe(0);expect(latenessSummary(onTime)).toBe('Joined on the day');
+ });
 });

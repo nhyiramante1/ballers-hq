@@ -57,7 +57,9 @@ export function ratingAdjustment(audit: LatenessRatingAudit): RatingAdjustment {
 const points = (number: number) => String(Math.round(number * 100) / 100);
 export function latenessSummary(result: RatingAdjustment | null | undefined): string | null {
   if (!result) return null;
-  if (result.reason === 'walk_in') return 'Joined on the day';
+  // `walk_in` exempts a commitment from a penalty, even if they never arrived. A recorded
+  // arrival yields minutesLate (including zero); the reason alone must not claim attendance.
+  if (result.reason === 'walk_in') return result.minutesLate != null ? 'Joined on the day' : null;
   if (result.reason === 'excused') return 'Added after full time';
   return result.penalty > 0 ? `Late ${result.minutesLate} min · -${points(result.penalty)}` : null;
 }

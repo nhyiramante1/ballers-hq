@@ -20,6 +20,15 @@ function findAction(node: ReactNode, label: string): ReactElement<{ onPress(): v
 }
 
 describe('compact attendance record', () => {
+  it.each(['no_show', 'present', 'late'] as const)('uses arrival evidence, not just walk-in commitment, for %s', async attendance => {
+    const match = await createMockApi().getMatchBySlug('match-on');
+    const row: AttendanceRowModel<MatchPlayer> = { player: { ...match.players[0]!, attendance,
+      commitment: 'walk_in', firstCommittedAt: match.kickoffAt, checkedInAt: null },
+      label: attendance === 'no_show' ? 'Absent' : 'Played', tone: 'default', canVouch: false, canUndoVouch: false, vouchedBy: null };
+    const html = renderToStaticMarkup(AttendanceRow({ row }));
+    expect(html.includes('Joined on the day')).toBe(attendance !== 'no_show');
+    if (attendance === 'no_show') expect(html).toContain('Absent');
+  });
   it('keeps the profile link independent from the vouch and undo actions', async () => {
     const match = await createMockApi(createReviewFixtureState(FIXTURE_ANCHOR)).getMatchBySlug('review-squad-completed');
     const row: AttendanceRowModel<MatchPlayer> = { player: match.players[0]!, label: 'Played', tone: 'default',

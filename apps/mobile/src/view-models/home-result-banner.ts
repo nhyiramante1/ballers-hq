@@ -59,6 +59,12 @@ export function resultScore(match: Pick<MatchSummary, 'result'>): string {
   return 'Walkover';
 }
 
+/** Numeric score only, with the same pending/final and dispute gate as the result card. */
+export function resultReportedScore(match: Pick<MatchSummary, 'result'>): string | null {
+  const result = shownResult(match);
+  return result?.homeScore != null && result.awayScore != null ? `${result.homeScore}:${result.awayScore}` : null;
+}
+
 /** True while the shown score can still be disputed. */
 export function resultPending(match: Pick<MatchSummary, 'result'>): boolean {
   return shownResult(match)?.status === 'pending';
