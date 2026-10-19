@@ -157,3 +157,31 @@ this high.
 
 **Step 2 is the owner's pick.** This branch stays measure-only. Fixes 1-3 are where the time is;
 3 is the safest to take first if a quick proof is wanted.
+
+## Fix 1, in progress — what the refactor found
+
+**Most of Home was typed against `MatchDetail` without needing it.** Checked field by field:
+`MatchRowCompact`, `HomeResultBanner`, `HomeHistoryList`, `HomeWideContext`, `HomeCheckInCall` and
+`fixtures-home` read **nothing outside `matchSummarySchema`**. They took `MatchDetail` because
+`useMatches` handed out details — which is what the N+1 existed to produce. The types were
+describing the fetch, not a requirement.
+
+**Two places genuinely need detail, and the card named both:**
+
+1. `SquadNextMatch` — draws the pitch, so `players` and `lineup`.
+2. The finished-match timeline — `ratingsActuallyRevealed` reads **`ratingReceived` and
+   `mvpResult`**, neither on the summary. Feeding it summaries would not fail loudly; it would read
+   `undefined` and quietly decide ratings were not revealed. **This is the trap the card warned
+   about** and the reason fix 1 is the one needing care.
+
+So Home needs **two** details — the next match and the latest played — exactly as step 2 described,
+rather than the one I first implemented.
+
+### State at the session boundary
+
+- Fixes **2 and 3 are committed, pushed and green** (`3c9e7b98`): fast 403 files / 3,576 tests.
+- Fix 1 is **in progress and the tree is red**, deliberately not committed.
+- Done so far: `use-matches` fetches one detail and exposes `nextDetail`; the over-typed consumers
+  above widened to `MatchSummary`; `home-match-timeline.ts` restored after a bad bulk edit.
+- **Next step:** fetch a second detail for the latest finished match and give the timeline and
+  result banner that, instead of reading them off summaries.
