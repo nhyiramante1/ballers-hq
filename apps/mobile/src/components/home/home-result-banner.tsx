@@ -18,6 +18,7 @@ export function HomeResultBanner({
   actions = false,
   posterWidth = 92,
   timeline,
+  showRatingCard = true,
 }: {
   match: MatchDetail;
   compact?: boolean;
@@ -26,6 +27,8 @@ export function HomeResultBanner({
   posterWidth?: number;
   /** Finished-match timeline belongs below its artwork, outside the match-open target. */
   timeline?: ReactNode;
+  /** Home promotes an unrated card to the action area, without repeating it here. */
+  showRatingCard?: boolean;
 }) {
   const theme = useTheme();
   const open = () => router.push(`/match/${match.id}` as never);
@@ -33,7 +36,7 @@ export function HomeResultBanner({
   if (compact) {
     return (
       <View testID="home-result-banner" style={styles.full}>
-        <MatchRatingCard match={match} />
+        {showRatingCard && <MatchRatingCard match={match} />}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Open last result, ${resultHeadline(match)}, ${resultScore(match)}`}
@@ -65,7 +68,7 @@ export function HomeResultBanner({
 
   return (
     <View testID="home-result-banner" style={styles.full}>
-      <MatchRatingCard match={match} />
+      {showRatingCard && <MatchRatingCard match={match} />}
       <Pressable accessibilityRole="button" accessibilityLabel="Open last match" onPress={open}>
         <HomeResultArtwork match={match} />
       </Pressable>

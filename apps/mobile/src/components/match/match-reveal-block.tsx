@@ -1,7 +1,7 @@
 import type { MatchDetail, MyProfile } from '@campus-ball/shared/contract';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { PersonalRatingCard } from './personal-rating-card';
 import { SharePodiumButton } from './share-podium-button';
@@ -13,12 +13,17 @@ import { useThemePreference } from '@/providers/theme-preference-provider';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { podiumCardUrl } from '@/lib/share-podium';
 import { insufficientRevealCopy, matchPodiumVersion, matchRevealAvailable, personalRevealData } from '@/view-models/match-reveal';
+import { markRevealSeen } from '@/lib/reveal-seen-store';
 
 export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; viewerId: string | null }) {
   const api = useMatchApi();
   const { mode } = useThemePreference();
   const [profile, setProfile] = useState<MyProfile | null>(null);
   const [failedImage, setFailedImage] = useState<string | null>(null);
+  const available = matchRevealAvailable(match);
+  useFocusEffect(useCallback(() => {
+    if (available) markRevealSeen(viewerId, match.id);
+  }, [available, viewerId, match.id]));
   useEffect(() => {
     let active = true;
     void api.me().then(value => { if (active && value.id === viewerId) setProfile(value); }).catch(() => undefined);

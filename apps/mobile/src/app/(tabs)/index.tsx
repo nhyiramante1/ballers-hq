@@ -38,8 +38,10 @@ import { hasPlayedEvidence, homeHistory } from '@/view-models/home-history';
 import { HomeResultBanner } from '@/components/home/home-result-banner';
 import { YourRunCard } from '@/components/home/your-run-card';
 import { latestHomeResult, yourRun } from '@/view-models/home-result-banner';
-import { HOME_REVEAL_WINDOW_MS, latestHomeReveal } from '@/view-models/home-reveal';
+import { HOME_REVEAL_WINDOW_MS, latestHomeReveal, newerMatchHasKickedOff } from '@/view-models/home-reveal';
 import { HomeRevealNotice } from '@/components/home/home-reveal-notice';
+import { MatchRatingCard } from '@/components/rating/match-rating-card';
+import { useRevealSeen } from '@/hooks/use-reveal-seen';
 import { HomeMatchTimeline } from '@/components/home/home-match-timeline';
 import { homeTimelineNeedsRefresh, latestFinishedTimeline } from '@/view-models/home-match-timeline';
 import { useHomeTimelineClock } from '@/hooks/use-home-timeline-clock';
@@ -85,7 +87,11 @@ export function HomeScreen() {
   const resultTimeline = (matchId: string) => finishedTimeline?.id === matchId
     ? <HomeMatchTimeline match={finishedTimeline} now={timelineNow} showMatch /> : undefined;
   useEffect(() => { setNow(new Date()); }, [matches]);
-  const homeReveal = latestHomeReveal(matches, now);
+  const homeReveal = latestHomeReveal(matches, timelineNow > now ? timelineNow : now);
+  const revealSeen = useRevealSeen(viewerId, homeReveal?.id ?? null);
+  const lowerReveal = homeReveal && (revealSeen === true || newerMatchHasKickedOff(matches, homeReveal, timelineNow));
+  const promoteRating = homeResult && homeResult.viewer.canRate && !homeResult.viewer.hasRatedTeammates
+    && homeResult.viewer.ratingsGiven.length === 0;
   const revealExpiresAt = homeReveal?.ratingsRevealedAt ? Date.parse(homeReveal.ratingsRevealedAt) + HOME_REVEAL_WINDOW_MS : null;
   useEffect(() => {
     if (revealExpiresAt === null) return;
@@ -94,14 +100,14 @@ export function HomeScreen() {
   }, [revealExpiresAt]);
   const run = yourRun(viewer, matches);
   const state = tabScreenState({ loading, signedOut, hasError: error !== null });
-  // #285 keeps rating on the latest-played result, rather than creating a second prompt here.
+  // #290 moves the same unrated card, not a second copy, into the action area.
   if (state === 'loading') return <CenteredLoadingScreen label="Loading matches…" />;
 
   const prompts = <View style={styles.hero}>
     {next && <HomeCheckInCall match={next} />}
     {matches.filter(match => match.status === 'completed' && checkInPrompt(match, timelineNow) !== null)
       .map(match => <HomeCheckInCall key={match.id} match={match} />)}
-    {homeReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
+    {promoteRating && <MatchRatingCard match={homeResult} />}
   </View>;
 
   return (
@@ -155,10 +161,12 @@ export function HomeScreen() {
           <ThemedText type="section">Also coming up</ThemedText>
           {rest.map(match => <MatchRowCompact key={match.id} match={match} onPress={() => router.push(`/match/${match.id}` as never)} />)}
         </View>}
+        {homeReveal && revealSeen !== null && !lowerReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
         {homeResult && <View style={styles.hero}>
           <ThemedText type="label" themeColor="textSecondary">LATEST PLAYED</ThemedText>
-          <HomeResultBanner match={homeResult} timeline={resultTimeline(homeResult.id)} />
+          <HomeResultBanner match={homeResult} timeline={resultTimeline(homeResult.id)} showRatingCard={!promoteRating} />
         </View>}
+        {homeReveal && revealSeen !== null && lowerReveal && <HomeRevealNotice match={homeReveal} viewer={viewer} />}
         <HomeHistoryList matches={homeHistory(matches, homeResult?.id)} />
         {!wideWeb && run && <YourRunCard run={run} />}
       </>}
