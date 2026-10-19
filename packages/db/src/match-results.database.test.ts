@@ -139,8 +139,17 @@ describe("CV-187 match-result persistence", () => {
       .rejects.toMatchObject({ cause: { code: '23514' } });
   });
 
+  // A squad-only game (no away squad, not cancelled) can now hold a score (#280, migration 0041).
+  it("accepts a result on a squad-only match", async () => {
+    const { match } = await seedMatch({ awaySquadId: null, awaySquadAcceptedAt: null });
+    await harness.db.update(matches).set({ resultOutcome: "home_win", resultHomeScore: 3, resultAwayScore: 1,
+      resultReportedAt: new Date(), resultChallengeClosesAt: new Date(), resultRevision: 1 }).where(eq(matches.id, match.id));
+    const [row] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
+    expect(row?.resultRevision).toBe(1);
+  });
+
   it.each([
-    ["ordinary", { awaySquadId: null, awaySquadAcceptedAt: null }],
+    ["cancelled squad-only", { awaySquadId: null, awaySquadAcceptedAt: null, cancelledAt: new Date("2026-09-14T09:30:00Z") }],
     ["pending", { awaySquadAcceptedAt: null }],
     ["declined", { awaySquadAcceptedAt: null, awaySquadDeclinedAt: new Date("2026-09-14T09:00:00Z") }],
     ["cancelled", { cancelledAt: new Date("2026-09-14T09:30:00Z") }],

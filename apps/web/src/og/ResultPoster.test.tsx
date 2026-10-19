@@ -24,7 +24,7 @@ describe('result poster day-rating scale', () => {
         await writeFile(join(process.env.PODIUM_EVIDENCE_DIR, `result-${theme}.png`), bytes);
       }
     }
-  });
+  }, 20_000); // two full PNG renders; the 5 s default timed out under a loaded release run
   it.each(['feed', 'story'] as const)('shows 0–100 in both headline and figure (%s)', format => {
     const html = renderToStaticMarkup(<ResultPoster match={match} card={card} format={format} theme="dark" crestSources={{}} dayLabel="Thu, Oct 15" kickoffTime="7:00 PM" />);
     expect(html).toContain('Maya steals the show with a 98.');
