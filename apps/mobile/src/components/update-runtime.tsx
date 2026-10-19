@@ -1,4 +1,3 @@
-import * as Network from 'expo-network';
 import { usePathname } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -15,7 +14,7 @@ import { nativeSecureStore } from '@/lib/secure-store';
 const ATTEMPT_KEY = 'ballers-update-reload-attempt';
 
 export function LaunchUpdateGate({ children }: { children: ReactNode }) {
-  const enabled = updatesAllowed(Platform.OS, __DEV__, Updates.isEnabled, Updates.channel);
+  const enabled = updatesAllowed(Platform.OS, __DEV__, Updates.isEnabled);
   const pathname = usePathname();
   const currentPath = useRef(pathname);
   currentPath.current = pathname;
@@ -24,36 +23,42 @@ export function LaunchUpdateGate({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState(!enabled);
 
   useEffect(() => {
+    console.info('[launch-update] mounted', { enabled, platform: Platform.OS, development: __DEV__,
+      nativeEnabled: Updates.isEnabled, channel: Updates.channel, state: AppState.currentState,
+      runtimeVersion: Updates.runtimeVersion, updateId: Updates.updateId });
     const controller = createLaunchUpdateController({
       enabled,
       foregroundAllowed: () => !interacted.current && safeForegroundUpdate(
         currentPath.current, appMutationPending(), Boolean(TextInput.State.currentlyFocusedInput()),
       ),
-      isActive: () => AppState.currentState === null || AppState.currentState === 'active',
+      isActive: () => AppState.currentState === 'active',
       onPhase(next) {
         if (next === 'ready') setOpened(true);
-        if (next === 'downloading') launchSplash.release();
+        if (next === 'checking' || next === 'downloading') launchSplash.release();
+        console.info('[launch-update] phase', { phase: next, state: AppState.currentState });
         setPhase(next);
       },
-      run: options => checkAndApplyLaunchUpdate(Updates, {
-        ...options,
-        isOnline: async () => {
-          const network = await Network.getNetworkStateAsync();
-          return network.isConnected === true && network.isInternetReachable !== false;
-        },
-        attemptStore: {
-          async get() {
-            const store = nativeSecureStore();
-            if (!store) throw new Error('Update attempt storage unavailable');
-            return store.getItemAsync(ATTEMPT_KEY);
+      run: async options => {
+        const startedAt = Date.now();
+        console.info('[launch-update] check started', { budgetMs: options.budgetMs, state: AppState.currentState });
+        const result = await checkAndApplyLaunchUpdate(Updates, {
+          ...options,
+          attemptStore: {
+            async get() {
+              const store = nativeSecureStore();
+              if (!store) throw new Error('Update attempt storage unavailable');
+              return store.getItemAsync(ATTEMPT_KEY);
+            },
+            async set(target) {
+              const store = nativeSecureStore();
+              if (!store) throw new Error('Update attempt storage unavailable');
+              await store.setItemAsync(ATTEMPT_KEY, target);
+            },
           },
-          async set(target) {
-            const store = nativeSecureStore();
-            if (!store) throw new Error('Update attempt storage unavailable');
-            await store.setItemAsync(ATTEMPT_KEY, target);
-          },
-        },
-      }),
+        });
+        console.info('[launch-update] check finished', { result, elapsedMs: Date.now() - startedAt });
+        return result;
+      },
     });
     const subscription = enabled ? AppState.addEventListener('change', controller.appState) : undefined;
     controller.start();
