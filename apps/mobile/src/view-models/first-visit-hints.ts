@@ -31,6 +31,15 @@ export const FIRST_VISIT_HINTS = {
 
 export type FirstVisitHintId = keyof typeof FIRST_VISIT_HINTS;
 
+/** A solid primary tint, not the neutral selected-card surface. Derive it from the current
+ * palette so every hint agrees and its contrast does not depend on the card behind it. */
+export function hintSurfaceColor(theme: { backgroundElement: string; primary: string }): string {
+  return '#' + [1, 3, 5].map(index => Math.round(
+    Number.parseInt(theme.backgroundElement.slice(index, index + 2), 16) * 0.88 +
+    Number.parseInt(theme.primary.slice(index, index + 2), 16) * 0.12,
+  ).toString(16).padStart(2, '0')).join('');
+}
+
 /** Adds `id` to the seen list once; the list is small and order is irrelevant. */
 export function markHintSeen(seen: readonly string[], id: FirstVisitHintId): string[] {
   return seen.includes(id) ? [...seen] : [...seen, id];
