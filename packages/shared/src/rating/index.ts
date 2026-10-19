@@ -13,6 +13,9 @@ import {
 import type { ReceivedRatingResult } from "../contract";
 import type { Attendance } from "../types";
 
+export { applyLatenessPenalty, LATENESS_RULES_VERSION } from "./lateness";
+export type { LatenessRatingInput, LatenessRatingResult } from "./lateness";
+
 export function formatRating100(value: number | null | undefined, source: 'overall' | 'stars' | 'ten' = 'overall'): string {
   if (value == null || !Number.isFinite(value)) return '—';
   const points = value * (source === 'stars' ? 20 : source === 'ten' ? 10 : 1);

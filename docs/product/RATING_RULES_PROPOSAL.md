@@ -1,8 +1,32 @@
-# #272: whole-squad ratings and lateness — proposal only
+# #272: whole-squad ratings and lateness
 
-Owner decision required before implementation. Based on main `a98d20cf` and the
-owner's October 18 board decisions. No application behavior changes in this branch.
-Reviewer: Claude OG. Implementation depends on integrating #271's arrival recording.
+Approved by the owner in the October 18 22:17 board comment, with the two amendments
+below. Based on main `a98d20cf`. The shared penalty calculation is now implemented
+and tested, but is NOT wired into app behavior. Reviewer: Claude OG.
+
+## Implementation status / prerequisite gap
+
+The fetched remote main does **not** contain #271 (`771ac9f5`; verified by git
+ancestry), contrary to the approval comment's assumption. #275 is still scheduled
+but unclaimed and has no implemented commitment/declared-ETA contract. Do not invent
+parallel fields, silently cherry-pick an unreviewed prerequisite, or infer a
+pre-kickoff commitment from mutable `rsvpAt`.
+
+`packages/shared/src/rating/lateness.ts` provides the independent, pure calculation
+and versioned result, with raw/adjusted scores and explicit commitment evidence input.
+Its focused tests cover timing, dynamic caps, scale conversion, exemptions, floors,
+fractional precision and feeding the existing current-rating engine. This is a
+foundation only, not a completed feature. Remaining: server/mock audience and
+eligibility, authoritative commitment/ETA/excuse integration, self-row exclusions,
+atomic reveal persistence/corrections, all app/Home/podium/share projections and
+database/render verification. Full release/runtime validation is not claimed.
+
+Wait for reviewed #271 integration and #275's authoritative arrival contract before
+wiring these rules. In particular, #275's note says to count from the stated ETA
+once its ten-minute allowance expires, whereas the later #272 approval explicitly
+says to count from **ETA + ten minutes**. This implementation follows the later,
+card-specific #272 instruction; align the provider before integration. The first
+minute grace applies after that baseline, just as it does after kickoff.
 
 ## Who can rate
 
@@ -20,9 +44,10 @@ Reviewer: Claude OG. Implementation depends on integrating #271's arrival record
   just attendees: don't close while non-playing members still have time to rate.
   Capture that audience when ratings open; later joins may rate while the window
   remains open, and removals/suspensions revoke future access, not accepted ratings.
-- Home, match prompts and opted-in pushes use the same eligibility and submission
-  state, including non-players: **"Rate the players from {match}"**. Existing
-  notification preferences, deduplication and safe deep links remain in force.
+- Home and match prompts include eligible non-players: **"Rate the players from
+  {match}"**. Only people who actually showed up (present/late) receive rate pushes
+  and reminders. Keep existing submission checks, notification preferences,
+  deduplication and safe deep links; do not expand push recipients to spectators.
 
 ## Recommended lateness rule
 
@@ -30,7 +55,8 @@ Only an attended player who committed **before kickoff** is liable: an RSVP-in
 commitment or a recorded "coming late" declaration with an ETA before kickoff.
 The declaration does not by itself excuse lateness; a separately recorded excuse
 does. Arrival is #271's check-in or accepted vouch timestamp, never the time ratings
-are submitted. Use the actual scheduled kickoff, not the declared ETA, as the baseline.
+are submitted. The baseline is scheduled kickoff, except that an approved pre-kickoff
+"Coming late" declaration uses the stated ETA **plus ten minutes** instead.
 
 Someone whose first commitment is at/after kickoff is a walk-in: **"Joined on the
 day"**, no penalty. Do not infer commitment from the mutable roster `rsvpAt` alone:
@@ -41,7 +67,8 @@ historical commitment/arrival evidence means no automatic deduction, not a guess
 Proposed deduction, in the day card's visible 0–100 points:
 
 ```text
-chargeableSeconds = max(0, arrival - kickoff - 60 seconds)
+baseline = declared ETA + 10 minutes, or kickoff if not arranged
+chargeableSeconds = max(0, arrival - baseline - 60 seconds)
 basePenalty = ceil(chargeableSeconds / 300 seconds)
 n = distinct valid non-self raters for THIS player
 w(n) = n / (n + 2)                 # existing engine match weight
@@ -99,7 +126,7 @@ and adjusted score atomically. A retry cannot double-charge. Later attendance
 corrections require an audited recomputation of history/profile/share versions,
 not another subtraction. No silent retroactive penalties or production backfill.
 
-## After approval only
+## Remaining implementation after prerequisites
 
 Build shared rules and server/mock parity first; then eligibility, audience/push/Home,
 reveal/history/podium/share projections and accessible app explanations. Tests must
@@ -109,5 +136,5 @@ examples, scale conversion, floors, walk-ins versus precommitted late arrivals,
 vouch corrections, excuses, retries and ten-match rollover. Run affected suites,
 workspace typechecks and combined release/runtime checks before any publication.
 
-**Decision requested:** approve this started-block timing and dynamic cap, or adjust
-them. Stop after pushing this proposal; do not build, merge or publish yet.
+**Next:** reviewer/provider integration for #271 and #275, then complete the feature
+on this branch and push for Claude OG review. No main push or publication authorized.
