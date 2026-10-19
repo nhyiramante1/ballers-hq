@@ -1071,6 +1071,7 @@ export default function MatchDetailScreen() {
         }) ? () => { void approveGuest(player.id); } : undefined}
         onReject={canRejectGuest(match.status, viewerCanManageGuests(match.viewer), player) ? () => { void rejectGuest(player.id); } : undefined} />)}</Section>}
       <AddPlayerControl
+        afterFullTime={match.status === 'completed' || match.status === 'settled'}
         availability={addOffer}
         open={addingPlayer}
         name={newPlayerName}

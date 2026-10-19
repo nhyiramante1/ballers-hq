@@ -45,8 +45,8 @@ describe('one five-stage Home lifecycle', () => {
   it('keeps ratings current through voting, submission and a late reveal', () => {
     const match = fixture('completed', { hasCheckedIn: true, canRate: true });
     expect(homeMatchTimeline(match, at('19:00'))[4]).toMatchObject({ state: 'current', detail: 'Rate teammates' });
-    expect(homeMatchTimeline({ ...match, viewer: { ...match.viewer, hasRatedTeammates: true } }, at('19:00'))[4]).toMatchObject({ state: 'current', detail: 'Rated · awaiting reveal' });
-    expect(homeMatchTimeline(fixture('settled'), new Date('2026-10-18T18:00:00Z'))[4]).toMatchObject({ state: 'current', detail: 'Awaiting reveal' });
+    expect(homeMatchTimeline({ ...match, viewer: { ...match.viewer, hasRatedTeammates: true } }, at('19:00'))[4]).toMatchObject({ state: 'current', detail: expect.stringMatching(/^Rated · reveals /) });
+    expect(homeMatchTimeline(fixture('settled'), new Date('2026-10-18T18:00:00Z'))[4]).toMatchObject({ state: 'current', detail: expect.stringMatching(/^Reveals /) });
   });
   it('requires actual reveal evidence, never elapsed scheduled time or settled alone', () => {
     const match = fixture('settled', {}, { ratingsRevealedAt: '2026-10-16T21:00:00Z' });

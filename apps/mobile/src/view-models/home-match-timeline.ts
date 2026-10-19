@@ -3,7 +3,7 @@ import { LOCALE } from '@campus-ball/shared/config';
 import type { MatchDetail } from '@campus-ball/shared/contract';
 import { lineupClosesAt } from '@campus-ball/shared/match-rules';
 import { HOME_REVEAL_WINDOW_MS } from './home-reveal';
-import { resultEndsAt } from './home-result-banner';
+import { resultEndsAt, resultRevealAt } from './home-result-banner';
 
 export type TimelineState = 'done' | 'current' | 'upcoming' | 'missed' | 'unavailable';
 export type MatchTimelineStep = { label: string; detail: string; state: TimelineState };
@@ -34,6 +34,13 @@ export function homeMatchTimeline(match: MatchDetail, now: Date): MatchTimelineS
   const time = (value: Date) => new Intl.DateTimeFormat(LOCALE, {
     hour: 'numeric', minute: '2-digit', hour12: true, timeZone: match.squad.timezone,
   }).format(value);
+  /** "6:30 PM" today, "Mon 6:30 PM" on another day, in the squad's timezone. */
+  const revealLabel = () => {
+    const at = resultRevealAt(match);
+    const day = (value: Date) => new Intl.DateTimeFormat(LOCALE, { weekday: 'short', timeZone: match.squad.timezone }).format(value);
+    const dateKey = (value: Date) => new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeZone: match.squad.timezone }).format(value);
+    return dateKey(at) === dateKey(now) ? time(at) : `${day(at)} ${time(at)}`;
+  };
   const current = finished ? 'RATINGS' : started ? 'FULL TIME' : !answered ? 'ANSWER'
     : locked ? (checkedIn || notPlaying ? 'FULL TIME' : 'CHECK-IN') : answered ? 'LOCK' : 'ANSWER';
   const state = (label: string, done: boolean): TimelineState => done ? 'done' : closed ? 'unavailable' : current === label ? 'current' : 'upcoming';
@@ -46,8 +53,10 @@ export function homeMatchTimeline(match: MatchDetail, now: Date): MatchTimelineS
       : absent ? 'Absent' : closed ? 'Closed' : notPlaying ? (answered ? 'Not playing' : 'Answer first') : checkInClosed ? 'Not checked in' : checkInOpen ? 'Open now' : `Opens ${time(checkInOpens)}`,
       state: checkedIn ? 'done' : absent || (checkInClosed && !closed && !notPlaying) ? 'missed' : closed || notPlaying ? 'unavailable' : checkInOpen ? 'current' : state('CHECK-IN', false) },
     { label: 'FULL TIME', detail: cancelled ? 'Called off' : draft ? 'Not scheduled' : finished ? time(resultEndsAt(match)) : started ? 'In progress' : time(resultEndsAt(match)), state: state('FULL TIME', finished) },
+    // Owner, 2026-10-19: say when ratings reveal rather than "awaiting reveal".
     { label: 'RATINGS', detail: revealed ? 'Revealed' : closed ? 'Unavailable' : !finished ? 'After full time'
-      : match.viewer.canRate ? (match.viewer.hasRatedTeammates ? 'Rated · awaiting reveal' : 'Rate teammates') : 'Awaiting reveal', state: state('RATINGS', revealed) },
+      : match.viewer.canRate && !match.viewer.hasRatedTeammates ? 'Rate teammates'
+        : `${match.viewer.canRate ? 'Rated · reveals' : 'Reveals'} ${revealLabel()}`, state: state('RATINGS', revealed) },
   ];
 }
 

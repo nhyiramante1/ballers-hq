@@ -39,6 +39,7 @@ export function AddPlayerControl({
   onSubmit,
   members = [],
   onAddMember,
+  afterFullTime = false,
 }: {
   /** `null` hides the control entirely — not the host, or the match is closed. */
   availability: AddPlayerAvailability | null;
@@ -51,6 +52,8 @@ export function AddPlayerControl({
   onSubmit: () => void;
   members?: readonly PlayerSummary[];
   onAddMember?: (userId: string) => void;
+  /** After full time the people added played; before it they are joining the game (owner, 2026-10-19). */
+  afterFullTime?: boolean;
 }) {
   const theme = useTheme();
   if (!availability) return null;
@@ -61,7 +64,7 @@ export function AddPlayerControl({
 
   if (!open) {
     return (
-      <ActionButton label="Add someone who played or is coming" tone="secondary" disabled={disabled} onPress={onOpen} />
+      <ActionButton label={afterFullTime ? 'Add someone who played' : 'Add someone to this game'} tone="secondary" disabled={disabled} onPress={onOpen} />
     );
   }
 

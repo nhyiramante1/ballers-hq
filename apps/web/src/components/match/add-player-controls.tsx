@@ -60,12 +60,14 @@ export function AddPlayerControls({ match }: { match: MatchDetail }) {
   }
 
   if (!match.viewer.canAddPlayer) return null;
-  if (!open) return <Button variant="secondary" onClick={() => setOpen(true)}>Add someone who played or is coming</Button>;
+  // After full time the people added played; before it they are joining the game (owner, 2026-10-19).
+  const addLabel = match.status === 'completed' || match.status === 'settled' ? 'Add someone who played' : 'Add someone to this game';
+  if (!open) return <Button variant="secondary" onClick={() => setOpen(true)}>{addLabel}</Button>;
   const matches = name.trim() ? members.filter(member =>
     member.displayName.toLocaleLowerCase().includes(name.trim().toLocaleLowerCase())).slice(0, 10) : [];
   return (
     <section aria-label="Add a player" className="flex flex-col gap-3 rounded-xl border border-border p-4">
-      <h2 className="font-semibold">Add someone who played or is coming</h2>
+      <h2 className="font-semibold">{addLabel}</h2>
       {sides.length > 1 && <label>Squad
         <select aria-label="Player squad" value={side} onChange={event => setSide(event.target.value)} disabled={pending}
           className="ml-2 border border-border bg-background p-2">
