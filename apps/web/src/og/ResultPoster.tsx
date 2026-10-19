@@ -6,6 +6,7 @@ import { crestPlate } from "@campus-ball/shared/squad";
 import type { PublicMatch, SquadCrestChoice } from "@campus-ball/shared/contract";
 
 import { headlineForCard, resultCardRating, type ResultCardData, type ResultCardSquad } from "@/server/match/result-card";
+import { KitShirt, type KitShirtSources } from './KitShirt';
 
 export type ResultPosterFormat = "feed" | "story";
 export type ResultPosterTheme = "dark" | "light";
@@ -24,6 +25,7 @@ export type ResultPosterProps = {
   kickoffTime: string;
   crestSources?: ResultPosterCrestSources;
   appIconSrc?: string;
+  shirtSources?: KitShirtSources;
 };
 
 export function resultPosterSize(format: ResultPosterFormat): { width: 1080; height: 1120 | 1920 } {
@@ -116,6 +118,7 @@ export function ResultPoster({
   kickoffTime,
   crestSources = {},
   appIconSrc,
+  shirtSources = {},
 }: ResultPosterProps) {
   const story = format === "story";
   const dark = theme === "dark";
@@ -124,7 +127,7 @@ export function ResultPoster({
     ? card.away ?? { name: awayName, crest: null }
     : null;
   const score = card.score;
-  const scored = score !== null;
+  const owner = card.squad ?? card.home;
   const headline = headlineForCard(card, match.venueName).text;
   const title = card.title?.trim() || card.home.name;
   const titleSize = Math.min(story ? 47 : 39, Math.floor(900 / Math.max(1, title.length * 0.65)));
@@ -149,95 +152,37 @@ export function ResultPoster({
       fontFamily: "Inter",
       fontWeight: 700,
     }}>
-      <div style={{
-        height: story ? 940 : 550,
-        display: "flex",
-        position: "relative",
-        overflow: "hidden",
-        backgroundColor: background,
-      }}>
-        <div style={{
-          position: "absolute",
-          left: away ? "-12%" : "-8%",
-          top: story ? -150 : -110,
-          width: away ? "64%" : "116%",
-          height: story ? 980 : 700,
-          display: "flex",
-          transform: "skewY(-7deg)",
-          background: `linear-gradient(180deg, ${homeColour} 0%, ${homeColour} 61%, ${background} 100%)`,
-        }} />
-        {away ? <div style={{
-          position: "absolute",
-          right: "-12%",
-          top: story ? -150 : -110,
-          width: "64%",
-          height: story ? 980 : 700,
-          display: "flex",
-          transform: "skewY(-7deg)",
-          background: `linear-gradient(180deg, ${awayColour} 0%, ${awayColour} 61%, ${background} 100%)`,
-        }} /> : null}
-        <div style={{
-          position: "absolute",
-          left: 0,
-          top: 0,
-          width: "100%",
-          height: "100%",
-          boxSizing: "border-box",
-          display: "flex",
-          flexDirection: "column",
-          padding: story ? "78px 70px 80px" : "50px 62px 66px",
-          color: "#ffffff",
-          background: `linear-gradient(180deg, rgba(0,0,0,.08) 0%, rgba(0,0,0,.18) 58%, ${background} 100%)`,
-        }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <div style={{ display: "flex", fontSize: 26, letterSpacing: 3 }}>BALLERS HQ</div>
-            <div style={{ display: "flex", fontSize: 21, letterSpacing: 2 }}>FINAL WHISTLE</div>
+      <div style={{ height: story ? 940 : 550, display: 'flex', position: 'relative', overflow: 'hidden', color: '#ffffff' }}>
+        <div style={{position:'absolute',left:0,top:0,width:'100%',height:'100%',display:'flex'}}>
+          <div style={{display:'flex',flex:1,backgroundColor:homeColour}} />
+          {away && <div style={{display:'flex',flex:1,backgroundColor:awayColour}} />}
+        </div>
+        <div style={{position:'absolute',left:0,top:0,width:'100%',height:'100%',display:'flex',background:'linear-gradient(180deg, rgba(6,16,11,.24) 0%, rgba(6,16,11,.72) 100%)'}} />
+        <div style={{position:'absolute',left:0,top:0,width:'100%',height:'100%',display:'flex',flexDirection:'column',padding:story?'64px 70px':'30px 62px',boxSizing:'border-box'}}>
+          <div style={{display:'flex',alignItems:'center',gap:18}}>
+            <SquadMark squad={owner} sources={crestSources} size={story?78:60} />
+            <div style={{display:'flex',fontSize:story?32:27,flex:1}}>{owner.name}</div>
+            <div style={{display:'flex',fontSize:17,letterSpacing:2,color:'#e0eae4'}}>FULL TIME</div>
           </div>
-          {card.home.kit && <div style={{ display: 'flex', width: '100%', whiteSpace: 'nowrap', justifyContent: 'center', fontSize: titleSize, marginTop: 24 }}>{title}</div>}
-          <div style={{ display: "flex", flexGrow: 1, flexDirection: away ? 'row' : 'column', gap: away ? 0 : 20, alignItems: "center", justifyContent: away ? "space-between" : 'center' }}>
-            <div style={{ width: away ? "38%" : "100%", flexShrink: 0, display: "flex", flexDirection: "column", alignItems: away ? "flex-start" : "center", gap: 20 }}>
-              <SquadMark squad={card.home} sources={crestSources} size={story ? 184 : 154} />
-              <div style={{ display: "flex", fontSize: away ? story ? 47 : 39 : titleSize, lineHeight: 1,
-                ...(away ? { maxWidth: 350 } : { maxWidth: '100%', width: '100%', justifyContent: 'center', whiteSpace: 'nowrap' as const }) }}>{away ? card.home.name : title}</div>
-            </div>
-            <div style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              minWidth: 220,
-              flexShrink: 0,
-              backgroundColor: "rgba(12,18,15,.88)",
-              border: "3px solid rgba(255,255,255,.82)",
-              borderRadius: 999,
-              padding: scored ? "18px 30px 22px" : "22px 30px",
-              boxShadow: "0 12px 30px rgba(0,0,0,.24)",
-              transform: `translateY(${away ? story ? -34 : -30 : 0}px)`,
-            }}>
-              {score ? (
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                  <div style={{ display: "flex", fontSize: story ? 118 : 94, lineHeight: 0.9, letterSpacing: -6 }}>
-                    {score.home}:{score.away}
-                  </div>
-                  <div style={{ display: "flex", fontSize: story ? 20 : 17, letterSpacing: 3, color: score.pending ? "#f6c453" : "#cfd8d3" }}>
-                    {score.pending ? "PENDING" : "FULL TIME"}
-                  </div>
-                </div>
-              ) : (
-                <div style={{ display: "flex", fontSize: 31, letterSpacing: 3 }}>FULL TIME</div>
-              )}
-            </div>
-            {away ? (
-              <div style={{ width: "38%", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 20, textAlign: "right" }}>
-                <SquadMark squad={away} sources={crestSources} size={story ? 184 : 154} />
-                <div style={{ display: "flex", fontSize: story ? 47 : 39, lineHeight: 1, maxWidth: 350 }}>{away.name}</div>
+          <div style={{display:'flex',width:'100%',justifyContent:'center',whiteSpace:'nowrap',fontSize:titleSize,lineHeight:1.2,marginTop:story?40:22}}>{title}</div>
+          <div style={{display:'flex',flexGrow:1,alignItems:'center',justifyContent:'center'}}>
+            {away ? <>
+              <div style={{display:'flex',width:'30%',flexDirection:'column',alignItems:'center',gap:16,textAlign:'center'}}>
+                {card.home.kit ? <KitShirt colour={card.home.kit} source={shirtSources[card.home.kit]} size={story?190:150} /> : <SquadMark squad={card.home} sources={crestSources} size={story?184:130} />}
+                <div style={{display:'flex',fontSize:story?38:30,justifyContent:'center'}}>{card.home.name}</div>
               </div>
-            ) : null}
+              <div style={{display:'flex',width:'40%',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:12}}>
+                {score ? <div style={{display:'flex',fontSize:story?146:126,lineHeight:1,letterSpacing:-5}}>{score.home}:{score.away}</div> : <div style={{display:'flex',fontSize:26}}>FULL TIME</div>}
+                {score?.pending && <div style={{display:'flex',fontSize:story?22:18,letterSpacing:3,color:'#ffe09a'}}>PENDING</div>}
+              </div>
+              <div style={{display:'flex',width:'30%',flexDirection:'column',alignItems:'center',gap:16,textAlign:'center'}}>
+                {away.kit ? <KitShirt colour={away.kit} source={shirtSources[away.kit]} size={story?190:150} /> : <SquadMark squad={away} sources={crestSources} size={story?184:130} />}
+                <div style={{display:'flex',fontSize:story?38:30,justifyContent:'center'}}>{away.name}</div>
+              </div>
+            </> : <SquadMark squad={owner} sources={crestSources} size={story?200:140} />}
           </div>
-          {/* The band has faded into the base by this row, so the light theme needs dark text here. */}
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 21, color: dark ? "#ffffff" : foreground }}>
-            <div style={{ display: "flex" }}>{dayLabel.toUpperCase()} · {kickoffTime.toUpperCase()}</div>
-            <div style={{ display: "flex" }}>{match.venueName.toUpperCase()}</div>
+          <div style={{display:'flex',justifyContent:'center',fontSize:story?24:20,color:'#e0eae4',borderTop:'1px solid rgba(255,255,255,.25)',paddingTop:18}}>
+            {match.venueName} · {dayLabel} · {kickoffTime}
           </div>
         </div>
       </div>

@@ -60,6 +60,8 @@ export function kitSideName(colour: TeamColour): string {
 }
 
 export type ResultCardData = {
+  /** The owning squad remains visible when home/away represent two internal kits. */
+  squad?: ResultCardSquad;
   headline?: ReturnType<typeof selectResultCardHeadline>;
   headlineOrdinal?: number;
   ratingHighlight?: RatingHighlight | null;
@@ -363,6 +365,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
   // A scored squad-only game shows its two kits as the two sides ("Black 3-1 White").
   const kitSides = score !== null && row.awaySquadId === null && row.opponentName === null;
   const card: ResultCardData = {
+    squad: { name: row.homeName, crest: squadCrest(row.homeCrest, row.homeCrestPrimary, row.homeCrestSecondary) },
     id: row.id,
     headlineOrdinal: history?.count ?? 0,
     ratingHighlight,

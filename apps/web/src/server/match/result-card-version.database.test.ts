@@ -72,6 +72,7 @@ describe("public poster version against a real database", () => {
       resultReportedAt: new Date(), resultReportedBy: f.host.id, resultChallengeClosesAt: new Date(Date.now() - 1000) }).where(eq(matches.id, next!.id));
     const scored = (await loadResultCardData(harness.db, next!.slug))!;
     expect(scored.headline?.stage).toBe('score'); expect(scored.version).not.toBe(second.version);
+    expect(scored.squad?.name).toBe(f.squad.name);expect(scored.home.kit).toBeDefined();
     await harness.db.update(matches).set({ ratingsRevealedAt: new Date(Date.now() - 1000) }).where(eq(matches.id, next!.id));
     await harness.db.update(profiles).set({ visibility: 'public' }).where(eq(profiles.userId, f.host.id));
     await harness.db.insert(ratingHistory).values({ matchId: next!.id, userId: f.host.id, before: 70, after: 77, matchScore: 98, raterCount: 3 });

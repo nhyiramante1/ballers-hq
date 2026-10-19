@@ -22,7 +22,7 @@ export function resultCardVersion(card: ResultCardData, metadata: {
     result: card.result, score: card.score, attendance: card.playedCount, mvp: card.mvp,
     ratingsRevealed: card.ratingsRevealed, ratingHighlight: card.ratingHighlight, ordinal: card.headlineOrdinal,
     offAppOpponent: card.away === null && card.opponentName !== null });
-  return `rp7-${createHash("sha256").update(JSON.stringify(canonical({ renderData, metadata, headline }))).digest("hex")}`;
+  return `rp8-${createHash("sha256").update(JSON.stringify(canonical({ renderData, metadata, headline }))).digest("hex")}`;
 }
 
 /** Explicit CDN headers survive Vercel's stripping of s-maxage from browser Cache-Control. */

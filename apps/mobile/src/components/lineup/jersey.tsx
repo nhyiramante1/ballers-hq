@@ -3,12 +3,8 @@ import type { Team } from '@campus-ball/shared';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
-import jerseyBlack from '@/assets/images/jersey/black.webp';
-import jerseyBlue from '@/assets/images/jersey/blue.webp';
-import jerseyGreen from '@/assets/images/jersey/green.webp';
-import jerseyRed from '@/assets/images/jersey/red.webp';
-import jerseyWhite from '@/assets/images/jersey/white.webp';
-import jerseyYellow from '@/assets/images/jersey/yellow.webp';
+import { JERSEY_ART } from './jersey-art';
+export { JERSEY_ART } from './jersey-art';
 import { TEAM_COLOUR_STYLE } from '@/components/lineup/team-colours';
 import { ThemedText } from '@/components/themed-text';
 
@@ -24,14 +20,6 @@ import { ThemedText } from '@/components/themed-text';
  * sharing the artwork through it would have made the angled pitch untestable in the fast lane. The
  * shirt needs image and colour, nothing about gestures.
  */
-export const JERSEY_ART: Record<TeamColours[Team], unknown> = {
-  green: jerseyGreen,
-  white: jerseyWhite,
-  blue: jerseyBlue,
-  red: jerseyRed,
-  yellow: jerseyYellow,
-  black: jerseyBlack,
-};
 
 /** The empty shirt a drop zone shows — CV-184. Opacity and any outline belong to the caller. */
 export function GhostJersey({ colour }: { colour: TeamColours[Team] }) {
