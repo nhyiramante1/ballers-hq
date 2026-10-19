@@ -1,6 +1,7 @@
+import { arrivalAttendance } from "@campus-ball/shared/arrivals";
 import { and, eq, isNull } from "drizzle-orm";
 import { matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
-import { acceptsMatchActions, checkInAttendance } from "@campus-ball/shared/match-rules";
+import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import { addPlayerInput, type AddPlayerInput, type MatchStatus } from "@campus-ball/shared";
 import { ApiError } from "../errors";
 import { isLockEffect, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
@@ -12,7 +13,6 @@ import { applyStatusTransition } from "./transition";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlledRosterSquadIds, resolveRosterSideOrThrow } from "./squad-side";
 import { promoteFromWaitlist } from "./rsvp";
-import { attendanceClosesAt } from "./attendance-window";
 
 /**
  * A host adding somebody who is not on the app.
@@ -107,6 +107,7 @@ export async function addPlayer(
         lockedAt: matches.lockedAt,
         cancelledAt: matches.cancelledAt,
         kickoffAt: matches.kickoffAt,
+        ratingsRevealAt: matches.ratingsRevealAt, ratingsRevealedAt: matches.ratingsRevealedAt, endedAt: matches.endedAt,
       })
       .from(matches)
       .where(eq(matches.id, args.matchId));
@@ -121,18 +122,21 @@ export async function addPlayer(
         ? []
         : controlledRosterSquadIds(match, authority),
     });
+    const additionsOpen = match.ratingsRevealedAt === null && now < (match.ratingsRevealAt ?? new Date((match.endedAt ?? new Date(match.kickoffAt.getTime() + loaded.facts.durationMin * 60_000)).getTime() + 24 * 60 * 60_000));
     const decision = decideAddPlayer({
       isHost: authority.canManageRoster,
       status: statusBefore,
       isFull: false,
       usesWaitlist: false,
-      attendanceOpen: now < await attendanceClosesAt(tx, { id: args.matchId, ...loaded.facts }),
+      attendanceOpen: additionsOpen,
     });
 
     const isArrival = now >= match.kickoffAt;
-    if (isArrival && now >= await attendanceClosesAt(tx, { id: args.matchId, ...loaded.facts })) {
+    if (isArrival && !additionsOpen) {
       throw new ApiError("rsvp_closed", "Attendance has closed. Use attendance repair for existing players.");
     }
+    const actualEnd = match.endedAt ?? new Date(match.kickoffAt.getTime() + loaded.facts.durationMin * 60_000);
+    const addedAfterFullTimeAt = now >= actualEnd ? now : null;
     if (input.userId) {
       if (isArrival && input.userId === args.hostId) throw new ApiError("forbidden", "Use check-in to record your own arrival");
       const [member] = await tx.select({ userId: squadMembers.userId }).from(squadMembers)
@@ -141,11 +145,14 @@ export async function addPlayer(
       if (!member) throw new ApiError("forbidden", "Choose an active member of this squad");
       const [existing] = await tx.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, args.matchId), eq(matchPlayers.userId, input.userId)));
       if (existing && existing.squadId !== rosterSquadId) throw new ApiError("validation_failed", "An existing roster side cannot be changed");
-      const arrival = isArrival ? { checkedInAt: existing?.checkedInAt ?? now, attendance: existing?.checkedInAt ? existing.attendance : checkInAttendance(match.kickoffAt, now) } : {};
+      const firstCommittedAt = existing?.firstCommittedAt ?? (existing && !existing.commitmentTracked && isArrival ? null : now);
+      const plan = { firstCommittedAt, arrangedArrivalAt: existing?.arrangedArrivalAt, addedAfterFullTimeAt };
+      const arrival = isArrival ? { checkedInAt: existing?.checkedInAt ?? now, addedAfterFullTimeAt: existing?.addedAfterFullTimeAt ?? addedAfterFullTimeAt,
+        attendance: existing?.checkedInAt ? existing.attendance : arrivalAttendance(plan, match.kickoffAt, now) } : {};
       if (existing) {
-        await tx.update(matchPlayers).set({ rsvp: "in", isVerified: true, ...arrival, updatedAt: now }).where(eq(matchPlayers.id, existing.id));
+        await tx.update(matchPlayers).set({ rsvp: "in", isVerified: true, firstCommittedAt, commitmentTracked: existing.commitmentTracked || firstCommittedAt != null, ...arrival, updatedAt: now }).where(eq(matchPlayers.id, existing.id));
       } else {
-        await tx.insert(matchPlayers).values({ matchId: args.matchId, userId: input.userId, source: "app", rsvp: "in", rsvpAt: now, isVerified: true, squadId: rosterSquadId, ...arrival });
+        await tx.insert(matchPlayers).values({ matchId: args.matchId, userId: input.userId, source: "app", rsvp: "in", rsvpAt: now, firstCommittedAt: now, commitmentTracked: true, isVerified: true, squadId: rosterSquadId, ...arrival });
       }
     } else {
       await tx.insert(matchPlayers).values({
@@ -156,10 +163,11 @@ export async function addPlayer(
         guestPreferredPosition: input.preferredPosition,
         rsvp: decision.rsvp,
         rsvpAt: now,
+        firstCommittedAt: now, commitmentTracked: true, addedAfterFullTimeAt,
         source: "host_added",
         isVerified: true,
         squadId: rosterSquadId,
-        ...(isArrival ? { checkedInAt: now, attendance: checkInAttendance(match.kickoffAt, now) } : {}),
+        ...(isArrival ? { checkedInAt: now, attendance: arrivalAttendance({ firstCommittedAt: now, addedAfterFullTimeAt }, match.kickoffAt, now) } : {}),
       });
     }
     await recordEvent(tx, {

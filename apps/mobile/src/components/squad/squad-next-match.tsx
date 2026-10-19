@@ -291,6 +291,7 @@ function HomeMatchBrief({
             <ThemedText type="section" style={[styles.briefNumber, { color: theme.primary }]}>{match.counts.confirmed}</ThemedText>
             <ThemedText type="caption" themeColor="textSecondary" style={styles.briefStatLabel}>Confirmed</ThemedText>
           </View>
+          {(match.counts.comingLater ?? 0) > 0 && <ThemedText type="small" themeColor="textSecondary">+{match.counts.comingLater} coming later</ThemedText>}
           {likely !== null && (
             <View style={styles.turnoutStat}>
               <ThemedText type="section" style={styles.briefNumber}>~{likely}</ThemedText>
@@ -343,6 +344,7 @@ function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts
           <ThemedText type="caption" themeColor="textSecondary">Likely</ThemedText>
         </View>
       )}
+      {(counts.comingLater ?? 0) > 0 && <ThemedText type="small" themeColor="textSecondary">+{counts.comingLater} coming later</ThemedText>}
       {counts.guestsPending > 0 && (
         <ThemedText type="small" themeColor="warning">{counts.guestsPending} pending</ThemedText>
       )}

@@ -1,3 +1,4 @@
+import { ArrangedArrivalControl } from './arranged-arrival-control';
 import type { RsvpInput } from '@campus-ball/shared/contract';
 import { StyleSheet, View } from 'react-native';
 
@@ -33,8 +34,11 @@ export type RsvpSideChoice = {
   onCancel: () => void;
 };
 
-export function RsvpControl({ value, disabled, onChange, host, sideChoice }: {
+export function RsvpControl({ value, disabled, onChange, host, sideChoice, kickoffAt, timeZone, arrangedArrivalAt }: {
   value: string | null;
+  kickoffAt?: string;
+  timeZone?: string;
+  arrangedArrivalAt?: string | null;
   disabled: boolean;
   onChange: (input: RsvpInput) => void;
   host?: HostHandoff | null;
@@ -188,6 +192,7 @@ export function RsvpControl({ value, disabled, onChange, host, sideChoice }: {
         );
       })}
       </View>
+      {kickoffAt && <ArrangedArrivalControl kickoffAt={kickoffAt} timeZone={timeZone ?? "America/Detroit"} arrangedArrivalAt={arrangedArrivalAt} disabled={disabled} onChange={onChange} />}
     </>
   );
 }

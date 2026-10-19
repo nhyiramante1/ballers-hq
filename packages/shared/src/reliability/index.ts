@@ -9,6 +9,9 @@ export type MatchOutcome = {
   kickoffAt: Date;
   attendance: "present" | "late" | "no_show";
   checkedInAt: Date | null;
+  firstCommittedAt?: Date | null;
+  arrangedArrivalAt?: Date | null;
+  addedAfterFullTimeAt?: Date | null;
 };
 
 function showedUp(outcome: MatchOutcome): boolean {
@@ -45,9 +48,10 @@ export function punctualityMinutes(history: MatchOutcome[]): number | null {
   const offsets = history
     .filter(
       (outcome): outcome is MatchOutcome & { checkedInAt: Date } =>
-        showedUp(outcome) && outcome.checkedInAt !== null,
+        showedUp(outcome) && outcome.checkedInAt !== null && !outcome.addedAfterFullTimeAt &&
+        !(outcome.firstCommittedAt && outcome.firstCommittedAt >= outcome.kickoffAt),
     )
-    .map((outcome) => (outcome.checkedInAt.getTime() - outcome.kickoffAt.getTime()) / 60_000)
+    .map((outcome) => (outcome.checkedInAt.getTime() - (outcome.arrangedArrivalAt ? outcome.arrangedArrivalAt.getTime() + 10 * 60_000 : outcome.kickoffAt.getTime())) / 60_000)
     .sort((left, right) => left - right);
 
   if (offsets.length === 0) {

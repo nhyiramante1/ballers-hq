@@ -1,3 +1,4 @@
+import { arrivalLabel } from '@campus-ball/shared/arrivals';
 import type { MatchPlayer } from '@campus-ball/shared/contract';
 import type { AttendanceRow as AttendanceRowModel } from '@campus-ball/shared/match-rules';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -35,15 +36,18 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
 }) {
   const theme = useTheme();
   const chipColor = row.tone === 'warning' ? theme.warning : theme.textSecondary;
-  const label = row.vouchedBy ? `${row.player.attendance === 'late' ? 'Late' : 'Played'} · vouched` : row.label;
+  const label = arrivalLabel(row.player) ?? (row.vouchedBy ? `${row.player.attendance === 'late' ? 'Late' : 'Played'} · vouched` : row.label);
   return (
     <View accessibilityLabel={`${row.player.displayName}, ${label}`} style={styles.row}>
       <Avatar displayName={row.player.displayName} avatarUrl={row.player.avatarUrl} size="sm" />
-      <ThemedText type="smallBold" numberOfLines={1} style={styles.name}>{row.player.displayName}</ThemedText>
+      <View style={styles.identity}>
+      <ThemedText type="smallBold" numberOfLines={1}>{row.player.displayName}</ThemedText>
       <View style={[styles.chip, { borderColor: chipColor }]}>
         <ThemedText type="caption" style={{ color: chipColor }}>
           {label}
         </ThemedText>
+      </View>
+      {row.vouchedBy && <ThemedText type="caption" themeColor="textSecondary">{`Vouched by ${row.vouchedBy.displayName}${row.vouchedBy.at ? ` at ${new Date(row.vouchedBy.at).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit'})}` : ''}`}</ThemedText>}
       </View>
       {onVouch && (
         <Pressable
@@ -73,8 +77,10 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch }: {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, minHeight: 44 },
-  name: { flex: 1, minWidth: 0 },
+  identity: { flex: 1, minWidth: 0, gap: Spacing.half },
   chip: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
     borderWidth: 1,
     borderRadius: Radius.pill,
     paddingHorizontal: Spacing.compact,

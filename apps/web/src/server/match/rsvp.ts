@@ -1,3 +1,4 @@
+import { arrivalAttendance, validArrangedArrival } from "@campus-ball/shared/arrivals";
 import { and, eq } from "drizzle-orm";
 import { matchPlayers, matchRoles, matches, squadMembers } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
@@ -63,6 +64,7 @@ export async function setRsvp(
     userId: string;
     requested: Extract<Rsvp, "in" | "conditional" | "out">;
     squadId?: string;
+    arrangedArrivalAt?: string | null;
     transferNomineeId?: string | null;
     /** Dedicated transfer: userId is the actor; the locked current host is withdrawn. */
     transferCurrentHost?: boolean;
@@ -163,8 +165,23 @@ export async function setRsvp(
     if (!decision.allowed) {
       throw new ApiError(decision.reason, `Cannot RSVP: ${decision.reason}`);
     }
+    const eta = args.arrangedArrivalAt === undefined ? existing?.arrangedArrivalAt ?? null
+      : args.arrangedArrivalAt === null ? null : new Date(args.arrangedArrivalAt);
+    if (args.arrangedArrivalAt != null && (args.requested !== "in" || !validArrangedArrival(match.kickoffAt, now, eta!))) {
+      throw new ApiError("validation_failed", "Choose an arrival after kickoff, within the game, at least 30 minutes before kickoff");
+    }
+    if (args.arrangedArrivalAt === null && existing?.arrangedArrivalAt && now.getTime() > match.kickoffAt.getTime() - 30 * 60_000) {
+      throw new ApiError("validation_failed", "The arranged arrival is fixed 30 minutes before kickoff");
+    }
+    const firstCommittedAt = existing?.firstCommittedAt ?? (rsvpCountsAsConfirmed(decision.rsvp)
+      && (!existing || existing.commitmentTracked || now < match.kickoffAt) ? now : null);
+    const arrangedArrivalAt = decision.rsvp === "in" ? eta : null;
+    const walkIn = firstCommittedAt != null && firstCommittedAt >= match.kickoffAt && decision.rsvp === "in";
+    const checkedInAt = existing?.checkedInAt ?? (walkIn ? now : null);
+    const plan = { firstCommittedAt, arrangedArrivalAt };
+    const arrival = walkIn && !existing?.checkedInAt ? { checkedInAt: now, attendance: arrivalAttendance(plan, match.kickoffAt, now) } : {};
     const becameConfirmed = (!existing || !countsAsConfirmed(existing)) &&
-      rsvpCountsAsConfirmed(decision.rsvp);
+      countsAsConfirmed({ rsvp: decision.rsvp, isVerified: true, arrangedArrivalAt, checkedInAt });
 
     if (existing) {
       await tx
@@ -172,6 +189,9 @@ export async function setRsvp(
         .set({
           rsvp: decision.rsvp,
           rsvpAt: now,
+          firstCommittedAt, commitmentTracked: existing.commitmentTracked || firstCommittedAt != null,
+          arrangedArrivalAt, ...arrival,
+          ...(arrangedArrivalAt && !checkedInAt ? { team: null, lineupPosition: null, lineupOrdinal: null } : {}),
           ...(existing.squadId === null && rosterSquadId !== null ? { squadId: rosterSquadId } : {}),
           updatedAt: now,
         })
@@ -182,6 +202,7 @@ export async function setRsvp(
         userId: subjectUserId,
         rsvp: decision.rsvp,
         rsvpAt: now,
+        firstCommittedAt, commitmentTracked: true, arrangedArrivalAt, ...arrival,
         source: "app",
         isVerified: true,
         squadId: rosterSquadId,

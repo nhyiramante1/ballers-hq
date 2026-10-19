@@ -44,6 +44,9 @@ export type PlayerProfileView = {
 };
 
 export type PlayerHistoryRow = {
+  firstCommittedAt?: Date | null;
+  arrangedArrivalAt?: Date | null;
+  addedAfterFullTimeAt?: Date | null;
   userId: string | null;
   attendance: typeof matchPlayers.$inferSelect.attendance;
   checkedInAt: Date | null;
@@ -145,6 +148,7 @@ export function historiesFromRows(
       kickoffAt: row.kickoffAt,
       attendance: row.attendance,
       checkedInAt: row.checkedInAt,
+      firstCommittedAt: row.firstCommittedAt, arrangedArrivalAt: row.arrangedArrivalAt, addedAfterFullTimeAt: row.addedAfterFullTimeAt,
     });
     result.set(row.userId, history);
   }
@@ -168,6 +172,7 @@ export async function loadHistories(
       userId: matchPlayers.userId,
       attendance: matchPlayers.attendance,
       checkedInAt: matchPlayers.checkedInAt,
+      firstCommittedAt: matchPlayers.firstCommittedAt, arrangedArrivalAt: matchPlayers.arrangedArrivalAt, addedAfterFullTimeAt: matchPlayers.addedAfterFullTimeAt,
       kickoffAt: matches.kickoffAt,
       durationMin: matches.durationMin,
       endedAt: matches.endedAt,

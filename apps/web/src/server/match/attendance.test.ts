@@ -412,11 +412,11 @@ describe("attendance vouch guard", () => {
     })).toThrowError(expect.objectContaining({ code: "forbidden" }));
   });
 
-  it("still requires a verified check-in for a player", () => {
-    expect(() => decideVouch({
+  it("allows a checked-in player to vouch without a separate geofence event", () => {
+    expect(decideVouch({
       status: "completed", isHost: false, isSelf: false, isTeammate: true, reporterAttended: true,
       hasVerifiedCheckIn: false, subjectAttendance: "no_show",
-    })).toThrowError(expect.objectContaining({ code: "forbidden" }));
+    })).toBe("vouch");
   });
 
   it("allows anyone who took part to forgive a teammate's no-show", () => {
@@ -444,7 +444,7 @@ describe("attendance vouch guard", () => {
     })).toThrowError(expect.objectContaining({ code: "rsvp_closed" }));
   });
 
-  it.each(["draft", "filling", "locked", "at_risk", "live", "cancelled"] as const)(
+  it.each(["draft", "filling", "locked", "at_risk", "cancelled"] as const)(
     "does not open review while the match is %s",
     (status) => {
       expect(() => decideVouch({
@@ -461,10 +461,10 @@ describe("attendance vouch guard", () => {
     })).toBe("already_resolved");
   });
 
-  it("does not let a bypassed-only match bootstrap attendance repair", () => {
-    expect(() => decideVouch({
+  it("permits a checked-in player in bypass mode", () => {
+    expect(decideVouch({
       status: "completed", isHost: false, isSelf: false, isTeammate: true, reporterAttended: true,
       hasVerifiedCheckIn: false, subjectAttendance: "no_show",
-    })).toThrowError(expect.objectContaining({ code: "forbidden" }));
+    })).toBe("vouch");
   });
 });

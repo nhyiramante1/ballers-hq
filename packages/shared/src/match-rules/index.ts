@@ -273,7 +273,7 @@ export const ALL_MATCH_STATUSES: readonly MatchStatus[] = MATCH_STATUS;
  * accepts every typo silently and — since anything unrecognised reads as "does not count" —
  * fails by quietly *removing* somebody from the count that decides whether a match is on.
  */
-export type ConfirmablePlayer = { rsvp: Rsvp; isVerified: boolean };
+export type ConfirmablePlayer = { rsvp: Rsvp; isVerified: boolean; arrangedArrivalAt?: unknown; checkedInAt?: unknown };
 
 /**
  * A roster row that occupies one of the places — CN-16.
@@ -311,7 +311,7 @@ export type ConfirmablePlayer = { rsvp: Rsvp; isVerified: boolean };
  * means the phone says a match is on and the server does not.
  */
 export function countsAsConfirmed(player: ConfirmablePlayer): boolean {
-  return player.isVerified && rsvpCountsAsConfirmed(player.rsvp);
+  return player.isVerified && rsvpCountsAsConfirmed(player.rsvp) && !(player.arrangedArrivalAt != null && player.checkedInAt == null);
 }
 
 /**
@@ -408,7 +408,7 @@ export type AttendanceRow<P> = {
   canVouch: boolean;
   /** Server-stated reversal of an active vouch for its author or the host. */
   canUndoVouch: boolean;
-  vouchedBy: { userId: string; displayName: string } | null;
+  vouchedBy: { userId: string; displayName: string; at?: string } | null;
 };
 
 export type AttendanceReview<P> = {
@@ -471,7 +471,7 @@ export function attendanceReview<P extends {
   attendance: Attendance;
   canVouchAttendance?: boolean;
   canUndoAttendanceVouch?: boolean;
-  attendanceVouchedBy?: { userId: string; displayName: string } | null;
+  attendanceVouchedBy?: { userId: string; displayName: string; at?: string } | null;
 }>(args: {
   status: MatchStatus;
   players: readonly P[];
@@ -480,7 +480,7 @@ export function attendanceReview<P extends {
   hasCheckedIn: boolean;
   viewerId: string | null;
 }): AttendanceReview<P> | null {
-  if (args.status !== "completed" && args.status !== "settled") return null;
+  if (args.status !== "completed" && args.status !== "settled" && args.status !== "live") return null;
 
   const rows: AttendanceRow<P>[] = [];
   let unrecorded = 0;
@@ -534,7 +534,7 @@ export function attendanceReview<P extends {
   return {
     rows,
     unrecorded,
-    isOpen: args.status === "completed",
+    isOpen: args.status === "completed" || args.status === "live",
     // No "· 0 marked absent". A zero is still the sentence naming the bad outcome, printed
     // on every match where it did not happen.
     summary: rows.length === 0
@@ -719,8 +719,8 @@ export function canVouchForPlayer(args: {
    */
   subjectAttendance: Attendance;
 }): boolean {
-  if (args.status !== "completed") return false;
+  if (args.status !== "completed" && args.status !== "live") return false;
   if (args.isSelf) return false;
   if (!args.isHost && !args.reporterCheckedIn) return false;
-  return args.subjectAttendance === "no_show";
+  return args.subjectAttendance === "no_show" || args.subjectAttendance === "unknown";
 }

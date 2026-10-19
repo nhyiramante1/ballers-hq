@@ -1,6 +1,8 @@
+import { arrivalLabel, comingLater } from "@campus-ball/shared/arrivals";
 import type { MatchDetail } from "@campus-ball/shared/contract";
 import { attendanceReview } from "@campus-ball/shared/match-rules";
 
+import { AddPlayerControls } from "./add-player-controls";
 import { RsvpControls } from "./rsvp-controls";
 import { VouchButton } from "./vouch-button";
 import { GuestApprovalControls } from "./guest-approval-controls";
@@ -86,7 +88,7 @@ export function AuthedMatchView({ match, viewerId }: {
           // for its guest form. The page stays server-rendered; only the control that needs
           // state is shipped to the browser.
           <RsvpControls match={{
-            id: match.id, squad: match.squad, awaySquad: match.awaySquad, opponentResponse: match.opponentResponse,
+            id: match.id, kickoffAt: match.kickoffAt, arrangedArrivalAt: match.players.find(player=>player.userId===viewerId)?.arrangedArrivalAt, squad: match.squad, awaySquad: match.awaySquad, opponentResponse: match.opponentResponse,
             viewer: {
               rsvp: match.viewer.rsvp,
               sideSelectionNeeded: match.viewer.sideSelectionNeeded,
@@ -118,19 +120,19 @@ export function AuthedMatchView({ match, viewerId }: {
               )}
               <ul className="flex flex-col gap-2">
                 {review.rows.map((row) => (
-                  <li key={row.player.id} className="flex items-center justify-between gap-3">
+                  <li key={row.player.id} className="flex flex-wrap items-center justify-between gap-3">
                     <span className="text-foreground">{row.player.displayName}</span>
-                    <span className="flex items-center gap-3">
+                    <span className="flex flex-wrap items-center gap-3">
                       <span
                         className={`text-xs uppercase tracking-[0.14em] ${
                           row.tone === "warning" ? "text-warning" : "text-foreground-muted"
                         }`}
                       >
-                        {row.label}
+                        {arrivalLabel(row.player) ?? row.label}
                       </span>
                       {row.vouchedBy && (
                         <span className="text-xs text-foreground-muted">
-                          Vouched by {row.vouchedBy.displayName}
+                          Vouched by {row.vouchedBy.displayName}{row.vouchedBy.at ? ` at ${new Date(row.vouchedBy.at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:match.squad.timezone})}` : ""}
                         </span>
                       )}
                       {row.canVouch && (
@@ -170,7 +172,7 @@ export function AuthedMatchView({ match, viewerId }: {
           </h2>
           <ul className="flex flex-col gap-3">
             {pendingGuests.map((player) => (
-              <li key={player.id} className="flex items-center justify-between gap-3">
+              <li key={player.id} className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-foreground">{player.displayName}</span>
                 <GuestApprovalControls
                   matchId={match.id}
@@ -183,16 +185,18 @@ export function AuthedMatchView({ match, viewerId }: {
         </section>
       )}
 
+      {(match.counts.comingLater ?? 0) > 0 && <section aria-label="Coming later" className="flex flex-col gap-2"><h2>+{match.counts.comingLater} coming later</h2>{match.players.filter(comingLater).map(player=><p key={player.id}>{player.displayName} · on the bench until arrival</p>)}</section>}
+      {match.viewer.canAddPlayer && <AddPlayerControls match={match} />}
       <section aria-label="Squad" className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-[0.14em] text-foreground-muted">
           Squad · {summary.confirmedPlayers.length}
         </h2>
         <ul className="flex flex-col gap-2">
           {summary.confirmedPlayers.map((player) => (
-            <li key={player.id} className="flex items-center justify-between gap-3">
+            <li key={player.id} className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-foreground">{player.displayName}</span>
               <span className="text-xs uppercase tracking-[0.14em] text-foreground-muted">
-                {player.rsvp}
+                {arrivalLabel(player) ?? player.rsvp}
               </span>
             </li>
           ))}

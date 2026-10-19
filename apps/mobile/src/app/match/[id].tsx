@@ -353,6 +353,7 @@ export default function MatchDetailScreen() {
       {open && <FirstVisitHint id="match-rsvp" />}
       {open && <RsvpControl
         value={match.viewer.rsvp}
+        kickoffAt={match.kickoffAt} timeZone={match.squad.timezone} arrangedArrivalAt={match.players.find(player => player.userId === viewerId)?.arrangedArrivalAt}
         disabled={pending}
         onChange={requestRsvp}
         sideChoice={sideChoice}
@@ -524,6 +525,8 @@ export default function MatchDetailScreen() {
             </>
           )}
       </View>}
+
+      {(match.counts.comingLater ?? 0) > 0 && <ThemedText type="small" themeColor="textSecondary">{`+${match.counts.comingLater} coming later · on the bench until arrival`}</ThemedText>}
 
       {/* Squad pitches (owner, 2026-09-28): directions without a map inside the app. */}
       <Pressable

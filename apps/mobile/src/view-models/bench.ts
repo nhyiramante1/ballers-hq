@@ -1,3 +1,4 @@
+import { comingLater } from '@campus-ball/shared/arrivals';
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import type { MatchDetail } from '@campus-ball/shared/contract';
 
@@ -16,6 +17,6 @@ type Player = MatchDetail['players'][number];
  */
 export function benchPlayers(players: readonly Player[]): Player[] {
   const anyPlaced = players.some((player) => player.lineupSlot !== null);
-  if (!anyPlaced) return [];
-  return players.filter((player) => countsAsConfirmed(player) && player.lineupSlot === null);
+  if (!anyPlaced) return players.filter(comingLater);
+  return players.filter((player) => (countsAsConfirmed(player) || comingLater(player)) && player.lineupSlot === null);
 }

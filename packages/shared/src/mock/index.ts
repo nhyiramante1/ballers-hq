@@ -1,3 +1,4 @@
+import { arrivalAttendance, arrivalCommitment, comingLater, validArrangedArrival } from "../arrivals";
 import { checkInAttendance, OPEN_MATCH_CAP_MIN } from "../match-rules";
 import type {
   AddPlayerInput,
@@ -745,13 +746,18 @@ function recompute(
       return {
         ...player,
         squadId: player.squadId ?? null,
+        firstCommittedAt: player.firstCommittedAt ?? null,
+        arrangedArrivalAt: player.arrangedArrivalAt ?? null,
+        addedAfterFullTimeAt: player.addedAfterFullTimeAt ?? null,
+        commitment: arrivalCommitment(player, match.kickoffAt),
+        arrivalExcused: player.addedAfterFullTimeAt != null,
         canVouchAttendance:
-          match.status === "completed" &&
+          (match.status === "completed" || match.status === "live") &&
           (player.attendance === "no_show" || (player.attendance === "unknown" &&
             (player.rsvp === "in" || player.rsvp === "conditional") && player.isVerified)) &&
           player.userId !== currentUserId &&
-          (player.squadId ?? match.squad.id) === (currentPlayer?.squadId ?? match.squad.id) &&
-          (match.hostId === currentUserId || (currentPlayerAttended && hasVerifiedCheckIn)),
+          ((canManageRoster && ((player.squadId ?? match.squad.id) === match.squad.id ? controlsHome : controlsAway)) ||
+            ((player.squadId ?? match.squad.id) === (currentPlayer?.squadId ?? match.squad.id) && currentPlayer?.checkedInAt != null)),
         canUndoAttendanceVouch:
           match.status === "completed" &&
           (player.attendance === "present" || player.attendance === "late") &&
@@ -791,6 +797,7 @@ function recompute(
     }),
     counts: {
       confirmed: confirmedPlayers.length,
+      comingLater: match.players.filter(comingLater).length,
       guestsPending: match.players.filter(
         (player) => player.source === "web_guest" && !player.isVerified,
       ).length,
@@ -843,9 +850,9 @@ function recompute(
       canEditLineup: canManageRoster,
       isHost: match.hostId === currentUserId,
       rsvp: currentPlayer?.rsvp ?? null,
-      isOnBench: match.lineup.generatedAt !== null &&
+      isOnBench: Boolean(currentPlayer && comingLater(currentPlayer)) || (match.lineup.generatedAt !== null &&
         currentPlayer !== undefined && countsAsConfirmed(currentPlayer) &&
-        currentPlayer.team === null && currentPlayer.lineupSlot === null,
+        currentPlayer.team === null && currentPlayer.lineupSlot === null),
       canCheckIn:
         canCheckInStatus &&
         hasConfirmedRsvp &&
@@ -1674,8 +1681,8 @@ export function createMockApi(
         hasVotedMvp: selectedMvpPlayerId !== null,
         mvpVotePlayerId: selectedMvpPlayerId,
         canRemindSquad,
-        canAddPlayer: controlsRoster(canonical) && !["draft", "cancelled", "settled"].includes(canonical.status) &&
-          state.now < lineupClosesAt(new Date(canonical.kickoffAt), canonical.durationMin, canonical.endedAt ? new Date(canonical.endedAt) : null),
+        canAddPlayer: controlsRoster(canonical) && state.ratingsRevealedAt[match.id] == null && !["draft", "cancelled", "settled"].includes(canonical.status) &&
+          state.now < new Date(mockMatchEndsAt(canonical).getTime()+24*60*60_000),
         canPingSquadMember,
         remindSquadId,
         remindSquadAvailableAt: remindAvailableAt?.toISOString() ?? null,
@@ -2375,6 +2382,7 @@ export function createMockApi(
           avatarUrl: host.avatarUrl,
           rsvp: "in",
           rsvpAt: state.now.toISOString(),
+          firstCommittedAt: state.now.toISOString(), commitment: "before_kickoff",
           source: "app",
           isVerified: true,
           checkedInAt: null,
@@ -2458,6 +2466,7 @@ export function createMockApi(
           avatarUrl: host.avatarUrl,
           rsvp: "in",
           rsvpAt: state.now.toISOString(),
+          firstCommittedAt: state.now.toISOString(), commitment: "before_kickoff",
           source: "app",
           isVerified: true,
           checkedInAt: null,
@@ -3056,6 +3065,11 @@ export function createMockApi(
       }
 
       let rosterPlayer = currentRosterPlayer(match);
+      const kickoff = new Date(match.kickoffAt);
+      const eta = input.arrangedArrivalAt === undefined ? rosterPlayer?.arrangedArrivalAt ?? null : input.arrangedArrivalAt;
+      if (input.arrangedArrivalAt != null && (input.rsvp !== "in" || !validArrangedArrival(kickoff, state.now, new Date(input.arrangedArrivalAt)))) throw new ApiClientError("validation_failed", "Declare a valid arrival at least 30 minutes before kickoff");
+      if (input.arrangedArrivalAt === null && rosterPlayer?.arrangedArrivalAt && state.now.getTime() > kickoff.getTime() - 30 * 60_000) throw new ApiClientError("validation_failed", "The arranged arrival is fixed 30 minutes before kickoff");
+      const firstCommittedAt = rosterPlayer?.firstCommittedAt ?? (rsvpCountsAsConfirmed(input.rsvp) && (!rosterPlayer || rosterPlayer.commitment !== undefined || state.now < kickoff) ? state.now.toISOString() : null);
       if (rosterPlayer?.squadId && input.squadId && rosterPlayer.squadId !== input.squadId) {
         throw new ApiClientError("validation_failed", "An existing roster side cannot be changed");
       }
@@ -3084,6 +3098,7 @@ export function createMockApi(
           avatarUrl: player.avatarUrl,
           rsvp: input.rsvp,
           rsvpAt: state.now.toISOString(),
+          firstCommittedAt, commitment: arrivalCommitment({ firstCommittedAt }, kickoff),
           source: "app",
           isVerified: true,
           squadId: rosterSquadId,
@@ -3101,6 +3116,12 @@ export function createMockApi(
           rosterPlayer.squadId = rosterSquadId;
         }
       }
+      rosterPlayer.firstCommittedAt = firstCommittedAt;
+      rosterPlayer.arrangedArrivalAt = input.rsvp === "in" ? eta : null;
+      if (firstCommittedAt && new Date(firstCommittedAt) >= kickoff && input.rsvp === "in" && !rosterPlayer.checkedInAt) {
+        rosterPlayer.checkedInAt = state.now.toISOString(); rosterPlayer.attendance = "present";
+      }
+      if (comingLater(rosterPlayer)) { rosterPlayer.team = null; rosterPlayer.lineupSlot = null; }
       if (input.rsvp === "out" && match.hostId === state.currentUserId) passHost(match, null);
       return updated(absorbLegacyWaitlist(match));
     },
@@ -3186,6 +3207,7 @@ export function createMockApi(
         match.players.push({
           id: createId(), userId: currentHostId, displayName: footballDisplayName(player),
           avatarUrl: player.avatarUrl, rsvp: "out", rsvpAt: state.now.toISOString(),
+          firstCommittedAt: state.now.toISOString(), commitment: "before_kickoff",
           source: "app", isVerified: true, squadId: rosterSquadId, checkedInAt: null,
           attendance: "unknown", team: null, lineupSlot: null, badge: player.badge,
         });
@@ -3432,6 +3454,7 @@ export function createMockApi(
       if (guest.isVerified) return detailForCurrentViewer(match);
       guest.isVerified = true;
       guest.squadId = rosterSquadId;
+      if (arrivalCommitment(guest, match.kickoffAt) === "walk_in" && !guest.checkedInAt) { guest.checkedInAt = guest.firstCommittedAt!; guest.attendance = "present"; }
       return updated(absorbLegacyWaitlist(match));
     },
 
@@ -3504,7 +3527,7 @@ export function createMockApi(
     async checkIn(matchId, input) {
       const match = findMatch(matchId);
       const rosterPlayer = currentRosterPlayer(match);
-      if (!rosterPlayer || !countsAsConfirmed(rosterPlayer)) {
+      if (!rosterPlayer || !rosterPlayer.isVerified || !rsvpCountsAsConfirmed(rosterPlayer.rsvp)) {
         throw new ApiClientError("forbidden", "RSVP before checking in");
       }
       if (rosterPlayer.checkedInAt) {
@@ -3536,7 +3559,7 @@ export function createMockApi(
         }
       }
       rosterPlayer.checkedInAt = state.now.toISOString();
-      rosterPlayer.attendance = checkInAttendance(kickoff, state.now);
+      rosterPlayer.attendance = arrivalAttendance(rosterPlayer, kickoff, state.now);
       return { ...updated(match), checkInVerificationSkipped: verificationSkipped };
     },
 
@@ -3580,22 +3603,25 @@ export function createMockApi(
       }
       const arrival = state.now >= new Date(match.kickoffAt);
       if (arrival && input.userId === state.currentUserId) throw new ApiClientError("forbidden", "Use check-in to record your own arrival");
-      const closesAt = lineupClosesAt(new Date(match.kickoffAt), match.durationMin, match.endedAt ? new Date(match.endedAt) : null);
-      if ((!acceptsMatchActions(match.status) && match.status !== "completed") || (arrival && state.now >= closesAt)) {
+      const closesAt = new Date(mockMatchEndsAt(match).getTime() + 24 * 60 * 60_000);
+      if ((!acceptsMatchActions(match.status) && match.status !== "completed") || (arrival && (state.now >= closesAt || state.ratingsRevealedAt[match.id] != null))) {
         throw new ApiClientError("rsvp_closed", "This match is no longer taking changes");
       }
       refuseObjectionableName(input.name, "Guest name");
       const member = input.userId ? state.players.find(player => player.id === input.userId &&
         memberSideIds(match, player.id).includes(rosterSquadId ?? match.squad.id) && player.suspendedAt == null) : undefined;
       if (input.userId && !member) throw new ApiClientError("forbidden", "Choose an active squad member");
+      const addedAfterFullTimeAt = state.now >= mockMatchEndsAt(match) ? state.now.toISOString() : null;
       const existing = input.userId ? match.players.find(player => player.userId === input.userId) : undefined;
       if (existing) {
         if (existing.squadId !== rosterSquadId) throw new ApiClientError("validation_failed", "An existing roster side cannot be changed");
+        existing.firstCommittedAt ??= existing.commitment !== undefined || state.now < new Date(match.kickoffAt) ? state.now.toISOString() : null;
+        existing.addedAfterFullTimeAt ??= addedAfterFullTimeAt;
         existing.rsvp = "in";
         existing.isVerified = true;
         if (arrival && !existing.checkedInAt) {
           existing.checkedInAt = state.now.toISOString();
-          existing.attendance = checkInAttendance(new Date(match.kickoffAt), state.now);
+          existing.attendance = arrivalAttendance(existing, new Date(match.kickoffAt), state.now);
         }
         return updated(match);
       }
@@ -3607,11 +3633,12 @@ export function createMockApi(
         avatarUrl: null,
         rsvp: "in",
         rsvpAt: state.now.toISOString(),
+        firstCommittedAt: state.now.toISOString(), commitment: state.now < new Date(match.kickoffAt) ? "before_kickoff" : "walk_in", addedAfterFullTimeAt,
         source: input.userId ? "app" : "host_added",
         isVerified: true,
         squadId: rosterSquadId,
         checkedInAt: arrival ? state.now.toISOString() : null,
-        attendance: arrival ? checkInAttendance(new Date(match.kickoffAt), state.now) : "unknown",
+        attendance: arrival ? "present" : "unknown",
         team: null,
         lineupSlot: null,
         badge: "new",
@@ -3687,7 +3714,7 @@ export function createMockApi(
       if (status === "settled") {
         throw new ApiClientError("rsvp_closed", "Attendance review has closed");
       }
-      if (status !== "completed") {
+      if (status !== "completed" && status !== "live") {
         throw new ApiClientError("rsvp_closed", "Attendance review is not open");
       }
 
@@ -3696,11 +3723,9 @@ export function createMockApi(
 
       const viewer = match.players.find((player) => player.userId === state.currentUserId);
       const isSelf = subject.userId === state.currentUserId;
-      const isTeammate = (subject.squadId ?? match.squad.id) === (viewer?.squadId ?? match.squad.id);
-      const viewerAttended = viewer !== undefined && (
-        viewer.checkedInAt !== null || viewer.attendance === "present" || viewer.attendance === "late"
-      );
-      const isHost = match.hostId === state.currentUserId;
+      const isTeammate = controlsPlayerSide(match, subject.squadId ?? null) || (subject.squadId ?? match.squad.id) === (viewer?.squadId ?? match.squad.id);
+      const viewerAttended = viewer?.checkedInAt != null;
+      const isHost = controlsPlayerSide(match, subject.squadId ?? null);
       if (isSelf || !isTeammate || (!isHost && !viewerAttended)) {
         throw new ApiClientError("forbidden", "Only someone who took part may vouch for a teammate");
       }
@@ -3713,10 +3738,11 @@ export function createMockApi(
         (subject.rsvp === "in" || subject.rsvp === "conditional") && subject.isVerified);
       if (!repairable) return copy(updated(match));
 
-      subject.attendance = checkInAttendance(new Date(match.kickoffAt), state.now);
+      subject.attendance = arrivalAttendance(subject, new Date(match.kickoffAt), state.now);
       subject.checkedInAt = state.now.toISOString();
       subject.attendanceVouchedBy = {
         userId: state.currentUserId,
+        at: state.now.toISOString(),
         displayName: viewer?.displayName ?? "The host",
       };
       subject.canVouchAttendance = false;
@@ -3879,6 +3905,7 @@ export function createMockApi(
         avatarUrl: null,
         rsvp: "in",
         rsvpAt: state.now.toISOString(),
+        firstCommittedAt: state.now.toISOString(), commitment: state.now < new Date(match.kickoffAt) ? "before_kickoff" : "walk_in",
         source: "web_guest",
         isVerified: false,
         squadId: rosterSquadId,

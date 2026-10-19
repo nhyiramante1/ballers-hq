@@ -1,3 +1,5 @@
+import { controlledRosterSquadIds } from "./squad-side";
+import { arrivalCommitment, comingLater } from "@campus-ball/shared/arrivals";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { squadCrest, projectSquadMatchDetail, squadCreationFitsCapacity, squadAcceptanceFitsCapacity } from "@campus-ball/shared/squad";
 import { lineupContext } from "../lineup/context";
@@ -384,6 +386,10 @@ function toMatchPlayer(
     avatarUrl: summary?.avatarUrl ?? null,
     rsvp: row.rsvp,
     rsvpAt: row.rsvpAt.toISOString(),
+    firstCommittedAt: row.firstCommittedAt?.toISOString() ?? null,
+    arrangedArrivalAt: row.arrangedArrivalAt?.toISOString() ?? null,
+    addedAfterFullTimeAt: row.addedAfterFullTimeAt?.toISOString() ?? null,
+    arrivalExcused: row.addedAfterFullTimeAt != null,
     source: row.source,
     isVerified: row.isVerified,
     checkedInAt: row.checkedInAt?.toISOString() ?? null,
@@ -891,16 +897,14 @@ async function loadDetail(
     const activeVouch = player.attendance === "present" || player.attendance === "late" ? vouch : undefined;
     return {
       ...player,
+      commitment: arrivalCommitment(player, base.match.kickoffAt),
       canVouchAttendance: (base.match.hostId === userId || !hostFinalizedAttendanceIds.has(player.id)) && canVouchAttendance({
         status,
-        isHost: base.match.hostId === userId,
+        isHost: authority.canManageRoster && (base.match.awaySquadId === null || controlledRosterSquadIds(base.match, authority).includes(player.squadId ?? base.match.squadId)),
         isSelf: player.userId !== null && player.userId === userId,
-        isTeammate: (player.squadId ?? base.match.squadId) ===
+        isTeammate: (authority.canManageRoster && (base.match.awaySquadId === null || controlledRosterSquadIds(base.match, authority).includes(player.squadId ?? base.match.squadId))) || (player.squadId ?? base.match.squadId) ===
           (viewerPlayer?.squadId ?? base.match.squadId),
-        reporterAttended: viewerPlayer !== undefined && (
-          viewerPlayer.checkedInAt !== null ||
-          viewerPlayer.attendance === "present" || viewerPlayer.attendance === "late"
-        ),
+        reporterAttended: viewerPlayer !== undefined && viewerPlayer.checkedInAt !== null,
         hasVerifiedCheckIn,
         subjectAttendance: player.attendance,
         subjectConfirmed: (player.rsvp === "in" || player.rsvp === "conditional") && player.isVerified,
@@ -909,6 +913,7 @@ async function loadDetail(
         (base.match.hostId === userId || activeVouch.reporterId === userId),
       attendanceVouchedBy: activeVouch ? {
         userId: activeVouch.reporterId,
+        at: activeVouch.createdAt.toISOString(),
         displayName: activeVouch.reporterSuspendedAt !== null
           ? "Unavailable player"
           : footballDisplayName({
@@ -1143,6 +1148,7 @@ async function loadDetail(
     notes: base.match.notes,
     counts: {
       confirmed: confirmedPlayers.length,
+      comingLater: players.filter(comingLater).length,
       guestsPending: guestsPendingCount(players),
       expectedTurnout: rates.length === 0 ? null : expectedTurnout(rates),
       checkedIn: players.filter((player) => player.checkedInAt !== null).length,
@@ -1173,7 +1179,7 @@ async function loadDetail(
       canEndMatch: authority.canManageMatch && status === "live" && base.match.endedAt === null,
       canManageGuests: authority.canManageRoster,
       canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) &&
-        (now < base.match.kickoffAt || now < await attendanceClosesAt(db, base.match)),
+        (now < base.match.kickoffAt || (base.match.ratingsRevealedAt === null && now < (base.match.ratingsRevealAt ?? new Date((base.match.endedAt ?? new Date(base.match.kickoffAt.getTime() + base.match.durationMin*60_000)).getTime() + 24 * 60 * 60_000)))),
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
         (base.match.organizerOfferUserId === null || !pendingOrganizerOfferAvailable) &&
@@ -1217,12 +1223,12 @@ async function loadDetail(
         activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageRoster,
       rsvp: viewerPlayer?.rsvp ?? null,
-      isOnBench: base.match.lineupGeneratedAt !== null &&
+      isOnBench: Boolean(viewerPlayer && comingLater(viewerPlayer)) || (base.match.lineupGeneratedAt !== null &&
         viewerPlayer !== undefined && countsAsConfirmed(viewerPlayer) &&
-        viewerPlayer.team === null && viewerPlayer.lineupSlot === null,
+        viewerPlayer.team === null && viewerPlayer.lineupSlot === null),
       canCheckIn:
         canCheckInStatus &&
-        Boolean(viewerPlayer && countsAsConfirmed(viewerPlayer)) &&
+        Boolean(viewerPlayer && viewerPlayer.isVerified && (viewerPlayer.rsvp === "in" || viewerPlayer.rsvp === "conditional")) &&
         viewerPlayer?.checkedInAt === null &&
         now >= checkinOpens &&
         now < checkinCloses,
@@ -1705,6 +1711,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
           matchId: id,
           userId,
           rsvp: "in",
+          firstCommittedAt: now, commitmentTracked: true,
           source: "app",
           isVerified: true,
         });
@@ -1853,6 +1860,7 @@ export function createMatchService(db: Db = getDb()): MatchService {
             squadId: home.id,
             userId,
             rsvp: "in",
+          firstCommittedAt: now, commitmentTracked: true,
             source: "app",
             isVerified: true,
           });
