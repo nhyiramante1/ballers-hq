@@ -23,6 +23,7 @@ import { lineupGraceNotice } from '@/view-models/live-match';
 import { mapsUrl } from '@/view-models/venues';
 import { homeMatchUsesColumns } from '@/view-models/web-wide-layout';
 import { HomeMatchTimeline } from '@/components/home/home-match-timeline';
+import { moreToLock, turnoutNotes } from '@/view-models/turnout-copy';
 
 export function SquadNextMatch({
   match,
@@ -219,7 +220,7 @@ function readinessCopy(match: MatchDetail): { label: string; value: string } {
   if (match.status === 'filling') {
     const needed = Math.max(0, match.minPlayers - match.counts.confirmed);
     return needed > 0
-      ? { label: `${needed} MORE NEEDED`, value: `${needed === 1 ? 'One spot' : `${needed} spots`} before the match is on` }
+      ? { label: moreToLock(needed), value: `${needed === 1 ? 'One spot' : `${needed} spots`} before the match is on` }
       : { label: 'READY TO LOCK', value: 'The minimum turnout is confirmed' };
   }
   if (match.status === 'cancelled') return { label: 'MATCH CALLED OFF', value: 'Open the match for details' };
@@ -284,7 +285,7 @@ function HomeMatchBrief({
       </View>
       <View style={styles.briefFooter}>
         {/* The readiness line below already says how many more are needed; never say it twice. */}
-        <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={false} compact />
+        <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} compact />
         {editable && (
           <View accessibilityRole="radiogroup" accessibilityLabel="Change your RSVP" style={styles.answerChoices}>
             {(['in', 'out'] as const).map((rsvp) => {
@@ -306,7 +307,7 @@ function HomeMatchBrief({
         {!editable && <ThemedText type="smallBold" themeColor="primary">{answerCopy(match.viewer.rsvp)}</ThemedText>}
       </View>
       {match.status === 'filling' && (
-        <ThemedText type="small" themeColor="warning">{`${readiness.label} · ${readiness.value}`}</ThemedText>
+        <ThemedText type="small" themeColor="primary">{`${readiness.label} · ${readiness.value}`}</ThemedText>
       )}
     </View>
   );
@@ -314,35 +315,29 @@ function HomeMatchBrief({
 
 function FormationTurnout({ counts, minPlayers, filling, compact = false }: { counts: MatchCounts; minPlayers: number; filling: boolean; compact?: boolean }) {
   const theme = useTheme();
-  const likely = counts.expectedTurnout === null ? null : Math.round(counts.expectedTurnout);
   const needed = Math.max(0, minPlayers - counts.confirmed);
-  const notes = [
-    ...((counts.comingLater ?? 0) > 0 ? [{ text: `+${counts.comingLater} coming later`, tone: 'textSecondary' as const }] : []),
-    ...(counts.guestsPending > 0 ? [{ text: `${counts.guestsPending} pending`, tone: 'warning' as const }] : []),
-    ...(filling && needed > 0 ? [{ text: `${needed} more needed`, tone: 'primary' as const }] : []),
-  ];
-  const label = [`${counts.confirmed} confirmed`, ...(likely === null ? [] : [`around ${likely} likely`]), ...notes.map(note => note.text)].join(', ');
+  const showProgress = filling && needed > 0;
+  const headline = showProgress ? `${counts.confirmed} of ${minPlayers} confirmed` : `${counts.confirmed} confirmed`;
+  const lockCopy = showProgress && !compact ? moreToLock(needed) : null;
+  const notes = turnoutNotes(counts);
+  const label = [headline, lockCopy, notes].filter(Boolean).join('. ');
   return (
     <View
       testID="match-turnout"
       accessibilityLabel={label}
       style={compact ? styles.briefTurnout : [styles.turnout, { borderColor: theme.border }]}>
-      <View testID="turnout-numbers" style={styles.turnoutNumbers}>
-        <View style={styles.turnoutStat}>
-          <ThemedText type="section" style={[compact && styles.briefNumber, { color: theme.primary }]}>{counts.confirmed}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary" style={compact && styles.briefStatLabel}>Confirmed</ThemedText>
+      <View style={styles.turnoutHeadline}>
+        <View testID="turnout-count" style={styles.turnoutCount}>
+          <ThemedText type="section" themeColor="primary" style={styles.turnoutNumber}>{counts.confirmed}</ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary" style={styles.turnoutCountLabel}>{showProgress ? `of ${minPlayers} confirmed` : 'confirmed'}</ThemedText>
         </View>
-        {likely !== null && (
-          <View style={styles.turnoutStat}>
-            <ThemedText type="section" style={compact && styles.briefNumber}>~{likely}</ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary" style={compact && styles.briefStatLabel}>Likely</ThemedText>
-          </View>
-        )}
+        {lockCopy && <ThemedText testID="turnout-lock-copy" type="smallBold" themeColor="primary" style={styles.turnoutLock}>{lockCopy}</ThemedText>}
       </View>
-      {notes.length > 0 && (
-        <View testID="turnout-notes" style={styles.turnoutNotes}>
-          {notes.map(note => <ThemedText key={note.text} type={note.tone === 'primary' ? 'smallBold' : 'small'} themeColor={note.tone}>{note.text}</ThemedText>)}
-        </View>
+      {showProgress && <View testID="turnout-progress" accessible={false} style={[styles.turnoutTrack, { backgroundColor: theme.backgroundSelected }]}>
+        <View testID="turnout-progress-fill" style={[styles.turnoutFill, { width: `${Math.min(100, Math.max(0, counts.confirmed / minPlayers * 100))}%`, backgroundColor: theme.primary }]} />
+      </View>}
+      {notes !== '' && (
+        <ThemedText testID="turnout-notes" type="small" themeColor="textSecondary">{notes}</ThemedText>
       )}
     </View>
   );
@@ -366,28 +361,24 @@ const styles = StyleSheet.create({
   heading: { gap: Spacing.one },
   turnout: {
     minHeight: 58,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: Spacing.four,
-    rowGap: Spacing.two,
+    gap: Spacing.two,
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  turnoutStat: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
-  turnoutNumbers: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, flexWrap: 'wrap', flexShrink: 1, maxWidth: '100%' },
-  // Keep notes below the numbers on phones, but beside them when both groups fit.
-  // The group's contents wrap independently; no fixed height or line limit hides a note.
-  turnoutNotes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', flexBasis: 240, flexGrow: 1, flexShrink: 1, maxWidth: '100%', minWidth: 0 },
+  turnoutHeadline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  turnoutCount: { flex: 1, minWidth: 0 },
+  turnoutNumber: { fontSize: 36, lineHeight: 40 },
+  turnoutCountLabel: { fontSize: 10, lineHeight: 16, letterSpacing: 0.4 },
+  turnoutLock: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
+  turnoutTrack: { height: 4, overflow: 'hidden', borderRadius: Radius.pill },
+  turnoutFill: { height: 4, borderRadius: Radius.pill },
   brief: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
   briefSchedule: { gap: Spacing.half, paddingBottom: Spacing.two, borderBottomWidth: 1 },
   briefSubline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   briefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'wrap' },
-  briefTurnout: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, flexWrap: 'wrap', flexShrink: 1, maxWidth: '100%' },
-  briefNumber: { fontSize: 22, lineHeight: 26 },
-  briefStatLabel: { fontSize: 9, lineHeight: 11 },
+  briefTurnout: { gap: Spacing.two, flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, maxWidth: '100%' },
   answerChoices: { flexDirection: 'row', gap: Spacing.one },
   answerChoice: { minHeight: 34, minWidth: 44, borderRadius: Radius.sm, paddingHorizontal: Spacing.one, paddingVertical: Spacing.one },
   pressed: { opacity: 0.82 },

@@ -9,47 +9,82 @@ vi.mock('@/components/lineup/one-side-pitch', () => ({ OneSidePitch: () => null 
 vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: () => null }));
 vi.mock('@/hooks/use-pitch-style', () => ({ usePitchStyle: () => ['flat', vi.fn()] }));
 import { SquadNextMatch } from './squad-next-match';
+import { MatchLockProgress } from '@/components/match/match-lock-progress';
+import { turnoutNotes } from '@/view-models/turnout-copy';
 
 let match: MatchDetail;
 beforeAll(async () => {
   const api = createMockApi(createReviewFixtureState(FIXTURE_ANCHOR));
   const base = await api.getMatchBySlug('review-squad-completed');
-  match = { ...base, status: 'filling', minPlayers: 10,
+  match = { ...base, status: 'filling', lockedAt: null, awaySquad: null, squadMatchSettings: null, minPlayers: 10,
     counts: { ...base.counts, confirmed: 8, expectedTurnout: 7.2, comingLater: 1, guestsPending: 2 } };
 });
 
-describe.each([false, true])('turnout groups, wideHome=%s', wideHome => {
+const notes = 'About 7 expected to show · 1 more coming late · 2 guests awaiting approval';
+
+describe.each([false, true])('clear turnout count, wideHome=%s', wideHome => {
   const render = (value: MatchDetail) => renderToStaticMarkup(<SquadNextMatch match={value} viewerId={null} onPress={() => {}} wideHome={wideHome} />);
 
-  it('renders all five items and announces every note in the shared label', () => {
+  it('shows one headcount with explanatory sentences, matching its accessible label', () => {
     const html = render(match);
-    // Wide Home's brief already has a readiness line saying how many more are needed, so its strip leaves it out.
-    const notes = wideHome ? ['+1 coming later', '2 pending'] : ['+1 coming later', '2 pending', '2 more needed'];
-    for (const text of ['Confirmed', '~7', 'Likely', ...notes]) expect(html).toContain(`>${text}<`);
-    expect(html).toContain(`aria-label="8 confirmed, around 7 likely, ${notes.join(', ')}"`);
-    expect(html.match(/>2 more needed/gi)).toHaveLength(1);
-    expect(html.indexOf('turnout-numbers')).toBeLessThan(html.indexOf('turnout-notes'));
-    expect(html.indexOf('>Likely<')).toBeLessThan(html.indexOf('turnout-notes'));
+    expect(html).toContain(`aria-label="8 of 10 confirmed. ${wideHome ? '' : '2 more to lock. '}${notes}"`);
+    expect(html).toContain('>8<');
+    expect(html).toContain('>of 10 confirmed<');
+    expect(html).toContain(`>${notes}<`);
+    expect(html).toContain('data-testid="turnout-progress"');
+    expect(html).toContain('width:80%');
+    // Wide Home keeps the lock target on its readiness line, never twice in the strip.
+    expect(html.match(/>2 more to lock/g)).toHaveLength(1);
+    expect(html.includes('data-testid="turnout-lock-copy"')).toBe(!wideHome);
+    expect(html.match(/data-testid="turnout-count"/g)).toHaveLength(1);
+    expect(html).not.toContain('~7');
+    expect(html).not.toContain('>Later<');
     expect(html).not.toContain('text-overflow:ellipsis');
   });
 
   it('keeps a confirmed-only strip free of empty notes and invented likely counts', () => {
     const html = render({ ...match, minPlayers: 8, counts: { ...match.counts, expectedTurnout: null, comingLater: 0, guestsPending: 0 } });
     expect(html).toContain('aria-label="8 confirmed"');
-    expect(html).toContain('>Confirmed<');
+    expect(html).toContain('>confirmed<');
     expect(html).not.toContain('turnout-notes');
-    expect(html).not.toContain('>Likely<');
+    expect(html).not.toContain('turnout-progress');
+    expect(html).not.toContain('expected to show');
   });
 
   it('does not request more players once the match is no longer filling', () => {
     const html = render({ ...match, status: 'locked' });
-    expect(html).toContain('aria-label="8 confirmed, around 7 likely, +1 coming later, 2 pending"');
-    expect(html).not.toContain('2 more needed');
+    expect(html).toContain(`aria-label="8 confirmed. ${notes}"`);
+    expect(html).not.toContain('more to lock');
+    expect(html).not.toContain('of 10 confirmed');
+    expect(html).not.toContain('turnout-progress');
   });
 
   it('keeps a genuine zero likely count visible', () => {
     const html = render({ ...match, counts: { ...match.counts, expectedTurnout: 0 } });
-    expect(html).toContain('>~0<');
-    expect(html).toContain('around 0 likely');
+    expect(html).toContain('About 0 expected to show');
   });
+
+  it('uses singular guest wording and explains that late arrivals are additional', () => {
+    const html = render({ ...match, counts: { ...match.counts, guestsPending: 1 } });
+    expect(html).toContain('1 more coming late · 1 guest awaiting approval');
+    expect(html).not.toContain('1 guests');
+  });
+
+  it('drops the threshold and progress bar once enough players are confirmed', () => {
+    const html = render({ ...match, counts: { ...match.counts, confirmed: 12 } });
+    expect(html).toContain(`aria-label="12 confirmed. ${notes}"`);
+    expect(html).not.toContain('more to lock');
+    expect(html).not.toContain('turnout-progress');
+  });
+});
+
+it('shares the plain-language notes and lock wording with the existing match lock card', () => {
+  const html = renderToStaticMarkup(<MatchLockProgress match={match} />);
+  expect(html).toContain(`>${notes}<`);
+  expect(html).toContain(`aria-label="8 of 10 confirmed. 2 more to lock. ${notes}"`);
+});
+
+it('omits absent estimates and zero notes, and pluralizes additional late arrivals', () => {
+  expect(turnoutNotes({ ...match.counts, expectedTurnout: null, comingLater: undefined, guestsPending: 0 })).toBe('');
+  expect(turnoutNotes({ ...match.counts, expectedTurnout: null, comingLater: 3, guestsPending: 1 })).toBe('3 more coming late · 1 guest awaiting approval');
 });
