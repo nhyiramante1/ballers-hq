@@ -258,7 +258,6 @@ function HomeMatchBrief({
   const theme = useTheme();
   const readiness = readinessCopy(match);
   const editable = acceptsMatchActions(match.status) && onRsvpChange !== undefined;
-  const likely = match.counts.expectedTurnout === null ? null : Math.round(match.counts.expectedTurnout);
   const changeRsvp = (event: GestureResponderEvent, rsvp: RsvpInput['rsvp']) => {
     event.stopPropagation();
     if (rsvp === 'out' && match.viewer.isHost) {
@@ -284,21 +283,7 @@ function HomeMatchBrief({
         </View>
       </View>
       <View style={styles.briefFooter}>
-        <View
-          accessibilityLabel={`${match.counts.confirmed} confirmed${likely === null ? '' : `, around ${likely} likely`}`}
-          style={styles.briefTurnout}>
-          <View style={styles.turnoutStat}>
-            <ThemedText type="section" style={[styles.briefNumber, { color: theme.primary }]}>{match.counts.confirmed}</ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary" style={styles.briefStatLabel}>Confirmed</ThemedText>
-          </View>
-          {(match.counts.comingLater ?? 0) > 0 && <ThemedText type="small" themeColor="textSecondary">+{match.counts.comingLater} coming later</ThemedText>}
-          {likely !== null && (
-            <View style={styles.turnoutStat}>
-              <ThemedText type="section" style={styles.briefNumber}>~{likely}</ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary" style={styles.briefStatLabel}>Likely</ThemedText>
-            </View>
-          )}
-        </View>
+        <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} compact />
         {editable && (
           <View accessibilityRole="radiogroup" accessibilityLabel="Change your RSVP" style={styles.answerChoices}>
             {(['in', 'out'] as const).map((rsvp) => {
@@ -326,30 +311,37 @@ function HomeMatchBrief({
   );
 }
 
-function FormationTurnout({ counts, minPlayers, filling }: { counts: MatchCounts; minPlayers: number; filling: boolean }) {
+function FormationTurnout({ counts, minPlayers, filling, compact = false }: { counts: MatchCounts; minPlayers: number; filling: boolean; compact?: boolean }) {
   const theme = useTheme();
   const likely = counts.expectedTurnout === null ? null : Math.round(counts.expectedTurnout);
   const needed = Math.max(0, minPlayers - counts.confirmed);
+  const notes = [
+    ...((counts.comingLater ?? 0) > 0 ? [{ text: `+${counts.comingLater} coming later`, tone: 'textSecondary' as const }] : []),
+    ...(counts.guestsPending > 0 ? [{ text: `${counts.guestsPending} pending`, tone: 'warning' as const }] : []),
+    ...(filling && needed > 0 ? [{ text: `${needed} more needed`, tone: 'primary' as const }] : []),
+  ];
+  const label = [`${counts.confirmed} confirmed`, ...(likely === null ? [] : [`around ${likely} likely`]), ...notes.map(note => note.text)].join(', ');
   return (
     <View
-      accessibilityLabel={`${counts.confirmed} confirmed${likely === null ? '' : `, around ${likely} likely`}`}
-      style={[styles.turnout, { borderColor: theme.border }]}>
-      <View style={styles.turnoutStat}>
-        <ThemedText type="section" style={{ color: theme.primary }}>{counts.confirmed}</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">Confirmed</ThemedText>
-      </View>
-      {likely !== null && (
+      testID="match-turnout"
+      accessibilityLabel={label}
+      style={compact ? styles.briefTurnout : [styles.turnout, { borderColor: theme.border }]}>
+      <View testID="turnout-numbers" style={styles.turnoutNumbers}>
         <View style={styles.turnoutStat}>
-          <ThemedText type="section">~{likely}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">Likely</ThemedText>
+          <ThemedText type="section" style={[compact && styles.briefNumber, { color: theme.primary }]}>{counts.confirmed}</ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary" style={compact && styles.briefStatLabel}>Confirmed</ThemedText>
         </View>
-      )}
-      {(counts.comingLater ?? 0) > 0 && <ThemedText type="small" themeColor="textSecondary">+{counts.comingLater} coming later</ThemedText>}
-      {counts.guestsPending > 0 && (
-        <ThemedText type="small" themeColor="warning">{counts.guestsPending} pending</ThemedText>
-      )}
-      {filling && needed > 0 && (
-        <ThemedText type="smallBold" themeColor="primary">{needed} more needed</ThemedText>
+        {likely !== null && (
+          <View style={styles.turnoutStat}>
+            <ThemedText type="section" style={compact && styles.briefNumber}>~{likely}</ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary" style={compact && styles.briefStatLabel}>Likely</ThemedText>
+          </View>
+        )}
+      </View>
+      {notes.length > 0 && (
+        <View testID="turnout-notes" style={styles.turnoutNotes}>
+          {notes.map(note => <ThemedText key={note.text} type={note.tone === 'primary' ? 'smallBold' : 'small'} themeColor={note.tone}>{note.text}</ThemedText>)}
+        </View>
       )}
     </View>
   );
@@ -374,19 +366,25 @@ const styles = StyleSheet.create({
   turnout: {
     minHeight: 58,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.four,
+    columnGap: Spacing.four,
+    rowGap: Spacing.two,
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
   turnoutStat: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
+  turnoutNumbers: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, flexWrap: 'wrap', flexShrink: 1, maxWidth: '100%' },
+  // Keep notes below the numbers on phones, but beside them when both groups fit.
+  // The group's contents wrap independently; no fixed height or line limit hides a note.
+  turnoutNotes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap', flexBasis: 240, flexGrow: 1, flexShrink: 1, maxWidth: '100%', minWidth: 0 },
   brief: { gap: Spacing.two, borderWidth: 1, borderRadius: Radius.md, padding: Spacing.three },
   briefSchedule: { gap: Spacing.half, paddingBottom: Spacing.two, borderBottomWidth: 1 },
   briefSubline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   briefFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two, flexWrap: 'wrap' },
-  briefTurnout: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
+  briefTurnout: { flexDirection: 'row', alignItems: 'center', columnGap: Spacing.four, rowGap: Spacing.two, flexWrap: 'wrap', flexShrink: 1, maxWidth: '100%' },
   briefNumber: { fontSize: 22, lineHeight: 26 },
   briefStatLabel: { fontSize: 9, lineHeight: 11 },
   answerChoices: { flexDirection: 'row', gap: Spacing.one },
