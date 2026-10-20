@@ -1,7 +1,7 @@
 import type { Position, Team } from '@campus-ball/shared';
 import type { LineupAssignment, MatchPlayer } from '@campus-ball/shared/contract';
 import { lineupMarkerX, lineupMarkerY } from '@campus-ball/shared/lineup';
-import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
+import { lineupEligible } from '@campus-ball/shared/arrivals';
 
 export type LineupTarget = { team: Team; position: Position };
 export type ViewportRect = { x: number; y: number; width: number; height: number };
@@ -408,7 +408,7 @@ export function initialAssignments(
   editable: readonly ('a' | 'b')[] = ['a', 'b'],
   sideTeam: (player: MatchPlayer) => 'a' | 'b' | null = (player) => player.team,
 ): LineupAssignment[] {
-  const eligible = players.filter(countsAsConfirmed);
+  const eligible = players.filter(lineupEligible);
   const existing = eligible.flatMap((player) => {
     const team = player.team ?? sideTeam(player);
     return team && player.lineupSlot && editable.includes(team)

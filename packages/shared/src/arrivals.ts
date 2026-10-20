@@ -1,5 +1,5 @@
 import { zonedParts, zonedWallTimeToUtc } from "./time";
-import { playerHasArrived } from './match-rules';
+import { countsAsConfirmed, playerHasArrived, type ConfirmablePlayer } from './match-rules';
 /** Durable arrival semantics shared by server, mock and both clients. */
 export type ArrivalPlan = { firstCommittedAt?: Date | string | null; arrangedArrivalAt?: Date | string | null; addedAfterFullTimeAt?: Date | string | null };
 const ms = (value: Date | string) => new Date(value).getTime();
@@ -18,6 +18,11 @@ export function arrivalAttendance(plan: ArrivalPlan, kickoff: Date, arrived: Dat
 }
 export function comingLater(player: { rsvp: string; isVerified: boolean; arrangedArrivalAt?: unknown; checkedInAt?: unknown }): boolean {
   return player.isVerified && player.rsvp === 'in' && player.arrangedArrivalAt != null && player.checkedInAt == null;
+}
+/** Controllers can place arranged arrivals, without counting them toward turnout or lock.
+ * Generation still uses countsAsConfirmed: a coming-later player starts on the bench. */
+export function lineupEligible(player: ConfirmablePlayer): boolean {
+  return countsAsConfirmed(player) || comingLater(player);
 }
 export function arrivalLabel(plan: ArrivalPlan & { checkedInAt?: unknown; attendance?: string; commitment?: string }, kickoff?: string): string | null {
   if (plan.addedAfterFullTimeAt) return 'Added after full time';

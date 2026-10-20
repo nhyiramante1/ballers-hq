@@ -297,3 +297,25 @@ describe("mock lineup seam", () => {
   });
 
 });
+
+
+it.each([false, true])('keeps coming-later bench stable through generation, controller saves and check-in (manual=%s)', async manual => {
+  const state = createFixtureState(), match = state.matches.find(row => row.status === 'locked')!;
+  match.hostId = state.currentUserId;
+  match.teamMode = 'auto';
+  const incoming = match.players.find(row => row.userId === state.currentUserId)!;
+  Object.assign(incoming, { arrangedArrivalAt: new Date(Date.parse(match.kickoffAt) + 20 * 60_000).toISOString(),
+    checkedInAt: null, team: null, lineupSlot: null });
+  const api = createMockApi(state);
+  let detail = await api.generateLineup(match.id, { expectedRevision: match.lineup.revision });
+  expect(detail.players.find(row => row.id === incoming.id)?.lineupSlot).toBeNull();
+  const before = detail.players.filter(row => row.lineupSlot).map(row => ({ playerId: row.id, team: row.team!, slot: row.lineupSlot! }));
+  if (manual) detail = await api.saveLineup(match.id, { expectedRevision: detail.lineup.revision, assignments: before });
+  api.advanceTo(new Date(Date.parse(match.kickoffAt) + 20 * 60_000));
+  await api.checkIn(match.id, { lat: match.venue.lat, lng: match.venue.lng, accuracyM: 1 });
+  detail = await api.getMatch(match.id);
+  expect(detail.players.find(row => row.id === incoming.id)).toMatchObject({ lineupSlot: null, team: null });
+  expect(detail.players.find(row => row.id === incoming.id)?.checkedInAt).not.toBeNull();
+  expect(detail.players.filter(row => row.lineupSlot).map(row => ({ playerId: row.id, team: row.team!, slot: row.lineupSlot! }))).toEqual(before);
+  expect(detail.lineup.isStale).toBe(false);
+});

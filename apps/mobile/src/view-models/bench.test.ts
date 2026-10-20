@@ -30,3 +30,11 @@ describe('benchPlayers', () => {
     expect(bench.map((entry) => entry.id)).toEqual(['d']);
   });
 });
+
+
+it('includes coming-later players before a lineup and removes them from the bench when placed', () => {
+  const later = player('later', { arrangedArrivalAt: '2026-10-20T20:20:00Z' });
+  expect(benchPlayers([player('regular'), later])).toEqual([later]);
+  expect(benchPlayers([player('regular', { lineupSlot: placed }), later])).toEqual([later]);
+  expect(benchPlayers([{ ...later, lineupSlot: placed }])).toEqual([]);
+});

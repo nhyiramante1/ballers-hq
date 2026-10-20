@@ -22,6 +22,7 @@ import {
   receivedRatingResult,
   showAsRatingCandidateToViewer,
 } from "@campus-ball/shared/rating";
+import { lineupEligible } from "@campus-ball/shared/arrivals";
 import { lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { canVoteForMvp } from "@campus-ball/shared/mvp";
 import {
@@ -840,7 +841,7 @@ async function loadDetail(
     claimedBy: role.claimedBy?.id ?? null,
   })), now);
   const confirmedPlayers = players.filter(countsAsConfirmed);
-  const eligibleLineupIds = confirmedPlayers.map((player) => player.id);
+  const eligibleLineupIds = players.filter(lineupEligible).map((player) => player.id);
   const assignedLineupIds = players
     .filter((player) => player.team !== null && player.lineupSlot !== null)
     .map((player) => player.id);
@@ -1326,8 +1327,8 @@ async function loadDetail(
         activeResultSides && base.match.resultDisputedAt !== null && challengeWindowOpen,
       canEditLineup: authority.canManageRoster,
       rsvp: viewerPlayer?.rsvp ?? null,
-      isOnBench: Boolean(viewerPlayer && comingLater(viewerPlayer)) || (base.match.lineupGeneratedAt !== null &&
-        viewerPlayer !== undefined && countsAsConfirmed(viewerPlayer) &&
+      isOnBench: Boolean(viewerPlayer && comingLater(viewerPlayer) && viewerPlayer.lineupSlot === null) || (base.match.lineupGeneratedAt !== null &&
+        viewerPlayer !== undefined && lineupEligible(viewerPlayer) &&
         viewerPlayer.team === null && viewerPlayer.lineupSlot === null),
       canCheckIn:
         canCheckInStatus &&
