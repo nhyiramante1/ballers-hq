@@ -1,4 +1,4 @@
-import type { MatchDetail, Squad, SquadMember } from '@campus-ball/shared/contract';
+import type { MatchDetail, MatchSummary, Squad, SquadMember } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -27,7 +27,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import type { ActionButtonIcon } from '@/components/ui/action-button';
 import { readSelectedSquad, writeSelectedSquad } from '@/lib/selected-squad-store';
-import { orderMatches, recentMatches } from '@/view-models/match';
+import { squadDetailIds, squadMatchSections } from '@/view-models/squad-details';
 import { sortPlayers, squadSummary } from '@/view-models/player';
 import { resolveSelectedSquad } from '@/view-models/selected-squad';
 import { isSignedOut } from '@/view-models/sign-in';
@@ -55,7 +55,7 @@ export default function SquadScreen() {
   /** CV-165. Blocked squad members stay listed; the mark is what explains why. */
   const blocked = useBlockedIds();
   const [members, setMembers] = useState<SquadMember[]>([]);
-  const [matches, setMatches] = useState<MatchDetail[]>([]);
+  const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [mine, setMine] = useState<Squad[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [viewerId, setViewerId] = useState<string | null>(null);
@@ -75,6 +75,7 @@ export default function SquadScreen() {
   const [pingingPlayerId, setPingingPlayerId] = useState<string | null>(null);
   const [pingedUntil, setPingedUntil] = useState<Record<string, number>>({});
   const [pingNotice, setPingNotice] = useState<string | null>(null);
+  const [details, setDetails] = useState<ReadonlyMap<string, MatchDetail>>(new Map());
   const refreshTracker = useRef(createRefreshTracker());
 
   const load = useCallback(async () => {
@@ -97,8 +98,6 @@ export default function SquadScreen() {
       // members; the individual failure is rethrown once members have loaded and reaches the same
       // screen-level error handling below.
       const matchesLoading = Promise.allSettled([api.listMatches(), api.me()]);
-      // Members first and on their own: the match details below are one request per match, and the
-      // roster should not wait for them — nor sit showing the previous squad meanwhile.
       const loadedMembers = selected ? await api.listSquadMembers(selected.id) : [];
       if (refreshTracker.current.isCurrent(token)) {
         setMine(squads);
@@ -111,10 +110,12 @@ export default function SquadScreen() {
       if (viewerResult.status === 'rejected') throw viewerResult.reason;
       const summaries = summariesResult.value;
       const viewer = viewerResult.value;
-      const loadedMatches = await Promise.all(summaries.map((match) => api.getMatch(match.id)));
+      if (!refreshTracker.current.isCurrent(token)) return;
+      const loadedDetails = await Promise.all(squadDetailIds(summaries, selected?.id ?? null).map(id => api.getMatch(id)));
       if (!refreshTracker.current.markLoaded(token)) return;
       setViewerId(viewer.id);
-      setMatches(loadedMatches);
+      setMatches(summaries);
+      setDetails(new Map(loadedDetails.map(detail => [detail.id, detail])));
     } catch (cause) {
       if (!refreshTracker.current.isCurrent(token)) return;
       if (isSignedOut(cause)) {
@@ -158,12 +159,8 @@ export default function SquadScreen() {
   const switching = selected !== null && membersFor !== null && membersFor !== selected.id;
   const players = switching ? [] : members.map((member) => member.player);
   const roles = new Map(members.map((member) => [member.player.id, member.role]));
-  const squadMatches = matches.filter((match) =>
-    match.squad.id === selectedId || match.awaySquad?.id === selectedId);
-  const ordered = orderMatches(squadMatches);
-  const next = ordered[0] ?? null;
-  const upcoming = ordered.slice(1);
-  const recent = recentMatches(squadMatches);
+  const { next, upcoming, recent } = squadMatchSections(matches, selectedId);
+  const nextDetail = next ? details.get(next.id) : undefined;
   const roster = sortPlayers(players);
   // PlayerRow currently shows the display name but not the social handle. Searching a hidden handle
   // would leave a row on screen that does not explain its match; enable the option when that row
@@ -331,8 +328,10 @@ export default function SquadScreen() {
           {!wideWeb && (
             <>
               <SectionHeading title="Next match" />
-              {next ? (
-                <SquadNextMatch match={next} viewerId={viewerId} onPress={() => openMatch(next.id)} />
+              {nextDetail ? (
+                <SquadNextMatch match={nextDetail} viewerId={viewerId} onPress={() => openMatch(nextDetail.id)} />
+              ) : next ? (
+                <LoadingBall label="Loading next match…" />
               ) : (
                 <EmptyPanel copy="No upcoming matches for this squad." />
               )}
@@ -467,9 +466,9 @@ export default function SquadScreen() {
           ) : (
             <View style={styles.list}>
               {filteredRoster.map((player) => {
-                const hasAnswered = next?.players.some((entry) => entry.userId === player.id) ?? false;
-                const canPing = next?.viewer.canPingSquadMember === true &&
-                  next.viewer.remindSquadId === selected.id && player.id !== viewerId &&
+                const hasAnswered = nextDetail?.players.some((entry) => entry.userId === player.id) ?? false;
+                const canPing = nextDetail?.viewer.canPingSquadMember === true &&
+                  nextDetail.viewer.remindSquadId === selected.id && player.id !== viewerId &&
                   !hasAnswered && !blocked.ids.has(player.id);
                 return (
                   <PlayerRow

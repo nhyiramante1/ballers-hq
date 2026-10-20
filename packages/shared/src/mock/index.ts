@@ -988,6 +988,8 @@ function summary(match: MatchDetail): MatchSummary {
     attendanceUnrecorded: match.attendanceUnrecorded ?? false,
     title: match.title ?? null,
     result: match.result ?? null,
+    resultTeamColours: !match.awaySquad && !match.opponentName && match.result?.status === "final"
+      ? match.lineup.teamColours : null,
     id: match.id,
     slug: match.slug,
     status: match.status,

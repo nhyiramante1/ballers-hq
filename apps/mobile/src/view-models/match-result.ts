@@ -5,6 +5,7 @@ type ResultMatch = {
   awaySquad?: { name: string } | null;
   opponentName?: string | null;
   result?: MatchResult | null;
+  resultTeamColours?: { a: string; b: string } | null;
   lineup?: { teamColours?: { a: string; b: string } } | null;
 };
 
@@ -15,7 +16,7 @@ const kitName = (colour: string) => colour.charAt(0).toUpperCase() + colour.slic
  * inside one squad, named by its kits: "Black" and "White" (owner, 2026-10-18).
  */
 export function resultSideNames(match: ResultMatch, awayFallback = 'Away squad'): { home: string; away: string } {
-  const colours = match.lineup?.teamColours;
+  const colours = match.resultTeamColours ?? match.lineup?.teamColours;
   if (!match.awaySquad && !match.opponentName) {
     return colours ? { home: kitName(colours.a), away: kitName(colours.b) } : { home: 'Team A', away: 'Team B' };
   }

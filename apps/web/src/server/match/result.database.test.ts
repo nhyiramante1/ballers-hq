@@ -101,6 +101,10 @@ describe("CV-187 first result report", () => {
     expect(after.viewer.canDisputeResult).toBe(false);
     await expect(reportMatchResult(harness.db, { matchId: f.match.id, actorId: f.homeOwner.id, now,
       input: { kind: "score", expectedRevision: 1, homeScore: 3, awayScore: 2 } }, null)).resolves.toEqual({ revision: 2 });
+    const summary = (await service.list(f.homeOwner.id)).find(match => match.id === f.match.id);
+    expect(summary?.resultTeamColours).toEqual({ a: "black", b: "white" });
+    expect(summary).not.toHaveProperty("lineup");
+    expect(summary).not.toHaveProperty("players");
 
     // The card is drawn only for a match somebody played (#270).
     await harness.db.delete(matchPlayers).where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.host.id)));

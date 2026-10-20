@@ -783,6 +783,7 @@ export const matchSummarySchema = z.object({
     (value) => value === undefined ? null : value,
     matchResultSchema.nullable().optional(),
   ),
+  resultTeamColours: teamColoursSchema.nullable().optional(),
   squadMatchSettings: z.preprocess(value => value === undefined ? null : value, z.object({
     homeMinPlayers: z.number().int().min(2).max(30),
     awayMinPlayers: z.number().int().min(2).max(30).nullable(),

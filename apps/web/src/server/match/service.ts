@@ -1398,6 +1398,8 @@ function summary(detail: MatchDetail): MatchSummary {
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,
     result: detail.result,
+    resultTeamColours: !detail.awaySquad && !detail.opponentName && detail.result?.status === "final"
+      ? detail.lineup.teamColours : null,
     id: detail.id,
     slug: detail.slug,
     status: detail.status,
