@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { APP_NAME } from '@campus-ball/shared/config';
 
@@ -81,7 +81,8 @@ export function HomeScreen() {
   const recent = homeHistory(matches);
   const highlight = homeHighlight(viewer, matches, recent.length > 0);
   const [now, setNow] = useState(() => new Date());
-  const timelineNow = useHomeTimelineClock(refresh, homeTimelineNeedsRefresh(matches, now));
+  const shouldPollHome = useCallback((at: Date) => homeTimelineNeedsRefresh(matches, at), [matches]);
+  const timelineNow = useHomeTimelineClock(refresh, shouldPollHome);
   const finishedTimeline = latestFinishedTimeline(matches.filter(hasPlayedEvidence), timelineNow);
   const homeResult = latestHomeResult(matches, Boolean(next), timelineNow);
   const resultTimeline = (matchId: string) => finishedTimeline?.id === matchId

@@ -80,9 +80,51 @@ describe('finished timeline reachability and refresh', () => {
   });
   it('polls lifecycle/reveal changes, not cancelled or archival matches', () => {
     expect(homeTimelineNeedsRefresh([fixture('locked')], at('17:00'))).toBe(true);
-    expect(homeTimelineNeedsRefresh([fixture('completed')], at('20:00'))).toBe(true);
+    // #309: the 24-hour reveal wait no longer keeps the network awake.
+    expect(homeTimelineNeedsRefresh([fixture('completed')], at('20:00'))).toBe(false);
+    expect(homeTimelineNeedsRefresh([fixture('completed')], new Date('2026-10-17T18:50:00Z'))).toBe(true);
     expect(homeTimelineNeedsRefresh([fixture('settled', {}, { ratingsRevealedAt: '2026-10-16T20:00:00Z' })], at('20:00'))).toBe(false);
     expect(homeTimelineNeedsRefresh([fixture('cancelled')], at('20:00'))).toBe(false);
     expect(homeTimelineNeedsRefresh([fixture('completed')], new Date('2026-10-20T20:00:00Z'))).toBe(false);
+  });
+});
+
+
+describe('bounded Home network polling', () => {
+  const kickoffMs = Date.parse(kickoff);
+  it.each([
+    [-24 * 60, false], [-121, false], [-120, true], [-119, true], [0, true],
+    [60, true], [120, true], [121, false], [24 * 60, false],
+  ])('uncompleted match at kickoff %+d minutes polls=%s', (minutes, expected) => {
+    expect(homeTimelineNeedsRefresh([fixture('locked')],new Date(kickoffMs + minutes * 60_000))).toBe(expected);
+  });
+  it('uses a recorded early end for the live tail and expected reveal', () => {
+    const early = { endedAt: '2026-10-16T18:20:00Z' };
+    expect(homeTimelineNeedsRefresh([fixture('live', {}, early)], at('19:20'))).toBe(true);
+    expect(homeTimelineNeedsRefresh([fixture('live', {}, early)], new Date('2026-10-16T19:20:00.001Z'))).toBe(false);
+    const finished = fixture('completed', {}, early);
+    expect(homeTimelineNeedsRefresh([finished], new Date('2026-10-17T18:10:00Z'))).toBe(true);
+    expect(homeTimelineNeedsRefresh([finished], new Date('2026-10-17T19:20:00.001Z'))).toBe(false);
+  });
+  it.each([
+    [1, false], [60, false], [12 * 60, false], [24 * 60 - 11, false],
+    [24 * 60 - 10, true], [24 * 60, true], [25 * 60, true], [25 * 60 + 1, false],
+  ])('finished match at end %+d minutes polls=%s', (minutes, expected) => {
+    expect(homeTimelineNeedsRefresh([fixture('completed')],new Date(kickoffMs + (60 + minutes) * 60_000))).toBe(expected);
+  });
+  it('stops at actual reveal, even inside the edge, and supports unrevealed settled matches', () => {
+    const now = new Date('2026-10-17T19:00:00Z');
+    expect(homeTimelineNeedsRefresh([fixture('settled')],now)).toBe(true);
+    expect(homeTimelineNeedsRefresh([fixture('settled', {}, {ratingsRevealedAt:now.toISOString()})],now)).toBe(false);
+  });
+  it('ignores draft and cancelled matches at both network windows', () => {
+    for (const status of ['draft','cancelled'] as const) {
+      expect(homeTimelineNeedsRefresh([fixture(status)],at('18:00'))).toBe(false);
+      expect(homeTimelineNeedsRefresh([fixture(status)],new Date('2026-10-17T19:00:00Z'))).toBe(false);
+    }
+    expect(homeTimelineNeedsRefresh([],at('18:00'))).toBe(false);
+  });
+  it('polls for any eligible match even if other matches are far away', () => {
+    expect(homeTimelineNeedsRefresh([fixture('filling', {}, {kickoffAt:'2026-11-01T18:00:00Z'}),fixture('live')],at('18:00'))).toBe(true);
   });
 });
