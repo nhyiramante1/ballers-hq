@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { sideLockProgress } from '@/view-models/lock-progress';
+import { moreToLock, turnoutNotes } from '@/view-models/turnout-copy';
 
 export function MatchLockProgress({ match }: { match: MatchDetail }) {
   const theme = useTheme();
@@ -37,16 +38,16 @@ export function MatchLockProgress({ match }: { match: MatchDetail }) {
   const remaining = Math.max(0, match.minPlayers - match.counts.confirmed);
   const percent = Math.min(100, (match.counts.confirmed / match.minPlayers) * 100);
   const locked = match.lockedAt !== null;
-  const likely = match.counts.expectedTurnout === null ? null : Math.round(match.counts.expectedTurnout);
+  const notes = turnoutNotes(match.counts);
   const stateCopy = locked
     ? 'Match locked'
     : remaining > 0
-      ? `${remaining} more to lock`
+      ? moreToLock(remaining)
       : 'Threshold reached · required roles still open';
 
   return (
     <View
-      accessibilityLabel={`${match.counts.confirmed} of ${match.minPlayers} confirmed. ${stateCopy}`}
+      accessibilityLabel={[`${match.counts.confirmed} of ${match.minPlayers} confirmed`, stateCopy, notes].filter(Boolean).join('. ')}
       style={[styles.card, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
       <View style={styles.mainRow}>
         <View style={styles.count}>
@@ -55,8 +56,7 @@ export function MatchLockProgress({ match }: { match: MatchDetail }) {
         </View>
         <View style={styles.copy}>
           <ThemedText type="label" style={{ color: locked ? theme.primary : theme.text }}>{stateCopy}</ThemedText>
-          {likely !== null && <ThemedText type="small" themeColor="textSecondary">~{likely} likely to show</ThemedText>}
-          {match.counts.guestsPending > 0 && <ThemedText type="small" themeColor="warning">{match.counts.guestsPending} guest pending</ThemedText>}
+          {notes !== '' && <ThemedText type="small" themeColor="textSecondary">{notes}</ThemedText>}
         </View>
       </View>
       <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>

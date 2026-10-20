@@ -1,5 +1,7 @@
 # Turnout strip overflow (#311)
 
+Superseded by [one clear count with plain-language notes (#314)](TURNOUT_CLEAR.md). These frames retain the original #311 evidence.
+
 Base: `555626fb`. Branch: `codex-new/turnout-strip`.
 
 ## Fix

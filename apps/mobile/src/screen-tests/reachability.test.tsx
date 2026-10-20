@@ -621,7 +621,7 @@ describe('mobile screen composition', () => {
     expect(wide).toContain('FULL TIME');
     expect(wide).toContain('RATINGS');
     expect(wide).not.toContain('>KICKOFF<');
-    expect(wide).toContain('MORE NEEDED');
+    expect(wide).toContain('more to lock');
     expect(actionSeams.buttons.map((button) => button.label)).toEqual(['IN', 'OUT']);
     const stopPropagation = vi.fn();
     actionSeams.buttons.find((button) => button.label === 'OUT')?.onPress?.({ stopPropagation });
@@ -632,7 +632,7 @@ describe('mobile screen composition', () => {
     const stacked = renderCard(false);
     expect(stacked).not.toContain('Next match essentials');
     expect(stacked).not.toContain('MATCH TIMELINE');
-    expect(stacked).not.toContain('MORE NEEDED');
+    expect(stacked).toContain('more to lock');
     expect(actionSeams.buttons).toEqual([]);
   });
 
