@@ -5,7 +5,7 @@
  * the Members view supplies the query to that model, keeps the authoritative full-squad summary,
  * keeps a matching blocked member marked, and explains a miss instead of drawing a blank list.
  */
-import type { MatchDetail, Squad, SquadMember } from '@campus-ball/shared/contract';
+import { matchSummarySchema, type MatchDetail, type MatchSummary, type Squad, type SquadMember } from '@campus-ball/shared/contract';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -70,8 +70,9 @@ function render(
   members: SquadMember[],
   query: string,
   blockedIds: ReadonlySet<string> = new Set(),
-  matches: MatchDetail[] = [],
+  matches: MatchSummary[] = [],
   viewerId: string | null = null,
+  details: ReadonlyMap<string, MatchDetail> = new Map(),
 ) {
   return renderStaticScreen(SquadScreen, {
     api,
@@ -83,6 +84,8 @@ function render(
       false, initial, initial, initial,
       initial,
       query,
+      initial, initial, initial,
+      details,
     ],
   });
 }
@@ -128,8 +131,14 @@ describe('the Squad tab member search', () => {
       },
     };
 
-    const markup = render(squad, members, '', new Set(), [match], 'viewer-id');
+    const summaries = [matchSummarySchema.parse(match)];
+    const markup = render(squad, members, '', new Set(), summaries, 'viewer-id', new Map([[match.id, match]]));
 
     expect(markup.match(/aria-label="Ping"/g)).toHaveLength(2);
+    const missing = render(squad, members, '', new Set(), summaries, 'viewer-id');
+    expect(missing).not.toContain('aria-label="Ping"');
+    const other = { ...match, id: 'another-match', players: [] };
+    const mismatched = render(squad, members, '', new Set(), summaries, 'viewer-id', new Map([[other.id, other]]));
+    expect(mismatched).not.toContain('aria-label="Ping"');
   });
 });

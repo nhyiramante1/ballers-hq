@@ -1,4 +1,4 @@
-import type { MatchDetail, Squad } from '@campus-ball/shared/contract';
+import type { MatchSummary, Squad } from '@campus-ball/shared/contract';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -14,7 +14,7 @@ export function SquadWideContext({
   reliableCount,
 }: {
   squad: Squad;
-  next: MatchDetail | null;
+  next: MatchSummary | null;
   memberCount: number;
   reliableCount: number;
 }) {
