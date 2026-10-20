@@ -20,7 +20,7 @@ beforeAll(async () => {
     counts: { ...base.counts, confirmed: 8, expectedTurnout: 7.2, comingLater: 1, guestsPending: 2 } };
 });
 
-const notes = 'About 7 expected to show · 1 more coming late · 2 guests awaiting approval';
+const notes = 'About 7 expected, from show rates · 1 more coming late · 2 guests awaiting approval';
 
 describe.each([false, true])('clear turnout count, wideHome=%s', wideHome => {
   const render = (value: MatchDetail) => renderToStaticMarkup(<SquadNextMatch match={value} viewerId={null} onPress={() => {}} wideHome={wideHome} />);
@@ -48,7 +48,7 @@ describe.each([false, true])('clear turnout count, wideHome=%s', wideHome => {
     expect(html).toContain('>confirmed<');
     expect(html).not.toContain('turnout-notes');
     expect(html).not.toContain('turnout-progress');
-    expect(html).not.toContain('expected to show');
+    expect(html).not.toContain('expected, from show rates');
   });
 
   it('does not request more players once the match is no longer filling', () => {
@@ -61,7 +61,7 @@ describe.each([false, true])('clear turnout count, wideHome=%s', wideHome => {
 
   it('keeps a genuine zero likely count visible', () => {
     const html = render({ ...match, counts: { ...match.counts, expectedTurnout: 0 } });
-    expect(html).toContain('About 0 expected to show');
+    expect(html).toContain('About 0 expected, from show rates');
   });
 
   it('uses singular guest wording and explains that late arrivals are additional', () => {
