@@ -283,7 +283,8 @@ function HomeMatchBrief({
         </View>
       </View>
       <View style={styles.briefFooter}>
-        <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={match.status === 'filling'} compact />
+        {/* The readiness line below already says how many more are needed; never say it twice. */}
+        <FormationTurnout counts={match.counts} minPlayers={match.minPlayers} filling={false} compact />
         {editable && (
           <View accessibilityRole="radiogroup" accessibilityLabel="Change your RSVP" style={styles.answerChoices}>
             {(['in', 'out'] as const).map((rsvp) => {

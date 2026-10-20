@@ -23,8 +23,11 @@ describe.each([false, true])('turnout groups, wideHome=%s', wideHome => {
 
   it('renders all five items and announces every note in the shared label', () => {
     const html = render(match);
-    for (const text of ['Confirmed', '~7', 'Likely', '+1 coming later', '2 pending', '2 more needed']) expect(html).toContain(`>${text}<`);
-    expect(html).toContain('aria-label="8 confirmed, around 7 likely, +1 coming later, 2 pending, 2 more needed"');
+    // Wide Home's brief already has a readiness line saying how many more are needed, so its strip leaves it out.
+    const notes = wideHome ? ['+1 coming later', '2 pending'] : ['+1 coming later', '2 pending', '2 more needed'];
+    for (const text of ['Confirmed', '~7', 'Likely', ...notes]) expect(html).toContain(`>${text}<`);
+    expect(html).toContain(`aria-label="8 confirmed, around 7 likely, ${notes.join(', ')}"`);
+    expect(html.match(/>2 more needed/gi)).toHaveLength(1);
     expect(html.indexOf('turnout-numbers')).toBeLessThan(html.indexOf('turnout-notes'));
     expect(html.indexOf('>Likely<')).toBeLessThan(html.indexOf('turnout-notes'));
     expect(html).not.toContain('text-overflow:ellipsis');
