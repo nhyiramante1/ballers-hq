@@ -82,8 +82,23 @@ export function latestFinishedTimeline<T extends MatchSummary>(matches: readonly
   }).sort((left, right) => resultEndsAt(right).getTime() - resultEndsAt(left).getTime())[0] ?? null;
 }
 
+const LIVE_POLL_LEAD_MS = 2 * 60 * 60_000;
+const LIVE_POLL_TAIL_MS = 60 * 60_000;
+const REVEAL_POLL_LEAD_MS = 10 * 60_000;
+const REVEAL_POLL_TAIL_MS = 60 * 60_000;
+
+/** Network polling is bounded; the local timeline clock advances independently. */
 export function homeTimelineNeedsRefresh(matches: readonly MatchSummary[], now: Date): boolean {
-  return matches.some(match => !['draft', 'cancelled'].includes(match.status)
-    && (!['completed', 'settled'].includes(match.status)
-      || (!ratingsActuallyRevealed(match, now) && latestFinishedTimeline([match], now) !== null)));
+  const at = now.getTime();
+  return matches.some(match => {
+    if (match.status === 'draft' || match.status === 'cancelled') return false;
+    const finished = match.status === 'completed' || match.status === 'settled';
+    if (!finished) {
+      return at >= Date.parse(match.kickoffAt) - LIVE_POLL_LEAD_MS
+        && at <= resultEndsAt(match).getTime() + LIVE_POLL_TAIL_MS;
+    }
+    if (ratingsActuallyRevealed(match, now)) return false;
+    const reveal = resultRevealAt(match).getTime();
+    return at >= reveal - REVEAL_POLL_LEAD_MS && at <= reveal + REVEAL_POLL_TAIL_MS;
+  });
 }
