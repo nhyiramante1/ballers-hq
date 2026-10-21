@@ -1,15 +1,21 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { JerseyCard } from '@/components/player/jersey-card';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { Section } from '@/components/ui/section';
-import { Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { dayRatingFontSize, DAY_RATING_INK_INSET, DAY_RATING_TRACKING } from '@/view-models/day-rating-text';
 import type { PersonalRevealData } from '@/view-models/match-reveal';
 import { formatRating100, latenessSummary, latenessDetails } from '@campus-ball/shared/rating';
 
 export function PersonalRatingCard({ data }: { data: PersonalRevealData }) {
   const [jerseyWidth, setJerseyWidth] = useState(152);
+  const { width, fontScale } = useWindowDimensions();
+  const [measuredRatingWidth, setRatingWidth] = useState<number | null>(null);
+  const rating = formatRating100(data.day, 'ten');
+  const ratingWidth = measuredRatingWidth ?? (Math.min(width, MaxContentWidth) - Spacing.three * 5) / 2.2;
+  const fontSize = dayRatingFontSize(ratingWidth, rating.length, fontScale);
   return (
     <Section>
       <View style={styles.stack}>
@@ -19,9 +25,9 @@ export function PersonalRatingCard({ data }: { data: PersonalRevealData }) {
         <ThemedText type="caption" themeColor="textSecondary">{data.header.date}</ThemedText>
       </View>
       <View style={styles.hero}>
-        <View style={styles.heroRating}>
+        <View style={styles.heroRating} onLayout={event => setRatingWidth(event.nativeEvent.layout.width)}>
           <View style={styles.ratingText}>
-            <ThemedText type="scoreboard" themeColor="primary">{formatRating100(data.day, 'ten')}</ThemedText>
+            <ThemedText testID="personal-day-rating" type="scoreboard" themeColor="primary" style={[styles.dayRating, { fontSize, lineHeight: Math.ceil(fontSize * 1.25) }]}>{rating}</ThemedText>
             <ThemedText type="small">On the day</ThemedText>
           </View>
         </View>
@@ -42,6 +48,9 @@ const styles = StyleSheet.create({
   stack: { gap: Spacing.one },
   hero: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three },
   heroRating: { flex: 1, minWidth: 0, alignItems: 'center' },
-  ratingText: { gap: Spacing.one, alignItems: 'flex-start', transform: [{ translateX: -Spacing.two }] },
+  ratingText: { gap: Spacing.one, alignItems: 'center', maxWidth: '100%' },
+  // Native Text clips ink to its measured advance. Keep heavy digit side bearings inside
+  // that box; the shared scoreboard's negative tracking is too tight for a day rating.
+  dayRating: { letterSpacing: DAY_RATING_TRACKING, fontVariant: ['tabular-nums'], paddingVertical: Spacing.half, paddingHorizontal: DAY_RATING_INK_INSET, flexShrink: 0, overflow: 'visible', includeFontPadding: true },
   jerseySpace: { flex: 1.2, minWidth: 0, alignItems: 'flex-end', justifyContent: 'center', transform: [{ translateX: -Spacing.three }] },
 });
