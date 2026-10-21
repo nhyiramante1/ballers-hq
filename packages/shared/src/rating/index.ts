@@ -17,6 +17,9 @@ export { applyLatenessPenalty, LATENESS_RULES_VERSION } from "./lateness";
 export { settledArrivalRating, ratingAdjustment, ratingAdjustmentSchema, latenessAuditSchema, latenessEnvelopeSchema, latenessSummary, latenessDetails } from "./lateness-audit";
 export type { LatenessRatingAudit, RatingAdjustment } from "./lateness-audit";
 export { recapRatingsForMatch, settledRecapDayScores } from "./recap";
+export { DAY_RATING_AVERAGING, LEGACY_DAY_RATING_AVERAGING, ENGINE_POINTS_PER_STAR, matchRatingMean, recordedAveraging, robustMatchMean } from "./match-mean";
+export type { DayRatingAveraging } from "./match-mean";
+import { LEGACY_DAY_RATING_AVERAGING, matchRatingMean, type DayRatingAveraging } from "./match-mean";
 export type { LatenessRatingInput, LatenessRatingResult } from "./lateness";
 
 export function formatRating100(value: number | null | undefined, source: 'overall' | 'stars' | 'ten' = 'overall'): string {
@@ -27,7 +30,7 @@ export function formatRating100(value: number | null | undefined, source: 'overa
 }
 
 export type MatchRatingAggregate = {
-  /** Arithmetic mean of the engine-scale ratings received in one match. */
+  /** The engine-scale ratings received in one match, averaged by `matchRatingMean` (#328). */
   score: number;
   raterCount: number;
 };
@@ -199,20 +202,26 @@ export function receivedRatingResult(args: {
   revealed: boolean;
   ratings: readonly { raterName: string; stars: number }[];
   adjustment?: import("./lateness-audit").RatingAdjustment;
+  /** The rule the reveal recorded (`recordedAveraging`); a legacy reveal keeps the plain mean. */
+  averaging?: DayRatingAveraging;
 }): ReceivedRatingResult | null {
   if (!args.eligible) return null;
   if (!args.revealed) return { status: "pending" };
   if (args.ratings.length < MIN_RATERS_TO_APPLY) return { status: "not_enough" };
 
-  const average = args.ratings.reduce((total, rating) => total + rating.stars, 0)
-    / args.ratings.length;
   return {
     status: "revealed",
-    averageStars: Math.round(average * 10) / 10,
+    averageStars: receivedAverageStars(args.ratings.map((rating) => rating.stars),
+      args.averaging ?? LEGACY_DAY_RATING_AVERAGING),
     ...(args.adjustment ? { adjustment: args.adjustment } : {}),
     raterNames: args.ratings.map((rating) => rating.raterName)
       .sort((left, right) => left.localeCompare(right)),
   };
+}
+
+/** The stars a player is shown for one match, to the tenth, under the rule its reveal recorded. */
+export function receivedAverageStars(stars: readonly number[], averaging: DayRatingAveraging): number {
+  return Math.round(matchRatingMean(stars, averaging, "stars") * 10) / 10;
 }
 
 /** Weight one match by its rater count, with diminishing returns for large turnouts. */

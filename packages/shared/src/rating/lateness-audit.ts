@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { arrivalCommitment } from '../arrivals';
 import { applyLatenessPenalty, LATENESS_RULES_VERSION } from './lateness';
+import { DAY_RATING_AVERAGINGS, type DayRatingAveraging } from './match-mean';
 
 export const ratingAdjustmentSchema = z.object({
   rulesVersion: z.string(),
@@ -13,6 +14,8 @@ export const ratingAdjustmentSchema = z.object({
 export type RatingAdjustment = z.infer<typeof ratingAdjustmentSchema>;
 export const latenessAuditSchema = ratingAdjustmentSchema.extend({
   rawEngineScore: z.number(), adjustedEngineScore: z.number(),
+  /** #328: how `rawEngineScore` was averaged. Absent on every reveal before it — the plain mean. */
+  averaging: z.enum(DAY_RATING_AVERAGINGS).optional(),
   raterCount: z.number().int().nonnegative(), cap: z.number().nullable(),
   evidence: z.object({
     kickoffAt: z.iso.datetime(), arrivalAt: z.iso.datetime().nullable(),
@@ -32,6 +35,8 @@ export function settledArrivalRating(input: {
   checkedInAt: Date | null; attendance: string;
   firstCommittedAt?: Date | null; arrangedArrivalAt?: Date | null;
   addedAfterFullTimeAt?: Date | null; excused?: boolean;
+  /** Recorded so later reads and corrections know the rule; omitted only to carry a legacy audit. */
+  averaging?: DayRatingAveraging;
 }): LatenessRatingAudit {
   const arrivalAt = input.attendance === 'present' || input.attendance === 'late' ? input.checkedInAt : null;
   const commitment = arrivalCommitment(input, input.kickoffAt);
@@ -42,7 +47,7 @@ export function settledArrivalRating(input: {
     raterCount: input.raterCount, kickoffAt: input.kickoffAt, arrivalAt,
     arrangedArrivalAt: input.arrangedArrivalAt, commitment, excused,
   });
-  return { ...result, raterCount: input.raterCount, evidence: {
+  return { ...result, ...(input.averaging ? { averaging: input.averaging } : {}), raterCount: input.raterCount, evidence: {
     kickoffAt: input.kickoffAt.toISOString(), arrivalAt: arrivalAt?.toISOString() ?? null,
     firstCommittedAt: input.firstCommittedAt?.toISOString() ?? null,
     arrangedArrivalAt: input.arrangedArrivalAt?.toISOString() ?? null,

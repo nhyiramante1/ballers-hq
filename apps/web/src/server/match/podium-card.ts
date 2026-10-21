@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
 import { matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues, type Db } from '@campus-ball/db';
 import { MIN_MVP_BALLOTS, MIN_RATERS_TO_APPLY, type TeamColour } from '@campus-ball/shared';
 import { mvpContestKey } from '@campus-ball/shared/mvp';
-import { displayRating, engineScoreToRatingStars, ratingAdjustment, type RatingAdjustment } from '@campus-ball/shared/rating';
+import { displayRating, engineScoreToRatingStars, LEGACY_DAY_RATING_AVERAGING, matchRatingMean, ratingAdjustment, type RatingAdjustment } from '@campus-ball/shared/rating';
 import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
 import { hasMatchAttendance } from './played';
@@ -120,7 +120,8 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
   const candidates: PodiumCandidate[] = roster.map(({ player, profile }) => {
     const received = given.filter(rating => rating.userId === player.userId);
     // Same conversion and averaging order as receivedRatingResult and the app's /10 view.
-    const averageStars = received.length ? Math.round(received.reduce((sum, rating) => sum + engineScoreToRatingStars(rating.overall), 0) / received.length * 10) / 10 : null;
+    // A recorded reveal supplies `audit` below; only a reveal from before #328 falls back, to its plain mean.
+    const averageStars = received.length ? Math.round(matchRatingMean(received.map(rating => engineScoreToRatingStars(rating.overall)), LEGACY_DAY_RATING_AVERAGING, 'stars') * 10) / 10 : null;
     const contest = mvpContestKey(player, context);
     const audit = player.userId ? arrivalAudits.get(player.userId) : undefined;
     return {

@@ -33,7 +33,7 @@ export async function recomputeLatenessInTransaction(tx: DbLike, args: {
     const prior = player.userId ? previous.get(player.userId) : undefined;
     if (!prior || !player.userId) continue;
     const next = settledArrivalRating({ ...player, kickoffAt: loaded.facts.kickoffAt,
-      rawEngineScore: prior.rawEngineScore, raterCount: prior.raterCount });
+      rawEngineScore: prior.rawEngineScore, raterCount: prior.raterCount, averaging: prior.averaging });
     if (JSON.stringify(latenessAuditSchema.parse(next)) !== JSON.stringify(prior)) changed[player.userId] = next;
   }
   const ids = Object.keys(changed).sort();

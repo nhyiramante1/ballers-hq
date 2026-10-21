@@ -27,7 +27,7 @@ import { createMatchService } from "../match/service";
 import { blockUser, listUserBlocks } from "../moderation/service";
 import { createPlayerService } from "../player/service";
 import { ratingStarsToEngineScore } from '@campus-ball/shared/rating';
-import { submitRating } from "../rating/service";
+import { revealRatings, submitRating } from "../rating/service";
 import { listMySquads, searchSquads } from "../squad/membership";
 import { setRsvp, dropHostAndTransfer } from "../match/rsvp";
 import { addPlayer } from "../match/add-player";
@@ -664,6 +664,39 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect((await mock.getMatch(match.id)).ratingReceived).toEqual(
       (await createMatchService(harness.db).get(match.id, state.currentUserId)).ratingReceived,
     );
+  });
+
+  /**
+   * #328. A reveal clamps each rating to within a star of the median before averaging, and both
+   * implementations must reach the same numbers. Staged as the case the rule exists for — one
+   * grudge (4.5, 4.5, 1) — so a side still on the plain mean would read 3.3 here, not 4.2.
+   */
+  it("#328: a reveal applies the median-anchored day rating identically on mock and server", async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = state.matches.find(row => row.slug === 'review-squad-completed')!;
+    match.status = 'completed';
+    match.players = match.players.map(player => ({ ...player, attendance: 'present', isVerified: true }));
+    const ids = match.players.flatMap(row => row.userId ? [row.userId] : []);
+    state.currentUserId = ids[0]!;
+    delete state.ratingsRevealedAt[match.id];
+    const grudge = [4.5, 4.5, 1];
+    state.ratings = [
+      ...ids.slice(1, 4).map((raterId, i) => ({ matchId: match.id, raterId, rateeId: ids[0]!, stars: grudge[i]!, overall: Math.round(ratingStarsToEngineScore(grudge[i]!)) })),
+      ...[ids[0]!, ids[2]!, ids[3]!].map(raterId => ({ matchId: match.id, raterId, rateeId: ids[1]!, stars: 4, overall: Math.round(ratingStarsToEngineScore(4)) })),
+    ];
+    await seedServer(state, match);
+    const end = Date.parse(match.endedAt ?? match.kickoffAt) + (match.endedAt ? 0 : match.durationMin * 60_000);
+    const at = new Date(Math.max(NOW.getTime() + 61 * 60_000, end + 24 * 60 * 60_000 + 60_000));
+    const mock = createMockApi(state);
+    mock.advanceTo(at);
+    await mock.revealRatings(match.id);
+    await revealRatings(harness.db, { matchId: match.id, now: at });
+    const local = await mock.getMatch(match.id);
+    const real = await createMatchService(harness.db).get(match.id, state.currentUserId);
+    expect(real.ratingReceived).toMatchObject({ status: 'revealed', averageStars: 4.2 });
+    expect(local.ratingReceived).toEqual(real.ratingReceived);
+    expect(real.dayRanking).toEqual(local.dayRanking);
+    expect(real.recapRatings).toEqual(local.recapRatings);
   });
 
   /**

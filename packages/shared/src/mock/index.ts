@@ -3,7 +3,7 @@ import { RATING_WINDOW_MS } from '../types';
 import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '../contract';
 import { canChangeMatchVenue } from '../match-rules';
 import { canRemoveFromHistory, historyRemovalAvailableAt, NOT_PLAYED_UNDO_MS } from '../history-visibility';
-import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
+import { settledArrivalRating, ratingAdjustment, DAY_RATING_AVERAGING, LEGACY_DAY_RATING_AVERAGING, matchRatingMean, receivedAverageStars, recordedAveraging, type LatenessRatingAudit } from "../rating";
 import { arrivalAttendance, defaultVouchArrival, validVouchArrival, arrivalCommitment, comingLater, lineupEligible, validArrangedArrival } from "../arrivals";
 import { recapRatingsForMatch } from "../rating/recap";
 import { dayRankingForMatch } from '../day-ranking';
@@ -1193,7 +1193,8 @@ export function createMockApi(
         .sort((a, b) => mockMatchEndsAt(a).getTime() - mockMatchEndsAt(b).getTime() || a.id.localeCompare(b.id))
         .flatMap(match => {
           const received = state.ratings.filter(rating => rating.matchId === match.id && rating.rateeId === userId && rating.raterId !== rating.rateeId);
-          return received.length ? [{ score: received.reduce((sum, rating) => sum + rating.overall, 0) / received.length,
+          // A recorded reveal's audit overrides this below; only a pre-#328 reveal keeps its plain mean.
+          return received.length ? [{ score: matchRatingMean(received.map(rating => rating.overall), LEGACY_DAY_RATING_AVERAGING, 'engine'),
             raterCount: received.length,
             ...(latenessAudits.get(match.id)?.[userId] ? {score:latenessAudits.get(match.id)![userId]!.adjustedEngineScore,raterCount:latenessAudits.get(match.id)![userId]!.raterCount} : {}) }] : [];
         });
@@ -1854,8 +1855,13 @@ export function createMockApi(
         const audit = player?.userId ? latenessAudits.get(match.id)?.[player.userId] : undefined;
         return audit ? { ...row, dayRating: Math.round(audit.adjustedDayScore) } : row;
       }),
+      // #328: the stars follow the rule this reveal recorded, as the server's do.
       ...(match.ratingReceived?.status === "revealed" && latenessAudits.get(match.id)?.[state.currentUserId]
-        ? {ratingReceived:{...match.ratingReceived,adjustment:ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!)}} : {}),
+        ? {ratingReceived:{...match.ratingReceived,
+          averageStars: receivedAverageStars(state.ratings.filter(rating => rating.matchId === match.id &&
+            rating.rateeId === state.currentUserId && rating.raterId !== rating.rateeId).map(rating => engineScoreToRatingStars(rating.overall)),
+            recordedAveraging(latenessAudits.get(match.id)![state.currentUserId]!)),
+          adjustment:ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!)}} : {}),
       organizerTrail: organizerTrail(canonical),
       headToHead: context.viewerSquadId && opponent
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
@@ -2304,7 +2310,7 @@ export function createMockApi(
       const audits:Record<string,LatenessRatingAudit>={};
       for(const [userId,received] of byUser){
         const player=match.players.find(row=>row.userId===userId),scores=[...received.values()];
-        audits[userId]=settledArrivalRating({rawEngineScore:scores.reduce((sum,score)=>sum+score,0)/scores.length,
+        audits[userId]=settledArrivalRating({rawEngineScore:matchRatingMean(scores,DAY_RATING_AVERAGING,'engine'),averaging:DAY_RATING_AVERAGING,
           raterCount:scores.length,kickoffAt:new Date(match.kickoffAt),checkedInAt:player?.checkedInAt?new Date(player.checkedInAt):null,
           attendance:player?.attendance??'unknown',firstCommittedAt:player?.firstCommittedAt?new Date(player.firstCommittedAt):null,
           arrangedArrivalAt:player?.arrangedArrivalAt?new Date(player.arrangedArrivalAt):null,
