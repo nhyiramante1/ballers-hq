@@ -10,8 +10,8 @@ import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { latenessAuditsFromPayloads } from '../rating/lateness';
 import { resultCardBlockedCandidateIds } from './result-card';
 
-export type GameTeamPosterPlayer = { id: string; name: string; number: number | null; colour: TeamColour; position: Position; score: number | null; xPercent: number; yPercent: number };
-export type GameTeamCard = { version: string; matchId: string; squad: string; kickoffAt: string; timezone: string; venue: string; half: boolean; players: GameTeamPosterPlayer[] };
+export type GameTeamPosterPlayer = { id: string; name: string; number: number | null; colour: TeamColour; position: Position; score: number | null; xPercent: number; yPercent: number; hasPreferredPosition?: boolean };
+export type GameTeamCard = { version: string; matchId: string; squad: string; kickoffAt: string; timezone: string; venue: string; players: GameTeamPosterPlayer[] };
 
 type SnapshotPlayer = Pick<MatchPlayer, 'id' | 'userId' | 'squadId' | 'team' | 'isVerified' | 'checkedInAt' | 'attendance'> & {
   guestName: string | null; guestJerseyNo: number | null; lineupPosition: Position | null; lineupOrdinal: number | null;
@@ -72,8 +72,9 @@ export async function loadGameTeamCard(db: Db, slug: string, now = new Date()): 
   const selected = gameTeamPoints(team).filter(entry => visible.has(entry.player.id));
   if (!selected.length) return null;
   const card: Omit<GameTeamCard, 'version'> = { matchId: match.id, squad: base.squad, kickoffAt: match.kickoffAt.toISOString(),
-    timezone: base.timezone, venue: base.venue, half: team.players.length <= 5,
+    timezone: base.timezone, venue: base.venue,
     players: selected.map(({ player, position, score, xPercent, yPercent }) => ({ id: player.id, name: player.displayName,
-      number: player.jerseyNo, colour: player.team === 'b' ? match.teamBColour : match.teamAColour, position, score, xPercent, yPercent })) };
-  return { ...card, version: `tg1-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}` };
+      number: player.jerseyNo, colour: player.team === 'b' ? match.teamBColour : match.teamAColour, position, score, xPercent, yPercent,
+      hasPreferredPosition: player.preferredPositions.length > 0 })) };
+  return { ...card, version: `tg3-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}` };
 }

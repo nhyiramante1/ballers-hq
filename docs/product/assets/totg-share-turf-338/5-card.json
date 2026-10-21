@@ -1,0 +1,65 @@
+{
+  "version": "fixture",
+  "matchId": "synthetic-turf-proof",
+  "squad": "Jama Black Stars",
+  "kickoffAt": "2026-10-19T17:00:00.000Z",
+  "timezone": "America/New_York",
+  "venue": "Phi Chi",
+  "players": [
+    {
+      "id": "player-4",
+      "name": "Noah Williams",
+      "number": 5,
+      "colour": "green",
+      "position": "fwd",
+      "score": 8.2,
+      "xPercent": 50,
+      "yPercent": 14,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-2",
+      "name": "Miles Ferreira",
+      "number": 3,
+      "colour": "green",
+      "position": "mid",
+      "score": 8.4,
+      "xPercent": 20,
+      "yPercent": 38,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-3",
+      "name": "Jaden MacCarthy",
+      "number": 4,
+      "colour": "white",
+      "position": "mid",
+      "score": 8.3,
+      "xPercent": 80,
+      "yPercent": 38,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-1",
+      "name": "Theo Brandt",
+      "number": 2,
+      "colour": "white",
+      "position": "def",
+      "score": null,
+      "xPercent": 50,
+      "yPercent": 62,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-0",
+      "name": "Marcus Hale",
+      "number": 1,
+      "colour": "green",
+      "position": "gk",
+      "score": 8.6,
+      "xPercent": 50,
+      "yPercent": 86,
+      "hasPreferredPosition": true
+    }
+  ]
+}
