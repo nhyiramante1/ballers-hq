@@ -21,4 +21,5 @@ it('makes Drizzle Kit generate only the additive preference column, not destruct
   expect(statements).toHaveLength(1);
   expect(statements[0]).toContain('ADD COLUMN "show_day_rating" boolean DEFAULT true NOT NULL');
   expect(statements[0]).not.toContain('DROP');
-});
+  // Importing drizzle-kit is slow under the full parallel suite; 5 s timed out at the merge gate.
+}, 30_000);

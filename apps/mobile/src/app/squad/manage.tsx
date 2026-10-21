@@ -355,6 +355,22 @@ export default function ManageSquadScreen() {
             />
           </View>
 
+          {/* Owner, 2026-10-20: pitches live under the squad's settings, not beside Call a match. */}
+          {!squad.isArchived && (
+            <View style={styles.sectionHeading}>
+              <View style={styles.copy}>
+                <ThemedText type="section">Pitches</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">Places your squad plays. Every member can add a pitch.</ThemedText>
+              </View>
+              <ActionButton
+                label="Pitches"
+                tone="secondary"
+                accessibilityLabel={`Manage pitches for ${squad.name}`}
+                onPress={() => router.push(`/squad/pitches?squadId=${encodeURIComponent(squad.id)}` as never)}
+              />
+            </View>
+          )}
+
           <View style={styles.sectionHeading}>
             <View style={styles.copy}>
               <ThemedText type="section">Members</ThemedText>

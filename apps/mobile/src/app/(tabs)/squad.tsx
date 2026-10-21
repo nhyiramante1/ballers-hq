@@ -277,9 +277,6 @@ export default function SquadScreen() {
             disabled={selected.isArchived}
             onPress={() => router.push(`/create?squadId=${encodeURIComponent(selected.id)}` as never)}
           />
-          {!selected.isArchived && <ActionButton label="Pitches" tone="secondary"
-            accessibilityLabel={`Manage pitches for ${selected.name}`}
-            onPress={() => router.push(`/squad/pitches?squadId=${encodeURIComponent(selected.id)}` as never)} />}
           {selected.isArchived && (
             <ThemedText type="small" themeColor="textSecondary">
               Archived squads cannot call new balls.
