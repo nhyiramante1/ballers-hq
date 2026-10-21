@@ -1,0 +1,26 @@
+[
+  {
+    "theme": "light",
+    "width": 393,
+    "actualBuild": "Expo web",
+    "fictionalData": true,
+    "plannedDefault": true,
+    "pickTime": true,
+    "explicitArrivalSaved": true,
+    "controllerCorrection": true,
+    "recordedTimeInitiallyShown": true,
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "width": 393,
+    "actualBuild": "Expo web",
+    "fictionalData": true,
+    "plannedDefault": true,
+    "pickTime": true,
+    "explicitArrivalSaved": true,
+    "controllerCorrection": true,
+    "recordedTimeInitiallyShown": true,
+    "errors": []
+  }
+]

@@ -1,5 +1,5 @@
 import { RemoveHistoryControl } from '@/components/match/remove-history-control';
-import type { RsvpInput, SquadMember } from '@campus-ball/shared/contract';
+import type { MatchPlayer, RsvpInput, SquadMember } from '@campus-ball/shared/contract';
 import { fullTimeAttribution } from '@campus-ball/shared/match-rules';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import type { TeamMode } from '@campus-ball/shared';
@@ -10,6 +10,7 @@ import { VenueChangeNotice, venueChangeTime } from '@/components/match/venue-cha
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
+import { VouchArrivalPicker } from '@/components/match/vouch-arrival-picker';
 import { AddPlayerControl } from '@/components/match/add-player-control';
 import { OneSidePitch } from '@/components/lineup/one-side-pitch';
 import { FormationPitch } from '@/components/lineup/formation-pitch';
@@ -69,7 +70,7 @@ export default function MatchDetailScreen() {
    * from the match payload, so the two cannot disagree about who is blocked.
    */
   const blocked = useBlockedIds();
-  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, removeFromHistory, updateDetails, setRsvp, sayOnMyWay, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
+  const { match, viewerId, lineupChangedAt, loading, pending, error, refresh, removeFromHistory, updateDetails, setRsvp, sayOnMyWay, remindSquad, transferHost, generateLineup, claimRole, releaseRole, cancelMatch, endMatch, undoFullTime, setMatchNotPlayed, approveGuest, rejectGuest, addPlayer, removePlayer, vouchForPlayer, correctVouchedArrival, undoVouchForPlayer, acceptInvitation, declineInvitation, convertToInSquad, setLineupView, reportMatchResult, disputeMatchResult, withdrawMatchResultDispute } = useMatch(matchId);
   // Held here rather than in RsvpControl so that control stays a pure function of props —
   // the mobile test project has no renderer. Declared above the early returns; it is a hook.
   const [handingOff, setHandingOff] = useState(false);
@@ -147,6 +148,7 @@ export default function MatchDetailScreen() {
   const [choosingEta, setChoosingEta] = useState(params.omw === '1');
   const [confirmingNotComing, setConfirmingNotComing] = useState(params.notcoming === '1');
   const [confirmingNotPlayed, setConfirmingNotPlayed] = useState(false);
+  const [vouchCandidate, setVouchCandidate] = useState<{ player: MatchPlayer; correcting: boolean } | null>(null);
 
   if (loading) return <CenteredLoadingScreen label="Loading match…" />;
   if (!match) return <Screen><ThemedText type="section">Match unavailable</ThemedText><ThemedText themeColor="textSecondary">{loadFailureMessage(error, 'This match could not be found.')}</ThemedText><ActionButton label="Back home" tone="secondary" onPress={() => router.replace('/')} /></Screen>;
@@ -1089,7 +1091,9 @@ export default function MatchDetailScreen() {
                   dayRating={recapDayRating(match, row.player.id)}
                   onOpenProfile={row.player.userId ? () => router.push(`/player/${row.player.userId}` as never) : undefined}
                   disabled={pending}
-                  onVouch={row.canVouch ? () => { void vouchForPlayer(row.player.id); } : undefined}
+                  timeZone={match.squad.timezone}
+                  onVouch={row.canVouch ? () => setVouchCandidate({ player: row.player, correcting: false }) : undefined}
+                  onCorrectArrival={row.player.canCorrectVouchAttendance ? () => setVouchCandidate({ player: row.player, correcting: true }) : undefined}
                   onUndoVouch={row.canUndoVouch ? () => setUndoCandidate({ id: row.player.id, name: row.player.displayName }) : undefined}
                 />
               ))}
@@ -1237,6 +1241,10 @@ export default function MatchDetailScreen() {
           )}
         </Section>
       )}
+      {vouchCandidate && <VouchArrivalPicker key={`${vouchCandidate.player.id}:${vouchCandidate.correcting}`} match={match} player={vouchCandidate.player}
+        correcting={vouchCandidate.correcting} busy={pending} error={typeof error === 'string' ? error : error instanceof Error ? error.message : null} onCancel={() => setVouchCandidate(null)}
+        onSubmit={input => { void (vouchCandidate.correcting ? correctVouchedArrival(vouchCandidate.player.id, input)
+          : vouchForPlayer(vouchCandidate.player.id, input)).then(updated => { if (updated) setVouchCandidate(null); }); }} />}
       {undoCandidate && <AlertDialog title="Undo attendance vouch?" message={`${undoCandidate.name} will be marked absent. You can redo this.`} onDismiss={() => setUndoCandidate(null)} actions={[
         { label: 'Keep vouch', onPress: () => setUndoCandidate(null) },
         { label: 'Undo vouch', emphasis: 'destructive', onPress: () => {
@@ -1250,7 +1258,8 @@ export default function MatchDetailScreen() {
         { label: 'Redo', emphasis: 'preferred', onPress: () => {
           const notice = undoNotice;
           setUndoNotice(null);
-          void vouchForPlayer(notice.id);
+          const player = match.players.find(row => row.id === notice.id);
+          if (player) setVouchCandidate({ player, correcting: false });
         } },
       ]} />}
       <Section title="Safety">

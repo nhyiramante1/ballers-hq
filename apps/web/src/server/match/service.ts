@@ -886,6 +886,10 @@ async function loadDetail(
     )),
   ]);
   const latestVouchBySubject = new Map(attendanceVouchRows.map((row) => [row.subjectId, row]));
+  const guestVouchHistory = players.some(player => player.userId === null) ? await db.select().from(events).where(and(
+    eq(events.matchId, matchId), inArray(events.kind, ['attendance.vouched', 'attendance.vouch_undone'])))
+    .orderBy(desc(events.createdAt), desc(events.id)) : [];
+
   const hostFinalizedAttendanceIds = new Set(attendanceUndoRows.flatMap((event) => {
     const undo = attendanceVouchUndo(event.payload);
     return undo?.byHost ? [undo.playerId] : [];
@@ -948,7 +952,13 @@ async function loadDetail(
       ? player
       : { ...player, userId: null };
     const preference = playerViewById.get(player.id)?.profile?.allowCrossSquadRatings ?? false;
-    const vouch = player.userId ? latestVouchBySubject.get(player.userId) : undefined;
+    const guestEvent = player.userId === null ? guestVouchHistory.find(event => (event.payload as { playerId?: string } | null)?.playerId === player.id) : undefined;
+    const guestReporter = guestEvent?.kind === 'attendance.vouched' ? (guestEvent.payload as { reporterId?: string } | null)?.reporterId : undefined;
+    const guestVoucher = guestReporter ? players.find(row => row.userId === guestReporter) : undefined;
+    const vouch = player.userId ? latestVouchBySubject.get(player.userId) : guestReporter && guestEvent ? {
+      reporterId: guestReporter, createdAt: guestEvent.createdAt, reporterSuspendedAt: null,
+      reporterName: guestVoucher?.displayName ?? 'Squad controller', reporterProfileName: null, reporterNickname: null,
+    } : undefined;
     const activeVouch = player.attendance === "present" || player.attendance === "late" ? vouch : undefined;
     return {
       ...player,
@@ -964,7 +974,9 @@ async function loadDetail(
         subjectAttendance: player.attendance,
         subjectConfirmed: (player.rsvp === "in" || player.rsvp === "conditional") && player.isVerified,
       }),
-      canUndoAttendanceVouch: status === "completed" && activeVouch !== undefined &&
+      canCorrectVouchAttendance: (status === 'live' || status === 'completed') && activeVouch !== undefined && authority.canManageRoster
+        && (base.match.awaySquadId === null || controlledRosterSquadIds(base.match, authority).includes(player.squadId ?? base.match.squadId)),
+      canUndoAttendanceVouch: status === "completed" && player.userId !== null && activeVouch !== undefined &&
         (base.match.hostId === userId || activeVouch.reporterId === userId),
       attendanceVouchedBy: activeVouch ? {
         userId: activeVouch.reporterId,
@@ -1376,8 +1388,8 @@ async function loadDetail(
           userId: player.userId,
           eligible: player.showAsRatingCandidateToViewer === true,
           addedAt: playerViewById.get(player.id)?.matchPlayer.createdAt.getTime() ?? null,
-          presentAt: player.checkedInAt ? Date.parse(player.checkedInAt)
-            : player.attendanceVouchedBy ? Date.parse(player.attendanceVouchedBy.at) : null,
+          presentAt: player.attendanceVouchedBy ? Date.parse(player.attendanceVouchedBy.at)
+            : player.checkedInAt ? Date.parse(player.checkedInAt) : null,
         })),
       }) : 0,
       ratingsReceivedCount: viewerRatingWindowOpen && viewerPlayer && attended(viewerPlayer)

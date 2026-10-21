@@ -23,7 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
  * badge as evidence for the mark.
  *
  */
-export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch, onOpenProfile, dayRating }: {
+export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch, onCorrectArrival, timeZone, onOpenProfile, dayRating }: {
   row: AttendanceRowModel<MatchPlayer>;
   disabled?: boolean;
   /**
@@ -33,6 +33,8 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch, onO
    */
   onVouch?: (() => void) | undefined;
   onUndoVouch?: (() => void) | undefined;
+  onCorrectArrival?: (() => void) | undefined;
+  timeZone?: string;
   onOpenProfile?: (() => void) | undefined;
   dayRating?: number | undefined;
 }) {
@@ -51,6 +53,7 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch, onO
           {label}
         </ThemedText>
       </View>
+      {row.vouchedBy && row.player.checkedInAt && <ThemedText type="caption" themeColor="textSecondary">{`Arrived at ${new Date(row.player.checkedInAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone })}`}</ThemedText>}
       {row.vouchedBy && <ThemedText type="caption" themeColor="textSecondary">{`Vouched by ${row.vouchedBy.displayName}${row.vouchedBy.at ? ` at ${new Date(row.vouchedBy.at).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit'})}` : ''}`}</ThemedText>}
       </View>
     </>;
@@ -71,6 +74,8 @@ export function AttendanceRow({ row, disabled = false, onVouch, onUndoVouch, onO
           <ThemedText type="small" themeColor="primary">Vouch</ThemedText>
         </Pressable>
       )}
+      {onCorrectArrival && <Pressable accessibilityRole="button" accessibilityLabel={`Correct arrival time for ${row.player.displayName}`}
+        disabled={disabled} onPress={onCorrectArrival} style={styles.action}><ThemedText type="small" themeColor="primary">Edit time</ThemedText></Pressable>}
       {onUndoVouch && (
         <Pressable
           accessibilityRole="button"

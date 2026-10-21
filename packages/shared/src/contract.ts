@@ -80,6 +80,11 @@ export const createSquadVenueInput = z.object({
 });
 export type CreateSquadVenueInput = z.infer<typeof createSquadVenueInput>;
 
+/** #321: absent arrivedAt preserves older vouch clients with a planned-arrival default. */
+export const vouchAttendanceInput = z.object({ arrivedAt: isoDateTime.optional() });
+export type VouchAttendanceInput = z.infer<typeof vouchAttendanceInput>;
+export const correctVouchedArrivalInput = vouchAttendanceInput.required({ arrivedAt: true });
+
 export const SOCIAL_PLATFORM = ["snapchat", "instagram", "x", "other"] as const;
 export const socialPlatformSchema = z.preprocess(
   (value) => value === undefined || value === null ? "snapchat" : value,
@@ -247,6 +252,7 @@ export const matchPlayerSchema = z.object({
   /** Server-stated attendance repair actions; absent on older servers keeps the legacy fallback. */
   canVouchAttendance: z.boolean().optional(),
   canUndoAttendanceVouch: z.boolean().optional(),
+  canCorrectVouchAttendance: z.boolean().optional(),
   /** Present only while this player's current attendance was established by a vouch. */
   attendanceVouchedBy: z.object({
     userId: id,

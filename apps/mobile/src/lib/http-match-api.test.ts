@@ -864,3 +864,15 @@ it('lists squad pitches and soft-removes through the scoped venue route', async 
   expect(fetcher).toHaveBeenNthCalledWith(1, `https://ball.example/api/squads/${squadId}/venues`, expect.anything());
   expect(fetcher).toHaveBeenNthCalledWith(2, `https://ball.example/api/squads/${squadId}/venues/${venueId}`, expect.objectContaining({ method: 'DELETE' }));
 });
+
+
+it('sends explicit vouch arrivals and correction timestamps through POST and PATCH', async () => {
+  const seed = createFixtureState(), detail = await createMockApi(seed).getMatch(seed.matches[0]!.id);
+  const fetcher = vi.fn(async () => Response.json(detail));
+  const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+  const input = { arrivedAt: '2026-10-20T20:30:00Z' };
+  await api.vouchForPlayer(detail.id, 'player', input);
+  await api.correctVouchedArrival(detail.id, 'player', input);
+  expect(fetcher).toHaveBeenNthCalledWith(1, expect.stringContaining('/players/player/vouch'), expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }));
+  expect(fetcher).toHaveBeenNthCalledWith(2, expect.stringContaining('/players/player/vouch'), expect.objectContaining({ method: 'PATCH', body: JSON.stringify(input) }));
+});

@@ -1,5 +1,5 @@
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
-import { arrivalAttendance } from "@campus-ball/shared/arrivals";
+import { arrivalAttendance, defaultVouchArrival, validVouchArrival } from "@campus-ball/shared/arrivals";
 import { loadSquadMatchAuthority } from "./authority";
 import { controlledRosterSquadIds } from "./squad-side";
 import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
@@ -16,6 +16,7 @@ import { countsAsConfirmed, deriveStatus } from "./state";
 import { attendanceClosesAt } from "./attendance-window";
 import { notifyRatingPrompt } from "../push/rating-prompts";
 import { maybeRevealRatingsEarly, revealAfterAttendanceRepair } from "../rating/service";
+import { recomputeLatenessInTransaction } from "../rating/lateness";
 import { scheduleResultCardWarm } from "./result-card-warm";
 import { checkInAttendance } from "@campus-ball/shared/match-rules";
 import { hasMatchAttendance } from "./played";
@@ -398,7 +399,7 @@ export async function adjudicateNoShows(
 
 export async function vouchAttendance(
   db: Db,
-  args: { matchId: string; playerId: string; reporterId: string; now?: Date },
+  args: { matchId: string; playerId: string; reporterId: string; arrivedAt?: Date; now?: Date },
 ): Promise<VouchDecision> {
   const now = args.now ?? new Date();
   const decision = await db.transaction(async (tx) => {
@@ -453,6 +454,8 @@ export async function vouchAttendance(
     });
     if (decision === "already_resolved") return decision;
 
+    const arrivedAt = args.arrivedAt ?? defaultVouchArrival(subject, match.kickoffAt);
+    if (!validVouchArrival(match, arrivedAt, now)) throw new ApiError('validation_failed', 'Choose an arrival from one hour before kickoff to now, no later than full time plus grace');
     const inserted = subject.userId ? await tx.insert(attendanceReports).values({
       matchId: args.matchId,
       subjectId: subject.userId,
@@ -463,7 +466,7 @@ export async function vouchAttendance(
       target: [attendanceReports.matchId, attendanceReports.subjectId, attendanceReports.reporterId],
       set: { kind: "vouch", createdAt: now },
     }).returning({ id: attendanceReports.id }) : [{ id: args.playerId }];
-    await tx.update(matchPlayers).set({ attendance: arrivalAttendance(subject, loaded.facts.kickoffAt, now), checkedInAt: now, updatedAt: now }).where(and(
+    await tx.update(matchPlayers).set({ attendance: arrivalAttendance(subject, loaded.facts.kickoffAt, arrivedAt), checkedInAt: arrivedAt, updatedAt: now }).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
       inArray(matchPlayers.attendance, ["no_show", "unknown"]),
@@ -473,7 +476,7 @@ export async function vouchAttendance(
         kind: "attendance.vouched",
         matchId: args.matchId,
         userId: subject.userId,
-        payload: { playerId: args.playerId, reporterId: args.reporterId },
+        payload: { playerId: args.playerId, reporterId: args.reporterId, arrivedAt: arrivedAt.toISOString() },
         createdAt: now,
       });
     }
@@ -545,4 +548,41 @@ export async function undoAttendanceVouch(
   });
   if (outcome === "undone") scheduleResultCardWarm(db, args.matchId);
   return outcome;
+}
+
+
+export async function correctVouchedArrival(db: Db, args: {
+  matchId: string; playerId: string; reporterId: string; arrivedAt: Date; now?: Date;
+}): Promise<void> {
+  const now = args.now ?? new Date();
+  await db.transaction(async tx => {
+    const loaded = await loadMatchForUpdate(tx, args.matchId);
+    const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
+    if (status !== 'live' && status !== 'completed') throw new ApiError('rsvp_closed', 'Attendance review has closed');
+    const [match] = await tx.select().from(matches).where(eq(matches.id, args.matchId));
+    const [subject] = await tx.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, args.matchId), eq(matchPlayers.id, args.playerId)));
+    if (!match || !subject) throw new ApiError('not_found', 'Player not found');
+    const authority = await loadSquadMatchAuthority(tx, match, args.reporterId, now);
+    if (!authority.canManageRoster || (match.awaySquadId !== null && !controlledRosterSquadIds(match, authority).includes(subject.squadId ?? match.squadId))) {
+      throw new ApiError('forbidden', 'Only a controller for this side can correct an arrival time');
+    }
+    const history = await tx.select().from(events).where(and(eq(events.matchId, args.matchId),
+      inArray(events.kind, ['attendance.vouched', 'attendance.vouch_undone', 'attendance.present', 'attendance.late'])))
+      .orderBy(desc(events.createdAt), desc(events.id));
+    const source = history.find(event => event.kind === 'attendance.present' || event.kind === 'attendance.late'
+      ? subject.userId !== null && event.userId === subject.userId
+      : (event.payload as { playerId?: string } | null)?.playerId === subject.id);
+    if (source?.kind !== 'attendance.vouched' || (subject.attendance !== 'present' && subject.attendance !== 'late')) {
+      throw new ApiError('forbidden', 'Only a vouched arrival time can be corrected; self check-ins cannot be edited');
+    }
+    if (!validVouchArrival(match, args.arrivedAt, now)) throw new ApiError('validation_failed', 'Choose an arrival from one hour before kickoff to now, no later than full time plus grace');
+    if (subject.checkedInAt?.getTime() === args.arrivedAt.getTime()) return;
+    await tx.update(matchPlayers).set({ checkedInAt: args.arrivedAt,
+      attendance: arrivalAttendance(subject, match.kickoffAt, args.arrivedAt), updatedAt: now }).where(eq(matchPlayers.id, subject.id));
+    await recordEvent(tx, { kind: 'attendance.vouch_time_corrected', matchId: args.matchId, userId: subject.userId, createdAt: now,
+      payload: { playerId: subject.id, reporterId: args.reporterId, arrivedAt: args.arrivedAt.toISOString(),
+        previousArrivedAt: subject.checkedInAt?.toISOString() ?? null, originalReporterId: (source.payload as { reporterId?: string } | null)?.reporterId ?? null } });
+    await recomputeLatenessInTransaction(tx, { matchId: args.matchId, actorId: args.reporterId, reason: 'Corrected vouched arrival time', now });
+  });
+  scheduleResultCardWarm(db, args.matchId);
 }

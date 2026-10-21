@@ -1,4 +1,4 @@
-import type { AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, OnMyWayInput, RemindSquadInput, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, SaveSideLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
+import type { VouchAttendanceInput, AcceptSquadMatchInput, AddPlayerInput, ClaimRoleInput, GenerateLineupInput, MatchDetail, OnMyWayInput, RemindSquadInput, ReportMatchResultInput, ReviseMatchResultInput, RsvpInput, SaveLineupInput, SaveSideLineupInput, TransferHostInput, ConvertSquadMatchInput, UpdateMatchDetailsInput, UpdateMatchLineupViewInput } from '@campus-ball/shared/contract';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
@@ -213,7 +213,8 @@ export function useMatch(matchId: string) {
      * second tap, and `decideVouch` treats an already-resolved attendance as a no-op rather
      * than an error — so the reader would get silence twice.
      */
-    vouchForPlayer: (playerId: string) => mutate(() => api.vouchForPlayer(matchId, playerId)),
+    vouchForPlayer: (playerId: string, input: VouchAttendanceInput = {}) => mutate(() => api.vouchForPlayer(matchId, playerId, input)),
+    correctVouchedArrival: (playerId: string, input: { arrivedAt: string }) => mutate(() => api.correctVouchedArrival(matchId, playerId, input)),
     undoVouchForPlayer: (playerId: string) => mutate(() => api.undoVouchForPlayer(matchId, playerId)),
   };
 }
