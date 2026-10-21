@@ -37,3 +37,8 @@ export function resultCardCacheHeaders(requested: string | null, current?: strin
     "CDN-Cache-Control": cache, "Vercel-CDN-Cache-Control": cache,
     ...(current ? { "X-Result-Card-Version": current } : {}) };
 }
+
+/** Rating visibility can change after reveal; never persist those responses in shared caches. */
+export function ratingCardCacheHeaders(current?: string): Record<string, string> {
+  return { 'Cache-Control': 'no-store', 'CDN-Cache-Control': 'no-store', 'Vercel-CDN-Cache-Control': 'no-store', ...(current ? { 'X-Result-Card-Version': current } : {}) };
+}

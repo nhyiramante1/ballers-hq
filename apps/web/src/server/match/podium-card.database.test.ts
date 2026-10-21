@@ -173,7 +173,7 @@ describe('podium reveal, public data and actual image route', () => {
       const response = await get(f.match.slug, `?theme=${theme}&v=${card.version}`);
       expect(response.status).toBe(200);
       expect(response.headers.get('Content-Type')).toBe('image/png');
-      for (const header of ['Cache-Control', 'CDN-Cache-Control', 'Vercel-CDN-Cache-Control']) expect(response.headers.get(header)).toBe('public, max-age=31536000, immutable');
+      for (const header of ['Cache-Control', 'CDN-Cache-Control', 'Vercel-CDN-Cache-Control']) expect(response.headers.get(header)).toBe('no-store');
       expect(response.headers.get('X-Result-Card-Version')).toBe(card.version);
       const bytes = Buffer.from(await response.arrayBuffer());
       expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
@@ -188,8 +188,8 @@ describe('podium reveal, public data and actual image route', () => {
     expect(stale.headers.get('Cache-Control')).toBe('no-store');
     await stale.arrayBuffer();
     const fresh = await get(f.match.slug);
-    expect(fresh.headers.get('Cache-Control')).toBe('public, max-age=60');
-    expect(fresh.headers.get('CDN-Cache-Control')).toBe('public, max-age=60, stale-while-revalidate=86400');
+    expect(fresh.headers.get('Cache-Control')).toBe('no-store');
+    expect(fresh.headers.get('CDN-Cache-Control')).toBe('no-store');
     await fresh.arrayBuffer();
   }, 45000);
 });

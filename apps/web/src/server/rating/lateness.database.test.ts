@@ -7,7 +7,7 @@ import { loadLatenessAudits, recomputeRevealedLateness } from './lateness';
 import { createMatchService } from '../match/service';
 import { loadPodiumCardData } from '../match/podium-card';
 import { loadResultCardData } from '../match/result-card';
-import { computePlayerRating } from '@campus-ball/shared/rating';
+import { computePlayerRating, revealedDayScore, formatRating100 } from '@campus-ball/shared/rating';
 
 describe('atomic lateness settlement in migrated PostgreSQL',()=>{
  let h:TestDatabase;
@@ -33,6 +33,8 @@ describe('atomic lateness settlement in migrated PostgreSQL',()=>{
  it.each([3,6,12])('settles raw evidence and dynamic cap exactly once with %i non-self raters',async n=>{
   const f=await seed(n);await revealRatings(h.db,{matchId:f.match.id,now:f.now});
   const audit=(await loadLatenessAudits(h.db,f.match.id)).get(f.people[0]!.id)!;
+  const ranking=(await createMatchService(h.db).get(f.match.id,f.people[0]!.id)).dayRanking;
+  expect(ranking?.find(player=>player.isViewer)?.score).toBeCloseTo(audit.adjustedDayScore/10);
   const penalty=Math.min(9,6+12/n);expect(audit.penalty).toBeCloseTo(penalty);expect(audit.raterCount).toBe(n);expect(audit.rawEngineScore).toBe(87);
   expect(audit.evidence).toMatchObject({commitment:'before_kickoff',arrivalAt:f.at(45).toISOString()});
   expect((await f.history()).matchScore).toBeCloseTo(87-penalty*49/80);
@@ -56,8 +58,12 @@ describe('atomic lateness settlement in migrated PostgreSQL',()=>{
  });
  it('projects one adjusted result to the personal/Home API, podium and result image data',async()=>{
   const f=await seed();await revealRatings(h.db,{matchId:f.match.id,now:f.now});
-  const own=(await createMatchService(h.db).get(f.match.id,f.people[0]!.id)).ratingReceived;
+  const detail=await createMatchService(h.db).get(f.match.id,f.people[0]!.id);
+  const own=detail.ratingReceived;
   expect(own).toMatchObject({status:'revealed',adjustment:{penalty:9,minutesLate:45,reason:'late'}});
+  const ownScore=detail.dayRanking!.find(row=>row.isViewer)!.score!;
+  expect(ownScore).toBeCloseTo(revealedDayScore(own)!/10);
+  expect(formatRating100(ownScore,'ten')).toBe(formatRating100(revealedDayScore(own)));
   const audit=(await loadLatenessAudits(h.db,f.match.id)).get(f.people[0]!.id)!;
   const podium=await loadPodiumCardData(h.db,f.match.slug,f.now);expect(podium?.players[0]?.dayRating).toBeCloseTo(audit.adjustedDayScore/10);
   expect(podium?.players[0]?.adjustment?.penalty).toBe(9);

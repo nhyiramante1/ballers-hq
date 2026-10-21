@@ -9,7 +9,7 @@ import { defineConfig } from "drizzle-kit";
 loadEnv({ path: "../../apps/web/.env.local" });
 
 export default defineConfig({
-  schema: "./src/schema.ts",
+  schema: "./src/migration-schema.ts",
   out: "./migrations",
   dialect: "postgresql",
   dbCredentials: {

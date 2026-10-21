@@ -1,4 +1,5 @@
 import { loadLatenessAudits } from "../rating/lateness";
+import { dayRatingPreferences } from '../profile/day-rating';
 import { and, asc, countDistinct, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or } from "drizzle-orm";
 import {
   matchMvpAwards,
@@ -21,6 +22,7 @@ import { resultCardVersion } from "./result-card-version";
 import { selectResultCardHeadline, type HeadlineFacts, type RatingHighlight } from './result-card-headlines';
 
 export type ResultCardMvpCandidate = {
+  showDayRating?: boolean;
   side?: 'home' | 'away' | null;
   dayRating?: number | null;
   adjustment?: RatingAdjustment;
@@ -126,10 +128,10 @@ export function selectResultCardMvp(
       left.userId.localeCompare(right.userId))[0];
 
   return winner
-    ? { name: winner.name, score: Math.round(winner.score), raterCount: winner.raterCount, voted: false,
-      ...(winner.dayRating !== undefined ? { dayRating: winner.dayRating } : {}),
+    ? { name: winner.name, score: winner.showDayRating === false ? null : Math.round(winner.score), raterCount: winner.raterCount, voted: false,
+      ...(winner.showDayRating === false ? { dayRating: null } : winner.dayRating !== undefined ? { dayRating: winner.dayRating } : {}),
       ...(winner.side ? { side: winner.side } : {}),
-      ...(winner.adjustment ? { adjustment: winner.adjustment } : {}) }
+      ...(winner.showDayRating !== false && winner.adjustment ? { adjustment: winner.adjustment } : {}) }
     : null;
 }
 
@@ -266,6 +268,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       ))
       .orderBy(desc(ratingHistory.matchScore), desc(ratingHistory.raterCount), asc(profiles.displayName));
     const candidateIds = candidateRows.map((candidate) => candidate.userId);
+    const preferences = await dayRatingPreferences(db, candidateIds);
     const dayRows = candidateIds.length === 0 ? [] : await db.select({ userId: ratings.rateeId, score: ratings.overall })
       .from(ratings).where(and(eq(ratings.matchId, row.id), inArray(ratings.rateeId, candidateIds), ne(ratings.raterId, ratings.rateeId)));
     const arrivalAudits = await loadLatenessAudits(db,row.id);
@@ -291,6 +294,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
     const blockedCandidates = resultCardBlockedCandidateIds(candidateIds, participantIds, blockRows);
     mvp = selectResultCardMvp(true, candidateRows.map((candidate) => ({
       userId: candidate.userId,
+      showDayRating: preferences.get(candidate.userId) !== false,
       name: footballDisplayName({ displayName: candidate.displayName, nickname: candidate.nickname }),
       score: candidate.score,
       side: sideFor(attendanceRows.find(player => player.userId === candidate.userId)),
@@ -301,7 +305,7 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       hasParticipantBlock: blockedCandidates.has(candidate.userId),
     })));
     // Only already-public, threshold-qualified and unblocked facts may become copy.
-    const publicCandidate = (candidate: typeof candidateRows[number]) => candidate.visibility === 'public' && !blockedCandidates.has(candidate.userId);
+    const publicCandidate = (candidate: typeof candidateRows[number]) => preferences.get(candidate.userId) !== false && candidate.visibility === 'public' && !blockedCandidates.has(candidate.userId);
     const rising = candidateRows.filter(publicCandidate).filter(candidate => Math.floor(candidate.after - candidate.before) >= 5)
       .sort((a, b) => (b.after - b.before) - (a.after - a.before) || a.userId.localeCompare(b.userId))[0];
     if (rising) ratingHighlight = { kind: 'rise', subject: footballDisplayName({ displayName: rising.displayName, nickname: rising.nickname }), points: Math.floor(rising.after - rising.before) };
@@ -347,9 +351,9 @@ export async function loadResultCardData(db: Db, slug: string, now = new Date())
       const rated = only?.userId ? candidateRows.find((candidate) => candidate.userId === only.userId) : undefined;
       mvp = shown.length === 0 ? null : {
         name: shown.map((winner) => winner.name).join(" & "),
-        score: rated ? Math.round(rated.score) : null,
-        dayRating: rated ? dayRatings.get(rated.userId) ?? null : null,
-        ...(rated && arrivalAudits.has(rated.userId) ? {adjustment:ratingAdjustment(arrivalAudits.get(rated.userId)!)} : {}),
+        score: rated && preferences.get(rated.userId) !== false ? Math.round(rated.score) : null,
+        dayRating: rated && preferences.get(rated.userId) !== false ? dayRatings.get(rated.userId) ?? null : null,
+        ...(rated && preferences.get(rated.userId) !== false && arrivalAudits.has(rated.userId) ? {adjustment:ratingAdjustment(arrivalAudits.get(rated.userId)!)} : {}),
         raterCount: rated?.raterCount ?? 0,
         voted: true,
         ...(only?.userId ? { side: sideFor(attendanceRows.find(player => player.userId === only.userId)) } : {}),

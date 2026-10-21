@@ -302,6 +302,13 @@
       "when": 1792395502307,
       "tag": "0042_on_my_way",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1792540800000,
+      "tag": "0043_show_day_rating",
+      "breakpoints": true
     }
   ]
 }

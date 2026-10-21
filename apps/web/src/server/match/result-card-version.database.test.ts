@@ -170,8 +170,8 @@ describe("public poster version against a real database", () => {
     try {
       const address = server.address();
       if (!address || typeof address === "string") throw new Error("Missing local port");
-      for (const [suffix, policy] of [["", "max-age=60, stale-while-revalidate=86400"],
-        [`&v=${version}`, "max-age=31536000, immutable"], ["&v=obsolete", "no-store"]]) {
+      for (const [suffix, policy] of [["", "no-store"],
+        [`&v=${version}`, "no-store"], ["&v=obsolete", "no-store"]]) {
         const url = `http://127.0.0.1:${address.port}/api/og/match/${f.match.slug}?format=feed&theme=light${suffix}`;
         const { stdout } = await promisify(execFile)("curl.exe", ["-sS", "-D", "-", "-o", "NUL", "-w", "total=%{time_total} ttfb=%{time_starttransfer}\\n", url], { timeout: 20000 });
         expect(stdout).toContain("200 OK");

@@ -5,6 +5,7 @@ import { canRemoveFromHistory, historyRemovalAvailableAt, NOT_PLAYED_UNDO_MS } f
 import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
 import { arrivalAttendance, arrivalCommitment, comingLater, lineupEligible, validArrangedArrival } from "../arrivals";
 import { recapRatingsForMatch } from "../rating/recap";
+import { dayRankingForMatch } from '../day-ranking';
 import { checkInAttendance, controllerLineupClosesAt, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS, playerHasArrived } from "../match-rules";
 import type {
   AddPlayerInput,
@@ -849,7 +850,8 @@ function recompute(
       })?.toISOString() ?? null,
     },
     ratingsRevealedAt: revealedAt[match.id] ?? null,
-    recapRatings: recapRatingsForMatch({ ...match, ratingsRevealedAt: revealedAt[match.id] ?? null },
+    recapRatings: recapRatingsForMatch({ ...match, players: match.players.filter(player => player.userId === currentUserId ||
+      players.find(profile => profile.id === player.userId)?.showDayRating !== false), ratingsRevealedAt: revealedAt[match.id] ?? null },
       ratings.filter(rating => rating.matchId === match.id).map(rating => ({
         raterId: rating.raterId, rateeId: rating.rateeId, stars: engineScoreToRatingStars(rating.overall),
       })), undefined, now),
@@ -1831,6 +1833,14 @@ export function createMockApi(
           };
     const detail = copy({
       ...match,
+      dayRanking: dayRankingForMatch({ ...match, players }, state.ratings.filter(rating => rating.matchId === match.id), state.currentUserId,
+        new Map(state.players.map(player => [player.id, player.showDayRating !== false])),
+        new Map(Object.entries(latenessAudits.get(match.id) ?? {}).map(([id, audit]) => [id, audit.adjustedDayScore])), state.now),
+      recapRatings: match.recapRatings?.map(row => {
+        const player = players.find(player => player.id === row.playerId);
+        const audit = player?.userId ? latenessAudits.get(match.id)?.[player.userId] : undefined;
+        return audit ? { ...row, dayRating: Math.round(audit.adjustedDayScore) } : row;
+      }),
       ...(match.ratingReceived?.status === "revealed" && latenessAudits.get(match.id)?.[state.currentUserId]
         ? {ratingReceived:{...match.ratingReceived,adjustment:ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!)}} : {}),
       organizerTrail: organizerTrail(canonical),
@@ -1910,6 +1920,7 @@ export function createMockApi(
     const { history: _history, appModeChosenAt: _appModeChosenAt, ...summaryPlayer } =
       withMvpAwards(player);
     return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
+      showDayRating: player.showDayRating !== false,
       lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0,
       allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
       appMode: player.appMode ?? "playing", appModeChosen: player.appModeChosenAt != null,
@@ -4307,6 +4318,7 @@ export function createMockApi(
         throw new ApiClientError("validation_failed", "Profile changes are invalid");
       }
       const update = parsed.data;
+      if (update.showDayRating !== undefined) player.showDayRating = update.showDayRating;
       refuseObjectionableName(update.displayName, "Account name");
       refuseObjectionableName(update.nickname, "Nickname");
       /**
@@ -4446,6 +4458,7 @@ export function createMockApi(
       }
       const {
         history: _history,
+        showDayRating: _showDayRating,
         matchNotificationsEnabled: _matchNotificationsEnabled,
         matchCallsNotificationsEnabled: _matchCallsNotificationsEnabled,
         checkInNotificationsEnabled: _checkInNotificationsEnabled,
@@ -4486,6 +4499,7 @@ export function createMockApi(
           .map(withMvpAwards)
           .map(({
             history: _history,
+            showDayRating: _showDayRating,
             matchNotificationsEnabled: _preference,
             matchCallsNotificationsEnabled: _matchCallsPreference,
             checkInNotificationsEnabled: _checkInPreference,
@@ -4509,6 +4523,7 @@ export function createMockApi(
         .map(withMvpAwards)
         .map(({
           history: _history,
+          showDayRating: _showDayRating,
           matchNotificationsEnabled: _preference,
           matchCallsNotificationsEnabled: _matchCallsPreference,
           checkInNotificationsEnabled: _checkInPreference,

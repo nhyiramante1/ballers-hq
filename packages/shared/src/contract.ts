@@ -161,6 +161,8 @@ export type NotificationCategory = z.infer<typeof notificationCategorySchema>;
 
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
+  /** Private preference; omitted by older servers means on. */
+  showDayRating: z.boolean().optional(),
   supportsSquadMatchSettings: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
   lineupViewMode: z.preprocess(value => value === undefined ? "both" : value, z.enum(["both", "ours"]).optional()),
   lineupViewRevision: z.number().int().nonnegative().optional(),
@@ -879,6 +881,12 @@ export type OrganizerTrailEntry = z.infer<typeof organizerTrailEntrySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
   venueHistory: z.array(venueChangeSchema).optional(),
+  /** Server-redacted day scores, only after actual reveal; older servers omit this. */
+  dayRanking: z.array(z.object({
+    matchPlayerId: id, userId: id.nullable(), displayName: z.string(),
+    rank: z.number().int().positive().nullable(), score: z.number().min(2).max(10).nullable(),
+    hidden: z.boolean(), isViewer: z.boolean(),
+  })).nullable().optional(),
   hiddenFromHistoryAt: isoDateTime.nullable().optional(),
   /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */
   organizerName: z.preprocess(
@@ -1717,6 +1725,7 @@ export const MVP_BALLOT_QUORUM = MIN_MVP_BALLOTS;
  * no display name.
  */
 export const updateProfileInput = z.object({
+  showDayRating: z.boolean().optional(),
   displayName: z.string().min(2).max(40).optional(),
   /** Empty in the UI is sent as null so the account name becomes the football-label fallback. */
   nickname: z.string().trim().min(1).max(24).nullable().optional(),

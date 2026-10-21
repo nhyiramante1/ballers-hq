@@ -14,6 +14,7 @@ import { useMatchApi } from '@/hooks/use-match-api';
 import { podiumCardUrl } from '@/lib/share-podium';
 import { insufficientRevealCopy, matchPodiumVersion, matchRevealAvailable, personalRevealData } from '@/view-models/match-reveal';
 import { markRevealSeen } from '@/lib/reveal-seen-store';
+import { DayRanking } from './day-ranking';
 
 export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; viewerId: string | null }) {
   const api = useMatchApi();
@@ -48,6 +49,7 @@ export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; view
         /> : <ThemedText themeColor="textSecondary">The match podium image is not available yet. You can share the match link.</ThemedText>}
         <SharePodiumButton slug={match.slug} version={failedImage === url ? null : version} />
       </Section>
+      <DayRanking rows={match.ratingsRevealedAt && Date.parse(match.ratingsRevealedAt) <= Date.now() ? match.dayRanking : null} />
       {data ? <>
         <ThemedText type="section">Your rating</ThemedText>
         <PersonalRatingCard data={data} />

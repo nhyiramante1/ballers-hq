@@ -309,6 +309,8 @@ describe('mobile screen composition', () => {
     expect(markup).toContain('BLOCKED_PLAYERS_SECTION');
     // Account redesign, owner 2026-09-25: the setting is a row titled for what it does, in PRIVACY.
     expect(markup).toContain('PRIVACY');
+    expect(markup).toContain('Show my match rating to others');
+    expect(markup).toContain('When off, others see your place in the day&#x27;s ranking but not your score.');
     expect(markup).toContain('Let opponents rate me');
     expect(markup).toContain('Opponents&#x27; ratings count toward your player rating');
     expect(markup).toContain('When both squads share lineups');

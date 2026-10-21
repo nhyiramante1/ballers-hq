@@ -24,7 +24,7 @@ import {
 import { ApiError } from "@/server/errors";
 import { getPublicMatch } from "@/server/match/guest";
 import { loadResultCardData } from "@/server/match/result-card";
-import { resultCardCacheHeaders } from "@/server/match/result-card-version";
+import { resultCardCacheHeaders, ratingCardCacheHeaders } from "@/server/match/result-card-version";
 
 export const runtime = "nodejs";
 
@@ -133,7 +133,7 @@ export async function GET(
         {
           ...size,
           fonts: [{ name: "Inter", data: boldFont, weight: 700, style: "normal" }],
-          headers: resultCardCacheHeaders(new URL(request.url).searchParams.get("v"), card.version),
+          headers: ratingCardCacheHeaders(card.version),
         },
       );
     }

@@ -62,7 +62,7 @@ export function PodiumPoster({ card, theme, shirtSources }: { card: PodiumCardDa
               <div style={{ display: 'flex', fontSize: px(24), lineHeight: 30 / 24 }}>{player ? `${player.rank}` : '—'}</div>
               <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14, textAlign: 'center' }}>{player ? short(player.name, 24) : 'Not enough data'}</div>
               {player && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(spacing.sm), width: '100%' }}>
-                <div style={{ display: 'flex', fontSize: px(28), lineHeight: 34 / 28 }}>{formatRating100(player.dayRating, 'ten')}</div>
+                <div style={{ display: 'flex', fontSize: px(player.ratingHidden ? 20 : 28), lineHeight: 34 / 28 }}>{player.ratingHidden ? 'Hidden' : formatRating100(player.dayRating, 'ten')}</div>
                 <div style={{ ...caption, textAlign: 'center', color: secondary }}>ON THE DAY</div>
                 <div style={{ display: 'flex', fontSize: px(14), lineHeight: 20 / 14 }}>Current {formatRating100(player.currentRating)}</div>
                 {latenessSummary(player.adjustment) && <div style={{display:'flex',fontSize:px(9),lineHeight:1.25,textAlign:'center',color:secondary}}>{latenessSummary(player.adjustment)}</div>}
