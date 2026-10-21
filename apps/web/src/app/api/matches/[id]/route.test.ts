@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFixtureState } from "@campus-ball/shared/mock";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), get: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), get: vi.fn(), execute: vi.fn() }));
+vi.mock('@campus-ball/db', async original => ({ ...await original<typeof import('@campus-ball/db')>(),
+  getDb: () => ({ execute: mocks.execute }) }));
 vi.mock("@/server/http", async original => ({
   ...await original<typeof import("@/server/http")>(), requireUserId: mocks.auth,
 }));
@@ -19,6 +21,7 @@ describe("match detail installed-client result boundary", () => {
     vi.clearAllMocks();
     mocks.auth.mockResolvedValue(userId);
     mocks.get.mockResolvedValue(detail);
+    mocks.execute.mockResolvedValue([{ generation: '42:42:' }]);
   });
 
   it("keeps an unmarked installed client on legacy-safe result capabilities", async () => {
@@ -27,6 +30,15 @@ describe("match detail installed-client result boundary", () => {
     });
     expect(response.status).toBe(200);
     expect(mocks.get).toHaveBeenCalledWith(matchId, userId, undefined, false, false);
+  });
+  it('returns 304 without calling the detail service for an unchanged viewer and capability set', async () => {
+    const url = `https://local.test/api/matches/${matchId}`;
+    const first = await GET(new Request(url), { params: Promise.resolve({ id: matchId }) });
+    expect(first.headers.get('ETag')).toBeTruthy();
+    mocks.get.mockClear(); mocks.execute.mockClear();
+    const next = await GET(new Request(url, { headers: { 'If-None-Match': first.headers.get('ETag')! } }), { params: Promise.resolve({ id: matchId }) });
+    expect(next.status).toBe(304); expect(await next.text()).toBe('');
+    expect(mocks.get).not.toHaveBeenCalled(); expect(mocks.execute).toHaveBeenCalledTimes(1);
   });
 
   it("enables the explicit two-sided contract for a marked client", async () => {

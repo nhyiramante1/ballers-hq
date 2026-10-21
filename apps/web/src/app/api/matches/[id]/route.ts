@@ -2,13 +2,13 @@ import { matchDetailSchema, updateMatchDetailsInput } from "@campus-ball/shared"
 import { apiResponse, parseId, parseJson, requireUserId } from "@/server/http";
 import { createMatchService } from "@/server/match/service";
 import { supportsBuild20, supportsSocialPlatform } from "@/server/client-build";
+import { matchReadResponse } from '@/server/match/read-validator';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  return apiResponse(async () => {
-    const userId = await requireUserId(request);
+  return matchReadResponse(request, async userId => {
     const { id: rawId } = await params;
     const id = parseId(rawId);
     const side = new URL(request.url).searchParams.get("sideSquadId");
