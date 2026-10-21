@@ -1,5 +1,5 @@
 import { MIN_RATERS_TO_APPLY } from './types';
-import type { MatchDetail } from './contract';
+import type { MatchDetail, MatchPlayer } from './contract';
 import { engineScoreToRatingStars, LEGACY_DAY_RATING_AVERAGING, matchRatingMean } from './rating';
 
 export type DayRankingCandidate = {
@@ -26,7 +26,7 @@ export function buildDayRanking(candidates: readonly DayRankingCandidate[], view
 }
 
 export function dayRankingForMatch(
-  match: Pick<MatchDetail, 'status' | 'ratingsRevealedAt' | 'players'>,
+  match: Pick<MatchDetail, 'status' | 'ratingsRevealedAt'> & { players: Pick<MatchPlayer, 'id' | 'userId' | 'displayName' | 'isVerified' | 'checkedInAt' | 'attendance'>[] },
   ratings: readonly { raterId: string; rateeId: string; overall: number }[],
   viewerId: string | null,
   preferences: ReadonlyMap<string, boolean> = new Map(),

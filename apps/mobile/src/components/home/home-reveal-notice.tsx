@@ -39,7 +39,7 @@ export function HomeRevealNotice({ match, viewer }: { match: MatchDetail; viewer
         {data && latenessSummary(data.adjustment) && <ThemedText type="caption" themeColor="textSecondary">{latenessSummary(data.adjustment)}</ThemedText>}
         <ActionButton label={played ? 'See ratings' : 'See the podium'} accessibilityLabel={`See ratings and podium for ${match.title?.trim() || matchTitle(match)}`} onPress={() => {
           markRevealSeen(viewer?.id ?? null, match.id);
-          router.push(`/match/${match.id}` as never);
+          router.push(`/match/${match.id}${played ? '?from=ratings' : ''}` as never);
         }} />
       </Section>
     </View>
