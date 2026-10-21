@@ -93,14 +93,14 @@ describe("item 10 canonical database composition", () => {
         expectedSettingsRevision: detail.squadMatchSettings!.revision, assignments } }, null))
       .resolves.toBe(detail.lineup.revision + 1);
     expect(scheduledRatingRevealAt(f.match.kickoffAt, f.match.durationMin))
-      .toEqual(new Date(end.getTime() + 24 * 60 * 60_000));
+      .toEqual(new Date(end.getTime() + 16 * 60 * 60_000));
     vi.setSystemTime(new Date(end.getTime() + 20 * 60_000));
     expect((await f.service.get(f.match.id, actor.id, squad.id)).viewer.canCheckIn).toBe(false);
     await expect(saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id,
       input: { sideSquadId: squad.id, expectedRevision: detail.lineup.revision + 1,
         expectedSettingsRevision: detail.squadMatchSettings!.revision, assignments } }, null))
       .resolves.toBe(detail.lineup.revision + 2);
-    vi.setSystemTime(new Date(end.getTime() + 24 * 60 * 60_000));
+    vi.setSystemTime(new Date(end.getTime() + 16 * 60 * 60_000));
     await expect(saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id,
       input: { sideSquadId: squad.id, expectedRevision: detail.lineup.revision + 2,
         expectedSettingsRevision: detail.squadMatchSettings!.revision, assignments } }, null))

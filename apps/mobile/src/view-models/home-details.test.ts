@@ -1,4 +1,5 @@
 import { matchSummarySchema, type MatchDetail, type MatchSummary } from '@campus-ball/shared/contract';
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 import { createFixtureState, createMockApi, createReviewFixtureState, type MockState } from '@campus-ball/shared/mock';
 import { describe, expect, it } from 'vitest';
 
@@ -34,7 +35,8 @@ async function pairs(state: MockState): Promise<Pair[]> {
 function probes(match: MatchSummary): Date[] {
   const kickoff = Date.parse(match.kickoffAt);
   const end = kickoff + match.durationMin * 60_000;
-  const reveal = match.ratingsRevealedAt ? Date.parse(match.ratingsRevealedAt) : end + 24 * 3_600_000;
+  const reveal = match.ratingsRevealedAt ? Date.parse(match.ratingsRevealedAt)
+    : match.ratingsRevealAt ? Date.parse(match.ratingsRevealAt) : end + RATING_WINDOW_MS;
   return [kickoff - 3_600_000, kickoff + 60_000, end + 60_000, reveal - 60_000, reveal + 60_000,
     reveal + 47 * 3_600_000, reveal + 49 * 3_600_000].map((at) => new Date(at));
 }

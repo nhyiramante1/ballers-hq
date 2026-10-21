@@ -18,9 +18,9 @@ const NOW = new Date("2026-08-17T18:00:00.000Z");
 const KICKOFF = new Date("2026-08-16T16:00:00.000Z");
 
 describe("rating policy", () => {
-  it("schedules reveal 24 hours after the match ends", () => {
+  it("schedules reveal 16 hours after the match ends", () => {
     expect(scheduledRatingRevealAt(KICKOFF, 90)).toEqual(
-      new Date(KICKOFF.getTime() + 90 * 60_000 + 24 * 60 * 60_000),
+      new Date(KICKOFF.getTime() + 90 * 60_000 + 16 * 60 * 60_000),
     );
   });
 

@@ -162,7 +162,7 @@ export function ratingRevealDeduplicationId(matchId: string): string {
 }
 
 /**
- * Registers the delayed reveal after attendance closes, when the 24-hour target is safely
+ * Registers the delayed reveal after attendance closes, when the rating-window target is safely
  * inside QStash's seven-day delay limit. The deterministic id makes webhook retries harmless.
  */
 export async function scheduleRatingReveal(

@@ -3,13 +3,13 @@ import type { MatchSummary, PlayerSummary } from '@campus-ball/shared/contract';
 import { hasPlayedEvidence } from '@/view-models/home-history';
 import { showRateCopy } from '@/view-models/player';
 
-const RATING_WINDOW_MS = 24 * 60 * 60_000;
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 export const HOME_RESULT_STRIP_WINDOW_MS = 72 * 60 * 60_000;
 
-type EndableMatch = Pick<MatchSummary, 'kickoffAt' | 'durationMin'> & Partial<Pick<MatchSummary, 'endedAt'>>;
+type EndableMatch = Pick<MatchSummary, 'kickoffAt' | 'durationMin'> & Partial<Pick<MatchSummary, 'endedAt' | 'ratingsRevealAt'>>;
 
 export function resultRevealAt(match: EndableMatch): Date {
-  return new Date(resultEndsAt(match).getTime() + RATING_WINDOW_MS);
+  return match.ratingsRevealAt ? new Date(match.ratingsRevealAt) : new Date(resultEndsAt(match).getTime() + RATING_WINDOW_MS);
 }
 
 /** A host's recorded full time when there is one, else the scheduled end. */

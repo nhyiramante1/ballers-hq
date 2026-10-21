@@ -1,6 +1,7 @@
 import { canRemoveFromHistory, historyRemovalAvailableAt } from '@campus-ball/shared/history-visibility';
 import { visibleInHistory, hiddenHistoryState } from './history-visibility';
 import { loadLatenessAudits } from "../rating/lateness";
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 import { ratingAdjustment } from "@campus-ball/shared/rating";
 import { controlledRosterSquadIds } from "./squad-side";
 import { arrivalCommitment, comingLater } from "@campus-ball/shared/arrivals";
@@ -1190,6 +1191,7 @@ async function loadDetail(
     notPlayedAt: notPlayed?.createdAt.toISOString() ?? null,
     attendanceUnrecorded: (status === "completed" || status === "settled") && !recordedAttendance,
     ratingsRevealedAt: recordedAttendance ? base.match.ratingsRevealedAt?.toISOString() ?? null : null,
+    ratingsRevealAt: base.match.ratingsRevealAt?.toISOString() ?? null,
     podiumCardVersion: base.match.ratingsRevealedAt !== null && !options.skipCardVersions
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
     venueHistory,
@@ -1309,7 +1311,7 @@ async function loadDetail(
         now.getTime() < notPlayed.createdAt.getTime() + NOT_PLAYED_UNDO_MS,
       canManageGuests: authority.canManageRoster,
       canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) &&
-        (now < base.match.kickoffAt || (base.match.ratingsRevealedAt === null && now < (base.match.ratingsRevealAt ?? new Date((base.match.endedAt ?? new Date(base.match.kickoffAt.getTime() + base.match.durationMin*60_000)).getTime() + 24 * 60 * 60_000)))),
+        (now < base.match.kickoffAt || (base.match.ratingsRevealedAt === null && now < (base.match.ratingsRevealAt ?? new Date((base.match.endedAt ?? new Date(base.match.kickoffAt.getTime() + base.match.durationMin*60_000)).getTime() + RATING_WINDOW_MS)))),
       isOrganizer: authority.isOrganizer,
       canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null &&
         (base.match.organizerOfferUserId === null || !pendingOrganizerOfferAvailable) &&
@@ -1422,6 +1424,7 @@ function summary(detail: MatchDetail): MatchSummary {
     notPlayedAt: detail.notPlayedAt ?? null,
     attendanceUnrecorded: detail.attendanceUnrecorded ?? false,
     ratingsRevealedAt: detail.ratingsRevealedAt ?? null,
+    ratingsRevealAt: detail.ratingsRevealAt ?? null,
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,
     result: detail.result,

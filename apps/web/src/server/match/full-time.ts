@@ -9,9 +9,9 @@ import type { QStashClient } from "../qstash/client";
 import { syncMatchClockJobs } from "../qstash/match-clock";
 import { scheduleResultCardWarm } from "./result-card-warm";
 import { latestClockEvent, manualFullTimeUndoUntil, clockEventTime } from "./clock-record";
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 
 export type EndMatchOutcome = "ended" | "already_ended";
-const RATING_WINDOW_MS = 24 * 60 * 60_000;
 
 export async function endMatch(db: Db, client: QStashClient | null, args: {
   matchId: string; actorId: string; now?: Date;

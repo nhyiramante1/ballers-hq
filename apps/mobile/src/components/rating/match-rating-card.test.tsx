@@ -1,4 +1,6 @@
 import type { MatchSummary } from '@campus-ball/shared/contract';
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
+import { createReviewFixtureState, createMockApi } from '@campus-ball/shared/mock';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 const seams = vi.hoisted(() => ({ push: vi.fn(), actions: [] as { label: string; onPress(): void }[] }));
@@ -32,4 +34,21 @@ it.each([1, 2])('shows %s genuinely new candidates and retains the same route', 
 it('hides the entire card when the server closes the window', () => {
   expect(renderToStaticMarkup(<MatchRatingCard match={{ ...match, viewer: { ...match.viewer, canRate: false } }} />)).toBe('');
   expect(seams.actions).toEqual([]);
+});
+
+it('keeps the demo rating card open until sixteen hours after full time, then closes it', async () => {
+  const seed = createReviewFixtureState();
+  const finished = seed.matches.find(candidate => candidate.status === 'completed')!;
+  const end = new Date(seed.now.getTime() - 60 * 60_000);
+  finished.endedAt = end.toISOString();
+  delete seed.ratingsRevealedAt[finished.id];
+  const api = createMockApi(seed);
+  api.advanceTo(new Date(end.getTime() + RATING_WINDOW_MS - 1));
+  const before = (await api.listMatches()).find(candidate => candidate.id === finished.id)!;
+  expect(before.viewer.canRate).toBe(true);
+  expect(renderToStaticMarkup(<MatchRatingCard match={before} />)).toContain('match-rating-card');
+  api.advanceTo(new Date(end.getTime() + RATING_WINDOW_MS));
+  const after = (await api.listMatches()).find(candidate => candidate.id === finished.id)!;
+  expect(after.viewer.canRate).toBe(false);
+  expect(renderToStaticMarkup(<MatchRatingCard match={after} />)).toBe('');
 });

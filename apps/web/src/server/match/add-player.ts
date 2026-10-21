@@ -1,4 +1,5 @@
 import { refreshProvisionalAutomaticLineup } from "../lineup/service";
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 import { arrivalAttendance } from "@campus-ball/shared/arrivals";
 import { and, eq, isNull } from "drizzle-orm";
 import { matchPlayers, matches, profiles, squadMembers, type Db } from "@campus-ball/db";
@@ -123,7 +124,7 @@ export async function addPlayer(
         ? []
         : controlledRosterSquadIds(match, authority),
     });
-    const additionsOpen = match.ratingsRevealedAt === null && now < (match.ratingsRevealAt ?? new Date((match.endedAt ?? new Date(match.kickoffAt.getTime() + loaded.facts.durationMin * 60_000)).getTime() + 24 * 60 * 60_000));
+    const additionsOpen = match.ratingsRevealedAt === null && now < (match.ratingsRevealAt ?? new Date((match.endedAt ?? new Date(match.kickoffAt.getTime() + loaded.facts.durationMin * 60_000)).getTime() + RATING_WINDOW_MS));
     const decision = decideAddPlayer({
       isHost: authority.canManageRoster,
       status: statusBefore,

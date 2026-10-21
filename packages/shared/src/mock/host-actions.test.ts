@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchDetailSchema } from "../contract";
+import { RATING_WINDOW_MS } from '../types';
 import { confirmedCount } from "../match-rules";
 import { createFixtureState, createMockApi } from "./index";
 import type { MockState } from "./fixtures";
@@ -198,7 +199,8 @@ describe("endMatch", () => {
     const ended = await api.endMatch(id);
     const repeated = await api.endMatch(id);
 
-    expect(ended).toMatchObject({ status: "completed", endedAt: seed.now.toISOString() });
+    expect(ended).toMatchObject({ status: "completed", endedAt: seed.now.toISOString(),
+      ratingsRevealAt: new Date(seed.now.getTime() + RATING_WINDOW_MS).toISOString() });
     expect(repeated.endedAt).toBe(ended.endedAt);
   });
 
@@ -210,7 +212,8 @@ describe("endMatch", () => {
     expect(ended.viewer.canUndoFullTime).toBe(true);
     expect((await api.listMatches()).find(match => match.id === id)?.endedBy).toEqual(ended.endedBy);
     api.advanceTo(new Date(seed.now.getTime() + 4 * 60_000));
-    expect(await api.undoFullTime(id)).toMatchObject({ status: "live", endedAt: null, endedBy: null });
+    expect(await api.undoFullTime(id)).toMatchObject({ status: "live", endedAt: null, endedBy: null,
+      ratingsRevealAt: new Date(Date.parse(ended.kickoffAt) + ended.durationMin * 60_000 + RATING_WINDOW_MS).toISOString() });
     expect(await api.undoFullTime(id)).toMatchObject({ status: "live", endedAt: null });
     expect((await api.endMatch(id)).endedAt).toBe(new Date(seed.now.getTime() + 4 * 60_000).toISOString());
   });

@@ -36,7 +36,8 @@ decisions and device findings to pick up before assigning the next mobile work:
 
 - **Positions:** players may select up to two positions: a primary and a secondary. The
   available choices are Goalkeeper, Defender, Midfielder, and Forward.
-- **Post-match ratings:** only the aggregate is visible. After a 24-hour rating window, a
+- **Post-match ratings:** only the aggregate is visible. After the rating window (16 hours
+  since #324; see `docs/product/RATING_WINDOW_16H.md`), a
   player sees the average score and the names of everyone who rated them, but never learns
   which score came from which person. This keeps feedback accountable without turning a
   single low score into a one-to-one dispute.

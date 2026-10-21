@@ -31,7 +31,7 @@ describe("mock lineup seam", () => {
     squad.memberRoles = { ...squad.memberRoles, [state.currentUserId]: role === 'host' ? 'member' : role };
     match.status = 'completed';
     match.endedAt = new Date(state.now.getTime() - 3600000).toISOString();
-    const deadline = new Date(Date.parse(match.endedAt) + 24 * 3600000);
+    const deadline = new Date(Date.parse(match.endedAt) + 16 * 3600000);
     const api = createMockApi(state);
     if (role === 'member') {
       await expectCode(api.generateLineup(match.id, { expectedRevision: match.lineup.revision }), 'forbidden');

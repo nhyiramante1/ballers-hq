@@ -1,4 +1,5 @@
 import { extendManualLineup } from "../lineup";
+import { RATING_WINDOW_MS } from '../types';
 import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '../contract';
 import { canChangeMatchVenue } from '../match-rules';
 import { canRemoveFromHistory, historyRemovalAvailableAt, NOT_PLAYED_UNDO_MS } from '../history-visibility';
@@ -517,13 +518,10 @@ function playerRate(player: MockPlayerFixture | undefined): number {
   return showRate(player?.history ?? []);
 }
 
-/** Settings-mode games follow the server's scheduled 24-hour rating window.
- * Ordinary fixtures retain their existing lifecycle contract. */
-function settingsRatingWindowIsOpen(match: MatchDetail, now: Date,
+function ratingWindowIsOpen(match: MatchDetail, now: Date,
   revealedAt: Readonly<Record<string, string>>,
 ): boolean {
-  return (!match.squadMatchSettings && match.durationMin !== OPEN_MATCH_CAP_MIN) || (revealedAt[match.id] === undefined &&
-    now.getTime() < mockMatchEndsAt(match).getTime() + 24 * 60 * 60_000);
+  return revealedAt[match.id] === undefined && now < mockRatingRevealAt(match);
 }
 
 const RESULT_WINDOW_MS = 72 * 60 * 60 * 1_000;
@@ -533,6 +531,11 @@ function mockMatchEndsAt(match: Pick<MatchDetail, "kickoffAt" | "durationMin" | 
   return match.endedAt
     ? new Date(match.endedAt)
     : new Date(new Date(match.kickoffAt).getTime() + match.durationMin * 60_000);
+}
+
+function mockRatingRevealAt(match: MatchDetail): Date {
+  return match.ratingsRevealAt ? new Date(match.ratingsRevealAt)
+    : new Date(mockMatchEndsAt(match).getTime() + RATING_WINDOW_MS);
 }
 
 /** Off-app opponent or squad-only game: the home side alone reports, and it is final at once. */
@@ -853,9 +856,11 @@ function recompute(
       afterFullTimeEdit: match.lineup.afterFullTimeEdit ?? null,
       controllerEditingClosesAt: controllerLineupClosesAt({ ...match,
         kickoffAt: new Date(match.kickoffAt), endedAt: match.endedAt ? new Date(match.endedAt) : null,
+        ratingsRevealAt: mockRatingRevealAt(match),
         ratingsRevealedAt: revealedAt[match.id] ? new Date(revealedAt[match.id]!) : null,
       })?.toISOString() ?? null,
     },
+    ratingsRevealAt: mockRatingRevealAt(match).toISOString(),
     ratingsRevealedAt: revealedAt[match.id] ?? null,
     recapRatings: recapRatingsForMatch({ ...match, players: match.players.filter(player => player.userId === currentUserId ||
       players.find(profile => profile.id === player.userId)?.showDayRating !== false), ratingsRevealedAt: revealedAt[match.id] ?? null },
@@ -981,13 +986,13 @@ function recompute(
         (rating) => rating.matchId === match.id && rating.raterId === currentUserId && rating.raterId !== rating.rateeId,
       ),
       ratingsReceivedCount: revealedAt[match.id] === undefined && match.status === "completed" &&
-        settingsRatingWindowIsOpen(match, now, revealedAt) && currentPlayer !== undefined && attended(currentPlayer)
+        ratingWindowIsOpen(match, now, revealedAt) && currentPlayer !== undefined && attended(currentPlayer)
         ? new Set(ratings.filter((rating) => rating.matchId === match.id &&
             rating.rateeId === currentUserId && rating.raterId !== rating.rateeId).map((rating) => rating.raterId)).size : null,
       canRate:
         revealedAt[match.id] === undefined &&
         match.status === "completed" &&
-        settingsRatingWindowIsOpen(match, now, revealedAt) &&
+        ratingWindowIsOpen(match, now, revealedAt) &&
         mockRatingMember(match, squads, players, currentUserId) !== null,
     },
   };
@@ -999,6 +1004,7 @@ function summary(match: MatchDetail): MatchSummary {
   return {
     endedBy: match.endedBy ?? null,
     fullTimeUndoUntil: match.fullTimeUndoUntil ?? null,
+    ratingsRevealAt: mockRatingRevealAt(match).toISOString(),
     ratingsRevealedAt: match.ratingsRevealedAt ?? null,
     notPlayedAt: match.notPlayedAt ?? null,
     attendanceUnrecorded: match.attendanceUnrecorded ?? false,
@@ -1042,7 +1048,7 @@ function mockMaySeeIdentity(
 }
 
 function publicMatch(match: MatchDetail, state: MockState, viewerId: string | null): PublicMatch {
-  const ratingsCloseAt = new Date(mockMatchEndsAt(match).getTime() + 24 * 60 * 60_000);
+  const ratingsCloseAt = mockRatingRevealAt(match);
   const finished = match.status === "completed" || match.status === "settled";
   const closesAt = lineupClosesAt(new Date(match.kickoffAt), match.durationMin,
     match.endedAt ? new Date(match.endedAt) : null);
@@ -1744,7 +1750,7 @@ export function createMockApi(
       ? mockRatingMember(canonical, state.squads, state.players, state.currentUserId) : null;
     const windowOpen = match.status === "completed" &&
       state.ratingsRevealedAt[match.id] === undefined &&
-      settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
+      ratingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
       activeViewer !== null;
     const remindSides = reachSideIds(canonical);
     const remindSquadId = context.viewerSquadId
@@ -1883,7 +1889,7 @@ export function createMockApi(
         mvpVotePlayerId: selectedMvpPlayerId,
         canRemindSquad,
         canAddPlayer: controlsRoster(canonical) && state.ratingsRevealedAt[match.id] == null && !["draft", "cancelled", "settled"].includes(canonical.status) &&
-          state.now < new Date(mockMatchEndsAt(canonical).getTime()+24*60*60_000),
+          state.now < mockRatingRevealAt(canonical),
         canPingSquadMember,
         remindSquadId,
         remindSquadAvailableAt: remindAvailableAt?.toISOString() ?? null,
@@ -2059,6 +2065,7 @@ export function createMockApi(
     }
     const closes = controllerLineupClosesAt({ ...match, kickoffAt: new Date(match.kickoffAt),
       endedAt: match.endedAt ? new Date(match.endedAt) : null,
+      ratingsRevealAt: mockRatingRevealAt(match),
       ratingsRevealedAt: state.ratingsRevealedAt[match.id] ? new Date(state.ratingsRevealedAt[match.id]!) : null });
     if (!closes || state.now >= closes) {
       throw new ApiClientError("rsvp_closed", "The lineup is closed after ratings reveal");
@@ -2288,7 +2295,7 @@ export function createMockApi(
       if(state.ratingsRevealedAt[matchId])return;
       if(match.status==='cancelled'||match.notPlayedAt||match.attendanceUnrecorded||
         !match.players.some(player=>player.checkedInAt!=null||player.attendance==='present'||player.attendance==='late'))return;
-      if(state.now.getTime()<mockMatchEndsAt(match).getTime()+24*60*60_000)throw new ApiClientError('rsvp_closed','Ratings cannot be revealed before the window closes');
+      if(state.now<mockRatingRevealAt(match))throw new ApiClientError('rsvp_closed','Ratings cannot be revealed before the window closes');
       const byUser=new Map<string,Map<string,number>>();
       for(const rating of state.ratings.filter(row=>row.matchId===matchId&&row.raterId!==row.rateeId)){
         const received=byUser.get(rating.rateeId)??new Map<string,number>();
@@ -3683,6 +3690,7 @@ export function createMockApi(
         throw new ApiClientError("rsvp_closed", "Full time can only be undone within five minutes, before the safety close");
       }
       match.endedAt = null; match.endedBy = null; match.fullTimeUndoUntil = null; match.status = "live";
+      match.ratingsRevealAt = new Date(mockMatchEndsAt(match).getTime() + RATING_WINDOW_MS).toISOString();
       fullTimeRestored.add(matchId);
       return updated(match);
     },
@@ -3770,6 +3778,7 @@ export function createMockApi(
         throw new ApiClientError("rsvp_closed", "This match has already ended");
       }
       match.endedAt = state.now.toISOString();
+      match.ratingsRevealAt = new Date(state.now.getTime() + RATING_WINDOW_MS).toISOString();
       const actor = state.players.find(player => player.id === state.currentUserId);
       match.endedBy = { userId: state.currentUserId, displayName: actor ? footballDisplayName(actor) : "Match controller", automatic: false };
       match.fullTimeUndoUntil = new Date(Math.min(state.now.getTime() + FULL_TIME_UNDO_MS,
@@ -3994,7 +4003,7 @@ export function createMockApi(
       }
       const arrival = state.now >= new Date(match.kickoffAt);
       if (arrival && input.userId === state.currentUserId) throw new ApiClientError("forbidden", "Use check-in to record your own arrival");
-      const closesAt = new Date(mockMatchEndsAt(match).getTime() + 24 * 60 * 60_000);
+      const closesAt = mockRatingRevealAt(match);
       if ((!acceptsMatchActions(match.status) && match.status !== "completed") || (arrival && (state.now >= closesAt || state.ratingsRevealedAt[match.id] != null))) {
         throw new ApiClientError("rsvp_closed", "This match is no longer taking changes");
       }
@@ -4197,7 +4206,7 @@ export function createMockApi(
       const status = recompute(match, state.players, state.squads, state.currentUserId,
         state.now, state.ratings, state.ratingsRevealedAt).status;
       if (status !== "completed" || state.ratingsRevealedAt[match.id] !== undefined ||
-          !settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt)) {
+          !ratingWindowIsOpen(match, state.now, state.ratingsRevealedAt)) {
         throw new ApiClientError("rsvp_closed", "The rating window is not open");
       }
       const rater = mockRatingMember(match, state.squads, state.players, state.currentUserId);
@@ -4262,7 +4271,7 @@ export function createMockApi(
       const candidate = match.players.find((player) => player.id === candidatePlayerId);
       if (!candidate) throw new ApiClientError("not_found", "Player not found");
       const windowOpen = match.status === "completed" &&
-        settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt);
+        ratingWindowIsOpen(match, state.now, state.ratingsRevealedAt);
       const blocked = candidate.userId !== null && (
         blockedUsers.some((block) => block.blockedUserId === candidate.userId) ||
         blockedByUsers.has(candidate.userId)
@@ -4287,7 +4296,7 @@ export function createMockApi(
       const match = findMatch(matchId);
       const voter = currentRosterPlayer(match);
       const windowOpen = match.status === "completed" &&
-        settingsRatingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
+        ratingWindowIsOpen(match, state.now, state.ratingsRevealedAt) &&
         voter !== undefined && attended(voter);
       if (!windowOpen) throw new ApiClientError("rsvp_closed", "The MVP voting window is not open");
       if (state.mvpVotes) delete state.mvpVotes[`${matchId}:${state.currentUserId}`];

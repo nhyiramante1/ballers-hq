@@ -11,7 +11,7 @@ beforeAll(async () => {
   base = await api.getMatch(summary.id);
 });
 function fixture(status: MatchDetail['status'], viewer: Partial<MatchDetail['viewer']> = {}, extra: Partial<MatchDetail> = {}): MatchDetail {
-  return { ...base, kickoffAt: kickoff, durationMin: 60, endedAt: null, ratingsRevealedAt: null,
+  return { ...base, kickoffAt: kickoff, durationMin: 60, endedAt: null, ratingsRevealAt: null, ratingsRevealedAt: null,
     lockedAt: ['filling', 'draft', 'cancelled'].includes(status) ? null : '2026-10-16T17:00:00Z',
     status, ratingReceived: { status: 'pending' }, mvpResult: { status: 'pending' }, ...extra,
     viewer: { ...base.viewer, rsvp: 'in', hasCheckedIn: false, attendance: 'unknown', canCheckIn: false, canRate: false, hasRatedTeammates: false, ...viewer } };
@@ -54,6 +54,12 @@ describe('one five-stage Home lifecycle', () => {
     expect(homeMatchTimeline(match, at('21:00'))[4]).toMatchObject({ state: 'done', detail: 'Revealed' });
     expect(homeMatchTimeline({ ...match, ratingsRevealedAt: undefined, mvpResult: { status: 'revealed', contests: [] } }, at('21:00'))[4].state).toBe('done');
   });
+  it.each(['completed', 'settled'] as const)('labels the shared sixteen-hour deadline for %s', status => {
+    const match = fixture(status, { canRate: false }, { endedAt: '2026-10-16T20:00:00Z', squad: { ...base.squad, timezone: 'UTC' } });
+    expect(homeMatchTimeline(match, new Date('2026-10-17T10:00:00Z'))[4].detail).toBe('Reveals 12:00 PM');
+    expect(homeMatchTimeline({ ...match, ratingsRevealAt: '2026-10-17T20:00:00Z' }, new Date('2026-10-17T10:00:00Z'))[4].detail)
+      .toBe('Reveals 8:00 PM');
+  });
   it('does not complete stages that never happened for cancelled, draft or unplayed matches', () => {
     expect(states(fixture('cancelled', { rsvp: null }))).toEqual(Array(5).fill('unavailable'));
     expect(states(fixture('draft', { rsvp: null }))).toEqual(Array(5).fill('unavailable'));
@@ -80,9 +86,9 @@ describe('finished timeline reachability and refresh', () => {
   });
   it('polls lifecycle/reveal changes, not cancelled or archival matches', () => {
     expect(homeTimelineNeedsRefresh([fixture('locked')], at('17:00'))).toBe(true);
-    // #309: the 24-hour reveal wait no longer keeps the network awake.
+    // #309: the reveal wait no longer keeps the network awake.
     expect(homeTimelineNeedsRefresh([fixture('completed')], at('20:00'))).toBe(false);
-    expect(homeTimelineNeedsRefresh([fixture('completed')], new Date('2026-10-17T18:50:00Z'))).toBe(true);
+    expect(homeTimelineNeedsRefresh([fixture('completed')], new Date('2026-10-17T10:50:00Z'))).toBe(true);
     expect(homeTimelineNeedsRefresh([fixture('settled', {}, { ratingsRevealedAt: '2026-10-16T20:00:00Z' })], at('20:00'))).toBe(false);
     expect(homeTimelineNeedsRefresh([fixture('cancelled')], at('20:00'))).toBe(false);
     expect(homeTimelineNeedsRefresh([fixture('completed')], new Date('2026-10-20T20:00:00Z'))).toBe(false);
@@ -103,17 +109,17 @@ describe('bounded Home network polling', () => {
     expect(homeTimelineNeedsRefresh([fixture('live', {}, early)], at('19:20'))).toBe(true);
     expect(homeTimelineNeedsRefresh([fixture('live', {}, early)], new Date('2026-10-16T19:20:00.001Z'))).toBe(false);
     const finished = fixture('completed', {}, early);
-    expect(homeTimelineNeedsRefresh([finished], new Date('2026-10-17T18:10:00Z'))).toBe(true);
-    expect(homeTimelineNeedsRefresh([finished], new Date('2026-10-17T19:20:00.001Z'))).toBe(false);
+    expect(homeTimelineNeedsRefresh([finished], new Date('2026-10-17T10:10:00Z'))).toBe(true);
+    expect(homeTimelineNeedsRefresh([finished], new Date('2026-10-17T11:20:00.001Z'))).toBe(false);
   });
   it.each([
-    [1, false], [60, false], [12 * 60, false], [24 * 60 - 11, false],
-    [24 * 60 - 10, true], [24 * 60, true], [25 * 60, true], [25 * 60 + 1, false],
+    [1, false], [60, false], [12 * 60, false], [16 * 60 - 11, false],
+    [16 * 60 - 10, true], [16 * 60, true], [17 * 60, true], [17 * 60 + 1, false],
   ])('finished match at end %+d minutes polls=%s', (minutes, expected) => {
     expect(homeTimelineNeedsRefresh([fixture('completed')],new Date(kickoffMs + (60 + minutes) * 60_000))).toBe(expected);
   });
   it('stops at actual reveal, even inside the edge, and supports unrevealed settled matches', () => {
-    const now = new Date('2026-10-17T19:00:00Z');
+    const now = new Date('2026-10-17T11:00:00Z');
     expect(homeTimelineNeedsRefresh([fixture('settled')],now)).toBe(true);
     expect(homeTimelineNeedsRefresh([fixture('settled', {}, {ratingsRevealedAt:now.toISOString()})],now)).toBe(false);
   });

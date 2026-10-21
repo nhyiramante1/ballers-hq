@@ -14,7 +14,7 @@ import { scheduleMatchReminders } from "../qstash/service";
 import type { QStashClient } from "../qstash/client";
 import { adoptOpenEndedMatches } from './open-ended-rollout';
 
-const RATING_WINDOW_MS = 24 * 60 * 60_000;
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 
 describe("full time against a real database", () => {
   let harness: TestDatabase;
@@ -80,7 +80,7 @@ describe("full time against a real database", () => {
     await handleFullTimeJob(harness.db, null, job, new Date("2026-10-14T23:06:00Z"));
     const [stored] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
     expect(stored?.endedAt?.toISOString()).toBe(job.scheduledFor);
-    expect(stored?.ratingsRevealAt?.toISOString()).toBe("2026-10-15T23:00:00.000Z");
+    expect(stored?.ratingsRevealAt?.toISOString()).toBe("2026-10-15T15:00:00.000Z");
     const ended = await harness.db.select().from(events).where(and(eq(events.matchId, match.id), eq(events.kind, "match.ended")));
     expect(ended).toHaveLength(1);
     expect(ended[0]?.userId).toBeNull();
@@ -148,7 +148,7 @@ describe("full time against a real database", () => {
     expect(await adoptOpenEndedMatches(harness.db, client, true, now)).toEqual([]);
     const [updated] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
     expect(updated?.durationMin).toBe(180);
-    expect(updated?.ratingsRevealAt?.toISOString()).toBe('2026-10-15T23:00:00.000Z');
+    expect(updated?.ratingsRevealAt?.toISOString()).toBe('2026-10-15T15:00:00.000Z');
     await harness.db.update(matches).set({ status: 'completed', durationMin: 90 }).where(eq(matches.id, match.id));
     expect(await adoptOpenEndedMatches(harness.db, client, true, now)).toEqual([]);
     const [historic] = await harness.db.select().from(matches).where(eq(matches.id, match.id));
