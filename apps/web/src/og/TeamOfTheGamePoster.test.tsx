@@ -33,7 +33,7 @@ it('measures real cache-miss renders and optionally captures share posters', asy
   for (const count of [2, 5, 7, 11]) for (const theme of ['light', 'dark'] as const) {
     const card = fixture(count);
     const start = performance.now(), cpu = process.cpuUsage();
-    const { width, height } = gameTeamPosterSize();
+    const { width, height, pitchTop } = gameTeamPosterSize();
     const bytes = await renderGameTeamImage(card, theme);
     const used = process.cpuUsage(cpu);
     samples.push({ count, theme, wallMs: performance.now() - start, cpuMs: (used.user + used.system) / 1000, bytes: bytes.length });
@@ -44,9 +44,9 @@ it('measures real cache-miss renders and optionally captures share posters', asy
     const pixel = (x: number, y: number) => [...raw.data.subarray((y * width + x) * 3, (y * width + x) * 3 + 3)];
     const panel = floodlit[theme].panel.slice(1).match(/../g)!.map(channel => parseInt(channel, 16));
     // Real PNG corner pixels must be the panel, not a square turf image leaking through.
-    const corner = pixel(Math.ceil(33 * scale), Math.ceil(127 * scale) + 1);
+    const corner = pixel(Math.ceil(33 * scale), Math.ceil(pitchTop) + 1);
     expect(corner.reduce((sum, channel, i) => sum + Math.abs(channel - panel[i]!), 0)).toBeLessThan(12);
-    expect(pixel(width / 2, Math.ceil(127 * scale) + 2)).not.toEqual(panel);
+    expect(pixel(width / 2, Math.ceil(pitchTop) + 2)).not.toEqual(panel);
     // The cached base64 value must fit Next's 2 MiB Data Cache entry limit.
     expect(Buffer.byteLength(JSON.stringify(bytes.toString('base64')))).toBeLessThan(2 * 1024 * 1024);
     if (process.env.TURF_PROOF_DIR) {

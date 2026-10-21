@@ -2,8 +2,16 @@ import { floodlit } from '@campus-ball/shared/theme';
 import { formatRating100 } from '@campus-ball/shared/rating';
 import type { GameTeamCard, GameTeamPosterPlayer } from '@/server/match/team-of-the-game-card';
 import type { PodiumShirtSources } from './PodiumPoster';
+import type { FormDirection } from '@campus-ball/shared/day-ranking';
 import { GAME_TEAM_PHONE, GAME_TEAM_NUMBER_INK, compactPosterName, gameTeamPosterSize } from './team-of-the-game-layout';
 export { gameTeamPosterSize } from './team-of-the-game-layout';
+
+/** Filled directional shapes, not font glyphs that could trigger a fallback font request. */
+function FormTriangle({ direction, width, height }: { direction: Exclude<FormDirection, null>; width: number; height: number }) {
+  return <svg width={width} height={height} viewBox="0 0 10 11" aria-label={direction === 'up' ? 'Above overall rating' : 'Below overall rating'}>
+    <polygon points={direction === 'up' ? '5,1.5 9.5,9 0.5,9' : '0.5,2 9.5,2 5,9.5'} fill={GAME_TEAM_PHONE.form[direction]} />
+  </svg>;
+}
 
 /** The native FlatPitchSurface turf and full markings, at the app's full-pitch proportions. */
 function FlatPosterPitch({ turfSource }: { turfSource: string }) {
@@ -43,6 +51,10 @@ function PosterMarker({ player, scale, shirtSource }: { player: GameTeamPosterPl
     {player.score !== null && <div data-testid={`game-team-score-${player.id}`} style={{ display: 'flex', position: 'absolute', right: px(spec.score.right), top: px(spec.score.top),
       width: px(spec.score.width), height: px(spec.score.line), justifyContent: 'flex-end', alignItems: 'center', color: '#ffffff', fontWeight: 900,
       fontSize: px(spec.score.font), lineHeight: 1, textShadow: `0px 0px ${px(spec.score.shadow)}px #07180d` }}>{formatRating100(player.score, 'ten')}</div>}
+    {player.score !== null && player.formDirection && <div data-testid={`game-team-form-${player.id}`} data-direction={player.formDirection}
+      style={{ display: 'flex', position: 'absolute', right: px(spec.form.right), top: px(spec.form.top) }}>
+      <FormTriangle direction={player.formDirection} width={px(spec.form.width)} height={px(spec.form.line)} />
+    </div>}
     <div data-testid={`game-team-name-${player.id}`} style={{ display: 'flex', position: 'absolute', left: px(spec.name.left), top: px(spec.name.top),
       width: px(spec.name.width), height: px(spec.name.line), justifyContent: 'center', alignItems: 'center', color: '#ffffff', fontWeight: 800,
       fontSize: px(spec.name.font), lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: `0px 0px ${px(spec.name.shadow)}px #07180d` }}>{compactPosterName(player.name)}</div>
@@ -63,6 +75,10 @@ export function TeamOfTheGamePoster({ card, theme, shirtSources, turfSource }: {
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.squad.slice(0, 55)}</div>
       <div style={{ display: 'flex', fontSize: spec.small * scale, lineHeight: spec.smallLine / spec.small, height: spec.smallLine * scale, color: colours.foregroundMuted,
         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{`${date} · ${card.venue}`.slice(0, 90)}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 * scale, fontSize: spec.small * scale, height: spec.smallLine * scale, color: colours.foregroundMuted }}>
+        <span>Day scores vs overall:</span><FormTriangle direction="up" width={10 * scale} height={11 * scale} /><span>Above</span>
+        <FormTriangle direction="down" width={10 * scale} height={11 * scale} /><span>Below</span>
+      </div>
       <div style={{ display: 'flex', position: 'relative', width: pitchWidth, height: pitchHeight, borderRadius: spec.pitchRadius * scale, overflow: 'hidden' }}>
         {FlatPosterPitch({ turfSource })}
         {card.players.map(player => <div key={player.id} data-testid={`game-team-marker-${player.id}`} style={{ display: 'flex', position: 'absolute',

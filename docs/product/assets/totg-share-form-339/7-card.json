@@ -1,0 +1,94 @@
+{
+  "matchId": "ca324f36-7696-4bec-a720-57950f150a59",
+  "squad": "Team Image FC",
+  "kickoffAt": "2026-10-20T10:04:12.843Z",
+  "timezone": "America/Detroit",
+  "venue": "Share Field",
+  "players": [
+    {
+      "id": "cf58ec4a-5bbc-4f21-92c9-6e9462dba24a",
+      "name": "Player 6",
+      "number": 7,
+      "colour": "green",
+      "position": "fwd",
+      "score": 7,
+      "xPercent": 50,
+      "yPercent": 14,
+      "hasPreferredPosition": true,
+      "formDirection": "down"
+    },
+    {
+      "id": "06ccdea2-241f-44ff-a32a-d720e5f5674e",
+      "name": "Player 3",
+      "number": 4,
+      "colour": "green",
+      "position": "mid",
+      "score": 7.6,
+      "xPercent": 20,
+      "yPercent": 38,
+      "hasPreferredPosition": true,
+      "formDirection": null
+    },
+    {
+      "id": "0677a7a6-25b3-43f0-8a72-e074bef5e668",
+      "name": "Player 4",
+      "number": 5,
+      "colour": "green",
+      "position": "mid",
+      "score": 7.4,
+      "xPercent": 50,
+      "yPercent": 38,
+      "hasPreferredPosition": true,
+      "formDirection": "up"
+    },
+    {
+      "id": "23bfd61c-faad-4e84-860c-6cbd8c8e08b8",
+      "name": "Player 5",
+      "number": 6,
+      "colour": "green",
+      "position": "mid",
+      "score": 7.2,
+      "xPercent": 80,
+      "yPercent": 38,
+      "hasPreferredPosition": true,
+      "formDirection": "down"
+    },
+    {
+      "id": "91b6cd62-f8eb-410c-be35-ef61942c7021",
+      "name": "Player 1",
+      "number": 2,
+      "colour": "green",
+      "position": "def",
+      "score": null,
+      "xPercent": 20,
+      "yPercent": 62,
+      "hasPreferredPosition": true,
+      "formDirection": null
+    },
+    {
+      "id": "bd5bc3ab-1b3a-40f5-abfe-0f80c7675dc2",
+      "name": "Player 2",
+      "number": 3,
+      "colour": "green",
+      "position": "def",
+      "score": 7.8,
+      "xPercent": 80,
+      "yPercent": 62,
+      "hasPreferredPosition": true,
+      "formDirection": null
+    },
+    {
+      "id": "74aa9c0d-e898-4002-914c-d06eedcb81bb",
+      "name": "Player 0",
+      "number": 1,
+      "colour": "green",
+      "position": "gk",
+      "score": 8,
+      "xPercent": 50,
+      "yPercent": 86,
+      "hasPreferredPosition": true,
+      "formDirection": "up"
+    }
+  ],
+  "version": "tg4-131ff3ac8591821d3af24ac356490e93f80e68e5e4e9127c000d33ab8a0374d1"
+}
