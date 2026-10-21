@@ -126,6 +126,8 @@ export type MockCompetition = {
 };
 
 export type MockState = {
+  /** Private counterpart of saved rating_history inputs, never part of player or match DTOs. */
+  ratingHistory?: Array<{ matchId: string; userId: string; before: number; matchScore: number }>;
   /** Route check-in provenance; attendance rows alone never earn an OG badge. */
   selfCheckIns?: Array<{ userId: string; at: string }>;
   /** MVP ballot candidate match-player id, keyed by `${matchId}:${voterUserId}`. */

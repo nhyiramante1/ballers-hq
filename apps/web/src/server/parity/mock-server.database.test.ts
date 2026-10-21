@@ -696,6 +696,7 @@ describe("mock/server parity probe for historically divergent operations", () =>
     expect(real.ratingReceived).toMatchObject({ status: 'revealed', averageStars: 4.2 });
     expect(local.ratingReceived).toEqual(real.ratingReceived);
     expect(real.dayRanking).toEqual(local.dayRanking);
+    expect(real.dayRanking?.find(row => row.isViewer)?.formDirection).toBe('up');
     expect(real.recapRatings).toEqual(local.recapRatings);
   });
 

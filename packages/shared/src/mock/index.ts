@@ -471,6 +471,7 @@ function mockSquadMembers(
 
 function cloneState(seed: MockState): MockState {
   return {
+    ratingHistory: copy(seed.ratingHistory ?? []),
     selfCheckIns: copy(seed.selfCheckIns ?? []),
     mvpVotes: { ...(seed.mvpVotes ?? {}) },
     organizerOffers: { ...(seed.organizerOffers ?? {}) },
@@ -1194,11 +1195,18 @@ export function createMockApi(
         .flatMap(match => {
           const received = state.ratings.filter(rating => rating.matchId === match.id && rating.rateeId === userId && rating.raterId !== rating.rateeId);
           // A recorded reveal's audit overrides this below; only a pre-#328 reveal keeps its plain mean.
-          return received.length ? [{ score: matchRatingMean(received.map(rating => rating.overall), LEGACY_DAY_RATING_AVERAGING, 'engine'),
+          return received.length ? [{ matchId: match.id, score: matchRatingMean(received.map(rating => rating.overall), LEGACY_DAY_RATING_AVERAGING, 'engine'),
             raterCount: received.length,
             ...(latenessAudits.get(match.id)?.[userId] ? {score:latenessAudits.get(match.id)![userId]!.adjustedEngineScore,raterCount:latenessAudits.get(match.id)![userId]!.raterCount} : {}) }] : [];
         });
       player.rating = computePlayerRating(history);
+      const current = history.find(row => row.matchId === matchId);
+      state.ratingHistory ??= [];
+      if (!current) state.ratingHistory = state.ratingHistory.filter(row => row.userId !== userId || row.matchId !== matchId);
+      else if (!state.ratingHistory.some(row => row.userId === userId && row.matchId === matchId)) {
+        state.ratingHistory.push({ userId, matchId, matchScore: current.score,
+          before: computePlayerRating(history.filter(row => row.matchId !== matchId)) });
+      }
     }
   }
   const lineupRosterSnapshots = new Map<string, string[]>();
@@ -1845,11 +1853,17 @@ export function createMockApi(
             };
           }),
           };
+    const formHistory = new Map((state.ratingHistory ?? []).filter(row => row.matchId === match.id).map(row => [row.userId, row]));
     const detail = copy({
       ...match,
       dayRanking: dayRankingForMatch({ ...match, players }, state.ratings.filter(rating => rating.matchId === match.id), state.currentUserId,
         new Map(state.players.map(player => [player.id, player.showDayRating !== false])),
-        new Map(Object.entries(latenessAudits.get(match.id) ?? {}).map(([id, audit]) => [id, audit.adjustedDayScore])), state.now),
+        new Map(Object.entries(latenessAudits.get(match.id) ?? {}).map(([id, audit]) => [id, audit.adjustedDayScore])), state.now,
+        new Map(state.players.map(player => {
+          const history = formHistory.get(player.id);
+          return [player.id, { overall: history?.before ?? player.rating,
+            matchScore: latenessAudits.get(match.id)?.[player.id]?.adjustedEngineScore ?? history?.matchScore ?? null }];
+        }))),
       recapRatings: match.recapRatings?.map(row => {
         const player = players.find(player => player.id === row.playerId);
         const audit = player?.userId ? latenessAudits.get(match.id)?.[player.userId] : undefined;
