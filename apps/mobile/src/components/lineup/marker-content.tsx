@@ -91,6 +91,8 @@ export function LineupMarkerContent({
   density = 'standard',
   scale = 1,
   showArrival = false,
+  ratingText,
+  position,
 }: {
   player: MatchPlayer;
   colour: TeamColours[Team];
@@ -100,6 +102,10 @@ export function LineupMarkerContent({
   scale?: number;
   /** Live matches only: fade and flag the players who have not turned up — #273. */
   showArrival?: boolean;
+  /** Match-day presentations supply a day score, or null to withhold it. */
+  ratingText?: string | null;
+  /** A played role can override the regular preferred-position label. */
+  position?: Position;
 }) {
   const f = DENSITY_FACTOR[density] * scale;
   const px = (value: number) => value * f;
@@ -139,12 +145,12 @@ export function LineupMarkerContent({
       </View>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
         style={[styles.positionLabel, { left: px(8), width: px(30), top: px(27), fontSize: px(player.preferredPositions?.[0] ? 7 : 6), lineHeight: px(10) }, ...(awaited ? [styles.awaited] : [])]}>
-        {compactPreferredPosition(player.preferredPositions?.[0] ?? null)}
+        {compactPreferredPosition(position ?? player.preferredPositions?.[0] ?? null)}
       </ThemedText>
-      <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} maxFontSizeMultiplier={1.2}
+      {ratingText !== null && <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9} maxFontSizeMultiplier={1.2}
         style={[styles.ratingText, { right: px(14), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }, ...(awaited ? [styles.awaited] : [])]}>
-        {player.rating ?? START_RATING}
-      </ThemedText>
+        {ratingText ?? player.rating ?? START_RATING}
+      </ThemedText>}
       <ThemedText
         numberOfLines={1}
         style={[styles.playerName, { left: px(1), right: px(1), top: px(36), fontSize: px(10), lineHeight: px(12), textShadowRadius: px(3) }, ...(awaited ? [styles.awaited] : [])]}>
