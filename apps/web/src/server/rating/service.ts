@@ -33,8 +33,8 @@ import { hasMatchAttendance } from "../match/played";
 
 export { ratingWindowIsOpen } from "./window";
 
-/** The owner-approved double-blind window: 24 hours after the match ends. */
-export const RATING_WINDOW_MS = 24 * 60 * 60_000;
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
+export { RATING_WINDOW_MS } from '@campus-ball/shared';
 
 /** One declaration for the initial schedule policy, so a future quorum policy is one seam. */
 export function scheduledRatingRevealAt(
@@ -211,7 +211,7 @@ export async function maybeRevealRatingsEarly(db: Db, matchId: string, now?: Dat
       await notifyRatingsRevealed(db, bestEffortApnsSender(), matchId);
     }
   } catch (error) {
-    // Never turn a durable submission/attendance close into a false failure. The 24h job remains.
+    // Never turn a durable submission/attendance close into a false failure. The scheduled job remains.
     console.error("[rating] Early reveal failed", { matchId, error });
   }
 }
@@ -403,7 +403,7 @@ export async function revealRatings(
        * **Ordered by match END, which is the key reveals actually fire on — CV-61.**
        *
        * The reveal is scheduled at `kickoffAt + durationMin + RATING_WINDOW_MS`, which is end
-       * plus a day, so **reveal order is end order**. Keyed here on end, the ordinary case — a
+       * plus the shared rating window, so **reveal order is end order**. Keyed here on end, a
        * long early match and a short later one on the same day — is ordered *by construction*:
        * the match being revealed is genuinely the newest, and the sort below is a safety net for
        * retries and out-of-band replays rather than a repair the common path depends on.

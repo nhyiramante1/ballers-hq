@@ -1,5 +1,6 @@
 import { and, eq, exists, gt, inArray, isNull, notExists, or, sql } from "drizzle-orm";
 import { events, matches, type Db } from "@campus-ball/db";
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 import { OPEN_MATCH_CAP_MIN } from "@campus-ball/shared/match-rules";
 import { scheduleMatchReminders } from "../qstash/service";
 import type { QStashClient } from "../qstash/client";
@@ -38,7 +39,7 @@ export async function adoptOpenEndedMatches(db: Db, client: QStashClient | null,
       if (!match) return null;
       const jobs = await tx.select({ payload: events.payload }).from(events).where(and(eq(events.matchId, match.id), eq(events.kind, 'qstash.scheduled')));
       await tx.update(matches).set({ durationMin: OPEN_MATCH_CAP_MIN,
-        ratingsRevealAt: new Date(match.kickoffAt.getTime() + (OPEN_MATCH_CAP_MIN + 24 * 60) * 60_000), updatedAt: now,
+        ratingsRevealAt: new Date(match.kickoffAt.getTime() + OPEN_MATCH_CAP_MIN * 60_000 + RATING_WINDOW_MS), updatedAt: now,
       }).where(eq(matches.id, match.id));
       const [attempt] = await tx.insert(events).values({ matchId: match.id, kind: 'match.open_ended.adopted',
         payload: { previousDurationMin: match.durationMin, capMinutes: OPEN_MATCH_CAP_MIN } }).returning({ id: events.id });

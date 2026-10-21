@@ -1,4 +1,5 @@
 import { MATCH_STATUS, type Attendance, type MatchStatus, type Rsvp } from "../types";
+import { RATING_WINDOW_MS } from '../types';
 
 /** Owner rule: the kickoff minute is on time; late starts exactly at kickoff + 60 seconds. */
 export const LATE_AFTER_MS = 60_000;
@@ -71,7 +72,7 @@ export function isFinished(status: MatchStatus): boolean {
  * nothing to rate, vouch for, or look at.
  *
  * **The status is the time window, which is why no cutoff is invented here.** A match is
- * `completed` from its end until the scheduled reveal flips it to `settled` — 24 hours, held by
+ * `completed` from its end until the scheduled reveal flips it to `settled`, held by
  * `RATING_WINDOW_MS` on the reveal's own schedule. So "recent" means exactly "still has
  * something you can do about it": CV-37's rating window is open, and CV-35's vouching correction
  * closes at `settled`. A date comparison here would be a second, weaker copy of a deadline the
@@ -97,7 +98,7 @@ export function isRecentlyPlayed(status: MatchStatus): boolean {
  * permanently. Without a bound here, every historical match a squad ever played would sit in
  * "Recent" forever.
  *
- * **48 hours: the 24-hour rating window, plus a match, plus room.** It is measured from kickoff
+ * **48 hours: the rating window, plus a match, plus room.** It is measured from kickoff
  * rather than from match end because `MatchSummary` carries `kickoffAt` and not a duration, and
  * a bound that has to be right to the minute would be the wrong kind of precision for deciding
  * whether to draw a list.
@@ -226,7 +227,7 @@ export function controllerLineupClosesAt(match: {
   ratingsRevealAt?: Date | null; ratingsRevealedAt?: Date | null; status: string;
 }): Date | null {
   if (["draft", "cancelled", "settled"].includes(match.status) || match.ratingsRevealedAt) return null;
-  return match.ratingsRevealAt ?? new Date((match.endedAt ?? matchScheduledEnd(match.kickoffAt, match.durationMin)).getTime() + 24 * 60 * 60_000);
+  return match.ratingsRevealAt ?? new Date((match.endedAt ?? matchScheduledEnd(match.kickoffAt, match.durationMin)).getTime() + RATING_WINDOW_MS);
 }
 
 export function acceptsMatchActions(status: MatchStatus): boolean {

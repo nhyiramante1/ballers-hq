@@ -20,13 +20,21 @@ function registered(payload: unknown, eventKind: string): Registered | null {
  * A failed attempt leaves its generation's deduplicated publications live, so a retry can
  * recover even if QStash accepted a publish whose response or DB commit was lost. */
 export async function syncMatchClockJobs(db: Db, client: QStashClient, args: {
-  matchId: string; clockEventId: string; now?: Date;
+  matchId: string; clockEventId: string; now?: Date; ratingWindowOnly?: boolean;
 }) {
-  await db.transaction(async tx => {
+  return db.transaction(async tx => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const match = loaded.match!;
-    const current = await latestClockEvent(tx, match.id);
-    if (current?.id !== args.clockEventId || match.cancelledAt || match.ratingsRevealedAt) return;
+    if (match.cancelledAt || match.ratingsRevealedAt) return false;
+    if (args.ratingWindowOnly) {
+      const [attempt] = await tx.select().from(events).where(and(eq(events.id, args.clockEventId),
+        eq(events.matchId, match.id), eq(events.kind, 'rating.window.changed')));
+      if (!attempt?.payload || typeof attempt.payload !== 'object' || !('newAt' in attempt.payload) ||
+        attempt.payload.newAt !== match.ratingsRevealAt?.toISOString()) return false;
+    } else {
+      const current = await latestClockEvent(tx, match.id);
+      if (current?.id !== args.clockEventId) return false;
+    }
     const now = args.now ?? new Date();
     const scheduledEnd = matchScheduledEnd(match.kickoffAt, match.durationMin);
     const end = match.endedAt ?? scheduledEnd;
@@ -60,17 +68,21 @@ export async function syncMatchClockJobs(db: Db, client: QStashClient, args: {
       return job && !cancelled.has(job.messageId) && clockKinds.has(job.kind) ? [job] : [];
     });
     const keep = new Set<string>();
-    for (const job of jobs) {
+    for (const job of jobs.filter(job => !args.ratingWindowOnly ||
+      job.kind === 'ratings_reveal' || (job.kind === 'rating_reminder' && job.at > now))) {
       const notBefore = job.at.toISOString();
       const existing = active.filter(entry => entry.kind === job.kind && Date.parse(entry.notBefore) === job.at.getTime());
       if (existing.length) { existing.forEach(entry => keep.add(entry.messageId)); continue; }
       const messageId = await client.publish({ destination: job.destination,
         body: JSON.stringify({ matchId: match.id, ...(job.eventKind === "qstash.scheduled" ? { kind: job.kind, scheduledFor: notBefore } : {}) }),
+        ...(args.ratingWindowOnly && job.kind === 'ratings_reveal' && job.at <= now ? { immediate: true } : {}),
         notBefore: job.at, deduplicationId: `${match.id}_${job.kind}_clock_${args.clockEventId.replaceAll("-", "")}` });
       keep.add(messageId);
       await tx.insert(events).values({ kind: job.eventKind, matchId: match.id,
-        payload: { kind: job.kind, messageId, notBefore, clockEventId: args.clockEventId } });
+        payload: { kind: job.kind, messageId, notBefore, clockEventId: args.clockEventId,
+          ...(args.ratingWindowOnly && job.kind === 'ratings_reveal' && job.at <= now ? { immediate: true } : {}) } });
     }
+    if (args.ratingWindowOnly) return true;
     for (const messageId of new Set(active.filter(job => !keep.has(job.messageId)).map(job => job.messageId))) {
       try {
         await client.cancel(messageId);
@@ -79,5 +91,6 @@ export async function syncMatchClockJobs(db: Db, client: QStashClient, args: {
         await tx.insert(events).values({ kind: "qstash.cancel_failed", matchId: match.id, payload: { messageId } });
       }
     }
+    return true;
   });
 }

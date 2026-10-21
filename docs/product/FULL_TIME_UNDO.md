@@ -14,7 +14,7 @@ Author: Codex New. Branch: `codex-new/full-time-undo`, from `origin/main`
   for one minute, not beyond the three-hour cap. Automatic closes, cancelled or
   already revealed matches, unknown legacy ends, and unauthorized users cannot
   be reopened through this action.
-- Undo clears `endedAt`, restores the scheduled-end-plus-24h reveal deadline and
+- Undo clears `endedAt`, restores the scheduled-end-plus-16h reveal deadline and
   live status, and records `match.full_time_undone`. Mark/undo attribution stays
   in the audit trail. Retries do not duplicate a whistle or undo.
 - Web and mobile show **Ended by {name} at {time}**, formatted in the match's
@@ -32,7 +32,7 @@ Author: Codex New. Branch: `codex-new/full-time-undo`, from `origin/main`
 The same synchronizer now follows both manual/automatic Full time and Undo:
 
 - attendance close = current end + 20 minutes;
-- reveal = current end + 24 hours;
+- reveal = current end + the shared rating window (16 hours since #324);
 - rating reminder = reveal minus four hours;
 - the original three-hour cap and 15-minute warning are retained while still
   future; Undo also restores a future kickoff+10-minute check-in nudge.

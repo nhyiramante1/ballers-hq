@@ -129,7 +129,7 @@ describe("saved lineups against a real database", () => {
       input: { expectedRevision: revision, assignments }, now: grace }, null)).resolves.toBe(revision + 1);
     await expect(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
       input: { expectedRevision: revision + 1, assignments }, now: new Date(end + 20 * 60_000) }, null)).resolves.toBe(revision + 2);
-    const closed = new Date(end + 24 * 60 * 60_000);
+    const closed = new Date(end + 16 * 60 * 60_000);
     await expectCode(saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
       input: { expectedRevision: revision + 2, assignments }, now: closed }, null), "rsvp_closed");
     await expectCode(generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
@@ -139,7 +139,7 @@ describe("saved lineups against a real database", () => {
   it.each(['host', 'squadOwner', 'squadManager'] as const)('lets %s place additions, change kits and bench after full time; audits the actor', async role => {
     const f = await seed({ teamMode: 'none' });
     const ended = new Date(f.match.kickoffAt.getTime() + 30 * 60000);
-    const reveal = new Date(ended.getTime() + 24 * 3600000);
+    const reveal = new Date(ended.getTime() + 16 * 3600000);
     await harness.db.update(matches).set({ endedAt: ended, ratingsRevealAt: reveal, status: 'completed' }).where(eq(matches.id, f.match.id));
     const now = new Date(ended.getTime() + 3600000);
     const actor = f[role];

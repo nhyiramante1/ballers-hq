@@ -64,9 +64,9 @@ describe("Full time undo against PostgreSQL", () => {
     expect(ended.fullTimeUndoUntil).toBe("2026-10-18T13:05:00.000Z");
     vi.setSystemTime(new Date("2026-10-18T13:04:00Z"));
     expect(await undoFullTime(harness.db, q.client, { matchId: w.match.id, actorId: w.manager.id })).toBe("undone");
-    expect(await stored(w.match.id)).toMatchObject({ endedAt: null, status: "live", ratingsRevealAt: new Date("2026-10-19T15:00:00Z") });
+    expect(await stored(w.match.id)).toMatchObject({ endedAt: null, status: "live", ratingsRevealAt: new Date("2026-10-19T07:00:00Z") });
     const activeTimes = q.active().map(job => job.args.notBefore.toISOString());
-    expect(activeTimes).toEqual(expect.arrayContaining(["2026-10-18T15:20:00.000Z", "2026-10-19T15:00:00.000Z", "2026-10-19T11:00:00.000Z", "2026-10-18T14:45:00.000Z", "2026-10-18T15:00:00.000Z"]));
+    expect(activeTimes).toEqual(expect.arrayContaining(["2026-10-18T15:20:00.000Z", "2026-10-19T07:00:00.000Z", "2026-10-19T03:00:00.000Z", "2026-10-18T14:45:00.000Z", "2026-10-18T15:00:00.000Z"]));
     expect(activeTimes).not.toContain("2026-10-18T13:20:00.000Z");
     const count = q.publish.mock.calls.length;
     expect(await undoFullTime(harness.db, q.client, { matchId: w.match.id, actorId: w.manager.id })).toBe("already_undone");

@@ -35,7 +35,7 @@ function fixture(viewer: "home" | "away" | "dual" | "neutral" = "home") {
 
 describe("item 10 mock runtime parity", () => {
   it.each(["home", "away"] as const)("keeps %s controller movable beyond grace but closes at reveal; attendance still closes at plus 20", async side => {
-    for (const minute of [19, 20, 24 * 60]) {
+    for (const minute of [19, 20, 16 * 60]) {
       const f = fixture(side);
       f.state.now = new Date(new Date(f.match.kickoffAt).getTime() + (f.match.durationMin + minute) * 60_000);
       const api = createMockApi(f.state);
@@ -49,7 +49,7 @@ describe("item 10 mock runtime parity", () => {
       const save = api.saveSideLineup(f.match.id, { sideSquadId: squadId,
         expectedRevision: detail.lineup.revision, expectedSettingsRevision: detail.squadMatchSettings!.revision,
         assignments });
-      if (minute < 24 * 60) await expect(save).resolves.toMatchObject({ lineup: { revision: detail.lineup.revision + 1 } });
+      if (minute < 16 * 60) await expect(save).resolves.toMatchObject({ lineup: { revision: detail.lineup.revision + 1 } });
       else await expect(save).rejects.toMatchObject({ code: "rsvp_closed" });
     }
   });
@@ -472,7 +472,7 @@ describe("item 10 mock runtime parity", () => {
   });
 
   it.each([[-1, "filling", false], [0, "live", false], [90 * 60_000 - 1, "live", false],
-    [90 * 60_000, "completed", true], [(90 + 24 * 60) * 60_000, "completed", false]] as const)
+    [90 * 60_000, "completed", true], [(90 + 16 * 60) * 60_000, "completed", false]] as const)
     ("uses derived unanswered lifecycle for reads and rating writes at offset %s", async (offset, status, canRate) => {
       const f = fixture();
       f.match.kickoffAt = f.state.now.toISOString();

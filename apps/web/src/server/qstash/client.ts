@@ -19,6 +19,7 @@ export type QStashClient = {
     destination: string;
     body: string;
     notBefore: Date;
+    immediate?: boolean;
     deduplicationId: string;
   }): Promise<string>;
   cancel(messageId: string): Promise<void>;
@@ -94,7 +95,7 @@ export function createQStashClient(args: {
             "Content-Type": "application/json",
             // QStash accepts whole seconds. Rounding up prevents an end-of-match job
             // with millisecond precision from being delivered just before check-in closes.
-            "Upstash-Not-Before": String(Math.ceil(message.notBefore.getTime() / 1000)),
+            ...(message.immediate ? {} : { "Upstash-Not-Before": String(Math.ceil(message.notBefore.getTime() / 1000)) }),
             "Upstash-Deduplication-Id": message.deduplicationId,
             "Upstash-Retries": "3",
           },

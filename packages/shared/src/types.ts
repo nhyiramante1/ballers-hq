@@ -186,6 +186,8 @@ export const MIN_RATERS_TO_APPLY = 3;
 /** A contest needs three independent ballots before the app names an MVP. */
 export const MIN_MVP_BALLOTS = 3;
 
+export const RATING_WINDOW_MS = 16 * 60 * 60_000;
+
 /** The most recent qualifying performances that contribute to a player's skill rating. */
 export const RATING_WINDOW_MATCHES = 10;
 

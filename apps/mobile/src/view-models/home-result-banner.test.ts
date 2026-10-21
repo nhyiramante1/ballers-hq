@@ -13,7 +13,7 @@ import {
   yourRun,
 } from './home-result-banner';
 
-const reveal = new Date('2026-10-10T13:30:00.000Z');
+const reveal = new Date('2026-10-10T05:30:00.000Z');
 
 function settled(overrides: Partial<MatchSummary> = {}): MatchSummary {
   return {
@@ -61,8 +61,13 @@ describe('Home result selection', () => {
     const endedAt = '2026-10-09T12:50:00.000Z';
     const early = { ...settled({ endedAt }), status: 'completed' as const };
     expect(resultEndsAt(early)).toEqual(new Date(endedAt));
-    expect(resultRevealAt(early)).toEqual(new Date('2026-10-10T12:50:00.000Z'));
+    expect(resultRevealAt(early)).toEqual(new Date('2026-10-10T04:50:00.000Z'));
     expect(latestHomeResult([early], false, new Date('2026-10-09T13:00:00.000Z'))).toBe(early);
+  });
+
+  it('honors a stored legacy countdown until the owner backfills it', () => {
+    const match = settled({ ratingsRevealAt: '2026-10-10T13:30:00.000Z' });
+    expect(resultRevealAt(match)).toEqual(new Date('2026-10-10T13:30:00.000Z'));
   });
 
   it('keeps the latest settled poster on empty Home and falls back when none is public', () => {

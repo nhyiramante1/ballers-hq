@@ -1,4 +1,5 @@
 import type { MatchDetail } from '@campus-ball/shared/contract';
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { formatRating100 } from '@campus-ball/shared/rating';
@@ -206,7 +207,7 @@ export default function RateMatchScreen() {
         wideContext={<RateWideContext match={detail} />}>
         <ThemedText type="title">Ratings are closed</ThemedText>
         <ThemedText themeColor="textSecondary">
-          Active squad members can rate the players for a day after the final whistle,
+          Active squad members can rate the players for {RATING_WINDOW_MS / 3_600_000} hours after the final whistle,
           even if they did not play.
         </ThemedText>
       </Screen>

@@ -13,7 +13,7 @@ describe("finished public match compatibility", () => {
     const api = createMockApi(state);
     const payload = await api.getPublicMatch(match.slug);
     expect(payload.ratingsOpenUntil).toBe(new Date(new Date(match.endedAt!).getTime() +
-      24 * 60 * 60_000).toISOString());
+      16 * 60 * 60_000).toISOString());
     const { ratingsOpenUntil: _deadline, ...legacy } = payload;
     expect(publicMatchSchema.parse(legacy).ratingsOpenUntil).toBeUndefined();
     state.ratingsRevealedAt[match.id] = state.now.toISOString();

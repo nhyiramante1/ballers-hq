@@ -27,7 +27,7 @@ match, so the banner cannot drift into a second result-card design.
 ## Visibility and ordering
 
 - Choose the newest settled match by scheduled reveal order: match end (`kickoffAt + durationMin`)
-  plus the existing 24-hour rating window.
+  plus the shared rating window (16 hours since #324).
 - Show the `Last time` strip while `now` is no more than 72 hours after that scheduled reveal.
 - A disputed result continues to have no public score because the existing OG endpoint is the image
   authority; Home does not reconstruct result facts.

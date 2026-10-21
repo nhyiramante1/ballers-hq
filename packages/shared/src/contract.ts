@@ -792,6 +792,7 @@ export const updateMatchVenueInput = z.object({ venueId: id }).strict();
 export type UpdateMatchVenueInput = z.infer<typeof updateMatchVenueInput>;
 
 export const matchSummarySchema = z.object({
+  ratingsRevealAt: isoDateTime.nullable().optional(),
   latestVenueChange: venueChangeSchema.nullable().optional(),
   ratingsRevealedAt: isoDateTime.nullable().optional(),
   notPlayedAt: isoDateTime.nullable().optional(),
