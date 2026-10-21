@@ -8,6 +8,8 @@ vi.mock('react-native', async () => {
   return {
     Platform: { select: (options: { default?: unknown; web?: unknown }) => options.web ?? options.default },
     View: ({ children }: { children?: ReactNode }) => React.createElement('div', null, children),
+    Pressable: ({ children, testID, onPress }: { children?: ReactNode; testID?: string; onPress?: () => void }) =>
+      React.createElement('button', { 'data-testid': testID, onClick: onPress }, children),
     StyleSheet: { create: (styles: unknown) => styles },
   };
 });
@@ -58,5 +60,7 @@ describe('empty organiser Fixtures hierarchy', () => {
     expect(markup.indexOf('>Fixtures</span>')).toBeLessThan(
       markup.indexOf('>Run your first fixture</span>'),
     );
+    expect(markup).toContain('Something off or missing?');
+    expect(markup.indexOf('home-feedback')).toBeGreaterThan(markup.indexOf('Run your first fixture'));
   });
 });

@@ -1,0 +1,72 @@
+[
+  {
+    "viewport": "phone",
+    "width": 393,
+    "height": 852,
+    "theme": "light",
+    "profileBox": {
+      "x": 16,
+      "y": 203,
+      "width": 361,
+      "height": 68
+    },
+    "overflow": false,
+    "errors": [],
+    "feedbackPosts": []
+  },
+  {
+    "viewport": "phone",
+    "width": 393,
+    "height": 852,
+    "theme": "dark",
+    "profileBox": {
+      "x": 16,
+      "y": 203,
+      "width": 361,
+      "height": 68
+    },
+    "overflow": false,
+    "errors": [],
+    "feedbackPosts": []
+  },
+  {
+    "viewport": "wide",
+    "width": 1440,
+    "height": 1000,
+    "theme": "light",
+    "profileBox": {
+      "x": 126,
+      "y": 123,
+      "width": 834,
+      "height": 68
+    },
+    "overflow": false,
+    "errors": [],
+    "feedbackPosts": []
+  },
+  {
+    "viewport": "wide",
+    "width": 1440,
+    "height": 1000,
+    "theme": "dark",
+    "profileBox": {
+      "x": 126,
+      "y": 123,
+      "width": 834,
+      "height": 68
+    },
+    "overflow": false,
+    "errors": [],
+    "feedbackPosts": []
+  },
+  {
+    "mode": "organizing",
+    "width": 393,
+    "homeAndAccountNavigation": "passed"
+  },
+  {
+    "mode": "organizing",
+    "width": 1440,
+    "homeAndAccountNavigation": "passed"
+  }
+]
