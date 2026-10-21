@@ -98,6 +98,14 @@ export function createHttpMatchApi({
   onUnauthorized,
   clientBuildHeaders = {},
 }: HttpMatchApiOptions): MatchApi {
+  const readCache = new Map<string, { etag: string; data: unknown }>();
+  let cacheIdentity: string | undefined;
+  let cacheEpoch = 0;
+  function clearReadCache() {
+    readCache.clear();
+    cacheEpoch++;
+  }
+  const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
   /**
    * What to throw when the server refuses without a parseable contract error — CV-46.
    *
@@ -159,15 +167,23 @@ export function createHttpMatchApi({
     return new ApiClientError('internal_error', `The match server refused that (${status}).`);
   }
 
-  async function requestCore<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
+  async function requestCore<T>(path: string, schema: ZodType<T>, init?: RequestInit, unconditional = false): Promise<T> {
     let response: Response;
+    const cacheable = (!init?.method || init.method === 'GET') && /^\/api\/matches(?:\/(?:by-slug\/)?[^/?]+)?(?:\?.*)?$/.test(path);
+    let cached: { etag: string; data: unknown } | undefined;
+    let epoch = cacheEpoch;
     // Hoisted out of the try because the 401 rule below needs to know whether this request
     // actually carried a credential.
     let cookie: string | null = null;
     try {
       cookie = (await getCookie?.()) || null;
+      const identity = JSON.stringify([cookie, Object.entries(clientBuildHeaders).sort()]);
+      if (identity !== cacheIdentity) { clearReadCache(); cacheIdentity = identity; }
+      epoch = cacheEpoch;
+      cached = cacheable && !unconditional ? readCache.get(path) : undefined;
       response = await fetcher(endpoint(baseUrl, path), {
         ...init,
+        ...(cacheable ? { cache: 'no-store' as const } : {}),
         // Native requests carry the SecureStore cookie explicitly. Browsers keep using
         // their HttpOnly cookie jar, where credentials: include is the correct path.
         credentials: cookie ? 'omit' : 'include',
@@ -177,6 +193,7 @@ export function createHttpMatchApi({
           // would leave the logs unable to answer "is anybody still on the old build?".
           ...clientBuildHeaders,
           ...(cookie ? { Cookie: cookie } : {}),
+          ...(cached ? { 'If-None-Match': cached.etag } : {}),
           ...init?.headers,
         },
       });
@@ -188,8 +205,15 @@ export function createHttpMatchApi({
     }
 
     if (clientBuildHeaders['X-App-Bundle-Sequence']) observeRequiredUpdate(response);
+    if (response.status === 304) {
+      if (cached && epoch === cacheEpoch) return clone(cached.data) as T;
+      if (!unconditional) return requestCore(path, schema, init, true);
+      throw new ApiClientError('internal_error', 'The match server returned no data. Try again.');
+    }
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
+      if (response.status === 401 || response.status === 403) clearReadCache();
+      else if (cacheable) readCache.delete(path);
       /**
        * **A 401 only means the session ended if we presented one — owner-reported 2026-08-26,
        * "I still keep getting signed out".**
@@ -227,15 +251,24 @@ export function createHttpMatchApi({
 
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
+      if (cacheable) readCache.delete(path);
       throw new ApiClientError('validation_failed', 'The match server returned invalid data');
+    }
+    if (cacheable && epoch === cacheEpoch) {
+      readCache.delete(path);
+      const etag = response.headers.get('ETag');
+      if (etag) readCache.set(path, { etag, data: clone(parsed.data) });
+      if (readCache.size > 64) readCache.delete(readCache.keys().next().value!);
     }
     return parsed.data;
   }
 
   async function request<T>(path: string, schema: ZodType<T>, init?: RequestInit): Promise<T> {
+    const mutation = init?.method !== undefined && !['GET', 'HEAD'].includes(init.method);
+    if (mutation) clearReadCache();
     const finish = trackAppMutation(init?.method);
     try { return await requestCore(path, schema, init); }
-    finally { finish(); }
+    finally { if (mutation) clearReadCache(); finish(); }
   }
 
   function post<TInput, TOutput>(path: string, input: TInput, schema: ZodType<TOutput>) {

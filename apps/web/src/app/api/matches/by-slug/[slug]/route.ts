@@ -1,8 +1,9 @@
 import { getDb } from "@campus-ball/db";
 import { matchDetailSchema } from "@campus-ball/shared";
-import { apiResponse, parseId, requireUserId } from "@/server/http";
+import { parseId } from "@/server/http";
 import { createMatchService } from "@/server/match/service";
 import { supportsBuild20, supportsSocialPlatform } from "@/server/client-build";
+import { matchReadResponse } from '@/server/match/read-validator';
 
 /**
  * `GET /api/matches/by-slug/[slug]` — CB-32.
@@ -19,8 +20,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
-  return apiResponse(async () => {
-    const userId = await requireUserId(request);
+  return matchReadResponse(request, async userId => {
     const { slug } = await params;
     const db = getDb();
     const side = new URL(request.url).searchParams.get("sideSquadId");
