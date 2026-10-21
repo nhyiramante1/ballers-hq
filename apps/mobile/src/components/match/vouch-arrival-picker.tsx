@@ -13,18 +13,19 @@ export function VouchArrivalPicker({ match, player, correcting = false, busy = f
   onCancel(): void; onSubmit(input: { arrivedAt: string }): void;
 }) {
   const theme = useTheme(), timeZone = match.squad.timezone;
-  const planned = defaultVouchArrival(player, match.kickoffAt);
+  const now = new Date();
+  const scheduled = new Date(player.arrangedArrivalAt ?? match.kickoffAt);
+  const planned = defaultVouchArrival(player, match.kickoffAt, now);
   const initial = correcting && player.checkedInAt ? new Date(player.checkedInAt) : planned;
   const [picking, setPicking] = useState(correcting);
   const [clock, setClock] = useState(() => initial.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }));
   const [validationError, setValidationError] = useState<string | null>(null);
-  const now = new Date();
   const selected = picking ? vouchedArrivalFromClock(match, clock, timeZone, now) : validVouchArrival(match, planned, now) ? planned : null;
   const time = planned.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone });
   return <AlertDialog title="When did they get there?" message={`${player.displayName}: record when they reached the pitch.`}
     onDismiss={busy ? undefined : onCancel} dismissible={!busy}
     footnote={<View style={styles.content}>
-      <ActionButton label={`${player.arrangedArrivalAt ? 'Planned arrival' : 'At kickoff (on time)'} · ${time}`}
+      <ActionButton label={`${scheduled > now ? 'Now (arrived early)' : player.arrangedArrivalAt ? 'Planned arrival' : 'At kickoff (on time)'} · ${time}`}
         tone={picking ? 'secondary' : 'primary'} disabled={busy || !validVouchArrival(match, planned, now)}
         onPress={() => { setPicking(false); setValidationError(null); }} />
       <ActionButton label="Pick a time" tone={picking ? 'primary' : 'secondary'} disabled={busy} onPress={() => setPicking(true)} />

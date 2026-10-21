@@ -50,8 +50,8 @@ export function arrangedArrivalFromClock(kickoffAt: string, clock: string, timeZ
 
 
 export type VouchArrivalMatch = { kickoffAt: Date | string; durationMin: number; endedAt?: Date | string | null };
-export function defaultVouchArrival(plan: ArrivalPlan, kickoffAt: Date | string): Date {
-  return new Date(plan.arrangedArrivalAt ?? kickoffAt);
+export function defaultVouchArrival(plan: ArrivalPlan, kickoffAt: Date | string, now: Date): Date {
+  return new Date(Math.min(new Date(plan.arrangedArrivalAt ?? kickoffAt).getTime(), now.getTime()));
 }
 export function validVouchArrival(match: VouchArrivalMatch, arrivedAt: Date, now: Date): boolean {
   const kickoff = new Date(match.kickoffAt);

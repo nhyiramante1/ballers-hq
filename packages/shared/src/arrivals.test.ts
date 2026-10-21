@@ -76,9 +76,11 @@ describe('lineup eligibility without turnout eligibility', () => {
 
 describe('vouched arrival time', () => {
   const match = { kickoffAt: kickoff, durationMin: 60 };
-  it('uses the planned time or kickoff, never submission time', () => {
-    expect(defaultVouchArrival({ arrangedArrivalAt: at(30) }, kickoff)).toEqual(at(30));
-    expect(defaultVouchArrival({}, kickoff)).toEqual(kickoff);
+  it('uses planned time or kickoff, capped at now for an early arrival', () => {
+    expect(defaultVouchArrival({ arrangedArrivalAt: at(30) }, kickoff, at(120))).toEqual(at(30));
+    expect(defaultVouchArrival({}, kickoff, at(120))).toEqual(kickoff);
+    expect(defaultVouchArrival({ arrangedArrivalAt: at(30) }, kickoff, at(10))).toEqual(at(10));
+    expect(defaultVouchArrival({}, kickoff, at(-10))).toEqual(at(-10));
   });
   it('bounds arrival by kickoff minus one hour, now and actual end plus grace', () => {
     for (const minutes of [-60, 0, 60, 80]) expect(validVouchArrival(match, at(minutes), at(120))).toBe(true);

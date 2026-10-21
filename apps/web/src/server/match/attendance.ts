@@ -454,7 +454,7 @@ export async function vouchAttendance(
     });
     if (decision === "already_resolved") return decision;
 
-    const arrivedAt = args.arrivedAt ?? defaultVouchArrival(subject, match.kickoffAt);
+    const arrivedAt = args.arrivedAt ?? defaultVouchArrival(subject, match.kickoffAt, now);
     if (!validVouchArrival(match, arrivedAt, now)) throw new ApiError('validation_failed', 'Choose an arrival from one hour before kickoff to now, no later than full time plus grace');
     const inserted = subject.userId ? await tx.insert(attendanceReports).values({
       matchId: args.matchId,

@@ -63,7 +63,7 @@ describe('fair arrivals against migrated PostgreSQL', () => {
     const subject=await f.row(member);
     await expect(vouchAttendance(h.db,{matchId:f.match.id,playerId:subject.id,reporterId:f.people[3].id,now:f.at(10)})).rejects.toMatchObject({code:'forbidden'});
     await vouchAttendance(h.db,{matchId:f.match.id,playerId:subject.id,reporterId:f.people[2].id,now:f.at(11)});
-    expect(await f.row(member)).toMatchObject({checkedInAt:f.at(11),attendance:'late'});
+    expect(await f.row(member)).toMatchObject({checkedInAt:f.at(0),attendance:'present'});
     const detail=await createMatchService(h.db).get(f.match.id,f.people[0].id);
     expect(detail.players.find(p=>p.id===subject.id)?.attendanceVouchedBy).toMatchObject({userId:f.people[2].id,at:f.at(11).toISOString()});
   });
@@ -79,9 +79,9 @@ describe('fair arrivals against migrated PostgreSQL', () => {
     await setRsvp(h.db,{matchId:f.match.id,userId:member,requested:'in',now:f.at(-60)});
     await setRsvp(h.db,{matchId:f.match.id,userId:peer,requested:'in',now:f.at(5)});
     const subject=await f.row(member);
-    await vouchAttendance(h.db,{matchId:f.match.id,playerId:subject.id,reporterId:peer,now:f.at(6)});
-    await vouchAttendance(h.db,{matchId:f.match.id,playerId:subject.id,reporterId:peer,now:f.at(9)});
-    expect(await f.row(member)).toMatchObject({checkedInAt:f.at(6),attendance:'late'});
+    await vouchAttendance(h.db,{matchId:f.match.id,playerId:subject.id,reporterId:peer,arrivedAt:f.at(4),now:f.at(6)});
+    await vouchAttendance(h.db,{matchId:f.match.id,playerId:subject.id,reporterId:peer,arrivedAt:f.at(8),now:f.at(9)});
+    expect(await f.row(member)).toMatchObject({checkedInAt:f.at(4),attendance:'late'});
     await expect(vouchAttendance(h.db,{matchId:f.match.id,playerId:(await f.row(peer)).id,reporterId:peer,now:f.at(9)})).rejects.toMatchObject({code:'forbidden'});
   });
   it('tracks a new Out row but leaves an untracked legacy row unknown', async()=>{

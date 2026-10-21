@@ -243,6 +243,9 @@ describe("mock/server parity probe for historically divergent operations", () =>
       source: player.source,
       isVerified: player.isVerified,
       checkedInAt: player.checkedInAt ? new Date(player.checkedInAt) : null,
+      firstCommittedAt: player.firstCommittedAt ? new Date(player.firstCommittedAt) : null,
+      arrangedArrivalAt: player.arrangedArrivalAt ? new Date(player.arrangedArrivalAt) : null,
+      addedAfterFullTimeAt: player.addedAfterFullTimeAt ? new Date(player.addedAfterFullTimeAt) : null,
       attendance: player.attendance,
     })));
     const checkedInPlayers = match.players.filter((player) => player.checkedInAt !== null && player.userId !== null);
@@ -451,7 +454,8 @@ describe("mock/server parity probe for historically divergent operations", () =>
     });
   });
 
-  it.each(["ordinary", "off-app", "squad"] as const)("keeps %s attendance vouch outcomes aligned", async kind => {
+  it.each((["ordinary", "off-app", "squad"] as const).flatMap(kind =>
+    (["kickoff", "planned", "explicit"] as const).map(mode => ({ kind, mode }))))("keeps $kind attendance vouch outcomes aligned ($mode)", async ({ kind, mode }) => {
     const world = kind === "squad"
       ? squadWorld(true)
       : (() => {
@@ -472,14 +476,20 @@ describe("mock/server parity probe for historically divergent operations", () =>
     state.currentUserId = match.hostId;
     const subject = first(match.players.filter(player => player.userId !== match.hostId), "vouch subject");
     subject.attendance = "no_show";
+    subject.checkedInAt = null;
+    subject.firstCommittedAt = new Date(Date.parse(match.kickoffAt) - 60_000).toISOString();
+    subject.arrangedArrivalAt = mode === 'planned' ? new Date(Date.parse(match.kickoffAt) + 20 * 60_000).toISOString() : null;
+    const arrivedAt = mode === 'explicit' ? new Date(Date.parse(match.kickoffAt) + 10 * 60_000) : undefined;
+    const expectedAt = arrivedAt?.toISOString() ?? subject.arrangedArrivalAt ?? match.kickoffAt;
     await seedServer(state, match);
-    const mockDetail = await createMockApi(state).vouchForPlayer(match.id, subject.id);
+    const mockDetail = await createMockApi(state).vouchForPlayer(match.id, subject.id, arrivedAt ? { arrivedAt: arrivedAt.toISOString() } : {});
     expect(await vouchAttendance(harness.db, {
-      matchId: match.id, playerId: subject.id, reporterId: match.hostId, now: NOW,
+      matchId: match.id, playerId: subject.id, reporterId: match.hostId, arrivedAt, now: NOW,
     })).toBe("vouch");
     const serverDetail = await createMatchService(harness.db).get(match.id, match.hostId);
-    expect(mockDetail.players.find(player => player.id === subject.id)).toMatchObject({ attendance: "late", checkedInAt: NOW.toISOString() });
-    expect(serverDetail.players.find(player => player.id === subject.id)).toMatchObject({ attendance: "late", checkedInAt: NOW.toISOString() });
+    const expected = { attendance: mode === 'explicit' ? 'late' : 'present', checkedInAt: expectedAt };
+    expect(mockDetail.players.find(player => player.id === subject.id)).toMatchObject(expected);
+    expect(serverDetail.players.find(player => player.id === subject.id)).toMatchObject(expected);
   });
 
   it("keeps account and per-match lineup view writes in squad-match parity", async () => {

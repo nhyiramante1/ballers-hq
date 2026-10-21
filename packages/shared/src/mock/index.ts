@@ -4116,7 +4116,7 @@ export function createMockApi(
 
       const parsed = vouchAttendanceInput.safeParse(input);
       if (!parsed.success) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
-      const arrivedAt = parsed.data.arrivedAt !== undefined ? new Date(parsed.data.arrivedAt) : defaultVouchArrival(subject, match.kickoffAt);
+      const arrivedAt = parsed.data.arrivedAt !== undefined ? new Date(parsed.data.arrivedAt) : defaultVouchArrival(subject, match.kickoffAt, state.now);
       if (!validVouchArrival(match, arrivedAt, state.now)) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
       subject.attendance = arrivalAttendance(subject, new Date(match.kickoffAt), arrivedAt);
       subject.checkedInAt = arrivedAt.toISOString();

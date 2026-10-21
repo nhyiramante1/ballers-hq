@@ -512,6 +512,13 @@ describe("played never-locked attendance against a real database", () => {
     expect(event).toMatchObject({ createdAt: NOW, payload: { arrivedAt: planned.toISOString(), reporterId: f.host.id } });
   });
 
+  it('caps the default planned arrival at now when the player arrived early', async () => {
+    const f = await seedMatch(), now = new Date(KICKOFF.getTime() + 10 * 60_000);
+    await harness.db.update(matchPlayers).set({ arrangedArrivalAt: new Date(KICKOFF.getTime() + 30 * 60_000) }).where(eq(matchPlayers.id, f.absent.id));
+    await vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0]).toMatchObject({ checkedInAt: now, attendance: 'present' });
+  });
+
   it('corrects a vouched time and attendance without altering the voucher, and refuses closed review', async () => {
     const f = await seedMatch();
     const late = new Date(KICKOFF.getTime() + 50 * 60_000);
