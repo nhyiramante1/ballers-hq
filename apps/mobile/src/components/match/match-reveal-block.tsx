@@ -16,11 +16,9 @@ import { insufficientRevealCopy, matchPodiumVersion, matchRevealAvailable, perso
 import { markRevealSeen } from '@/lib/reveal-seen-store';
 import { DayRanking } from './day-ranking';
 
-export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; viewerId: string | null }) {
+export function MatchRevealBlock({ match, viewerId, ratingsFirst = false }: { match: MatchDetail; viewerId: string | null; ratingsFirst?: boolean }) {
   const api = useMatchApi();
-  const { mode } = useThemePreference();
   const [profile, setProfile] = useState<MyProfile | null>(null);
-  const [failedImage, setFailedImage] = useState<string | null>(null);
   const available = matchRevealAvailable(match);
   useFocusEffect(useCallback(() => {
     if (available) markRevealSeen(viewerId, match.id);
@@ -30,14 +28,38 @@ export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; view
     void api.me().then(value => { if (active && value.id === viewerId) setProfile(value); }).catch(() => undefined);
     return () => { active = false; };
   }, [api, viewerId]);
-  const version = matchPodiumVersion(match);
-  const url = version ? podiumCardUrl(match.slug, mode, version) : null;
   const data = personalRevealData(match, viewerId, profile?.id === viewerId ? profile : null);
   if (!matchRevealAvailable(match)) return null;
 
+  const personal = data ? <>
+    <ThemedText type="section">Your rating</ThemedText>
+    <PersonalRatingCard data={data} />
+    <ActionButton label="See who rated you" tone="secondary" onPress={() => router.push(`/ratings-received/${match.id}` as never)} />
+  </> : match.ratingReceived?.status === 'not_enough' ? <Section title="Your rating">
+    <ThemedText themeColor="textSecondary">{insufficientRevealCopy(match)}</ThemedText>
+  </Section> : null;
+
   return (
     <View testID="match-reveal-block" style={styles.stack}>
-      <Section title="Match Podium">
+      {ratingsFirst && personal}
+      {ratingsFirst && <DayRanking rows={match.ratingsRevealedAt && Date.parse(match.ratingsRevealedAt) <= Date.now() ? match.dayRanking : null} />}
+      {!ratingsFirst && <>
+      <MatchPodium match={match} />
+      <DayRanking rows={match.ratingsRevealedAt && Date.parse(match.ratingsRevealedAt) <= Date.now() ? match.dayRanking : null} />
+      {personal}
+      </>}
+    </View>
+  );
+}
+
+/** Image state only, with no additional profile/API request when moved below the lineup. */
+export function MatchPodium({ match }: { match: MatchDetail }) {
+  const { mode } = useThemePreference();
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const version = matchPodiumVersion(match);
+  const url = version ? podiumCardUrl(match.slug, mode, version) : null;
+  if (!matchRevealAvailable(match)) return null;
+  return <Section title="Match Podium">
         {url && failedImage !== url ? <Image
           accessibilityLabel="Match podium: top three players with day and current ratings"
           source={{ uri: url }}
@@ -48,17 +70,7 @@ export function MatchRevealBlock({ match, viewerId }: { match: MatchDetail; view
           style={styles.poster}
         /> : <ThemedText themeColor="textSecondary">The match podium image is not available yet. You can share the match link.</ThemedText>}
         <SharePodiumButton slug={match.slug} version={failedImage === url ? null : version} />
-      </Section>
-      <DayRanking rows={match.ratingsRevealedAt && Date.parse(match.ratingsRevealedAt) <= Date.now() ? match.dayRanking : null} />
-      {data ? <>
-        <ThemedText type="section">Your rating</ThemedText>
-        <PersonalRatingCard data={data} />
-        <ActionButton label="See who rated you" tone="secondary" onPress={() => router.push(`/ratings-received/${match.id}` as never)} />
-      </> : match.ratingReceived?.status === 'not_enough' ? <Section title="Your rating">
-        <ThemedText themeColor="textSecondary">{insufficientRevealCopy(match)}</ThemedText>
-      </Section> : null}
-    </View>
-  );
+      </Section>;
 }
 
 const styles = StyleSheet.create({

@@ -16,6 +16,8 @@ const seams = vi.hoisted(() => ({
   recap: [] as Record<string, unknown>[],
   push: vi.fn(),
   wide: false,
+  from: undefined as string | undefined,
+  viewerId: null as string | null,
 }));
 const { passThrough, sectionThrough, nothing } = vi.hoisted(() => ({
   passThrough: ({ children }: { children?: unknown }) => children ?? null,
@@ -32,7 +34,7 @@ vi.mock('@/components/ui/loading-ball', () => ({
 vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
 vi.mock('expo-router', () => ({
   router: { push: seams.push, replace: vi.fn(), back: vi.fn() },
-  useLocalSearchParams: () => ({ id: 'match' }),
+  useLocalSearchParams: () => ({ id: 'match', from: seams.from }),
   useFocusEffect: vi.fn(),
 }));
 vi.mock('@/components/ui/screen', () => ({ Screen: ({ children, wideContext }: { children?: unknown; wideContext?: unknown }) => [children, wideContext] }));
@@ -69,7 +71,7 @@ vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ listSquadMembers
 vi.mock('@/hooks/use-match', () => ({
   useMatch: () => new Proxy({
     match: seams.match,
-    viewerId: null,
+    viewerId: seams.viewerId,
     loading: false,
     pending: false,
     error: null,
@@ -128,6 +130,24 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it.each([false, true])('orders ratings-first entry explicitly, leaving Recent and unmarked links lineup-first (wide=%s)', async wide => {
+    seams.wide = wide; seams.viewerId = 'user-0';
+    const match = await gameTeamFixture();
+    match.awaySquad = null; match.opponentName = null;
+    try {
+      seams.from = 'ratings';
+      const ratings = render(match);
+      expect(ratings.markup.indexOf('day-ranking')).toBeLessThan(ratings.markup.indexOf('team-of-the-game'));
+      expect(ratings.markup.indexOf('team-of-the-game')).toBeLessThan(ratings.markup.indexOf('lineup-pitch-proof'));
+      expect(seams.buttons.findIndex(button => button.label === 'See who rated you')).toBeLessThan(seams.buttons.findIndex(button => button.label === 'Show all 14'));
+      for (const from of [undefined, 'recent', 'unknown']) {
+        seams.from = from;
+        const ordinary = render(match).markup;
+        expect(ordinary.indexOf('lineup-pitch-proof')).toBeLessThan(ordinary.indexOf('day-ranking'));
+        expect(ordinary.indexOf('lineup-pitch-proof')).toBeLessThan(ordinary.indexOf('team-of-the-game'));
+      }
+    } finally { seams.from = undefined; seams.viewerId = null; seams.wide = false; }
+  });
   it('offers Change location only to match controllers before full time', async () => {
     const source = await baseMatch();
     const open = { ...source, status: 'filling' as const, endedAt: null,

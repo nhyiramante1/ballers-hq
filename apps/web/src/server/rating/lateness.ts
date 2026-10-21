@@ -9,8 +9,12 @@ export async function loadLatenessAudits(db: DbLike, matchId: string): Promise<M
   const rows = await db.select({ payload: events.payload }).from(events).where(and(
     eq(events.matchId, matchId), inArray(events.kind, ['rating.lateness.applied', 'rating.lateness.corrected']),
   ));
-  const envelopes = rows.flatMap(row => {
-    const parsed = latenessEnvelopeSchema.safeParse(row.payload);
+  return latenessAuditsFromPayloads(rows.map(row => row.payload));
+}
+
+export function latenessAuditsFromPayloads(payloads: readonly unknown[]): Map<string, LatenessRatingAudit> {
+  const envelopes = payloads.flatMap(payload => {
+    const parsed = latenessEnvelopeSchema.safeParse(payload);
     return parsed.success ? [parsed.data] : [];
   }).sort((a, b) => a.revision - b.revision);
   const result = new Map<string, LatenessRatingAudit>();

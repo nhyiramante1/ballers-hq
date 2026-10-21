@@ -2,11 +2,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { gameTeamFixture } from '@/screen-tests/fixtures/team-of-the-game';
 import { TeamOfTheGame } from './team-of-the-game';
+import { setPitchStyle } from '@/lib/pitch-style';
 
 vi.mock('expo-image', () => ({ Image: 'img' }));
+vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('@/providers/theme-preference-provider', () => ({ useThemePreference: () => ({ mode: 'dark' }) }));
 
 it('renders the real pitch and seven real-shirt markers with day scores, not cumulative scores', async () => {
+  setPitchStyle('flat');
   const match = await gameTeamFixture();
   match.dayRanking![0] = { ...match.dayRanking![0]!, hidden: true };
   const html = renderToStaticMarkup(<TeamOfTheGame match={match} viewerId="user-0" />);
@@ -27,4 +30,17 @@ it('renders a small team of two, and hides if the reveal marker is missing', asy
   expect(html).toContain('2 of 4 rated players');
   expect(html.match(/data-testid="game-team-/g)).toHaveLength(2);
   expect(renderToStaticMarkup(<TeamOfTheGame match={{ ...match, ratingsRevealedAt: null }} viewerId={null} />)).toBe('');
+});
+
+it('follows the saved pitch preference and uses half flat only up to five selected players', async () => {
+  const small = await gameTeamFixture(4), large = await gameTeamFixture(14);
+  const render = (match: typeof small) => renderToStaticMarkup(<TeamOfTheGame match={match} viewerId={null} />);
+  setPitchStyle('flat');
+  expect(render(small)).toContain('Half flat pitch');
+  expect(render(large)).toContain('Full flat pitch');
+  setPitchStyle('angled');
+  expect(render(small)).toContain('Full angled pitch');
+  expect(render(large)).toContain('Full angled pitch');
+  expect(render(large)).toContain('Share Team of the Game');
+  setPitchStyle('flat');
 });

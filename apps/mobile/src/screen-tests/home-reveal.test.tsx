@@ -130,7 +130,7 @@ describe('actual Home after reveal', () => {
     expect(html).not.toContain('Preview reveal designs');
     seams.buttons.find(button => button.label === 'See ratings')!.onPress();
     expect(seams.markSeen).toHaveBeenCalledWith(seams.viewer!.id, match.id);
-    expect(seams.push).toHaveBeenCalledWith(`/match/${match.id}`);
+    expect(seams.push).toHaveBeenCalledWith(`/match/${match.id}?from=ratings`);
   });
   it.each([false, true])('gives non-players a podium action without a personal figure (wide: %s)', wide => {
     seams.wide = wide;

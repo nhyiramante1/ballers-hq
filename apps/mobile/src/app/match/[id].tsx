@@ -26,7 +26,7 @@ import { RsvpControl } from '@/components/match/rsvp-control';
 import { rsvpSideOptions } from '@/view-models/rsvp-side';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ResultCardShare } from '@/components/match/result-card-share';
-import { MatchRevealBlock } from '@/components/match/match-reveal-block';
+import { MatchRevealBlock, MatchPodium } from '@/components/match/match-reveal-block';
 import { TeamOfTheGame } from '@/components/match/team-of-the-game';
 import { matchRevealAvailable } from '@/view-models/match-reveal';
 import { ThemedText } from '@/components/themed-text';
@@ -60,7 +60,7 @@ import { addPlayerAvailability, attendanceReview, canRemovePlayer, countsAsConfi
 import { acceptsActions, canApproveGuest, canRejectGuest, cancelledMatchPresentation, cancelAvailability, closedCopy, countdownLabel, dropOutNotice, hostHandoffCandidates, lineupIsProvisional, rosterSections, separateRoster, showsPreMatchSections, showsRejoinPrompt, playedOnLabel, showsLockProgress, viewerCanManageGuests } from '@/view-models/match';
 
 export default function MatchDetailScreen() {
-  const params = useLocalSearchParams<{ id: string; omw?: string; notcoming?: string }>();
+  const params = useLocalSearchParams<{ id: string; omw?: string; notcoming?: string; from?: string }>();
   const matchId = typeof params.id === 'string' ? params.id : '';
   const theme = useTheme();
   const wideWeb = useWideWebLayout();
@@ -559,9 +559,12 @@ export default function MatchDetailScreen() {
         ]} />}
       {finished && !match.attendanceUnrecorded && (
         <>
-          {matchRevealAvailable(match) ? <MatchRevealBlock match={match} viewerId={viewerId} /> : <Section title={match.title?.trim() || matchTitle(match)}>
+          {matchRevealAvailable(match) && params.from === 'ratings' ? <>
+            <MatchRevealBlock match={match} viewerId={viewerId} ratingsFirst />
+            <TeamOfTheGame match={match} viewerId={viewerId} />
+          </> : !matchRevealAvailable(match) ? <Section title={match.title?.trim() || matchTitle(match)}>
             <ResultCardShare match={match} />
-          </Section>}
+          </Section> : null}
         </>
       )}
       {!wideWeb && checkInCall && (
@@ -1063,7 +1066,11 @@ export default function MatchDetailScreen() {
           ))}
         </Section>
       )}
-      <TeamOfTheGame match={match} viewerId={viewerId} />
+      {params.from !== 'ratings' && matchRevealAvailable(match) && <>
+        <MatchRevealBlock match={match} viewerId={viewerId} />
+        <TeamOfTheGame match={match} viewerId={viewerId} />
+      </>}
+      {params.from === 'ratings' && matchRevealAvailable(match) && <MatchPodium match={match} />}
       {/* Above the RSVP section on purpose — the record of what happened belongs before
           the now-closed controls that used to decide it, not after them. */}
       {review && (
