@@ -16,7 +16,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { submitRating } from "../rating/service";
-import { adjudicateNoShows, undoAttendanceVouch, vouchAttendance } from "./attendance";
+import { adjudicateNoShows, undoAttendanceVouch, vouchAttendance, correctVouchedArrival } from "./attendance";
 import { createMatchService } from "./service";
 import { addPlayer } from "./add-player";
 import { repairVouchArrivals } from "./vouch-arrival-repair";
@@ -325,7 +325,7 @@ describe("played never-locked attendance against a real database", () => {
 
     await expect(harness.db.select({ attendance: matchPlayers.attendance })
       .from(matchPlayers).where(eq(matchPlayers.id, teammate.row.id)))
-      .resolves.toEqual([{ attendance: "late" }]);
+      .resolves.toEqual([{ attendance: "present" }]);
   });
 
   it("never lets somebody vouch for themselves", async () => {
@@ -467,7 +467,7 @@ describe("played never-locked attendance against a real database", () => {
       const now = new Date(NOW.getTime() + iteration * 60_000);
       await vouchAttendance(harness.db, { matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now });
       expect(await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, world.absent.id)))
-        .toMatchObject([{ attendance: "late", checkedInAt: now }]);
+        .toMatchObject([{ attendance: "present", checkedInAt: KICKOFF }]);
       expect((await createMatchService(harness.db).get(world.match.id, world.host.id)).players.find(player => player.id === world.absent.id))
         .toMatchObject({ canUndoAttendanceVouch: true });
       await undoAttendanceVouch(harness.db, { matchId: world.match.id, playerId: world.absent.id, reporterId: world.host.id, now });
@@ -521,4 +521,67 @@ describe("played never-locked attendance against a real database", () => {
         payload: expect.objectContaining({ originalReporterId: voucher.user.id, byHost: true }),
       })]);
   });
+  it('defaults an after-game vouch to the arranged arrival and keeps the submission timestamp separate', async () => {
+    const f = await seedMatch();
+    const planned = new Date(KICKOFF.getTime() + 30 * 60_000);
+    await harness.db.update(matchPlayers).set({ arrangedArrivalAt: planned, firstCommittedAt: new Date(KICKOFF.getTime() - 60_000) }).where(eq(matchPlayers.id, f.absent.id));
+    await vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now: NOW });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0])
+      .toMatchObject({ checkedInAt: planned, attendance: 'present' });
+    const [event] = await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'attendance.vouched')));
+    expect(event).toMatchObject({ createdAt: NOW, payload: { arrivedAt: planned.toISOString(), reporterId: f.host.id } });
+  });
+
+  it('caps the default planned arrival at now when the player arrived early', async () => {
+    const f = await seedMatch(), now = new Date(KICKOFF.getTime() + 10 * 60_000);
+    await harness.db.update(matchPlayers).set({ arrangedArrivalAt: new Date(KICKOFF.getTime() + 30 * 60_000) }).where(eq(matchPlayers.id, f.absent.id));
+    await vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0]).toMatchObject({ checkedInAt: now, attendance: 'present' });
+  });
+
+  it('corrects a vouched time and attendance without altering the voucher, and refuses closed review', async () => {
+    const f = await seedMatch();
+    const late = new Date(KICKOFF.getTime() + 50 * 60_000);
+    await vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, arrivedAt: late, now: NOW });
+    await correctVouchedArrival(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, arrivedAt: KICKOFF, now: NOW });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0]).toMatchObject({ checkedInAt: KICKOFF, attendance: 'present' });
+    const [audit] = await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'attendance.vouch_time_corrected')));
+    expect(audit?.payload).toMatchObject({ previousArrivedAt: late.toISOString(), arrivedAt: KICKOFF.toISOString(), reporterId: f.host.id });
+    const detail = await createMatchService(harness.db).get(f.match.id, f.host.id);
+    expect(detail.players.find(row => row.id === f.absent.id)).toMatchObject({ canCorrectVouchAttendance: true });
+    await harness.db.update(matches).set({ ratingsRevealedAt: NOW, status: 'settled' }).where(eq(matches.id, f.match.id));
+    await expect(correctVouchedArrival(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, arrivedAt: late, now: NOW }))
+      .rejects.toMatchObject({ code: 'rsvp_closed' });
+  });
+
+  it.each([-61, 81, 121])('rejects an explicit out-of-bounds arrival at kickoff %+d minutes', async minutes => {
+    const f = await seedMatch();
+    await expect(vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id,
+      arrivedAt: new Date(KICKOFF.getTime() + minutes * 60_000), now: NOW })).rejects.toMatchObject({ code: 'validation_failed' });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, f.absent.id)))[0]?.checkedInAt).toBeNull();
+  });
+
+  it('never edits a self check-in and refuses a teammate who is not a controller', async () => {
+    const f = await seedMatch();
+    const [hostRow] = await harness.db.select().from(matchPlayers).where(and(eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.host.id)));
+    await expect(correctVouchedArrival(harness.db, { matchId: f.match.id, playerId: hostRow!.id, reporterId: f.host.id, arrivedAt: KICKOFF, now: NOW }))
+      .rejects.toMatchObject({ code: 'forbidden' });
+    await vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now: NOW });
+    await expect(correctVouchedArrival(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.player.id, arrivedAt: KICKOFF, now: NOW }))
+      .rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('lets a controller correct an accountless vouched arrival and exposes that action in the match detail', async () => {
+    const f = await seedMatch();
+    const [guest] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id, guestName: 'Guest player',
+      source: 'web_guest', isVerified: true, rsvp: 'in', attendance: 'unknown' }).returning();
+    await vouchAttendance(harness.db, { matchId: f.match.id, playerId: guest!.id, reporterId: f.host.id, now: NOW });
+    const detail = await createMatchService(harness.db).get(f.match.id, f.host.id);
+    expect(detail.players.find(row => row.id === guest!.id)).toMatchObject({ canCorrectVouchAttendance: true });
+    await correctVouchedArrival(harness.db, { matchId: f.match.id, playerId: guest!.id, reporterId: f.host.id,
+      arrivedAt: new Date(KICKOFF.getTime() + 10 * 60_000), now: NOW });
+    expect((await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, guest!.id)))[0]?.checkedInAt)
+      .toEqual(new Date(KICKOFF.getTime() + 10 * 60_000));
+  });
+
 });

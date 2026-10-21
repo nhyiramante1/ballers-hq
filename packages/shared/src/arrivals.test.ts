@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalAttendance, arrivalCommitment, arrivalLabel, validArrangedArrival, arrangedArrivalFromClock, lineupEligible } from './arrivals';
+import { arrivalAttendance, arrivalCommitment, arrivalLabel, validArrangedArrival, arrangedArrivalFromClock, lineupEligible, defaultVouchArrival, validVouchArrival, vouchedArrivalFromClock } from './arrivals';
 import { countsAsConfirmed } from './match-rules';
 import { punctualityMinutes, showRate } from './reliability';
 const kickoff = new Date('2026-10-20T21:00:00Z');
@@ -70,5 +70,28 @@ describe('lineup eligibility without turnout eligibility', () => {
     expect(lineupEligible({ ...player, rsvp: 'out' })).toBe(false);
     expect(lineupEligible({ ...player, checkedInAt: at(30) })).toBe(true);
     expect(countsAsConfirmed({ ...player, checkedInAt: at(30) })).toBe(true);
+  });
+});
+
+
+describe('vouched arrival time', () => {
+  const match = { kickoffAt: kickoff, durationMin: 60 };
+  it('uses planned time or kickoff, capped at now for an early arrival', () => {
+    expect(defaultVouchArrival({ arrangedArrivalAt: at(30) }, kickoff, at(120))).toEqual(at(30));
+    expect(defaultVouchArrival({}, kickoff, at(120))).toEqual(kickoff);
+    expect(defaultVouchArrival({ arrangedArrivalAt: at(30) }, kickoff, at(10))).toEqual(at(10));
+    expect(defaultVouchArrival({}, kickoff, at(-10))).toEqual(at(-10));
+  });
+  it('bounds arrival by kickoff minus one hour, now and actual end plus grace', () => {
+    for (const minutes of [-60, 0, 60, 80]) expect(validVouchArrival(match, at(minutes), at(120))).toBe(true);
+    for (const minutes of [-61, 81, 121]) expect(validVouchArrival(match, at(minutes), at(120))).toBe(false);
+    expect(validVouchArrival(match, at(10), at(9))).toBe(false);
+    expect(validVouchArrival({ ...match, endedAt: at(20) }, at(41), at(120))).toBe(false);
+  });
+  it('reads squad-local clock times before kickoff and across midnight', () => {
+    const midnight = { kickoffAt: '2026-10-21T03:30:00Z', durationMin: 120 };
+    expect(vouchedArrivalFromClock(midnight, '23:00', 'America/New_York', new Date('2026-10-21T06:00:00Z'))?.toISOString()).toBe('2026-10-21T03:00:00.000Z');
+    expect(vouchedArrivalFromClock(midnight, '00:30', 'America/New_York', new Date('2026-10-21T06:00:00Z'))?.toISOString()).toBe('2026-10-21T04:30:00.000Z');
+    expect(vouchedArrivalFromClock(midnight, '99:12', 'America/New_York', new Date('2026-10-21T06:00:00Z'))).toBeNull();
   });
 });

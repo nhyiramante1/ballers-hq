@@ -40,3 +40,14 @@ describe('settled arrival audit and presentation',()=>{
   expect(onTime.minutesLate).toBe(0);expect(latenessSummary(onTime)).toBe('Joined on the day');
  });
 });
+
+
+it('recomputes the lateness adjustment from a corrected vouched arrival, not the submission time', () => {
+  const kickoffAt = new Date('2026-10-20T20:00:00Z');
+  const input = { rawEngineScore: 85, raterCount: 5, kickoffAt, attendance: 'late', firstCommittedAt: new Date('2026-10-20T18:00:00Z'),
+    arrangedArrivalAt: new Date('2026-10-20T20:20:00Z') };
+  const wrong = settledArrivalRating({ ...input, checkedInAt: new Date('2026-10-20T21:10:00Z') });
+  const corrected = settledArrivalRating({ ...input, checkedInAt: new Date('2026-10-20T20:20:00Z') });
+  expect(wrong.adjustedEngineScore).toBeLessThan(corrected.adjustedEngineScore);
+  expect(corrected.minutesLate).toBe(0);
+});

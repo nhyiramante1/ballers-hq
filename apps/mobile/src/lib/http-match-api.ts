@@ -390,12 +390,14 @@ export function createHttpMatchApi({
     // CV-35. Cross-lane, declared: adding `vouchForPlayer` to `MatchApi` forces every
     // implementation to exist. The route already exists server-side — it is the client half
     // that was missing.
-    vouchForPlayer: (matchId, playerId) =>
+    vouchForPlayer: (matchId, playerId, input = {}) =>
       post(
         routes.vouch(encodeURIComponent(matchId), encodeURIComponent(playerId)),
-        {},
+        input,
         matchDetailSchema,
       ),
+    correctVouchedArrival: (matchId, playerId, input) => request(routes.vouch(encodeURIComponent(matchId), encodeURIComponent(playerId)),
+      matchDetailSchema, { method: 'PATCH', body: JSON.stringify(input) }),
     undoVouchForPlayer: (matchId, playerId) =>
       request(
         routes.vouch(encodeURIComponent(matchId), encodeURIComponent(playerId)),

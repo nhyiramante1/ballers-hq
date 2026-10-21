@@ -53,6 +53,8 @@ function completedSquadMatch() {
 describe("ratePlayer", () => {
   it('counts a newly vouched peer, not an existing present peer deliberately skipped', async () => {
     const { seed, match, ratee } = completedWithCheckedInPeers();
+    match.kickoffAt = new Date(seed.now.getTime() - 120 * 60_000).toISOString();
+    match.endedAt = new Date(seed.now.getTime() - 60 * 60_000).toISOString();
     const later = match.players.find(p => p.userId && p.userId !== seed.currentUserId && p.id !== ratee.id)!;
     later.checkedInAt = null;
     later.attendance = 'unknown';

@@ -21,6 +21,8 @@ function completedWithNoShow() {
   const seed = createFixtureState();
   const match = seed.matches.find((entry) => entry.hostId === seed.currentUserId)!;
   match.status = "completed";
+  match.kickoffAt = new Date(seed.now.getTime() - 2 * 60 * 60_000).toISOString();
+  match.endedAt = new Date(seed.now.getTime() - 60 * 60_000).toISOString();
   const viewer = match.players.find((player) => player.userId === seed.currentUserId)!;
   viewer.checkedInAt = viewer.checkedInAt ?? new Date().toISOString();
   viewer.attendance = "present";
@@ -65,6 +67,8 @@ describe("vouchForPlayer", () => {
   it("refuses before the match is over, when there is nothing to correct", async () => {
     const { seed, matchId, subjectId } = completedWithNoShow();
     seed.matches.find((entry) => entry.id === matchId)!.status = "filling";
+    seed.matches.find(entry => entry.id === matchId)!.kickoffAt = new Date(seed.now.getTime() + 60 * 60_000).toISOString();
+    seed.matches.find(entry => entry.id === matchId)!.endedAt = null;
     const api = createMockApi(seed);
 
     await expectCode(api.vouchForPlayer(matchId, subjectId), "rsvp_closed");
@@ -83,6 +87,8 @@ describe("vouchForPlayer", () => {
     const seed = createFixtureState();
     const match = seed.matches.find((entry) => entry.hostId === seed.currentUserId)!;
     match.status = "completed";
+  match.kickoffAt = new Date(seed.now.getTime() - 2 * 60 * 60_000).toISOString();
+  match.endedAt = new Date(seed.now.getTime() - 60 * 60_000).toISOString();
     const self = match.players.find((player) => player.userId === seed.currentUserId)!;
     self.attendance = "no_show";
     const api = createMockApi(seed);
@@ -114,4 +120,17 @@ describe("vouchForPlayer", () => {
       "not_found",
     );
   });
+});
+
+
+it('defaults to planned arrival, corrects it, and keeps self check-ins uneditable', async () => {
+  const { seed, matchId, subjectId } = completedWithNoShow();
+  const match = seed.matches.find(row => row.id === matchId)!, subject = match.players.find(row => row.id === subjectId)!;
+  subject.arrangedArrivalAt = new Date(Date.parse(match.kickoffAt) + 30 * 60_000).toISOString();
+  const api = createMockApi(seed), vouched = await api.vouchForPlayer(matchId, subjectId);
+  expect(vouched.players.find(row => row.id === subjectId)?.checkedInAt).toBe(subject.arrangedArrivalAt);
+  const corrected = await api.correctVouchedArrival(matchId, subjectId, { arrivedAt: match.kickoffAt });
+  expect(corrected.players.find(row => row.id === subjectId)?.checkedInAt).toBe(match.kickoffAt);
+  const self = match.players.find(row => row.userId === seed.currentUserId)!;
+  await expectCode(api.correctVouchedArrival(matchId, self.id, { arrivedAt: match.kickoffAt }), 'forbidden');
 });

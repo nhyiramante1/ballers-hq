@@ -3,7 +3,7 @@ import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } f
 import { canChangeMatchVenue } from '../match-rules';
 import { canRemoveFromHistory, historyRemovalAvailableAt, NOT_PLAYED_UNDO_MS } from '../history-visibility';
 import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
-import { arrivalAttendance, arrivalCommitment, comingLater, lineupEligible, validArrangedArrival } from "../arrivals";
+import { arrivalAttendance, defaultVouchArrival, validVouchArrival, arrivalCommitment, comingLater, lineupEligible, validArrangedArrival } from "../arrivals";
 import { recapRatingsForMatch } from "../rating/recap";
 import { dayRankingForMatch } from '../day-ranking';
 import { checkInAttendance, controllerLineupClosesAt, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS, playerHasArrived } from "../match-rules";
@@ -15,6 +15,7 @@ import type {
   CancelMatchInput,
   CreateSquadInput,
   CreateSquadVenueInput,
+  VouchAttendanceInput,
   SquadVenue,
   DeleteAccountInput,
   DeleteAccountOutcome,
@@ -86,6 +87,8 @@ import {
   createMatchInput,
   createSquadInput,
   createSquadVenueInput,
+  vouchAttendanceInput,
+  correctVouchedArrivalInput,
   guestTapInInput,
   renameSquadInput,
   reportMatchResultInput,
@@ -278,7 +281,8 @@ export interface MatchApi {
    * person's show rate and offer them no way to contest it, which is why the register ranks
    * this the highest-impact of the missing surfaces.
    */
-  vouchForPlayer(matchId: string, playerId: string): Promise<MatchDetail>;
+  vouchForPlayer(matchId: string, playerId: string, input?: VouchAttendanceInput): Promise<MatchDetail>;
+  correctVouchedArrival(matchId: string, playerId: string, input: { arrivedAt: string }): Promise<MatchDetail>;
   undoVouchForPlayer(matchId: string, playerId: string): Promise<MatchDetail>;
   /** Stores one optional peer rating during the completed-match window. */
   ratePlayer(
@@ -823,6 +827,8 @@ function recompute(
           player.userId !== currentUserId &&
           ((canManageRoster && ((player.squadId ?? match.squad.id) === match.squad.id ? controlsHome : controlsAway)) ||
             ((player.squadId ?? match.squad.id) === (currentPlayer?.squadId ?? match.squad.id) && currentPlayer?.checkedInAt != null)),
+        canCorrectVouchAttendance: (match.status === 'live' || match.status === 'completed') && player.attendanceVouchedBy != null
+          && canManageRoster && (!match.awaySquad || ((player.squadId ?? match.squad.id) === match.squad.id ? controlsHome : controlsAway)),
         canUndoAttendanceVouch:
           match.status === "completed" &&
           (player.attendance === "present" || player.attendance === "late") &&
@@ -1859,8 +1865,8 @@ export function createMockApi(
             ? Math.max(...state.ratings.filter(r => r.matchId === match.id && r.raterId === state.currentUserId && r.submittedAt).map(r => Date.parse(r.submittedAt!))) : null,
           ratedUserIds: new Set(state.ratings.filter(r => r.matchId === match.id && r.raterId === state.currentUserId).map(r => r.rateeId)),
           candidates: players.map(player => ({ userId: player.userId, eligible: player.showAsRatingCandidateToViewer === true,
-            addedAt: null, presentAt: player.checkedInAt ? Date.parse(player.checkedInAt)
-              : player.attendanceVouchedBy?.at ? Date.parse(player.attendanceVouchedBy.at) : null })),
+            addedAt: null, presentAt: player.attendanceVouchedBy?.at ? Date.parse(player.attendanceVouchedBy.at)
+              : player.checkedInAt ? Date.parse(player.checkedInAt) : null })),
         }) : 0,
         canOfferOrganizer: match.viewer.canOfferOrganizer === true &&
           (organizerOffers[match.id] == null || !organizerCandidateAvailable(organizerOffers[match.id]!)),
@@ -4092,7 +4098,7 @@ export function createMockApi(
      * vouched for is a no-op rather than a failure — the honest answer, since the thing the
      * caller wanted is already true.
      */
-    async vouchForPlayer(matchId, playerId) {
+    async vouchForPlayer(matchId, playerId, input = {}) {
       const match = findMatch(matchId);
       const status = recompute(match, state.players, state.squads, state.currentUserId,
         state.now, state.ratings, state.ratingsRevealedAt).status;
@@ -4123,8 +4129,12 @@ export function createMockApi(
         (subject.rsvp === "in" || subject.rsvp === "conditional") && subject.isVerified);
       if (!repairable) return copy(updated(match));
 
-      subject.attendance = arrivalAttendance(subject, new Date(match.kickoffAt), state.now);
-      subject.checkedInAt = state.now.toISOString();
+      const parsed = vouchAttendanceInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
+      const arrivedAt = parsed.data.arrivedAt !== undefined ? new Date(parsed.data.arrivedAt) : defaultVouchArrival(subject, match.kickoffAt, state.now);
+      if (!validVouchArrival(match, arrivedAt, state.now)) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
+      subject.attendance = arrivalAttendance(subject, new Date(match.kickoffAt), arrivedAt);
+      subject.checkedInAt = arrivedAt.toISOString();
       subject.attendanceVouchedBy = {
         userId: state.currentUserId,
         at: state.now.toISOString(),
@@ -4132,6 +4142,23 @@ export function createMockApi(
       };
       subject.canVouchAttendance = false;
       subject.canUndoAttendanceVouch = true;
+      return copy(updated(match));
+    },
+
+    async correctVouchedArrival(matchId, playerId, input) {
+      const match = findMatch(matchId);
+      const status = recompute(match, state.players, state.squads, state.currentUserId, state.now, state.ratings, state.ratingsRevealedAt).status;
+      if (status !== 'live' && status !== 'completed') throw new ApiClientError('rsvp_closed', 'Attendance review has closed');
+      const subject = match.players.find(player => player.id === playerId);
+      if (!subject) throw new ApiClientError('not_found', 'Player not found');
+      if (!controlsPlayerSide(match, subject.squadId ?? null) || !subject.attendanceVouchedBy
+        || (subject.attendance !== 'present' && subject.attendance !== 'late')) throw new ApiClientError('forbidden', 'Only a controller can correct a vouched arrival');
+      const parsed = correctVouchedArrivalInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
+      const arrivedAt = new Date(parsed.data.arrivedAt);
+      if (!validVouchArrival(match, arrivedAt, state.now)) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
+      subject.checkedInAt = arrivedAt.toISOString();
+      subject.attendance = arrivalAttendance(subject, new Date(match.kickoffAt), arrivedAt);
       return copy(updated(match));
     },
 

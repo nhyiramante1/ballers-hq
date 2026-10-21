@@ -1,5 +1,5 @@
 import { zonedParts, zonedWallTimeToUtc } from "./time";
-import { countsAsConfirmed, playerHasArrived, type ConfirmablePlayer } from './match-rules';
+import { countsAsConfirmed, playerHasArrived, type ConfirmablePlayer, lineupClosesAt } from './match-rules';
 /** Durable arrival semantics shared by server, mock and both clients. */
 export type ArrivalPlan = { firstCommittedAt?: Date | string | null; arrangedArrivalAt?: Date | string | null; addedAfterFullTimeAt?: Date | string | null };
 const ms = (value: Date | string) => new Date(value).getTime();
@@ -46,4 +46,29 @@ export function arrangedArrivalFromClock(kickoffAt: string, clock: string, timeZ
     eta = zonedWallTimeToUtc({ year: nextDay.getUTCFullYear(), month: nextDay.getUTCMonth()+1, day: nextDay.getUTCDate(), hour: Number(clockMatch[1]), minute: Number(clockMatch[2]) }, timeZone);
   }
   return eta.getTime() > kickoff.getTime() && eta.getTime() <= kickoff.getTime()+180*60_000 ? eta.toISOString() : null;
+}
+
+
+export type VouchArrivalMatch = { kickoffAt: Date | string; durationMin: number; endedAt?: Date | string | null };
+export function defaultVouchArrival(plan: ArrivalPlan, kickoffAt: Date | string, now: Date): Date {
+  return new Date(Math.min(new Date(plan.arrangedArrivalAt ?? kickoffAt).getTime(), now.getTime()));
+}
+export function validVouchArrival(match: VouchArrivalMatch, arrivedAt: Date, now: Date): boolean {
+  const kickoff = new Date(match.kickoffAt);
+  const closes = lineupClosesAt(kickoff, match.durationMin, match.endedAt ? new Date(match.endedAt) : null);
+  return Number.isFinite(arrivedAt.getTime()) && arrivedAt.getTime() >= kickoff.getTime() - 60 * 60_000
+    && arrivedAt <= now && arrivedAt <= closes;
+}
+/** Read a clock in the squad timezone, including before kickoff or across midnight. */
+export function vouchedArrivalFromClock(match: VouchArrivalMatch, clock: string, timeZone: string, now: Date): Date | null {
+  const parsed = /^(\d{1,2}):(\d{2})$/.exec(clock.trim());
+  if (!parsed || Number(parsed[1]) > 23 || Number(parsed[2]) > 59) return null;
+  const parts = zonedParts(new Date(match.kickoffAt), timeZone);
+  for (const offset of [-1, 0, 1]) {
+    const day = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + offset));
+    const at = zonedWallTimeToUtc({ year: day.getUTCFullYear(), month: day.getUTCMonth() + 1, day: day.getUTCDate(),
+      hour: Number(parsed[1]), minute: Number(parsed[2]), second: 0 }, timeZone);
+    if (validVouchArrival(match, at, now)) return at;
+  }
+  return null;
 }
