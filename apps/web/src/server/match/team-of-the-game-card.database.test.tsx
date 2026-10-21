@@ -44,7 +44,8 @@ it('builds an anonymous current version in exactly one query, without hidden sco
   expect(spy).toHaveBeenCalledOnce(); spy.mockRestore();
   expect(card?.players).toHaveLength(7);
   expect(card?.players.find(player => player.name === 'Player 0')?.score).toBeNull();
-  const html = renderToStaticMarkup(<TeamOfTheGamePoster card={card!} theme="light" shirtSources={{}} />);
+  expect(card?.version).toMatch(/^tg2-/);
+  const html = renderToStaticMarkup(<TeamOfTheGamePoster card={card!} theme="light" shirtSources={{}} turfSource="data:image/png;base64," />);
   expect(html).not.toContain('★');
   expect(html).not.toContain('GK · 100');
   expect(card?.half).toBe(false);
@@ -88,6 +89,8 @@ it('renders once per version/theme, revalidates in one query, and never re-rende
   const resolve = await GET(new Request(root), context);
   expect(resolve.status).toBe(307); expect(cache.renders).toBe(0);
   const url = resolve.headers.get('location')!;
+  expect((await GET(new Request(url.replace('tg2-', 'tg1-')), context)).status).toBe(404);
+  expect(cache.renders).toBe(0);
   const [png, concurrent] = await Promise.all([GET(new Request(url), context), GET(new Request(url), context)]);
   expect(concurrent.status).toBe(200);
   expect(png.status).toBe(200); expect(cache.renders).toBe(1);

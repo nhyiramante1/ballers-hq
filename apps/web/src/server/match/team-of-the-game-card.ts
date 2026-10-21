@@ -75,5 +75,5 @@ export async function loadGameTeamCard(db: Db, slug: string, now = new Date()): 
     timezone: base.timezone, venue: base.venue, half: team.players.length <= 5,
     players: selected.map(({ player, position, score, xPercent, yPercent }) => ({ id: player.id, name: player.displayName,
       number: player.jerseyNo, colour: player.team === 'b' ? match.teamBColour : match.teamAColour, position, score, xPercent, yPercent })) };
-  return { ...card, version: `tg1-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}` };
+  return { ...card, version: `tg2-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}` };
 }
