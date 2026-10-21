@@ -15,6 +15,7 @@ import { ProfileFields } from '@/components/account/profile-fields';
 import { BlockedPlayersSection } from '@/components/account/blocked-players-section';
 import { AccountActionButton } from '@/components/account/account-action-button';
 import { SettingsGroup, SettingsRow } from '@/components/account/settings-group';
+import { FeedbackEntry } from '@/components/ui/feedback-entry';
 import {
   accountControls,
   profileFormErrors,
@@ -395,6 +396,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
           onSwitchMode={(target) => { void switchMode(target); }}
         />
       ) : undefined}>
+      {asTab && <FeedbackEntry placement="profile" />}
       {!asTab && (
         <View style={styles.pinnedRow}>
           <BackButton />
@@ -601,7 +603,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
       */}
       {!(asTab && wideWeb) && (
         <SettingsGroup title="SOMETHING WRONG?">
-          <SettingsRow title="Report a bug or ask for something" onPress={() => router.push('/feedback')} />
+          <SettingsRow title="Send feedback" onPress={() => router.push('/feedback')} />
         </SettingsGroup>
       )}
 

@@ -6,6 +6,7 @@ import { APP_NAME } from '@campus-ball/shared/config';
 import { ThemedText } from '@/components/themed-text';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ActionButton } from '@/components/ui/action-button';
+import { FeedbackEntry } from '@/components/ui/feedback-entry';
 import { StatTile } from '@/components/player/stat-tile';
 import { HowItWorks } from '@/components/ui/how-it-works';
 import { NewPlayerGuide } from '@/components/ui/new-player-guide';
@@ -188,6 +189,7 @@ export function HomeScreen() {
         <HomeHistoryList matches={homeHistory(matches, homeResult?.id)} />
         {!wideWeb && run && <YourRunCard run={run} />}
       </>}
+      <FeedbackEntry placement="home" />
     </Screen>
   );
 }

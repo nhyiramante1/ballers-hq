@@ -9,6 +9,7 @@ import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
+import { FeedbackEntry } from '@/components/ui/feedback-entry';
 import { ActionButton } from '@/components/ui/action-button';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
@@ -168,6 +169,7 @@ function ProfileScreen() {
           onSwitchMode={(target) => { void switchMode(target); }}
         />
       ) : undefined}>
+      <FeedbackEntry placement="profile" />
       {/* The caption only introduces the empty and error states. When the card is real the
           jersey is the first thing on screen and introduces itself, so the label would just
           be a smaller, weaker restatement of the shirt below it. */}

@@ -40,7 +40,6 @@ export function ProfileWideContext({
     <View style={styles.column} accessibilityLabel="Profile context">
       <SettingsGroup title="ACCOUNT">
         {showAccount && <SettingsRow title="Account" onPress={() => router.push('/account')} />}
-        <SettingsRow title="Send feedback" onPress={() => router.push('/feedback')} />
         {showTour && (
           <SettingsRow
             title="Show me around"

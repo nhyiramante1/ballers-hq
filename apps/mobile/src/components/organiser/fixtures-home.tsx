@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
+import { FeedbackEntry } from '@/components/ui/feedback-entry';
 import { CornerActionButton } from '@/components/ui/corner-action-button';
 import { HowItWorks } from '@/components/ui/how-it-works';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
@@ -84,6 +85,7 @@ export function FixturesHome() {
           <FixtureList title="Recent results" matches={sections.played} />
         </>
       )}
+      <FeedbackEntry placement="home" />
     </Screen>
   );
 }

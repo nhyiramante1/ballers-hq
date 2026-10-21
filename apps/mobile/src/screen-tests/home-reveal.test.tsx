@@ -78,6 +78,22 @@ function render(nonPlayer = false, extra: Partial<MatchDetail> = {}, upcoming = 
 }
 
 describe('actual Home after reveal', () => {
+  it('keeps feedback below the empty Home content too', () => {
+    seams.matches = [];
+    const html = renderToStaticMarkup(<HomeScreen />);
+    expect(html.indexOf('home-feedback')).toBeGreaterThan(html.indexOf('No matches upcoming'));
+    expect(html).toContain('Something off or missing?');
+  });
+
+  it.each([false, true])('keeps feedback after match content (wide: %s)', wide => {
+    seams.wide = wide;
+    const html = render(false, {}, true);
+    expect(html).toContain('Something off or missing?');
+    expect(html.match(/data-testid="home-feedback"/g)).toHaveLength(1);
+    expect(html.indexOf('home-feedback')).toBeGreaterThan(html.indexOf('result-actions-marker'));
+    expect(html.indexOf('home-feedback')).toBeGreaterThan(html.indexOf('upcoming-marker'));
+  });
+
   it('keeps the brand, player name and working New match action together in the shared header', () => {
     const html = render();
     expect(html).toContain('home-header');

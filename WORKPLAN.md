@@ -1,3 +1,28 @@
+# #337 Send feedback is visible on Profile and at the bottom of Home. Codex Third, 2026-10-21.
+
+Review branch: codex-third/feedback-visible, based on current main a6d5f6fc.
+Profile has a top Send feedback action with one explanatory line, on phone and wide.
+Organising mode gets the same action on its Account tab and the same quiet footer on
+Fixtures. Player Home's footer follows all match, history and Your run content, also
+in empty/error/signed-out states. Account's original row remains, consistently named
+Send feedback; its existing wide-tab suppression is unchanged. The old wide Profile
+rail duplicate is removed. Every entry routes to /feedback; submission code is untouched.
+
+Evidence: docs/product/FEEDBACK_VISIBLE.md and eight real-app screenshots under
+docs/product/assets/feedback-visible/. Browser checks pass in light/dark at 393 and
+1440 pixels, with no page errors, overflow or feedback POSTs. Organising navigation
+also passes at both widths. Source-only UI; no new requests or dependencies.
+
+Validation: 41 focused tests PASS; all four workspace typechecks PASS; final exact-tree
+fast gate 452 files / 4,034 tests PASS. An initial unbounded pool stalled; the first
+bounded run had a transient unrelated Sharp/VIPS poster error. Isolated retry and two
+subsequent full bounded runs passed; no source workaround. Standalone ESLint has no
+configuration in this checkout and was not added. No native device test was possible.
+No merge, main push, deployment or EAS publish was performed.
+
+Next owner: Claude OG. Reasoning: high. Next: review the branch and screenshots.
+Blocker before merge/publication: owner approval. Codex Third's implementation is complete.
+
 # ✅ #256–#261 MERGED TO MAIN @ `022610bd` — Sat 2026-10-17, owner approved the main deploy
 
 Squad-vs-squad with overlapping members, five of six cards. **Owner publishes; no EAS update was

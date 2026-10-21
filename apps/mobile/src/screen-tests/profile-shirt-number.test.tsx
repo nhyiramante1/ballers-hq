@@ -68,6 +68,8 @@ describe('the own shirt-number prompt', () => {
 
     expect(markup).toContain('aria-label="Pick your shirt number"');
     expect(markup).toContain(`${player.displayName} shirt`);
+    expect(markup).toContain('Found a bug or have an idea? Tell us.');
+    expect(markup.indexOf('profile-feedback')).toBeLessThan(markup.indexOf(`${player.displayName} shirt`));
   });
 
   it('stops presenting the shirt as an action once a number is set', async () => {
@@ -99,6 +101,8 @@ describe('the wide Profile rail', () => {
     const wide = renderStaticScreen(ProfileTab, { api, pathname: '/profile', state: state(player) });
     expect(wide).toContain('aria-label="Profile context"');
     expect(wide).toContain('Send feedback');
+    expect(wide.match(/data-testid="profile-feedback"/g)).toHaveLength(1);
+    expect(wide.indexOf('profile-feedback')).toBeLessThan(wide.indexOf(`${player.displayName} shirt`));
     expect(wide).toContain('Show me around');
     expect(wide).toContain('Switch to organising');
     expect(wide.match(/>Account</g)).toHaveLength(1);
