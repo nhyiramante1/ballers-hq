@@ -12,7 +12,7 @@ import {
 import { createTestDatabase, type TestDatabase } from "@campus-ball/db/testing";
 import type { LineupAssignment } from "@campus-ball/shared";
 import type { Position } from "@campus-ball/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
@@ -826,16 +826,35 @@ describe("saved lineups against a real database", () => {
   });
 
 
+  it('places a scheduled-late player at check-in without disturbing manual starters', async () => {
+    const f = await seed();
+    const before = await handArrange(f);
+    const incoming = f.roster[7]!;
+    await harness.db.update(matchPlayers).set({ rsvp: 'in', arrangedArrivalAt: new Date(f.match.kickoffAt.getTime() + 10 * 60_000) })
+      .where(eq(matchPlayers.id, incoming.id));
+    expect(await harness.db.transaction(tx => refreshProvisionalAutomaticLineup(tx, f.match.id, f.match.kickoffAt))).toBeNull();
+    await checkIn(harness.db, { matchId: f.match.id, userId: incoming.userId!, input: { lat: 42.9, lng: -85.6, accuracyM: 1 },
+      now: new Date(f.match.kickoffAt.getTime() + 10 * 60_000) });
+    const after = await assignments(f.match.id);
+    expect(after).toHaveLength(before.length + 1);
+    expect(after).toEqual(expect.arrayContaining(before));
+    expect(after.find(row => row.playerId === incoming.id)).toBeDefined();
+    expect((await createMatchService(harness.db).get(f.match.id, f.host.id)).lineup.isStale).toBe(false);
+  });
+
   it('keeps a saved coming-later bench player benched at check-in without disturbing manual starters',async()=>{
     const f=await seed();
     const incoming=f.roster[7]!;
     await harness.db.update(matchPlayers).set({rsvp:'in',arrangedArrivalAt:new Date(f.match.kickoffAt.getTime()+10*60_000)})
       .where(eq(matchPlayers.id,incoming.id));
     const before=await handArrange(f);
+    await addPlayer(harness.db, { matchId: f.match.id, hostId: f.host.id, name: 'Another arrival', now: f.match.kickoffAt });
+    const stable = await assignments(f.match.id);
+    expect(stable).toEqual(expect.arrayContaining(before));
     await checkIn(harness.db,{matchId:f.match.id,userId:incoming.userId!,input:{lat:42.9,lng:-85.6,accuracyM:1},now:new Date(f.match.kickoffAt.getTime()+10*60_000)});
     const after=await assignments(f.match.id);
-    // #312: a saved bench is intentional, even when the arranged arrival checks in.
-    expect(after).toEqual(before);
+    // #315: only a controller-saved bench is intentional before arrival, and survives system refreshes.
+    expect(after).toEqual(stable);
     expect(after.find(row=>row.playerId===incoming.id)).toBeUndefined();
     const [arrived] = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, incoming.id));
     expect(arrived?.checkedInAt).not.toBeNull();
@@ -897,6 +916,13 @@ describe("saved lineups against a real database", () => {
     await generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
       input: { expectedRevision: latest!.lineupRevision }, now: f.match.kickoffAt }, null);
     expect((await assignments(f.match.id)).some(row => row.playerId === incoming.id)).toBe(false);
+    const history = await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id),
+      inArray(events.kind, ['lineup.generated', 'lineup.updated'])));
+    expect(history.every(event => !((event.payload as { benchPlayerIds?: string[] }).benchPlayerIds ?? []).includes(incoming.id))).toBe(true);
+    // A system-generated waiting state must still admit the arrival after check-in.
+    await checkIn(harness.db, { matchId: f.match.id, userId: incoming.userId!, input: { lat: 42.9, lng: -85.6, accuracyM: 1 },
+      now: new Date(f.match.kickoffAt.getTime() + 20 * 60_000) });
+    expect((await assignments(f.match.id)).some(row => row.playerId === incoming.id)).toBe(true);
   });
 
   it.each([
@@ -925,6 +951,63 @@ describe("saved lineups against a real database", () => {
       await expectCode(real, 'lineup_conflict');
       await expectCode(mock, 'lineup_conflict');
     }
+  });
+
+  it.each(['waiting', 'benched', 'placed'] as const)('mock/server check-in parity for a controller %s arrival', async choice => {
+    const f = await seed();
+    let before = await handArrange(f);
+    const incoming = f.roster[7]!;
+    await harness.db.update(matchPlayers).set({ rsvp: 'in', arrangedArrivalAt: new Date(f.match.kickoffAt.getTime() + 20 * 60_000) })
+      .where(eq(matchPlayers.id, incoming.id));
+    if (choice === 'placed') before = [...before, { playerId: incoming.id, team: 'a', slot: { position: 'mid', ordinal: 1 } }];
+    if (choice !== 'waiting') await saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id,
+      input: { expectedRevision: 1, assignments: before }, now: f.match.kickoffAt }, null);
+
+    const state = createFixtureState(), match = state.matches.find(row => row.status === 'locked')!;
+    match.hostId = state.currentUserId; match.teamMode = 'none'; match.maxPlayers = 14;
+    const late = match.players.find(row => row.userId === state.currentUserId)!;
+    Object.assign(late, { rsvp: 'out', checkedInAt: null, team: null, lineupSlot: null });
+    const api = createMockApi(state);
+    const seeded = await api.generateLineup(match.id, { expectedRevision: match.lineup.revision });
+    let proposal = seeded.players.flatMap(player => player.team && player.lineupSlot
+      ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : []);
+    await api.saveLineup(match.id, { expectedRevision: seeded.lineup.revision, assignments: proposal });
+    const declared = await api.setRsvp(match.id, { rsvp: 'in',
+      arrangedArrivalAt: new Date(Date.parse(match.kickoffAt) + 20 * 60_000).toISOString() });
+    if (choice === 'placed') {
+      const team = proposal.filter(row => row.team === 'a').length <= proposal.filter(row => row.team === 'b').length ? 'a' : 'b';
+      proposal = [...proposal, { playerId: late.id, team, slot: { position: 'fwd',
+        ordinal: proposal.filter(row => row.team === team && row.slot.position === 'fwd').length + 1 } }];
+    }
+    if (choice !== 'waiting') await api.saveLineup(match.id, { expectedRevision: declared.lineup.revision, assignments: proposal });
+    api.advanceTo(new Date(Date.parse(match.kickoffAt) + 20 * 60_000));
+    const mock = await api.checkIn(match.id, { lat: match.venue.lat, lng: match.venue.lng, accuracyM: 1 });
+    await checkIn(harness.db, { matchId: f.match.id, userId: incoming.userId!, input: { lat: 42.9, lng: -85.6, accuracyM: 1 },
+      now: new Date(f.match.kickoffAt.getTime() + 20 * 60_000) });
+    const real = await assignments(f.match.id);
+    expect(real.some(row => row.playerId === incoming.id)).toBe(choice !== 'benched');
+    expect(mock.players.find(row => row.id === late.id)?.lineupSlot !== null).toBe(choice !== 'benched');
+    expect(real).toEqual(expect.arrayContaining(before));
+    expect(mock.players.flatMap(player => player.team && player.lineupSlot
+      ? [{ playerId: player.id, team: player.team, slot: player.lineupSlot }] : [])).toEqual(expect.arrayContaining(proposal));
+  });
+
+  it('keeps an arriving fifteenth player benched when the manual pitch already holds fourteen', async () => {
+    const f = await seed();
+    await harness.db.update(matches).set({ maxPlayers: 14 }).where(eq(matches.id, f.match.id));
+    await harness.db.insert(matchPlayers).values(Array.from({ length: 8 }, (_, index) => ({ matchId: f.match.id,
+      guestName: `Confirmed extra ${index}`, source: 'web_guest' as const, isVerified: true, rsvp: 'in' as const })));
+    await generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id, input: { expectedRevision: 0 }, now: f.now }, null);
+    const before = await assignments(f.match.id);
+    expect(before).toHaveLength(14);
+    await saveLineup(harness.db, { matchId: f.match.id, hostId: f.host.id, input: { expectedRevision: 1, assignments: before }, now: f.now }, null);
+    const incoming = f.roster[7]!;
+    await harness.db.update(matchPlayers).set({ rsvp: 'in', arrangedArrivalAt: new Date(f.match.kickoffAt.getTime() + 20 * 60_000) })
+      .where(eq(matchPlayers.id, incoming.id));
+    await checkIn(harness.db, { matchId: f.match.id, userId: incoming.userId!, input: { lat: 42.9, lng: -85.6, accuracyM: 1 },
+      now: new Date(f.match.kickoffAt.getTime() + 20 * 60_000) });
+    expect(await assignments(f.match.id)).toHaveLength(before.length);
+    expect(await assignments(f.match.id)).toEqual(expect.arrayContaining(before));
   });
 
 });
