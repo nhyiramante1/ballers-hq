@@ -1,6 +1,6 @@
 import { MIN_RATERS_TO_APPLY } from './types';
 import type { MatchDetail } from './contract';
-import { engineScoreToRatingStars } from './rating';
+import { engineScoreToRatingStars, LEGACY_DAY_RATING_AVERAGING, matchRatingMean } from './rating';
 
 export type DayRankingCandidate = {
   matchPlayerId: string; userId: string | null; displayName: string;
@@ -39,7 +39,8 @@ export function dayRankingForMatch(
     const distinct = new Map(ratings.filter(row => row.rateeId === player.userId && row.raterId !== row.rateeId)
       .map(row => [row.raterId, engineScoreToRatingStars(row.overall)]));
     const values = [...distinct.values()];
-    const average = values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length * 10) / 10 : null;
+    // Only a reveal with no recorded audit reaches this: before #328, so the plain mean.
+    const average = values.length ? Math.round(matchRatingMean(values, LEGACY_DAY_RATING_AVERAGING, 'stars') * 10) / 10 : null;
     const settled = player.userId ? settledScores.get(player.userId) : undefined;
     return { matchPlayerId: player.id, userId: player.userId, displayName: player.displayName,
       score: settled !== undefined ? settled / 10 : average === null ? null : Math.round(average * 20) / 10,

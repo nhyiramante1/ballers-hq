@@ -16,7 +16,7 @@ import {
 import { MIN_RATERS_TO_APPLY, type MatchStatus } from "@campus-ball/shared";
 import type { PublicMatchResult, SquadCrestChoice, TeamColour } from "@campus-ball/shared/contract";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
-import { engineScoreToRatingStars, formatRating100, ratingAdjustment, type RatingAdjustment } from "@campus-ball/shared/rating";
+import { engineScoreToRatingStars, formatRating100, LEGACY_DAY_RATING_AVERAGING, matchRatingMean, ratingAdjustment, type RatingAdjustment } from "@campus-ball/shared/rating";
 import { squadCrest } from "@campus-ball/shared/squad";
 import { resultCardVersion } from "./result-card-version";
 import { selectResultCardHeadline, type HeadlineFacts, type RatingHighlight } from './result-card-headlines';
@@ -137,7 +137,8 @@ export function selectResultCardMvp(
 
 export function resultCardDayRating(scores: readonly number[]): number | null {
   if (scores.length < MIN_RATERS_TO_APPLY) return null;
-  const average = scores.reduce((total, score) => total + engineScoreToRatingStars(score), 0) / scores.length;
+  // Callers prefer the recorded audit; only a reveal from before #328 reaches this, so the plain mean.
+  const average = matchRatingMean(scores.map(engineScoreToRatingStars), LEGACY_DAY_RATING_AVERAGING, 'stars');
   return Math.round(average * 10) / 5;
 }
 

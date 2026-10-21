@@ -3,7 +3,7 @@ import { canRemoveFromHistory, historyRemovalAvailableAt } from '@campus-ball/sh
 import { visibleInHistory, hiddenHistoryState } from './history-visibility';
 import { loadLatenessAudits } from "../rating/lateness";
 import { RATING_WINDOW_MS } from '@campus-ball/shared';
-import { ratingAdjustment } from "@campus-ball/shared/rating";
+import { ratingAdjustment, recordedAveraging } from "@campus-ball/shared/rating";
 import { controlledRosterSquadIds } from "./squad-side";
 import { arrivalCommitment, comingLater } from "@campus-ball/shared/arrivals";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
@@ -992,6 +992,7 @@ export async function loadDetail(
     ? (await loadLatenessAudits(db, matchId)).get(userId) : undefined;
   const ratingReceived = receivedRatingResult({
     ...(ownArrivalAudit ? { adjustment: ratingAdjustment(ownArrivalAudit) } : {}),
+    averaging: recordedAveraging(ownArrivalAudit),
     eligible: ratingResultEligible,
     revealed: base.match.ratingsRevealedAt !== null,
     ratings: receivedRows.map((rating) => ({

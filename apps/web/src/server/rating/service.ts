@@ -14,6 +14,9 @@ import {
   attended,
   canRate,
   computePlayerRating,
+  DAY_RATING_AVERAGING,
+  LEGACY_DAY_RATING_AVERAGING,
+  matchRatingMean,
   ratingStarsToEngineScore,
   settledArrivalRating,
   type LatenessRatingAudit,
@@ -236,10 +239,12 @@ function ratingAggregates(rows: readonly { rateeId: string; overall: number }[])
     grouped.set(row.rateeId, scores);
   }
   return [...grouped.entries()].map(([rateeId, scores]) => {
-    const score = scores.reduce((sum, value) => sum + value, 0) / scores.length;
+    // #328: the match score is median-anchored. The spread stays the raw ratings' own, about their mean.
+    const score = matchRatingMean(scores, DAY_RATING_AVERAGING, "engine");
+    const mean = matchRatingMean(scores, LEGACY_DAY_RATING_AVERAGING, "engine");
     const variance = scores.length < 2
       ? null
-      : scores.reduce((sum, value) => sum + (value - score) ** 2, 0) / scores.length;
+      : scores.reduce((sum, value) => sum + (value - mean) ** 2, 0) / scores.length;
     return {
       rateeId,
       score,
@@ -369,7 +374,7 @@ export async function revealRatings(
     for (const aggregate of aggregates) {
       const player = arrivalByUser.get(aggregate.rateeId);
       arrivalAudits[aggregate.rateeId] = settledArrivalRating({
-        rawEngineScore: aggregate.score, raterCount: aggregate.raterCount, kickoffAt: loaded.facts.kickoffAt,
+        rawEngineScore: aggregate.score, averaging: DAY_RATING_AVERAGING, raterCount: aggregate.raterCount, kickoffAt: loaded.facts.kickoffAt,
         checkedInAt: player?.checkedInAt ?? null, attendance: player?.attendance ?? 'unknown',
         firstCommittedAt: player?.firstCommittedAt, arrangedArrivalAt: player?.arrangedArrivalAt,
         addedAfterFullTimeAt: player?.addedAfterFullTimeAt,
