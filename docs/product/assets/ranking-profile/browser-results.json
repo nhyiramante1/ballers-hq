@@ -1,0 +1,50 @@
+[
+  {
+    "width": 393,
+    "theme": "light",
+    "box": {
+      "x": 33,
+      "y": 208,
+      "width": 327,
+      "height": 44
+    },
+    "idleOpacity": "1",
+    "pressedOpacity": "0.72",
+    "destination": "/player/10000000-0000-4000-8000-000000000001",
+    "guestInert": true,
+    "errors": [],
+    "overflow": false
+  },
+  {
+    "width": 393,
+    "theme": "dark",
+    "box": {
+      "x": 33,
+      "y": 208,
+      "width": 327,
+      "height": 44
+    },
+    "idleOpacity": "1",
+    "pressedOpacity": "0.72",
+    "destination": "/player/10000000-0000-4000-8000-000000000001",
+    "guestInert": true,
+    "errors": [],
+    "overflow": false
+  },
+  {
+    "width": 1440,
+    "theme": "dark",
+    "box": {
+      "x": 143,
+      "y": 208,
+      "width": 1154,
+      "height": 44
+    },
+    "idleOpacity": "1",
+    "pressedOpacity": "0.72",
+    "destination": "/player/10000000-0000-4000-8000-000000000001",
+    "guestInert": true,
+    "errors": [],
+    "overflow": false
+  }
+]

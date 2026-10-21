@@ -1,3 +1,33 @@
+# #343 Full ranking opens registered player profiles. Codex Third, 2026-10-21.
+
+Branch: codex-third/ranking-profile, based on current main 9b876237. Registered Full
+ranking rows now use the roster's canViewProfile helper and /player/<userId> route.
+The complete row is a 44-pixel-minimum link with a profile/place/score accessibility
+label, decorative chevron and pressed treatment. Guest/null/missing/empty user IDs
+remain ordinary non-interactive rows, with no callback, pressed style or chevron.
+Hidden and unranked scores remain suppressed; viewer highlight, yellow star and
+collapsed/expanded selection are preserved. The same component works on wide web.
+
+No added dayRanking fields, request, dependency, server/schema/native configuration
+or profile privacy/block logic. Rendering does not navigate or prefetch; a tap opens
+the existing player screen with its normal authorization and safety-state loading.
+
+Evidence: docs/product/RANKING_PROFILE_LINKS.md and assets/ranking-profile/ beneath
+docs/product/. The three actual Expo screenshots show pointer-held pressed state at
+393/light, 393/dark and 1440/dark. Browser checks measured opacity 0.72 versus 1 at
+rest, then followed the real route and loaded Marcus Hale's shirt. Guest taps stayed
+on the ranking; expand/collapse worked; no page errors or horizontal overflow.
+An isolated fictional fixture and temporary Home entry were removed before the gate;
+the fixture source is archived as text for reproducibility, not shipped as a route.
+
+Validation: 30 focused tests PASS; all four workspace typechecks PASS; final exact-tree
+fast gate 463 files / 4,129 tests PASS. No physical native device/simulator test or new
+privacy endpoint audit was performed; existing endpoint behavior is untouched.
+No merge, main push, pull-request change, deployment or EAS publish was performed.
+
+Next owner: Claude OG. Reasoning: high. Next: review the branch and pressed screenshots.
+Blocker before merge/publication: owner approval. Implementation is complete.
+
 # #341 Compact Profile header and in-card reliability mark. Codex Third, 2026-10-21.
 
 Branch: codex-third/profile-compact, based on current main aefbc02a. Narrow Profile

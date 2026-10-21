@@ -1,0 +1,35 @@
+import { useEffect, useState } from 'react';
+import type { MatchDetail } from '@campus-ball/shared/contract';
+import { DayRanking } from '@/components/match/day-ranking';
+import { Screen } from '@/components/ui/screen';
+import { ThemedText } from '@/components/themed-text';
+import { useMatchApi } from '@/hooks/use-match-api';
+
+export default function RankingPreview() {
+  const api = useMatchApi();
+  const [rows, setRows] = useState<MatchDetail['dayRanking']>([]);
+  useEffect(() => {
+    void (async () => {
+      const [viewer, matches] = await Promise.all([api.me(), api.listMatches()]);
+      const completed = matches.find(match => match.ratingsRevealedAt);
+      if (!completed) return;
+      const detail = await api.getMatch(completed.id);
+      const players = detail.players.filter(player => player.userId);
+      const first = players.find(player => player.userId === viewer.id);
+      if (!first) return;
+      const ordered = [first, ...players.filter(player => player !== first)];
+      const ranking = ordered.slice(0, 7).map((player, index) => ({
+        matchPlayerId: player.id, userId: player.userId, displayName: player.displayName,
+        rank: index + 1, score: index === 1 ? null : 9.9 - index / 10,
+        hidden: index === 1, isViewer: player.userId === viewer.id,
+      }));
+      ranking.splice(2, 0, { matchPlayerId: 'preview-guest', userId: null, displayName: 'Guest player',
+        rank: 3, score: 9.4, hidden: false, isViewer: false });
+      setRows(ranking);
+    })();
+  }, [api]);
+  return <Screen wideLayout>
+    <ThemedText type="section">Match ratings</ThemedText>
+    <DayRanking rows={rows} />
+  </Screen>;
+}
