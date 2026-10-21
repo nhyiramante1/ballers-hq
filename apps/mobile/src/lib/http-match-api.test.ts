@@ -838,3 +838,16 @@ describe('cancelled history removal transport', () => {
       expect.objectContaining({method:'POST',body:'{}'}));
   });
 });
+
+
+it('lists squad pitches and soft-removes through the scoped venue route', async () => {
+  const squadId = crypto.randomUUID(), venueId = crypto.randomUUID();
+  const pitch = { id: venueId, name: 'Training Field', area: 'North', lat: 42, lng: -85, checkinRadiusM: 200,
+    squadId, addedByDisplayName: 'Mante', canRemove: true };
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json([pitch])).mockResolvedValueOnce(Response.json([]));
+  const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+  await expect(api.listSquadVenues(squadId)).resolves.toEqual([pitch]);
+  await expect(api.removeSquadVenue(squadId, venueId)).resolves.toEqual([]);
+  expect(fetcher).toHaveBeenNthCalledWith(1, `https://ball.example/api/squads/${squadId}/venues`, expect.anything());
+  expect(fetcher).toHaveBeenNthCalledWith(2, `https://ball.example/api/squads/${squadId}/venues/${venueId}`, expect.objectContaining({ method: 'DELETE' }));
+});

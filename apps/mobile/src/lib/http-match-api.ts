@@ -29,6 +29,7 @@ import {
   offAppOpponentMatchSchema,
   userBlockSchema,
   venueSchema,
+  squadVenueSchema,
   competitionSchema,
   competitionDetailSchema,
   type CheckInInput,
@@ -270,6 +271,8 @@ export function createHttpMatchApi({
     // `GET /api/venues` is not built yet, so this 404s in HTTP mode until Codex adds it;
     // the app runs in mock mode today, so nothing reaches it in the meantime.
     listVenues: () => request(routes.venues, venueSchema.array()),
+    listSquadVenues: (squadId: string) => request(routes.squadVenues(encodeURIComponent(squadId)), squadVenueSchema.array()),
+    removeSquadVenue: (squadId: string, venueId: string) => del(routes.squadVenue(encodeURIComponent(squadId), encodeURIComponent(venueId)), squadVenueSchema.array()),
     createSquadVenue: (squadId: string, input: CreateSquadVenueInput) =>
       post(routes.squadVenues(encodeURIComponent(squadId)), input, venueSchema),
     checkPitchClashes: (input: PitchClashInput) =>

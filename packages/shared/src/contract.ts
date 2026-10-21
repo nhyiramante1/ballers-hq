@@ -49,7 +49,7 @@ export const venueSchema = z.object({
   checkinRadiusM: z.number().int().positive(),
   /**
    * **Squad pitches — owner, 2026-09-28.** Null or absent is a Recommended (curated) venue; a squad
-   * id is a pitch that squad's owner or a manager added. All four fields are optional so builds 19
+   * id is a pitch a member added for that squad. All four fields are optional so builds 19
    * and 20 keep parsing the list, and the server can ship before or after the app.
    */
   squadId: id.nullable().optional(),
@@ -59,7 +59,14 @@ export const venueSchema = z.object({
 });
 export type Venue = z.infer<typeof venueSchema>;
 
-/** `POST /api/squads/:id/venues` — owners and managers add a pitch for their squad. */
+/** #319: squad management metadata is separate from the backwards-compatible picker shape. */
+export const squadVenueSchema = venueSchema.extend({
+  addedByDisplayName: z.string().nullable(),
+  canRemove: z.boolean(),
+});
+export type SquadVenue = z.infer<typeof squadVenueSchema>;
+
+/** `POST /api/squads/:id/venues`: any active squad member can add a pitch. */
 export const createSquadVenueInput = z.object({
   name: z.string().trim().min(2).max(60),
   notes: z.string().trim().max(200).nullable().optional(),
@@ -2035,6 +2042,7 @@ export const routes = {
   /** `PATCH` renames; `DELETE` performs the one-way V1 archive. */
   squad: (squadId: string) => `/api/squads/${squadId}`,
   squadVenues: (squadId: string) => `/api/squads/${squadId}/venues`,
+  squadVenue: (squadId: string, venueId: string) => `/api/squads/${squadId}/venues/${venueId}`,
   /** Owner/manager visibility update, separated from owner-only rename. */
   squadVisibility: (squadId: string) => `/api/squads/${squadId}/visibility`,
   joinSquad: (squadId: string) => `/api/squads/${squadId}/join`,

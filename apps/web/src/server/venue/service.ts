@@ -1,6 +1,8 @@
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { squadMembers, squads, venues, type Db } from "@campus-ball/db";
-import type { CreateSquadVenueInput, Venue } from "@campus-ball/shared";
+import { profiles, users, squadMembers, squads, venues, type Db } from "@campus-ball/db";
+import type { CreateSquadVenueInput, SquadVenue, Venue } from "@campus-ball/shared";
+import { canRemoveSquadPitch } from "@campus-ball/shared/squad";
+import { footballDisplayName } from "@campus-ball/shared/player-name";
 import { ApiError } from "../errors";
 import { containsObjectionableName } from "../moderation/name-filter";
 
@@ -28,7 +30,7 @@ export async function listActiveVenues(db: Db, userId: string): Promise<Venue[]>
   })
     .from(squadMembers)
     .innerJoin(squads, eq(squads.id, squadMembers.squadId))
-    .where(eq(squadMembers.userId, userId));
+    .where(and(eq(squadMembers.userId, userId), isNull(squads.archivedAt), isNull(squads.suspendedAt)));
   const squadIds = memberships.map(row => row.squadId);
   const squadTimezones = [...new Set(memberships.map(row => row.timezone))];
   const recommended = squadIds.length === 0
@@ -72,23 +74,7 @@ export async function createSquadVenue(
   db: Db,
   args: { squadId: string; userId: string; input: CreateSquadVenueInput },
 ): Promise<Venue> {
-  const [squad] = await db.select({
-    id: squads.id,
-    name: squads.name,
-    createdBy: squads.createdBy,
-    archivedAt: squads.archivedAt,
-    suspendedAt: squads.suspendedAt,
-  }).from(squads).where(eq(squads.id, args.squadId));
-  if (!squad || squad.suspendedAt !== null) throw new ApiError("squad_not_found", "Squad not found");
-  if (squad.archivedAt !== null) throw new ApiError("squad_archived", "This squad has been archived");
-
-  const [membership] = await db.select({ role: squadMembers.role })
-    .from(squadMembers)
-    .where(and(eq(squadMembers.squadId, args.squadId), eq(squadMembers.userId, args.userId)));
-  if (!membership) throw new ApiError("not_a_squad_member", "Join this squad before adding a pitch");
-  if (squad.createdBy !== args.userId && membership.role !== "owner" && membership.role !== "manager") {
-    throw new ApiError("forbidden", "Only squad owners and managers can add pitches");
-  }
+  const { squad } = await requireSquadPitchMember(db, args.squadId, args.userId);
 
   const name = args.input.name.trim();
   if (containsObjectionableName(name)) {
@@ -114,4 +100,38 @@ export async function createSquadVenue(
   }).returning();
   if (!created) throw new Error("Venue insert returned no row");
   return toVenue(created, squad.name);
+}
+
+async function requireSquadPitchMember(db: Db, squadId: string, userId: string) {
+  const [squad] = await db.select().from(squads).where(eq(squads.id, squadId));
+  if (!squad || squad.suspendedAt !== null) throw new ApiError('squad_not_found', 'Squad not found');
+  if (squad.archivedAt !== null) throw new ApiError('squad_archived', 'This squad has been archived');
+  const [membership] = await db.select().from(squadMembers)
+    .where(and(eq(squadMembers.squadId, squadId), eq(squadMembers.userId, userId)));
+  if (!membership) throw new ApiError('not_a_squad_member', 'Join this squad to manage its pitches');
+  return { squad, membership };
+}
+
+export async function listSquadVenues(db: Db, squadId: string, userId: string): Promise<SquadVenue[]> {
+  const { squad, membership } = await requireSquadPitchMember(db, squadId, userId);
+  const rows = await db.select({ venue: venues, profile: profiles, user: users }).from(venues)
+    .leftJoin(users, eq(users.id, venues.addedBy))
+    .leftJoin(profiles, eq(profiles.userId, venues.addedBy))
+    .where(and(eq(venues.squadId, squadId), eq(venues.isActive, true))).orderBy(asc(venues.name));
+  return rows.map(({ venue, profile, user }) => ({ ...toVenue(venue, squad.name),
+    addedByDisplayName: user ? footballDisplayName({ displayName: profile?.displayName ?? user.name,
+      nickname: profile?.nickname ?? null }) : null,
+    canRemove: canRemoveSquadPitch(userId, membership.role, squad.createdBy, venue.addedBy),
+  }));
+}
+
+export async function removeSquadVenue(db: Db, args: { squadId: string; venueId: string; userId: string }): Promise<SquadVenue[]> {
+  const { squad, membership } = await requireSquadPitchMember(db, args.squadId, args.userId);
+  const [venue] = await db.select().from(venues).where(and(eq(venues.id, args.venueId), eq(venues.squadId, args.squadId)));
+  if (!venue) throw new ApiError('not_found', 'Squad pitch not found');
+  if (!canRemoveSquadPitch(args.userId, membership.role, squad.createdBy, venue.addedBy)) {
+    throw new ApiError('forbidden', 'Only the person who added this pitch or a squad owner or manager can remove it');
+  }
+  await db.update(venues).set({ isActive: false }).where(and(eq(venues.id, args.venueId), eq(venues.squadId, args.squadId)));
+  return listSquadVenues(db, args.squadId, args.userId);
 }

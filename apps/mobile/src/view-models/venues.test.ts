@@ -39,10 +39,10 @@ describe('squad pitches in the venue picker', () => {
     expect(venueSubtitle(venue())).toBe('Calvin University');
   });
 
-  it('lets owners and managers add a pitch, not members or archived squads', () => {
+  it('lets every active member add a pitch, but not archived squads', () => {
     expect(canAddPitch({ viewerRole: 'owner', isArchived: false })).toBe(true);
     expect(canAddPitch({ viewerRole: 'manager', isArchived: false })).toBe(true);
-    expect(canAddPitch({ viewerRole: 'member', isArchived: false })).toBe(false);
+    expect(canAddPitch({ viewerRole: 'member', isArchived: false })).toBe(true);
     expect(canAddPitch({ viewerRole: 'owner', isArchived: true })).toBe(false);
     expect(canAddPitch(null)).toBe(false);
   });

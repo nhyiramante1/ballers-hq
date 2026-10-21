@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const createSquadVenue = vi.fn();
+const listSquadVenues = vi.fn();
 const requireUserId = vi.fn();
 const db = {};
 
@@ -11,9 +12,10 @@ vi.mock("@/server/http", async (importOriginal) => ({
 }));
 vi.mock("@/server/venue/service", () => ({
   createSquadVenue: (...args: unknown[]) => createSquadVenue(...args),
+  listSquadVenues: (...args: unknown[]) => listSquadVenues(...args),
 }));
 
-const { POST } = await import("./route");
+const { POST, GET } = await import("./route");
 const squadId = "60000000-0000-4000-8000-000000000001";
 const userId = "10000000-0000-4000-8000-000000000001";
 const body = { name: "North Ground", lat: 42.9, lng: -85.6, source: "pin" };
@@ -40,4 +42,13 @@ describe("POST /api/squads/:id/venues", () => {
       squadId, userId, input: expect.objectContaining(body),
     });
   });
+});
+
+it('GET returns only the member-scoped management projection', async () => {
+  requireUserId.mockResolvedValue(userId);
+  listSquadVenues.mockResolvedValue([{ ...venue, addedByDisplayName: 'Member', canRemove: true }]);
+  const response = await GET(new Request(`https://ball.example/api/squads/${squadId}/venues`), { params: Promise.resolve({ id: squadId }) });
+  expect(response.status).toBe(200);
+  expect(listSquadVenues).toHaveBeenCalledWith(db, squadId, userId);
+  await expect(response.json()).resolves.toMatchObject([{ addedByDisplayName: 'Member', canRemove: true }]);
 });

@@ -2,7 +2,7 @@ import { venueSchema, type Squad, type Venue } from '@campus-ball/shared/contrac
 
 /**
  * **Squad pitches — owner, 2026-09-28.** The curated list becomes "Recommended"; a pitch a squad's
- * owner or manager added is listed under "Your squad's pitches". A server that predates squad pitches
+ * member added is listed under "Your squad's pitches". A server that predates squad pitches
  * sends no `squadId`, so everything lands in Recommended and the picker looks as it always did.
  */
 export type VenueGroups = { recommended: Venue[]; squad: Venue[] };
@@ -21,10 +21,10 @@ export function venueSubtitle(venue: Venue): string {
   return `${origin}${pitches}`;
 }
 
-/** Owners and managers add pitches (owner decision, 2026-09-28); members and archived squads do not. */
+/** Any active squad member can add a pitch (#319). */
 export function canAddPitch(squad: Pick<Squad, 'viewerRole' | 'isArchived'> | null | undefined): boolean {
   if (!squad || squad.isArchived) return false;
-  return squad.viewerRole === 'owner' || squad.viewerRole === 'manager';
+  return ['owner', 'manager', 'member'].includes(squad.viewerRole);
 }
 
 /**

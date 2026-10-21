@@ -1,6 +1,7 @@
 import { CREST_COLOUR, CREST_COLOUR_HEX, SQUAD_CREST, type CrestColour } from "../types";
 import type { SquadCrestChoice } from "../contract";
 export * from "./settings";
+export * from "./pitches";
 /**
  * The squad handle — the thing people search for and join by.
  *
