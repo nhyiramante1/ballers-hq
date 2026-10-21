@@ -5,6 +5,7 @@
 import type { MatchDetail, MatchResult } from '@campus-ball/shared';
 import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
+import { gameTeamFixture } from './fixtures/team-of-the-game';
 
 const seams = vi.hoisted(() => ({
   buttons: [] as Record<string, unknown>[],
@@ -42,7 +43,7 @@ vi.mock('@/components/ui/action-button', () => ({
 }));
 vi.mock('@/components/match/add-player-control', () => ({ AddPlayerControl: nothing }));
 vi.mock('@/components/lineup/angled-formation-pitch', () => ({ AngledFormationPitch: nothing }));
-vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: nothing }));
+vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: () => 'lineup-pitch-proof' }));
 vi.mock('@/components/match/match-lock-progress', () => ({ MatchLockProgress: nothing }));
 vi.mock('@/components/match/attendance-row', async importOriginal => {
   const actual = await importOriginal<typeof import('@/components/match/attendance-row')>();
@@ -127,6 +128,21 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it.each([false, true])('places Team of the Game after ranking and lineup on the real screen (wide=%s)', async wide => {
+    seams.wide = wide;
+    const match = await gameTeamFixture();
+    match.awaySquad = null;
+    match.opponentName = null;
+    const { markup } = render(match);
+    expect(markup).toContain('team-of-the-game');
+    expect(markup).toContain('day-ranking');
+    expect(markup).toContain('lineup-pitch-proof');
+    expect(markup.indexOf('day-ranking')).toBeLessThan(markup.indexOf('team-of-the-game'));
+    expect(markup.indexOf('lineup-pitch-proof')).toBeLessThan(markup.indexOf('team-of-the-game'));
+    for (const ratingsRevealedAt of [null, new Date(Date.now() + 60000).toISOString()])
+      expect(render({ ...match, ratingsRevealedAt }).markup).not.toContain('team-of-the-game');
+    seams.wide = false;
+  });
   it.each([false, true])('offers call off to a non-host controller before kickoff and Full time after kickoff (wide=%s)', async wide => {
     seams.wide = wide;
     const base = await baseMatch();

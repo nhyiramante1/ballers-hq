@@ -24,6 +24,7 @@ import { rsvpSideOptions } from '@/view-models/rsvp-side';
 import { ShareMatchButton } from '@/components/match/share-match-button';
 import { ResultCardShare } from '@/components/match/result-card-share';
 import { MatchRevealBlock } from '@/components/match/match-reveal-block';
+import { TeamOfTheGame } from '@/components/match/team-of-the-game';
 import { matchRevealAvailable } from '@/view-models/match-reveal';
 import { ThemedText } from '@/components/themed-text';
 import { FirstVisitHint } from '@/components/ui/first-visit-hint';
@@ -1048,6 +1049,7 @@ export default function MatchDetailScreen() {
           ))}
         </Section>
       )}
+      <TeamOfTheGame match={match} viewerId={viewerId} />
       {/* Above the RSVP section on purpose — the record of what happened belongs before
           the now-closed controls that used to decide it, not after them. */}
       {review && (
