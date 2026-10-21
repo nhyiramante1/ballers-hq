@@ -1,3 +1,4 @@
+import { RATING_WINDOW_MS } from '@campus-ball/shared';
 import { matchReadFacts } from './read-facts';
 import { projectRatingMembers } from '../rating/participants';
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
@@ -386,7 +387,7 @@ export async function loadMatchSummaries(db: Db, ids: string[], userId: string, 
         }),
         canUndoNotPlayed: authority.canManageMatch && notPlayed !== null && now.getTime() < notPlayed.createdAt.getTime() + NOT_PLAYED_UNDO_MS,
         canManageGuests: authority.canManageRoster,
-        canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) && (now < base.match.kickoffAt || base.match.ratingsRevealedAt === null && now < (base.match.ratingsRevealAt ?? new Date((base.match.endedAt ?? new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000)).getTime() + 24 * 60 * 60_000))),
+        canAddPlayer: authority.canManageRoster && !["draft", "settled", "cancelled"].includes(status) && (now < base.match.kickoffAt || base.match.ratingsRevealedAt === null && now < (base.match.ratingsRevealAt ?? new Date((base.match.endedAt ?? new Date(base.match.kickoffAt.getTime() + base.match.durationMin * 60_000)).getTime() + RATING_WINDOW_MS))),
         isOrganizer: authority.isOrganizer,
         canOfferOrganizer: base.match.organizerUserId === null && base.match.awaySquadId !== null && (base.match.organizerOfferUserId === null || !pendingOrganizerOfferAvailable) && base.match.resultRevision === 0 && base.match.cancelledAt === null && activeResultSides && offerController !== undefined,
         canAcceptOrganizerOffer: base.match.organizerOfferUserId === userId && pendingOrganizerOfferAvailable && base.match.organizerUserId === null && base.match.resultRevision === 0 && base.match.cancelledAt === null && activeResultSides,
