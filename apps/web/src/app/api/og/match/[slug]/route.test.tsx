@@ -63,6 +63,8 @@ describe("match OG route", () => {
     expect((response as unknown as { options: { width: number; height: number } }).options)
       .toMatchObject({ width: 1200, height: 630 });
     expect(seams.loadResultCardData).not.toHaveBeenCalled();
+    expect((response as unknown as { options: { headers: Record<string, string> } }).options.headers)
+      .toMatchObject({ 'Cache-Control': 'no-store', 'CDN-Cache-Control': 'no-store' });
   });
 
   it("renders the chosen story Poster after reveal", async () => {

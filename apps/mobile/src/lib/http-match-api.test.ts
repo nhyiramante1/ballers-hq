@@ -7,6 +7,19 @@ import { createHttpMatchApi } from './http-match-api';
 import { appMutationPending } from './app-update-safety';
 
 describe('createHttpMatchApi', () => {
+  it('changes location only through the dedicated PATCH route, never the legacy details route', async () => {
+    const mock = createMockApi(); const [listed] = await mock.listMatches();
+    const detail = await mock.getMatch(listed.id);
+    const fetcher = vi.fn(async () => Response.json(detail));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    await api.updateMatchVenue(detail.id, { venueId: detail.venue.id });
+    expect(fetcher).toHaveBeenCalledWith(`https://ball.example/api/matches/${detail.id}/venue`, expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ venueId: detail.venue.id }),
+    }));
+    fetcher.mockResolvedValueOnce(Response.json({ error: { code: 'not_found', message: 'Not found' } }, { status: 404 }));
+    await expect(api.updateMatchVenue(detail.id, { venueId: detail.venue.id })).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
   it('blocks foreground reloads until a real write finishes, including failure cleanup', async () => {
     let rejectRequest: (error: Error) => void = () => undefined;
     const fetcher = vi.fn(() => new Promise<Response>((_resolve, reject) => { rejectRequest = reject; }));

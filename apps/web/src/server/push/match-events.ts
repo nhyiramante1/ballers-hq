@@ -5,6 +5,27 @@ import type { NotificationCategory } from "@campus-ball/shared";
 import { matchTitle } from "@campus-ball/shared/match-title";
 import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
+import type { VenueChange } from '@campus-ball/shared';
+import { LOCALE } from '@campus-ball/shared/config';
+
+export async function notifyMatchVenueChanged(db: Db, sender: ApnsSender | null,
+  matchId: string, actorId: string, change: VenueChange): Promise<PushDeliveryResult> {
+  return bestEffort(async () => {
+    const [match] = await db.select({ slug: matches.slug, kickoffAt: matches.kickoffAt,
+      squadName: squads.name, timezone: squads.timezone }).from(matches)
+      .innerJoin(squads, eq(squads.id, matches.squadId)).where(eq(matches.id, matchId));
+    if (!match) return nothing();
+    const roster = await db.select({ userId: matchPlayers.userId, rsvp: matchPlayers.rsvp })
+      .from(matchPlayers).where(eq(matchPlayers.matchId, matchId));
+    const recipients = [...new Set(roster.flatMap(player => player.userId && player.userId !== actorId &&
+      player.rsvp !== 'out' ? [player.userId] : []))];
+    const kickoff = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', hour: 'numeric', minute: '2-digit',
+      timeZone: match.timezone }).format(match.kickoffAt);
+    return sendMatchNotification(db, sender, recipients, {
+      title: 'Location changed', body: `Now at ${change.to.name}. ${match.squadName} · ${kickoff}.`, slug: match.slug,
+    }, { category: 'match_calls', matchId });
+  });
+}
 
 type MatchPushFacts = {
   slug: string;

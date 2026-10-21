@@ -110,6 +110,11 @@ import {
   suggestSquadOpponents as loadSquadOpponentSuggestions,
 } from "./opponent-suggestions";
 import { loadOrganizerFixtureSquads } from "./organizer-fixture";
+import { loadVenueHistory, loadVenueHistories } from './venue-history';
+import { desc } from 'drizzle-orm';
+import { canChangeMatchVenue } from '@campus-ball/shared/match-rules';
+import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '@campus-ball/shared';
+import { notifyMatchVenueChanged } from '../push/match-events';
 import { insertCompetitionFixture, type CompetitionFixtureContext } from "./competition-fixture";
 import {
   countsAsConfirmed,
@@ -226,6 +231,7 @@ export type MatchService = {
     supportsTwoSidedResultDisputes?: boolean, supportsSocialPlatform?: boolean): Promise<MatchDetail>;
   create(input: CreateMatchInput, userId: string): Promise<MatchDetail>;
   updateDetails(matchId: string, input: UpdateMatchDetailsInput, userId: string): Promise<MatchDetail>;
+  updateVenue(matchId: string, input: UpdateMatchVenueInput, userId: string): Promise<MatchDetail>;
   createSquadMatch(input: CreateSquadMatchInput, userId: string,
     competition?: CompetitionFixtureContext): Promise<MatchDetail>;
   searchSquadOpponents(homeSquadId: string, query: string, userId: string): Promise<SquadSearchResult[]>;
@@ -535,7 +541,7 @@ async function loadDetail(
      * input would serve a stale card for a year. The fix is therefore not a cheaper hash but
      * fewer of them: skip the stamp where nothing reads it.
      */
-    skipCardVersions?: boolean } = {},
+    skipCardVersions?: boolean; venueHistory?: VenueChange[] } = {},
 ): Promise<MatchDetail> {
   const now = options.now ?? new Date();
   const [base] = await db
@@ -1158,6 +1164,7 @@ async function loadDetail(
   const hiddenAt = base.match.cancelledAt ? await hiddenHistoryState(db, matchId) : null;
   const removalAt = base.match.cancelledAt && authority.canManageMatch && !hiddenAt
     ? historyRemovalAvailableAt(base.match.cancelledAt, notPlayed?.createdAt) : null;
+  const venueHistory = options.venueHistory ?? await loadVenueHistory(db, matchId);
   const detail: MatchDetail = {
     hiddenFromHistoryAt: hiddenAt?.toISOString() ?? null,
     endedBy: clockEvent?.kind === "match.ended" ? {
@@ -1172,6 +1179,8 @@ async function loadDetail(
     ratingsRevealedAt: recordedAttendance ? base.match.ratingsRevealedAt?.toISOString() ?? null : null,
     podiumCardVersion: base.match.ratingsRevealedAt !== null && !options.skipCardVersions
       ? (await loadPodiumCardData(db, base.match.slug, now))?.version ?? null : null,
+    venueHistory,
+    latestVenueChange: [...venueHistory].reverse().find(change => change.to.id === base.venue.id) ?? null,
     organizerTrail,
     organizerName,
     organizerSquadContacts,
@@ -1399,6 +1408,7 @@ function summary(detail: MatchDetail): MatchSummary {
     title: detail.title ?? null,
     resultCardVersion: detail.resultCardVersion ?? null,
     result: detail.result,
+    latestVenueChange: detail.latestVenueChange ?? null,
     resultTeamColours: !detail.awaySquad && !detail.opponentName && detail.result?.status === "final"
       ? detail.lineup.teamColours : null,
     id: detail.id,
@@ -1762,12 +1772,14 @@ export function createMatchService(db: Db = getDb()): MatchService {
        */
       const stamped = [...visibleRows].reverse()
         .find((row) => row.status === "completed" || row.status === "settled")?.id ?? null;
+      const venueHistories = await loadVenueHistories(db, [...hostedDrafts, ...visibleRows].map(row => row.id));
       return Promise.all([...hostedDrafts, ...visibleRows]
         .map(async (row) => summary(await loadDetail(db, row.id, userId, {
           allowUnavailableAwaySquad: true,
           supportsTwoSidedResultDisputes,
           supportsSocialPlatform,
           skipCardVersions: row.id !== stamped,
+          venueHistory: venueHistories.get(row.id) ?? [],
         }))));
     },
 
@@ -2049,6 +2061,42 @@ export function createMatchService(db: Db = getDb()): MatchService {
       if (!asOrganizer) await notifyMatchCreated(db, bestEffortApnsSender(), id, userId);
       await notifySquadMatchInvited(db, bestEffortApnsSender(), id, userId);
       return loadDetail(db, id, userId);
+    },
+
+    async updateVenue(matchId, input, userId) {
+      const parsed = updateMatchVenueInput.safeParse(input);
+      if (!parsed.success) throw new ApiError('validation_failed', 'Choose a venue');
+      const change = await db.transaction(async tx => {
+        const loaded = await loadMatchForUpdate(tx, matchId);
+        const match = loaded.match;
+        if (!match) throw new ApiError('not_found', 'Match not found');
+        const now = new Date();
+        const authority = await loadSquadMatchAuthority(tx, match, userId, now);
+        if (!authority.canManageMatch) throw new ApiError('not_found', 'Match not found');
+        if (!canChangeMatchVenue({ ...match, status: deriveStatus(loaded.facts, loaded.players, loaded.roles, now), kickoffAt: match.kickoffAt.toISOString(),
+          endedAt: match.endedAt?.toISOString() }, now)) {
+          throw new ApiError('validation_failed', 'Location can only change before full time');
+        }
+        if (match.venueId === parsed.data.venueId) return null;
+        await assertVenueAvailableToActor(tx, parsed.data.venueId, userId);
+        const [from] = await tx.select({ id: venues.id, name: venues.name }).from(venues).where(eq(venues.id, match.venueId));
+        const [to] = await tx.select({ id: venues.id, name: venues.name }).from(venues).where(eq(venues.id, parsed.data.venueId));
+        const [actor] = await tx.select({ name: users.name, displayName: profiles.displayName, nickname: profiles.nickname })
+          .from(users).leftJoin(profiles, eq(profiles.userId, users.id)).where(eq(users.id, userId));
+        if (!from || !to) throw new ApiError('validation_failed', 'Venue is not available');
+        const [previous] = await tx.select({ createdAt: events.createdAt }).from(events)
+          .where(and(eq(events.matchId, matchId), eq(events.kind, 'match.venue_changed')))
+          .orderBy(desc(events.createdAt)).limit(1);
+        const changedAt = new Date(Math.max(now.getTime(), (previous?.createdAt.getTime() ?? 0) + 1));
+        const changed: VenueChange = { from, to, actorName: footballDisplayName({
+          displayName: actor?.displayName ?? actor?.name ?? 'Match controller', nickname: actor?.nickname ?? null }), changedAt: changedAt.toISOString() };
+        await tx.update(matches).set({ venueId: to.id, updatedAt: now }).where(eq(matches.id, matchId));
+        await recordEvent(tx, { kind: 'match.venue_changed', matchId, userId, createdAt: changedAt,
+          payload: { from, to, actorName: changed.actorName } });
+        return changed;
+      });
+      if (change) await notifyMatchVenueChanged(db, bestEffortApnsSender(), matchId, userId, change);
+      return loadDetail(db, matchId, userId);
     },
 
     async updateDetails(matchId, input, userId) {

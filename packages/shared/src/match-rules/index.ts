@@ -104,6 +104,15 @@ export function isRecentlyPlayed(status: MatchStatus): boolean {
  */
 export const RECENT_WINDOW_MS = 48 * 60 * 60_000;
 
+/** Location can change once a match is called, until full time (recorded, or the scheduled end). #318 */
+export function canChangeMatchVenue(match: {
+  status: MatchStatus; kickoffAt: string; durationMin: number; endedAt?: string | null;
+}, now = new Date()): boolean {
+  return !['draft', 'cancelled', 'completed', 'settled'].includes(match.status) &&
+    now.getTime() < (match.endedAt ? Date.parse(match.endedAt)
+      : Date.parse(match.kickoffAt) + match.durationMin * 60_000);
+}
+
 /**
  * Whether a match belongs in "Recent": played, and played recently enough to still be about you.
  *
