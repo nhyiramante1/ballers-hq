@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
 import { dayRatingProfiles, matchPlayers, matches, profiles, ratingHistory, ratings, squadMembers, squads, users, venues } from '@campus-ball/db';
 import { eq, sql } from 'drizzle-orm';
-import { ratingStarsToEngineScore } from '@campus-ball/shared/rating';
+import { ratingStarsToEngineScore, revealedDayScore, formatRating100 } from '@campus-ball/shared/rating';
 import { createMatchService } from './service';
 import { createPlayerService } from '../player/service';
 import { loadPodiumCardData } from './podium-card';
@@ -44,6 +44,11 @@ describe('day ranking and rating privacy with real Postgres', () => {
     expect(detail.dayRanking?.map(row => [row.rank, row.score])).toEqual([[1, 8.6], [2, 8.2], [2, 8.2], [4, 7.8], [null, null]]);
     expect(detail.dayRanking?.find(row => row.userId === f.people[0]!.id)?.isViewer).toBe(true);
     expect(detail.ratingReceived).toMatchObject({ status: 'revealed', averageStars: 4.3 });
+    expect(detail.ratingReceived).not.toHaveProperty('adjustment');
+    // personalRevealData uses this same helper and divides by ten for the card.
+    const ownScore = detail.dayRanking!.find(row => row.isViewer)!.score!;
+    expect(ownScore).toBeCloseTo(revealedDayScore(detail.ratingReceived)! / 10);
+    expect(formatRating100(ownScore, 'ten')).toBe(formatRating100(revealedDayScore(detail.ratingReceived)));
   });
 
   it('never sends another viewer a hidden score in detail, legacy recap, summary, list, or share DTOs', async () => {

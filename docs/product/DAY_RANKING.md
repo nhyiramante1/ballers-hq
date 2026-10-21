@@ -2,6 +2,8 @@
 
 Branch: `codex-new/day-ranking`. Migration: `0043_show_day_rating.sql` (owner applies it; not applied to production by this run).
 
+Follow-up #322 adds a collapsed top-five preview and direct personal-card score parity proof; see [collapsible ranking evidence](DAY_RANKING_COLLAPSIBLE.md). The screenshots below document the original #316 full-list state.
+
 Rebased onto main `c8fb77ac`, including the merged turnout and coming-later work.
 
 ## Behaviour
