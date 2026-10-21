@@ -24,7 +24,7 @@ const PITCH_ACCURACY_M = 50;
 type Spot = { lat: number; lng: number; source: 'here' | 'pin'; accuracyM?: number };
 
 /**
- * **Add a pitch — owner, 2026-09-28.** A squad owner or manager adds their squad's pitch. The spot comes
+ * **Add a pitch: owner, 2026-09-28.** Any active squad member adds a pitch for their squad. The spot comes
  * from standing on it ("I'm at the pitch now", one location reading, the same permission check-in uses);
  * the map-pin page follows once its key exists. Before saving, an existing venue within 150 m is offered
  * instead ("Is this Phi Chi Field?"), so the list does not fill with copies of the same field.

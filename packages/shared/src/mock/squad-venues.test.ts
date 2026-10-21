@@ -44,13 +44,13 @@ describe("squad venue mock parity", () => {
     });
   });
 
-  it("refuses ordinary members and accepts managers", async () => {
+  it("accepts ordinary members and managers", async () => {
     const memberState = createFixtureState();
     const memberSquad = memberState.squads[0]!;
     memberSquad.createdBy = memberState.players[1]!.id;
     memberSquad.memberRoles = { [memberState.currentUserId]: "member" };
     await expect(createMockApi(memberState).createSquadVenue(memberSquad.id, input))
-      .rejects.toMatchObject({ code: "forbidden" } satisfies Partial<ApiClientError>);
+      .resolves.toMatchObject({ squadId: memberSquad.id });
 
     const managerState = createFixtureState();
     const managerSquad = managerState.squads[0]!;
@@ -73,4 +73,15 @@ describe("squad venue mock parity", () => {
       lat: created.lat, lng: created.lng, checkinRadiusM: created.checkinRadiusM,
     });
   });
+});
+
+
+it('keeps a removed pitch on existing matches and excludes it from new selections', async () => {
+  const state = createFixtureState(), squad = state.squads[0]!, match = state.matches.find(row => row.squad.id === squad.id)!;
+  const pitch = { ...match.venue, squadId: squad.id, addedByName: squad.name };
+  const api = createMockApi(state, { squadVenues: [{ venue: pitch, addedBy: state.currentUserId }] });
+  expect((await api.listSquadVenues(squad.id))[0]?.canRemove).toBe(true);
+  await api.removeSquadVenue(squad.id, pitch.id);
+  expect((await api.listVenues()).some(row => row.id === pitch.id)).toBe(false);
+  expect((await api.getMatch(match.id)).venue.id).toBe(pitch.id);
 });
