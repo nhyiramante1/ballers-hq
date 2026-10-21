@@ -893,6 +893,8 @@ export const matchDetailSchema = matchSummarySchema.extend({
     matchPlayerId: id, userId: id.nullable(), displayName: z.string(),
     rank: z.number().int().positive().nullable(), score: z.number().min(2).max(10).nullable(),
     hidden: z.boolean(), isViewer: z.boolean(),
+    /** Match engine score versus saved before-rating (current overall on legacy rows). */
+    formDirection: z.enum(['up', 'down']).nullable().optional(),
   })).nullable().optional(),
   hiddenFromHistoryAt: isoDateTime.nullable().optional(),
   /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */

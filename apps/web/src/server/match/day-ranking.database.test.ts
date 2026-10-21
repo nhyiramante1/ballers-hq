@@ -1,9 +1,10 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
-import { dayRatingProfiles, matchPlayers, matches, profiles, ratingHistory, ratings, squadMembers, squads, users, venues } from '@campus-ball/db';
+import { dayRatingProfiles, events, matchPlayers, matches, profiles, ratingHistory, ratings, squadMembers, squads, users, venues } from '@campus-ball/db';
 import { eq, sql } from 'drizzle-orm';
-import { ratingStarsToEngineScore, revealedDayScore, formatRating100 } from '@campus-ball/shared/rating';
+import { ratingStarsToEngineScore, revealedDayScore, formatRating100, settledArrivalRating } from '@campus-ball/shared/rating';
 import { createMatchService } from './service';
+import { loadDayRanking } from './day-ranking';
 import { createPlayerService } from '../player/service';
 import { loadPodiumCardData } from './podium-card';
 import { loadResultCardData } from './result-card';
@@ -51,6 +52,28 @@ describe('day ranking and rating privacy with real Postgres', () => {
     expect(formatRating100(ownScore, 'ten')).toBe(formatRating100(revealedDayScore(detail.ratingReceived)));
   });
 
+  it('uses saved engine inputs and before-ratings, falls back for legacy rows, with the same three queries', async () => {
+    const f = await seed();
+    await h.db.update(profiles).set({ rating: 95 });
+    const inputs = [[86.75, 83], [82.5, 83], [82.49, 83]] as const;
+    for (const [i, [score, before]] of inputs.entries()) await h.db.update(ratingHistory).set({ matchScore: score, before })
+      .where(eq(ratingHistory.userId, f.people[i]!.id));
+    await h.db.delete(ratingHistory).where(eq(ratingHistory.userId, f.people[3]!.id));
+    await h.db.update(profiles).set({ rating: 83 }).where(eq(profiles.userId, f.people[3]!.id));
+    const detail = await createMatchService(h.db).get(f.match.id, f.people[0]!.id);
+    const select = vi.spyOn(h.db, 'select');
+    try {
+      const rows = await loadDayRanking(h.db, detail, f.people[0]!.id, new Date());
+      expect(select).toHaveBeenCalledTimes(3); // ratings+history/profile join, preferences, audits
+      expect(inputs.map((_, i) => rows!.find(r => r.userId === f.people[i]!.id)?.formDirection)).toEqual(['up', null, 'down']);
+      expect(rows!.find(r => r.userId === f.people[3]!.id)?.formDirection).toBe('up');
+      expect(rows!.find(r => r.userId === f.people[4]!.id)?.formDirection).toBeNull();
+    } finally { select.mockRestore(); }
+    await createPlayerService(h.db).update(f.people[0]!.id, { showDayRating: false });
+    const hidden = await createMatchService(h.db).get(f.match.id, f.people[0]!.id);
+    expect(hidden.dayRanking?.find(r => r.isViewer)).toMatchObject({ hidden: true, formDirection: null });
+  });
+
   it('never sends another viewer a hidden score in detail, legacy recap, summary, list, or share DTOs', async () => {
     const f = await seed();
     const before = await loadPodiumCardData(h.db, f.match.slug);
@@ -92,6 +115,20 @@ describe('day ranking and rating privacy with real Postgres', () => {
         await writeFile(join(process.env.DAY_RANKING_FIXTURE_DIR, 'profile.json'), JSON.stringify(await createPlayerService(h.db).getMine(f.people[0]!.id)));
       }
     }
+  });
+
+  it('uses the recorded lateness-adjusted engine value, not the raw day mean', async () => {
+    const f = await seed();
+    const audit = settledArrivalRating({ rawEngineScore: 88, raterCount: 3, kickoffAt: f.match.kickoffAt,
+      checkedInAt: new Date(f.match.kickoffAt.getTime() + 30 * 60_000), attendance: 'late',
+      firstCommittedAt: new Date(f.match.kickoffAt.getTime() - 60 * 60_000) });
+    expect(audit.adjustedEngineScore).toBeLessThan(84.5);
+    await h.db.insert(events).values({ matchId: f.match.id, kind: 'rating.lateness.applied',
+      payload: { revision: 1, players: { [f.people[0]!.id]: audit } } });
+    await h.db.update(ratingHistory).set({ before: 85, matchScore: audit.adjustedEngineScore })
+      .where(eq(ratingHistory.userId, f.people[0]!.id));
+    const detail = await createMatchService(h.db).get(f.match.id, f.people[0]!.id);
+    expect(detail.dayRanking?.find(row => row.isViewer)).toMatchObject({ score: audit.adjustedDayScore / 10, formDirection: 'down' });
   });
 
   it('requires an actual reveal marker, not merely a scheduled or future reveal', async () => {

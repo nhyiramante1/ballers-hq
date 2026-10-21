@@ -3,6 +3,7 @@ import { START_RATING } from '@campus-ball/shared';
 import type { MatchPlayer, TeamColours } from '@campus-ball/shared/contract';
 import { playerHasArrived } from '@campus-ball/shared/match-rules';
 import type { Team } from '@campus-ball/shared';
+import type { FormDirection } from '@campus-ball/shared/day-ranking';
 import { StyleSheet, View } from 'react-native';
 
 import { PlayerJersey } from '@/components/lineup/jersey';
@@ -93,6 +94,7 @@ export function LineupMarkerContent({
   showArrival = false,
   ratingText,
   position,
+  ratingFormDirection,
 }: {
   player: MatchPlayer;
   colour: TeamColours[Team];
@@ -106,6 +108,8 @@ export function LineupMarkerContent({
   ratingText?: string | null;
   /** A played role can override the regular preferred-position label. */
   position?: Position;
+  /** Day-rating presentations only; shape and colour both communicate the comparison. */
+  ratingFormDirection?: FormDirection;
 }) {
   const f = DENSITY_FACTOR[density] * scale;
   const px = (value: number) => value * f;
@@ -151,6 +155,12 @@ export function LineupMarkerContent({
         style={[styles.ratingText, { right: px(14), width: px(18), top: px(27), fontSize: px(8), lineHeight: px(10), textShadowRadius: px(2) }, ...(awaited ? [styles.awaited] : [])]}>
         {ratingText ?? player.rating ?? START_RATING}
       </ThemedText>}
+      {ratingText != null && ratingFormDirection && <ThemedText
+        testID={`rating-form-${player.id}`} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={[styles.formArrow, { right: px(2), width: px(10), top: px(27), fontSize: px(10), lineHeight: px(11),
+          color: ratingFormDirection === 'up' ? '#7ee0a0' : '#ff9b9b' }]}>
+        {ratingFormDirection === 'up' ? '↑' : '↓'}
+      </ThemedText>}
       <ThemedText
         numberOfLines={1}
         style={[styles.playerName, { left: px(1), right: px(1), top: px(36), fontSize: px(10), lineHeight: px(12), textShadowRadius: px(3) }, ...(awaited ? [styles.awaited] : [])]}>
@@ -173,6 +183,7 @@ const styles = StyleSheet.create({
   jerseyWrap: { position: 'absolute' },
   playerName: { position: 'absolute', color: '#ffffff', fontWeight: '800', textAlign: 'center', textShadowColor: '#07180d' },
   ratingText: { position: 'absolute', color: '#ffffff', fontWeight: '900', textAlign: 'right', textShadowColor: '#07180d' },
+  formArrow: { position: 'absolute', fontWeight: '900', textAlign: 'center', textShadowColor: '#07180d', textShadowRadius: 2 },
   viewerMark: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400' },
   viewerStar: { color: '#765d00', fontWeight: '900' },
 });

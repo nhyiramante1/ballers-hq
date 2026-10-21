@@ -1,0 +1,178 @@
+[
+  {
+    "theme": "light",
+    "pitch": "flat",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalFixture": true,
+    "scaleTrapUp80": true,
+    "down88": true,
+    "neutralHiddenWithheld": true,
+    "bounds": [
+      {
+        "id": "player-3",
+        "marker": {
+          "x": 156.1875,
+          "y": 407.796875,
+          "width": 80.625,
+          "height": 56
+        },
+        "arrow": {
+          "x": 223.390625,
+          "y": 438.03125,
+          "width": 11.1875,
+          "height": 12.3125
+        }
+      },
+      {
+        "id": "player-1",
+        "marker": {
+          "x": 58.078125,
+          "y": 510.171875,
+          "width": 80.625,
+          "height": 56
+        },
+        "arrow": {
+          "x": 125.28125,
+          "y": 540.40625,
+          "width": 11.1875,
+          "height": 12.3125
+        }
+      }
+    ],
+    "errors": []
+  },
+  {
+    "theme": "light",
+    "pitch": "angled",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalFixture": true,
+    "scaleTrapUp80": true,
+    "down88": true,
+    "neutralHiddenWithheld": true,
+    "bounds": [
+      {
+        "id": "player-3",
+        "marker": {
+          "x": 169.53125,
+          "y": 430.40625,
+          "width": 53.953125,
+          "height": 37.46875
+        },
+        "arrow": {
+          "x": 214.515625,
+          "y": 450.625,
+          "width": 7.484375,
+          "height": 8.25
+        }
+      },
+      {
+        "id": "player-1",
+        "marker": {
+          "x": 85.875,
+          "y": 525.390625,
+          "width": 60.265625,
+          "height": 41.859375
+        },
+        "arrow": {
+          "x": 136.109375,
+          "y": 547.984375,
+          "width": 8.359375,
+          "height": 9.203125
+        }
+      }
+    ],
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "pitch": "flat",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalFixture": true,
+    "scaleTrapUp80": true,
+    "down88": true,
+    "neutralHiddenWithheld": true,
+    "bounds": [
+      {
+        "id": "player-3",
+        "marker": {
+          "x": 156.1875,
+          "y": 407.796875,
+          "width": 80.625,
+          "height": 56
+        },
+        "arrow": {
+          "x": 223.390625,
+          "y": 438.03125,
+          "width": 11.1875,
+          "height": 12.3125
+        }
+      },
+      {
+        "id": "player-1",
+        "marker": {
+          "x": 58.078125,
+          "y": 510.171875,
+          "width": 80.625,
+          "height": 56
+        },
+        "arrow": {
+          "x": 125.28125,
+          "y": 540.40625,
+          "width": 11.1875,
+          "height": 12.3125
+        }
+      }
+    ],
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "pitch": "angled",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalFixture": true,
+    "scaleTrapUp80": true,
+    "down88": true,
+    "neutralHiddenWithheld": true,
+    "bounds": [
+      {
+        "id": "player-3",
+        "marker": {
+          "x": 169.53125,
+          "y": 430.40625,
+          "width": 53.953125,
+          "height": 37.46875
+        },
+        "arrow": {
+          "x": 214.515625,
+          "y": 450.625,
+          "width": 7.484375,
+          "height": 8.25
+        }
+      },
+      {
+        "id": "player-1",
+        "marker": {
+          "x": 85.875,
+          "y": 525.390625,
+          "width": 60.265625,
+          "height": 41.859375
+        },
+        "arrow": {
+          "x": 136.109375,
+          "y": 547.984375,
+          "width": 8.359375,
+          "height": 9.203125
+        }
+      }
+    ],
+    "errors": []
+  }
+]

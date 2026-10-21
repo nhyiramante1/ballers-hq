@@ -1,9 +1,10 @@
 import { POSITION, type Position } from './types';
 import type { MatchDetail, MatchPlayer } from './contract';
 import { lineupSlots } from './lineup';
+import type { FormDirection } from './day-ranking';
 
 export type GameTeamRoster = Pick<MatchPlayer, 'id' | 'userId' | 'displayName' | 'lineupSlot' | 'preferredPositions' | 'jerseyNo' | 'team'>;
-export type GameTeamPlayer<P extends GameTeamRoster = MatchPlayer> = { player: P; position: Position; score: number | null };
+export type GameTeamPlayer<P extends GameTeamRoster = MatchPlayer> = { player: P; position: Position; score: number | null; formDirection?: FormDirection };
 export type GameTeam<P extends GameTeamRoster = MatchPlayer> = { ratedCount: number; players: GameTeamPlayer<P>[]; rows: { position: Position; players: GameTeamPlayer<P>[] }[] };
 
 /** The server's rank remains authoritative even when its score has been redacted. */
@@ -32,7 +33,7 @@ export function teamOfTheGame<P extends GameTeamRoster>(match: Pick<MatchDetail,
     }, 'mid' as 'def' | 'mid' | 'fwd');
     if (!positions[index]) counts[position]++;
     return { player: { ...roster.get(row.matchPlayerId)!, displayName: row.displayName }, position,
-      score: row.hidden ? null : row.score };
+      score: row.hidden ? null : row.score, formDirection: row.hidden || row.score === null ? null : row.formDirection ?? null };
   });
   // An adaptive formation follows the roles actually played, without inventing a keeper.
   // Split crowded lines into bands so even eleven forwards fit on a phone.

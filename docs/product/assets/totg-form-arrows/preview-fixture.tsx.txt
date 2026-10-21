@@ -1,0 +1,25 @@
+import { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import type { MatchDetail } from '@campus-ball/shared/contract';
+import { dayFormDirection } from '@campus-ball/shared/day-ranking';
+import { ratingStarsToEngineScore } from '@campus-ball/shared/rating';
+import { Screen } from '@/components/ui/screen';
+import { ThemedText } from '@/components/themed-text';
+import { TeamOfTheGame } from '@/components/match/team-of-the-game';
+import { gameTeamFixture } from '@/screen-tests/fixtures/team-of-the-game';
+import { setPitchStyle } from '@/lib/pitch-style';
+export default function FormPreview() {
+  const { pitch } = useLocalSearchParams<{ pitch: string }>();
+  const [match, setMatch] = useState<MatchDetail | null>(null);
+  useEffect(() => {
+    setPitchStyle(pitch === 'angled' ? 'angled' : 'flat');
+    void gameTeamFixture(8).then(game => {
+      const scores = [95, 88, 83, 80, 76, 74, 72, 70], overall = [80, 95, ratingStarsToEngineScore(83 / 20), 83, 80, 80, 80, 80];
+      game.players = game.players.map((p, i) => ({ ...p, displayName: ['Marcus Hale', 'Danny Okafor', 'Theo Brandt', 'Riley Chen', 'Miles Ferreira', 'Sam Whitaker', 'Jonah Reyes', 'Ellis Park'][i]!, rating: overall[i]! }));
+      game.dayRanking = game.dayRanking!.map((row, i) => ({ ...row, displayName: game.players[i]!.displayName, score: scores[i]! / 10,
+        hidden: i === 0, formDirection: i === 0 ? null : dayFormDirection(ratingStarsToEngineScore(scores[i]! / 20), overall[i]!) }));
+      setMatch(game);
+    });
+  }, [pitch]);
+  return <Screen><ThemedText type="title">Jama Boys vs Black Stars</ThemedText>{match && <TeamOfTheGame match={match} viewerId="user-0" />}</Screen>;
+}
