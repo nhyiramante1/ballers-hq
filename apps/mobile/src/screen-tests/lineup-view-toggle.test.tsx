@@ -273,7 +273,7 @@ describe('the lineup view toggle on the real match screen', () => {
             displayName: 'MVP winner', avatarUrl: null }] } }] },
         viewer: { ...finished.viewer, canRate: false },
       });
-      expect(seams.sections.indexOf('Lineup')).toBeLessThan(seams.sections.indexOf('Match Podium'));
+      expect(seams.sections.indexOf('Match Podium')).toBeLessThan(seams.sections.indexOf('Lineup')); // podium always first (owner, 10-21)
       expect(seams.sections).not.toContain('Match MVP');
       expect(seams.sections).not.toContain('Your ratings');
       expect(seams.sections).toContain('Match roles');
@@ -284,7 +284,7 @@ describe('the lineup view toggle on the real match screen', () => {
         mvpResult: { status: 'revealed', contests: [] },
         viewer: { ...finished.viewer, canRate: true, hasRatedTeammates: false, ratingsGiven: [] },
       });
-      expect(seams.sections.indexOf('Lineup')).toBeLessThan(seams.sections.indexOf('Match Podium'));
+      expect(seams.sections.indexOf('Match Podium')).toBeLessThan(seams.sections.indexOf('Lineup')); // podium always first (owner, 10-21)
       expect(seams.buttons.some(button => button.label === 'Rate players')).toBe(true);
 
       const upcoming = render({ ...finished, status: 'filling', viewer: { ...finished.viewer, canRate: false } });

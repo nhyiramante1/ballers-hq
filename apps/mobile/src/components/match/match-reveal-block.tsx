@@ -44,7 +44,6 @@ export function MatchRevealBlock({ match, viewerId, ratingsFirst = false }: { ma
       {ratingsFirst && personal}
       {ratingsFirst && <DayRanking rows={match.ratingsRevealedAt && Date.parse(match.ratingsRevealedAt) <= Date.now() ? match.dayRanking : null} />}
       {!ratingsFirst && <>
-      <MatchPodium match={match} />
       <DayRanking rows={match.ratingsRevealedAt && Date.parse(match.ratingsRevealedAt) <= Date.now() ? match.dayRanking : null} />
       {personal}
       </>}

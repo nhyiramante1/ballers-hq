@@ -14,7 +14,7 @@ vi.mock('@/lib/reveal-seen-store', () => ({ markRevealSeen: seams.markSeen }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ me: vi.fn() }) }));
 
-import { MatchRevealBlock } from './match-reveal-block';
+import { MatchPodium, MatchRevealBlock } from './match-reveal-block';
 
 describe('tonight finished-match reveal', () => {
   it('puts Full ranking under the podium only after an actual reveal marker', async () => {
@@ -30,7 +30,7 @@ describe('tonight finished-match reveal', () => {
     theme.mode = mode;
     const [match] = await createRevealedMatchApi().listMatches();
     const version = 'pd7-match-seeded-shirts';
-    const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, podiumCardVersion: version }} viewerId={null} />);
+    const html = renderToStaticMarkup(<><MatchPodium match={{ ...match, podiumCardVersion: version }} /><MatchRevealBlock match={{ ...match, podiumCardVersion: version }} viewerId={null} /></>);
     const expected = podiumCardUrl(match.slug, mode, version).replaceAll('&', '&amp;');
     expect(html).toContain(`src="${expected}"`);
     expect(html.match(/<img/g)).toHaveLength(1);
@@ -61,7 +61,7 @@ describe('tonight finished-match reveal', () => {
     const api = createRevealedMatchApi();
     const [match] = await api.listMatches();
     const profile = await api.me();
-    const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, title: 'Actual title', podiumCardVersion: 'pv1-test' } as typeof match} viewerId={profile.id} />);
+    const html = renderToStaticMarkup(<><MatchPodium match={{ ...match, title: 'Actual title', podiumCardVersion: 'pv1-test' } as typeof match} /><MatchRevealBlock match={{ ...match, title: 'Actual title', podiumCardVersion: 'pv1-test' } as typeof match} viewerId={profile.id} /></>);
     expect(html).toContain('Match Podium');
     expect(html).toContain('/podium?theme=dark');
     expect(html).toContain('pv1-test');
@@ -72,7 +72,7 @@ describe('tonight finished-match reveal', () => {
   });
   it('uses the versioned server podium directly with the compact canvas ratio', async () => {
     const [match] = await createRevealedMatchApi().listMatches();
-    const html = renderToStaticMarkup(<MatchRevealBlock match={{ ...match, podiumCardVersion: 'pd4-filled-hundred' }} viewerId={null} />);
+    const html = renderToStaticMarkup(<><MatchPodium match={{ ...match, podiumCardVersion: 'pd4-filled-hundred' }} /><MatchRevealBlock match={{ ...match, podiumCardVersion: 'pd4-filled-hundred' }} viewerId={null} /></>);
     expect(html.match(/<img/g)).toHaveLength(1);
     expect(html).toContain('/podium?theme=dark');
     expect(html).toContain('v=pd4-filled-hundred');

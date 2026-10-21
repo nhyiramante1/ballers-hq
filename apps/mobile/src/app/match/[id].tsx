@@ -559,6 +559,8 @@ export default function MatchDetailScreen() {
         ]} />}
       {finished && !match.attendanceUnrecorded && (
         <>
+          {/* Owner, 10-21: the podium is always the first thing on a revealed match, whichever way it was opened. */}
+          {matchRevealAvailable(match) && <MatchPodium match={match} />}
           {matchRevealAvailable(match) && params.from === 'ratings' ? <>
             <MatchRevealBlock match={match} viewerId={viewerId} ratingsFirst />
             <TeamOfTheGame match={match} viewerId={viewerId} />
@@ -1070,7 +1072,6 @@ export default function MatchDetailScreen() {
         <MatchRevealBlock match={match} viewerId={viewerId} />
         <TeamOfTheGame match={match} viewerId={viewerId} />
       </>}
-      {params.from === 'ratings' && matchRevealAvailable(match) && <MatchPodium match={match} />}
       {/* Above the RSVP section on purpose — the record of what happened belongs before
           the now-closed controls that used to decide it, not after them. */}
       {review && (
