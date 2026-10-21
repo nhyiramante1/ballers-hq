@@ -40,12 +40,12 @@ const publicMatch = (status: PublicMatch["status"]): PublicMatch => ({
 describe("match OG route", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("sets explicit CDN headers only when v matches the loaded poster", async () => {
+  it("does not cache finished posters whose rating visibility can change", async () => {
     seams.getPublicMatch.mockResolvedValue(publicMatch("completed"));
     seams.loadResultCardData.mockResolvedValue({ version: "rp1-current", id: "match", home: { name: "Home", crest: null },
       away: null, opponentName: null, score: null, playedCount: 1, ratingsRevealed: false, mvp: null });
-    for (const [suffix, policy] of [["?v=rp1-current", "public, max-age=31536000, immutable"],
-      ["", "public, max-age=60, stale-while-revalidate=86400"], ["?v=old", "no-store"]]) {
+    for (const [suffix, policy] of [["?v=rp1-current", "no-store"],
+      ["", "no-store"], ["?v=old", "no-store"]]) {
       const response = await GET(new Request(`https://ball.example/api/og/match/five-goal-night${suffix}`), {
         params: Promise.resolve({ slug: "five-goal-night" }),
       });

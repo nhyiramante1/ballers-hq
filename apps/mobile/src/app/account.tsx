@@ -109,6 +109,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
    * suite.
    */
   const [modeSaving, setModeSaving] = useState(false);
+  const [dayRatingSaving, setDayRatingSaving] = useState(false);
 
   const errors = form ? profileFormErrors(form) : [];
   const update = player && form ? profileUpdateFrom(player, form) : null;
@@ -140,7 +141,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
   async function save() {
     // Guarded here as well as by `disabled`, because a disabled prop is a rendering
     // concern and this is the function that writes.
-    if (!update || saving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving) return;
+    if (!update || saving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || visibilitySaving || dayRatingSaving) return;
     setSaving(true);
     setError(null);
     try {
@@ -235,7 +236,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
 
   async function setCrossSquadRatings(enabled: boolean) {
     if (
-      !player || crossSquadRatingSaving || notificationSaving || lineupViewSaving || visibilitySaving || saving ||
+      !player || dayRatingSaving || crossSquadRatingSaving || notificationSaving || lineupViewSaving || visibilitySaving || saving ||
       player.allowCrossSquadRatings === enabled
     ) return;
     setCrossSquadRatingSaving(true);
@@ -257,7 +258,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
 
   async function setDefaultLineupView(mode: 'both' | 'ours') {
     if (
-      !player || !player.supportsSquadMatchSettings || lineupViewSaving ||
+      !player || dayRatingSaving || !player.supportsSquadMatchSettings || lineupViewSaving ||
       crossSquadRatingSaving || notificationSaving || visibilitySaving || saving ||
       (player.lineupViewMode ?? 'both') === mode
     ) return;
@@ -286,7 +287,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
 
   async function setProfileVisibility(isPublic: boolean) {
     const visibility = isPublic ? 'public' : 'private';
-    if (!player || visibilitySaving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || saving || player.visibility === visibility) return;
+    if (!player || visibilitySaving || notificationSaving || crossSquadRatingSaving || lineupViewSaving || saving || dayRatingSaving || player.visibility === visibility) return;
     setVisibilitySaving(true);
     setError(null);
     const previous = player;
@@ -299,6 +300,26 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
       setError(cause instanceof ApiClientError ? cause.message : 'Could not update profile visibility.');
     } finally {
       setVisibilitySaving(false);
+    }
+  }
+
+  async function setDayRatingVisibility(value: boolean) {
+    if (!player || dayRatingSaving || saving || pending || visibilitySaving || crossSquadRatingSaving || lineupViewSaving) return;
+    setDayRatingSaving(true);
+    setError(null);
+    try {
+      // Privacy is acknowledged by the server before the switch changes. A missing migration refuses clearly.
+      const saved = await api.updateProfile({ showDayRating: value });
+      if (saved.showDayRating !== value) {
+        setError('This server cannot save match rating visibility yet. Please try again after the server update.');
+        return;
+      }
+      setPlayer(saved);
+    } catch (cause) {
+      if (isSignedOut(cause)) { leaveToChoices(); return; }
+      setError(cause instanceof ApiClientError ? cause.message : 'Could not update match rating visibility.');
+    } finally {
+      setDayRatingSaving(false);
     }
   }
 
@@ -479,6 +500,14 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
       {/* Owner, 2026-09-26: an organiser is not a player — privacy here is about the player profile. */}
       {player && showsPlayerSettings(appMode) && (
         <SettingsGroup title="PRIVACY">
+          <SettingsRow
+            title="Show my match rating to others"
+            detail="When off, others see your place in the day's ranking but not your score."
+            trailing={<Switch accessibilityLabel="Show my match rating to others"
+              accessibilityHint="When off, others see your place in the day's ranking but not your score."
+              value={player.showDayRating !== false} disabled={saving || pending || dayRatingSaving || visibilitySaving || crossSquadRatingSaving || lineupViewSaving}
+              onValueChange={value => void setDayRatingVisibility(value)} {...switchColours(player.showDayRating !== false)} />}
+          />
           <SettingsRow
             title="Public profile"
             detail="When off, only squadmates can find or open your profile. Shared match links show others only your first name."

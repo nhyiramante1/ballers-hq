@@ -8,8 +8,10 @@ import { displayRating, engineScoreToRatingStars, ratingAdjustment, type RatingA
 import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
 import { hasMatchAttendance } from './played';
+import { dayRatingPreferences } from '../profile/day-rating';
 
 export type PodiumCandidate = {
+  showDayRating?: boolean;
   nickname?: string | null;
   id: string;
   name: string;
@@ -23,6 +25,7 @@ export type PodiumCandidate = {
   visible: boolean;
 };
 export type PodiumPlayer = Pick<PodiumCandidate, 'id' | 'name' | 'nickname' | 'number' | 'colour' | 'dayRating' | 'currentRating' | 'adjustment'> & {
+  ratingHidden?: boolean;
   rank: number;
   source: 'MVP vote' | 'Top rated';
 };
@@ -55,9 +58,10 @@ export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awar
     return ordered.map((player, index) => {
       if (index === 0 || value(player) !== value(ordered[index - 1]!)) rank = offset + index + 1;
       return { id: player.id, name: player.name, number: player.number, colour: player.colour,
-        dayRating: player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
+        dayRating: player.showDayRating !== false && player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
         currentRating: player.currentRating, rank, source: kind, visible: player.visible,
-        ...(player.raterCount >= MIN_RATERS_TO_APPLY && player.adjustment ? {adjustment:player.adjustment} : {}),
+        ...(player.showDayRating === false ? { ratingHidden: true } : {}),
+        ...(player.showDayRating !== false && player.raterCount >= MIN_RATERS_TO_APPLY && player.adjustment ? {adjustment:player.adjustment} : {}),
         ...(player.nickname ? { nickname: player.nickname } : {}) };
     }).filter(player => player.visible).map(({ visible: _visible, ...player }) => player);
   };
@@ -112,6 +116,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
       ? [contest] : [];
   }));
   const arrivalAudits = await loadLatenessAudits(db,match.id);
+  const preferences = await dayRatingPreferences(db, participantIds);
   const candidates: PodiumCandidate[] = roster.map(({ player, profile }) => {
     const received = given.filter(rating => rating.userId === player.userId);
     // Same conversion and averaging order as receivedRatingResult and the app's /10 view.
@@ -120,6 +125,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
     const audit = player.userId ? arrivalAudits.get(player.userId) : undefined;
     return {
       id: player.id,
+      showDayRating: player.userId ? preferences.get(player.userId) !== false : true,
       nickname: profile?.nickname ?? null,
       name: player.userId === null ? player.guestName ?? 'Guest' : footballDisplayName({ displayName: profile?.displayName ?? 'Player', nickname: profile?.nickname ?? null }),
       number: player.userId === null ? player.guestJerseyNo : profile?.jerseyNo ?? null,

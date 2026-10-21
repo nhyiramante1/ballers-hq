@@ -26,6 +26,7 @@ import { and, eq } from "drizzle-orm";
 import { createMatchService } from "../match/service";
 import { blockUser, listUserBlocks } from "../moderation/service";
 import { createPlayerService } from "../player/service";
+import { ratingStarsToEngineScore } from '@campus-ball/shared/rating';
 import { submitRating } from "../rating/service";
 import { listMySquads, searchSquads } from "../squad/membership";
 import { setRsvp, dropHostAndTransfer } from "../match/rsvp";
@@ -85,6 +86,32 @@ async function captureError(run: () => Promise<unknown>): Promise<ObservableErro
 }
 
 describe("mock/server parity probe for historically divergent operations", () => {
+  it('projects the same revealed ranking and hidden-score preference on mock and server', async () => {
+    const state = createReviewFixtureState(NOW);
+    const match = state.matches.find(row => row.slug === 'review-squad-completed')!;
+    match.status = 'settled';
+    match.players = match.players.map(player => ({ ...player, attendance: 'present', isVerified: true }));
+    const ids = match.players.flatMap(row => row.userId ? [row.userId] : []);
+    state.currentUserId = ids[0]!;
+    state.ratingsRevealedAt[match.id] = new Date(NOW.getTime() - 1000).toISOString();
+    state.ratings = ids.slice(0, 3).flatMap((rateeId, i) => ids.slice(3, i === 2 ? 4 : 6).map(raterId => ({
+      matchId: match.id, raterId, rateeId, stars: i === 2 ? 3.9 : 4.3, overall: ratingStarsToEngineScore(i === 2 ? 3.9 : 4.3) })));
+    state.players.find(player => player.id === ids[1])!.showDayRating = false;
+    await seedServer(state, match);
+    await createPlayerService(harness.db).update(ids[1]!, { showDayRating: false });
+    const mock = createMockApi(state);
+    const server = createMatchService(harness.db);
+    const local = await mock.getMatch(match.id);
+    const real = await server.get(match.id, state.currentUserId);
+    expect(real.dayRanking).toEqual(local.dayRanking);
+    expect(real.dayRanking?.find(row => row.userId === ids[1])).toMatchObject({ rank: 1, score: null, hidden: true });
+    expect(real.recapRatings).toEqual(local.recapRatings);
+    expect(await mock.listMatches()).toEqual(expect.arrayContaining([expect.not.objectContaining({ dayRanking: expect.anything() })]));
+    const own = createMockApi({ ...state, currentUserId: ids[1]! });
+    expect((await own.me()).showDayRating).toBe(false);
+    expect((await own.getMatch(match.id)).dayRanking?.find(row => row.isViewer)?.score).toBe(8.6);
+    expect((await server.get(match.id, ids[1]!)).dayRanking?.find(row => row.isViewer)?.score).toBe(8.6);
+  });
   let harness: TestDatabase;
 
   beforeEach(async () => {

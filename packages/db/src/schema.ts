@@ -128,7 +128,8 @@ export const verifications = pgTable("verifications", {
  * Players
  * ------------------------------------------------------------------ */
 
-export const profiles = pgTable("profiles", {
+/** Shared builders let migration tooling include additive columns before runtime reads do. */
+export const profileColumns = () => ({
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
@@ -202,7 +203,9 @@ export const profiles = pgTable("profiles", {
   suspensionReason: text("suspension_reason"),
   createdAt,
   updatedAt,
-}, (t) => [
+});
+
+export const profiles = pgTable("profiles", profileColumns(), (t) => [
   check("profiles_lineup_view_mode_valid", sql`${t.lineupViewMode} in ('both', 'ours')`),
   check("profiles_lineup_view_revision_valid", sql`${t.lineupViewRevision} >= 0`),
   check("profiles_social_platform_valid", sql`${t.socialPlatform} is null or ${t.socialPlatform} in ('snapchat', 'instagram', 'x', 'other')`),

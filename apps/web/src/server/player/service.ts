@@ -35,6 +35,8 @@ import { matchEndsAt } from "../match/state";
 import { acceptableName } from "../moderation/name-filter";
 import { env } from "@/lib/env";
 import { profileVisibleTo } from "./visibility";
+import { dayRatingProfiles } from '@campus-ball/db';
+import { dayRatingVisible, hasDayRatingColumn } from '../profile/day-rating';
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -345,6 +347,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       const [summary, preference] = await Promise.all([
         service.get(playerId, playerId, supportsSocialPlatform),
         db.select({
+          showDayRating: dayRatingVisible(),
           notificationsEnabled: profiles.matchNotificationsEnabled,
           matchCallsNotificationsEnabled: profiles.matchCallsNotificationsEnabled,
           checkInNotificationsEnabled: profiles.checkInNotificationsEnabled,
@@ -366,6 +369,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       if (!row) throw new ApiError("not_found", "Player not found");
       return {
         ...summary,
+        showDayRating: row.showDayRating,
         matchNotificationsEnabled: row.notificationsEnabled,
         matchCallsNotificationsEnabled: row.matchCallsNotificationsEnabled,
         checkInNotificationsEnabled: row.checkInNotificationsEnabled,
@@ -429,7 +433,16 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
        * for every input except the one that did nothing. Asked explicitly instead, so the
        * no-op stays a no-op and the claim stays true.
        */
-      if (Object.keys(patch).length === 0) {
+      if (input.showDayRating !== undefined) {
+        await db.transaction(async tx => {
+          const [locked] = await tx.select({ userId: profiles.userId }).from(profiles)
+            .where(eq(profiles.userId, playerId)).for('update');
+          if (!locked) throw new ApiError('not_found', 'Player not found');
+          if (!await hasDayRatingColumn(tx, playerId)) throw new ApiError('validation_failed', 'Match rating privacy is not available yet. Please try again after the server update.');
+          if (Object.keys(patch).length > 0) await tx.update(profiles).set({ ...persistedPatch, updatedAt: new Date() }).where(eq(profiles.userId, playerId));
+          await tx.update(dayRatingProfiles).set({ showDayRating: input.showDayRating }).where(eq(dayRatingProfiles.userId, playerId));
+        });
+      } else if (Object.keys(patch).length === 0) {
         const [existing] = await db
           .select({ userId: profiles.userId })
           .from(profiles)

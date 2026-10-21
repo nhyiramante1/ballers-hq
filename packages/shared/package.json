@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
     "./contract": "./src/contract.ts",
+    "./day-ranking": "./src/day-ranking.ts",
     "./arrivals": "./src/arrivals.ts",
     "./competition": "./src/competition/index.ts",
     "./match-rules": "./src/match-rules/index.ts",

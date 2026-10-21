@@ -33,6 +33,8 @@ describe('atomic lateness settlement in migrated PostgreSQL',()=>{
  it.each([3,6,12])('settles raw evidence and dynamic cap exactly once with %i non-self raters',async n=>{
   const f=await seed(n);await revealRatings(h.db,{matchId:f.match.id,now:f.now});
   const audit=(await loadLatenessAudits(h.db,f.match.id)).get(f.people[0]!.id)!;
+  const ranking=(await createMatchService(h.db).get(f.match.id,f.people[0]!.id)).dayRanking;
+  expect(ranking?.find(player=>player.isViewer)?.score).toBeCloseTo(audit.adjustedDayScore/10);
   const penalty=Math.min(9,6+12/n);expect(audit.penalty).toBeCloseTo(penalty);expect(audit.raterCount).toBe(n);expect(audit.rawEngineScore).toBe(87);
   expect(audit.evidence).toMatchObject({commitment:'before_kickoff',arrivalAt:f.at(45).toISOString()});
   expect((await f.history()).matchScore).toBeCloseTo(87-penalty*49/80);

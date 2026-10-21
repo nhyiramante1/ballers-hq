@@ -17,6 +17,15 @@ vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ me: vi.fn() }) }
 import { MatchRevealBlock } from './match-reveal-block';
 
 describe('tonight finished-match reveal', () => {
+  it('puts Full ranking under the podium only after an actual reveal marker', async () => {
+    const [match] = await createRevealedMatchApi().listMatches();
+    const dayRanking = [{ matchPlayerId: 'test', userId: null, displayName: 'Day ranking player', rank: 1, score: 8.6, hidden: false, isViewer: false }];
+    const render = (ratingsRevealedAt: string | null) => renderToStaticMarkup(<MatchRevealBlock match={{ ...match, podiumCardVersion: 'pd7-test', ratingsRevealedAt, dayRanking }} viewerId={null} />);
+    for (const marker of [null, new Date(Date.now() + 60000).toISOString()]) expect(render(marker)).not.toContain('Full ranking');
+    const html = render(new Date(Date.now() - 1000).toISOString());
+    expect(html.indexOf('Match Podium')).toBeLessThan(html.indexOf('Full ranking'));
+    expect(html).toContain('Day ranking player');
+  });
   it.each(['dark', 'light'] as const)('uses the exact versioned server image, not a separately recoloured native podium (%s)', async mode => {
     theme.mode = mode;
     const [match] = await createRevealedMatchApi().listMatches();

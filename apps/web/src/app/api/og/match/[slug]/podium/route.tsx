@@ -5,7 +5,7 @@ import { PodiumPoster } from '@/og/PodiumPoster';
 import { resultPosterBoldFont } from '@/og/result-poster-assets.server';
 import { loadPodiumShirtSources } from '@/og/podium-assets.server';
 import { loadPodiumCardData } from '@/server/match/podium-card';
-import { resultCardCacheHeaders } from '@/server/match/result-card-version';
+import { ratingCardCacheHeaders } from '@/server/match/result-card-version';
 
 export const runtime = 'nodejs';
 
@@ -19,6 +19,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
   return new ImageResponse(<PodiumPoster card={card} theme={theme} shirtSources={shirtSources} />, {
     width: 1080, height: 1040,
     fonts: [{ name: 'Inter', data: await resultPosterBoldFont, weight: 700, style: 'normal' }],
-    headers: resultCardCacheHeaders(query.get('v'), card.version),
+    headers: ratingCardCacheHeaders(card.version),
   });
 }
