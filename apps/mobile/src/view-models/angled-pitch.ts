@@ -105,6 +105,24 @@ export function projectedMarkerPoint(
 export type DrawnSegment = { x1: number; y1: number; x2: number; y2: number };
 export type DrawnStripe = { top: number; height: number; centreX: number; topWidth: number; bottomWidth: number };
 
+/** Round paint to physical pixels without changing the marker/drop projection. */
+export const pitchPixel = (value: number, pixelRatio: number) => Math.round(value * pixelRatio) / pixelRatio;
+
+/** A round-ended chord with an extra stroke's worth of overlap; no extra joint Views. */
+export function pitchSegmentStroke(segment: DrawnSegment, pixelRatio: number) {
+  const dx = segment.x2 - segment.x1, dy = segment.y2 - segment.y1;
+  const thickness = Math.max(1, Math.round(1.25 * pixelRatio)) / pixelRatio;
+  const width = Math.ceil((Math.hypot(dx, dy) + thickness) * pixelRatio) / pixelRatio;
+  return {
+    width, thickness,
+    // Keep the centre on the chord. Rounding these origins again can move
+    // adjacent caps in opposite directions and reintroduce a sawtooth edge.
+    left: (segment.x1 + segment.x2 - width) / 2,
+    top: (segment.y1 + segment.y2 - thickness) / 2,
+    rotation: Math.atan2(dy, dx),
+  };
+}
+
 /**
  * **The paint of the angled pitch, in pixels, from the players' own projection — owner 2026-09-14.**
  *
@@ -113,15 +131,19 @@ export type DrawnStripe = { top: number; height: number; centreX: number; topWid
  * bands already use, so the far goal line sits exactly where a striker's projection expects it.
  * Proportions follow a 68 × 105 m pitch: boxes 40.3 × 16.5 m and 18.3 × 5.5 m, a 9.15 m circle.
  */
-export function angledPitchDrawing(width: number, height: number): {
+export function angledPitchDrawing(width: number, height: number, pixelRatio?: number): {
   stripes: DrawnStripe[];
   segments: DrawnSegment[];
   spots: { x: number; y: number }[];
 } {
-  const at = (u: number, v: number) => {
+  const projected = (u: number, v: number) => {
     const point = angledPoint({ xPercent: u, yPercent: v });
     return { x: (point.xPercent / 100) * width, y: (point.yPercent / 100) * height };
   };
+  const snapped = (point: { x: number; y: number }) => pixelRatio == null ? point : {
+    x: pitchPixel(point.x, pixelRatio), y: pitchPixel(point.y, pixelRatio),
+  };
+  const at = (u: number, v: number) => snapped(projected(u, v));
   const segment = (u1: number, v1: number, u2: number, v2: number): DrawnSegment => {
     const a = at(u1, v1);
     const b = at(u2, v2);
@@ -163,20 +185,35 @@ export function angledPitchDrawing(width: number, height: number): {
   const GOAL_HALF_U = U(18.3) / 2;
   const GOAL_DEPTH_V = V(5.5);
 
-  /** An arc of a ground circle, in metres-derived pitch units, split finely enough to read smooth. */
-  const arc = (cu: number, cv: number, radiusMetres: number, from: number, to: number, keep?: (v: number) => boolean) => {
-    const steps = 48;
+  /** Subdivide in screen space: <=3pt chords and <=0.15pt sag.
+   * Tiny corner arcs use very few Views; larger centre/penalty curves get the budget.
+   * Eight seed spans and a depth limit bound even pathological layout sizes to 512 chords/arc.
+   */
+  const arc = (cu: number, cv: number, radiusMetres: number, from: number, to: number) => {
     const out: DrawnSegment[] = [];
-    for (let index = 0; index < steps; index += 1) {
-      const t1 = from + ((to - from) * index) / steps;
-      const t2 = from + ((to - from) * (index + 1)) / steps;
-      const v1 = cv + V(radiusMetres) * Math.sin(t1);
-      const v2 = cv + V(radiusMetres) * Math.sin(t2);
-      if (keep && !(keep(v1) && keep(v2))) continue;
-      out.push(segment(cu + U(radiusMetres) * Math.cos(t1), v1, cu + U(radiusMetres) * Math.cos(t2), v2));
+    const point = (t: number) => projected(cu + U(radiusMetres) * Math.cos(t), cv + V(radiusMetres) * Math.sin(t));
+    const split = (t1: number, t2: number, a: ReturnType<typeof point>, b: ReturnType<typeof point>, depth: number) => {
+      const middle = (t1 + t2) / 2, m = point(middle);
+      const chord = Math.hypot(b.x - a.x, b.y - a.y);
+      const sag = Math.hypot(m.x - (a.x + b.x) / 2, m.y - (a.y + b.y) / 2);
+      if (depth < 6 && (chord > 3 || sag > 0.15)) {
+        split(t1, middle, a, m, depth + 1);
+        split(middle, t2, m, b, depth + 1);
+      } else {
+        // Keep continuous curve vertices for antialiasing: quantising every 3pt chord
+        // makes a staircase. The stage size and stroke dimensions are pixel-aligned.
+        out.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      }
+    };
+    for (let index = 0; index < 8; index += 1) {
+      const t1 = from + (to - from) * index / 8, t2 = from + (to - from) * (index + 1) / 8;
+      split(t1, t2, point(t1), point(t2), 0);
     }
     return out;
   };
+
+  // Exact circle/box intersections avoid the missing end portions of the old filtered arc.
+  const penaltyAngle = Math.asin((16.5 - 11) / 9.15);
 
   return {
     stripes,
@@ -192,8 +229,8 @@ export function angledPitchDrawing(width: number, height: number): {
       ...box(GOAL_HALF_U, GOAL_DEPTH_V, false),
       ...arc(50, 50, 9.15, 0, Math.PI * 2),
       // The "D": the part of the penalty-spot circle outside each box.
-      ...arc(50, V(11), 9.15, 0, Math.PI, (v) => v >= PENALTY_DEPTH_V - 0.01),
-      ...arc(50, 100 - V(11), 9.15, Math.PI, Math.PI * 2, (v) => v <= 100 - PENALTY_DEPTH_V + 0.01),
+      ...arc(50, V(11), 9.15, penaltyAngle, Math.PI - penaltyAngle),
+      ...arc(50, 100 - V(11), 9.15, Math.PI + penaltyAngle, Math.PI * 2 - penaltyAngle),
       // Corner arcs, a metre in from each corner.
       ...arc(0, 0, 1, 0, Math.PI / 2),
       ...arc(100, 0, 1, Math.PI / 2, Math.PI),
