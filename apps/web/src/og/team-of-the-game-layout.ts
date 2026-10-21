@@ -14,6 +14,7 @@ export const GAME_TEAM_PHONE = {
   position: { left: 8, top: 27, width: 30, font: 7, fallbackFont: 6, line: 10 },
   score: { right: 14, top: 27, width: 18, font: 8, line: 10, shadow: 2 },
   name: { left: 1, top: 36, width: 70, font: 10, line: 12, shadow: 3 },
+  form: { right: 2, top: 27, width: 10, line: 11, up: '#2ee66b', down: '#ff3b3b' },
 } as const;
 
 export const GAME_TEAM_NUMBER_INK: Record<TeamColour, string> = {
@@ -32,7 +33,8 @@ export function gameTeamPosterSize() {
   const phonePitchWidth = phone.width - 2 * (phone.outerPadding + phone.cardPadding + phone.border);
   // Owner's latest decision: the anonymous poster always uses the full-size full pitch.
   const phonePitchHeight = phonePitchWidth / 0.7;
-  const phoneHeaderHeight = phone.titleLine + 2 * phone.smallLine + 3 * phone.gap;
+  const phoneHeaderHeight = phone.titleLine + 3 * phone.smallLine + 4 * phone.gap;
   return { width, height: Math.ceil((phonePitchHeight + phoneHeaderHeight + 2 * (phone.outerPadding + phone.cardPadding + phone.border)) * scale),
-    scale, pitchWidth: phonePitchWidth * scale, pitchHeight: phonePitchHeight * scale };
+    scale, pitchTop: (phone.outerPadding + phone.border + phone.cardPadding + phoneHeaderHeight) * scale,
+    pitchWidth: phonePitchWidth * scale, pitchHeight: phonePitchHeight * scale };
 }

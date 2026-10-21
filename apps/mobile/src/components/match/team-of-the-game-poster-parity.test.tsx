@@ -66,3 +66,13 @@ it('uses exactly the native compact player name rule', () => {
     expect(compactPosterName(name)).toBe(compactLineupName(name));
   }
 });
+
+it('mirrors the native filled-triangle colours and marker offsets', async () => {
+  const player = (await gameTeamFixture()).players[0]!, f = GAME_TEAM_PHONE.markerFactor, spec = GAME_TEAM_PHONE.form;
+  for (const direction of ['up', 'down'] as const) {
+    const marker = LineupMarkerContent({ player, colour: 'green', isViewer: false, density: 'roomy', ratingText: '80', ratingFormDirection: direction });
+    const triangle = children(marker)[3]!;
+    expect(styles(triangle)).toMatchObject({ right: spec.right * f, top: spec.top * f, width: spec.width * f, lineHeight: spec.line * f, color: spec[direction] });
+    expect((triangle.props as { children: string }).children).toBe(direction === 'up' ? '▲' : '▼');
+  }
+});

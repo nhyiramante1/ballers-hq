@@ -32,7 +32,7 @@ export function gameTeamImage(card: GameTeamCard, theme: 'light' | 'dark'): Prom
   if (pending) return pending;
   const promise = unstable_cache(async () => {
     return (await renderGameTeamImage(card, theme)).toString('base64');
-  }, ['game-team-image-v3', card.version, theme], { revalidate: false })().finally(() => { inFlight.delete(key); });
+  }, ['game-team-image-v4', card.version, theme], { revalidate: false })().finally(() => { inFlight.delete(key); });
   inFlight.set(key, promise);
   return promise;
 }
