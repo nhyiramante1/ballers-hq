@@ -75,10 +75,12 @@ export async function syncMatchClockJobs(db: Db, client: QStashClient, args: {
       if (existing.length) { existing.forEach(entry => keep.add(entry.messageId)); continue; }
       const messageId = await client.publish({ destination: job.destination,
         body: JSON.stringify({ matchId: match.id, ...(job.eventKind === "qstash.scheduled" ? { kind: job.kind, scheduledFor: notBefore } : {}) }),
+        ...(args.ratingWindowOnly && job.kind === 'ratings_reveal' && job.at <= now ? { immediate: true } : {}),
         notBefore: job.at, deduplicationId: `${match.id}_${job.kind}_clock_${args.clockEventId.replaceAll("-", "")}` });
       keep.add(messageId);
       await tx.insert(events).values({ kind: job.eventKind, matchId: match.id,
-        payload: { kind: job.kind, messageId, notBefore, clockEventId: args.clockEventId } });
+        payload: { kind: job.kind, messageId, notBefore, clockEventId: args.clockEventId,
+          ...(args.ratingWindowOnly && job.kind === 'ratings_reveal' && job.at <= now ? { immediate: true } : {}) } });
     }
     if (args.ratingWindowOnly) return true;
     for (const messageId of new Set(active.filter(job => !keep.has(job.messageId)).map(job => job.messageId))) {

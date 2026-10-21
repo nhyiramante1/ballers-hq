@@ -25,6 +25,7 @@ describe('rating-window rollout against PostgreSQL', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
     vi.stubEnv('BETTER_AUTH_URL', 'https://ball.example');
+    vi.stubEnv('QSTASH_CALLBACK_BASE_URL', 'https://ball.example');
     vi.mocked(scheduleResultCardWarm).mockClear();
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
@@ -81,9 +82,11 @@ describe('rating-window rollout against PostgreSQL', () => {
     const q = queue();
     expect(await backfillRatingWindow(harness.db, q.client, false, NOW)).toEqual(expect.arrayContaining([
       { id: overdue.match.id, squad: 'Window FC', end: overdue.match.endedAt!.toISOString(),
-        oldAt: overdue.match.ratingsRevealAt!.toISOString(), newAt: new Date(overdue.match.endedAt!.getTime() + RATING_WINDOW_MS).toISOString(), action: 'reveal now' },
+        oldAt: overdue.match.ratingsRevealAt!.toISOString(), newAt: new Date(overdue.match.endedAt!.getTime() + RATING_WINDOW_MS).toISOString(), action: 'reveal now',
+        destination: 'https://ball.example/api/webhooks/qstash/rating-reveal' },
       { id: future.match.id, squad: 'Window FC', end: future.match.endedAt!.toISOString(),
-        oldAt: future.match.ratingsRevealAt!.toISOString(), newAt: new Date(future.match.endedAt!.getTime() + RATING_WINDOW_MS).toISOString(), action: 'reschedule' },
+        oldAt: future.match.ratingsRevealAt!.toISOString(), newAt: new Date(future.match.endedAt!.getTime() + RATING_WINDOW_MS).toISOString(), action: 'reschedule',
+        destination: 'https://ball.example/api/webhooks/qstash/rating-reveal' },
     ]));
     expect(await harness.db.select().from(matches)).toEqual(before);
     expect(await harness.db.select().from(events)).toEqual(beforeEvents);
@@ -92,11 +95,26 @@ describe('rating-window rollout against PostgreSQL', () => {
     expect(q.cancel).not.toHaveBeenCalled();
   });
 
-  it('reveals overdue matches normally, including lateness, MVP, notifications and card versions; old jobs become no-ops', async () => {
+  it('queues overdue reveals without settling locally; production delivery settles normally and old jobs become no-ops', async () => {
     const f = await seed();
     const beforeCard = await loadResultCardData(harness.db, f.match.slug);
     expect(beforeCard).not.toBeNull();
-    expect(await backfillRatingWindow(harness.db, null, true, NOW)).toMatchObject([{ outcome: 'revealed' }]);
+    const q = queue();
+    expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toMatchObject([{ outcome: 'reveal queued' }]);
+    expect(q.publish).toHaveBeenCalledTimes(1);
+    expect(q.publish.mock.calls[0]![0]).toMatchObject({ immediate: true,
+      destination: 'https://ball.example/api/webhooks/qstash/rating-reveal', body: JSON.stringify({ matchId: f.match.id }) });
+    expect((await stored(f.match.id)).ratingsRevealedAt).toBeNull();
+    expect(await harness.db.select().from(ratingHistory)).toEqual([]);
+    expect(await harness.db.select().from(matchMvpAwards)).toEqual([]);
+    expect(scheduleResultCardWarm).not.toHaveBeenCalled();
+    expect((await matchEvents(f.match.id)).some(event => event.kind.startsWith('notification.'))).toBe(false);
+    expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toEqual([]);
+    expect(q.publish).toHaveBeenCalledTimes(1);
+    expect((await matchEvents(f.match.id)).find(event => event.kind === 'qstash.rating_reveal.scheduled' &&
+      event.payload && typeof event.payload === 'object' && 'immediate' in event.payload)?.payload)
+      .toMatchObject({ immediate: true, messageId: 'job-1' });
+    expect(await runRatingRevealJob(harness.db, f.match.id, NOW)).toMatchObject({ status: 'revealed' });
     expect(await stored(f.match.id)).toMatchObject({ status: 'settled', ratingsRevealedAt: NOW,
       ratingsRevealAt: new Date(f.match.endedAt!.getTime() + RATING_WINDOW_MS) });
     const [history] = await harness.db.select().from(ratingHistory);
@@ -111,7 +129,7 @@ describe('rating-window rollout against PostgreSQL', () => {
     expect((await createMatchService(harness.db).get(f.match.id, f.people[0]!.id)).ratingsRevealAt)
       .toBe(new Date(f.match.endedAt!.getTime() + RATING_WINDOW_MS).toISOString());
     const beforeEvents = await matchEvents(f.match.id);
-    expect(await backfillRatingWindow(harness.db, null, true, NOW)).toEqual([]);
+    expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toEqual([]);
     expect(await runRatingRevealJob(harness.db, f.match.id, f.match.ratingsRevealAt!)).toEqual({ status: 'already_revealed', updatedPlayers: 0 });
     expect(await harness.db.select().from(ratingHistory)).toEqual([history]);
     expect(await matchEvents(f.match.id)).toEqual(beforeEvents);
@@ -166,8 +184,8 @@ describe('rating-window rollout against PostgreSQL', () => {
     expect(await harness.db.select().from(events)).toEqual(beforeEvents);
   });
 
-  it('resumes an interrupted future schedule from its persisted attempt without losing or duplicating jobs', async () => {
-    const f = await seed(new Date(NOW.getTime() - HOUR));
+  it.each([1, 20])('resumes an interrupted schedule %s hours after end without losing or duplicating jobs', async hours => {
+    const f = await seed(new Date(NOW.getTime() - hours * HOUR));
     const q = queue();
     const accept = q.publish.getMockImplementation()!;
     q.publish.mockImplementationOnce(async args => {
@@ -178,9 +196,9 @@ describe('rating-window rollout against PostgreSQL', () => {
     const target = new Date(f.match.endedAt!.getTime() + RATING_WINDOW_MS);
     expect((await stored(f.match.id)).ratingsRevealAt).toEqual(target);
     expect(await backfillRatingWindow(harness.db, null, false, NOW)).toHaveLength(1);
-    expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toMatchObject([{ outcome: 'rescheduled' }]);
+    expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toMatchObject([{ outcome: hours === 20 ? 'reveal queued' : 'rescheduled' }]);
     expect(q.publish.mock.calls[0]![0].deduplicationId).toBe(q.publish.mock.calls[1]![0].deduplicationId);
-    expect(q.accepted.size).toBe(2);
+    expect(q.accepted.size).toBe(hours === 20 ? 1 : 2);
     expect((await matchEvents(f.match.id)).filter(event => event.kind === 'rating.window.changed')).toHaveLength(1);
     expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toEqual([]);
   });
@@ -192,5 +210,23 @@ describe('rating-window rollout against PostgreSQL', () => {
     expect(await stored(f.match.id)).toEqual(f.match);
     expect(await stored(overdue.match.id)).toEqual(overdue.match);
     expect(await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'rating.window.changed')))).toEqual([]);
+  });
+
+  it.each(['http://localhost:3000', 'https://localhost', 'https://127.0.0.1', 'https://ball.local'])
+    ('refuses applying to %s before writes or publishes', async base => {
+      const f = await seed();
+      const beforeEvents = await matchEvents(f.match.id);
+      const q = queue();
+      vi.stubEnv('QSTASH_CALLBACK_BASE_URL', base);
+      await expect(backfillRatingWindow(harness.db, q.client, true, NOW)).rejects.toThrow('HTTPS public DNS origin');
+      expect(await stored(f.match.id)).toEqual(f.match);
+      expect(await matchEvents(f.match.id)).toEqual(beforeEvents);
+      expect(q.publish).not.toHaveBeenCalled();
+    });
+
+  it('requires QStash even for overdue-only applies', async () => {
+    const f = await seed();
+    await expect(backfillRatingWindow(harness.db, null, true, NOW)).rejects.toThrow('QStash must be configured');
+    expect(await stored(f.match.id)).toEqual(f.match);
   });
 });

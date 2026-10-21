@@ -2,6 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQStashClient, qstashCallbackUrl, qstashClientFromEnv, qstashDemoReseedUrl, reminderTimes } from "./client";
 
 describe("QStash client", () => {
+  it('publishes an immediate job without a delay or not-before header', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ messageId: 'immediate-1' })));
+    const client = createQStashClient({ token: 'secret', fetcher });
+    await client.publish({ destination: 'https://ball.example.com/api/webhooks/qstash/rating-reveal',
+      body: '{}', notBefore: new Date('2026-10-20T00:00:00Z'), immediate: true, deduplicationId: 'backfill-attempt' });
+    const headers = new Headers(fetcher.mock.calls[0]![1]!.headers);
+    expect(headers.has('Upstash-Not-Before')).toBe(false);
+    expect(headers.has('Upstash-Delay')).toBe(false);
+    expect(headers.get('Upstash-Deduplication-Id')).toBe('backfill-attempt');
+  });
   it("calculates all reminders and attendance close from kickoff", () => {
     expect(reminderTimes(new Date("2026-08-14T20:00:00Z"), 75)).toEqual({
       no_answer_5h: new Date("2026-08-14T15:00:00Z"),

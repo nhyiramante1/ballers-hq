@@ -4,7 +4,7 @@ import { RATING_WINDOW_MS } from '@campus-ball/shared';
 import type { DbLike } from '../match/repository';
 import { syncMatchClockJobs } from '../qstash/match-clock';
 import type { QStashClient } from '../qstash/client';
-import { runRatingRevealJob } from './reveal-job';
+import { ratingBackfillDestination } from './backfill-destination';
 
 type Match = typeof matches.$inferSelect;
 type Report = {
@@ -13,6 +13,7 @@ type Report = {
   end: string;
   oldAt: string;
   newAt: string;
+  destination: string;
   action: 'reveal now' | 'reschedule';
   outcome?: string;
 };
@@ -37,6 +38,8 @@ async function pendingAttempt(db: DbLike, matchId: string, newAt: Date) {
 }
 
 export async function backfillRatingWindow(db: Db, client: QStashClient | null, apply = false, now?: Date) {
+  const destination = ratingBackfillDestination(apply);
+  if (apply && !client) throw new Error('QStash must be configured before applying rating deadlines');
   const candidates = await db.select({ match: matches, squad: squads.name }).from(matches)
     .innerJoin(squads, eq(squads.id, matches.squadId))
     .where(and(isNull(matches.ratingsRevealedAt), isNull(matches.cancelledAt),
@@ -46,12 +49,9 @@ export async function backfillRatingWindow(db: Db, client: QStashClient | null, 
     const { end, newAt } = deadline(match);
     if (match.ratingsRevealAt!.getTime() === newAt.getTime() && !await pendingAttempt(db, match.id, newAt)) continue;
     report.push({ id: match.id, squad, end: end.toISOString(), oldAt: match.ratingsRevealAt!.toISOString(),
-      newAt: newAt.toISOString(), action: newAt <= (now ?? new Date()) ? 'reveal now' : 'reschedule' });
+      newAt: newAt.toISOString(), destination, action: newAt <= (now ?? new Date()) ? 'reveal now' : 'reschedule' });
   }
   if (!apply) return report;
-  if (report.some(row => row.action === 'reschedule') && !client) {
-    throw new Error('QStash must be configured before applying future rating deadlines');
-  }
   for (const row of report) {
     const attempt = await db.transaction(async tx => {
       const [match] = await tx.select().from(matches).where(eq(matches.id, row.id)).for('update');
@@ -68,16 +68,11 @@ export async function backfillRatingWindow(db: Db, client: QStashClient | null, 
     });
     if (!attempt) { row.outcome = 'changed concurrently; rerun dry-run'; continue; }
     const currentTime = now ?? new Date();
-    if (new Date(row.newAt) <= currentTime) {
-      const result = await runRatingRevealJob(db, row.id, currentTime);
-      row.outcome = result.status;
-      if (result.status !== 'revealed' && result.status !== 'already_revealed' && result.status !== 'skipped') continue;
-    } else {
-      const scheduled = await syncMatchClockJobs(db, client!, { matchId: row.id, clockEventId: attempt.id,
-        now: currentTime, ratingWindowOnly: true });
-      row.outcome = scheduled ? 'rescheduled' : 'changed concurrently; rerun dry-run';
-      if (!scheduled) continue;
-    }
+    const scheduled = await syncMatchClockJobs(db, client!, { matchId: row.id, clockEventId: attempt.id,
+      now: currentTime, ratingWindowOnly: true });
+    row.outcome = scheduled ? (new Date(row.newAt) <= currentTime ? 'reveal queued' : 'rescheduled')
+      : 'changed concurrently; rerun dry-run';
+    if (!scheduled) continue;
     await db.insert(events).values({ matchId: row.id, kind: 'rating.window.completed', payload: { attemptId: attempt.id } });
   }
   return report;
