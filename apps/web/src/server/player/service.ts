@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   accounts,
+  events,
   getDb,
   matchMvpAwards,
   matchPlayers,
@@ -367,6 +368,20 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
       ]);
       const row = preference[0];
       if (!row) throw new ApiError("not_found", "Player not found");
+      // Only route check-ins carry measured-location fields. Vouches and host additions
+      // are attendance evidence, but never evidence that the player claimed their OG badge.
+      if (summary.isFoundingMember && summary.ogBadgeRevealedAt === null) {
+        const now = new Date();
+        const [revealed] = await db.update(profiles).set({ ogBadgeRevealedAt: now, updatedAt: now })
+          .where(and(eq(profiles.userId, playerId), isNull(profiles.ogBadgeRevealedAt), sql`exists (
+            select 1 from ${events} where ${events.userId} = ${playerId}
+            and ${events.kind} in ('attendance.present', 'attendance.late')
+            and ${events.createdAt} <= ${now}
+            and jsonb_typeof(${events.payload}->'distanceM') = 'number'
+            and ${events.payload} ? 'accuracyM'
+          )`)).returning({ at: profiles.ogBadgeRevealedAt });
+        if (revealed?.at) summary.ogBadgeRevealedAt = revealed.at.toISOString();
+      }
       return {
         ...summary,
         showDayRating: row.showDayRating,

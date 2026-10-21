@@ -135,6 +135,14 @@ describe("check-in geofence bypass against a real database", () => {
     });
   });
 
+  it('never stamps a non-founder on a real route check-in', async () => {
+    vi.stubEnv('FOUNDING_MEMBER_CUTOFF', '2026-09-01T00:00:00Z');
+    const now = new Date('2026-10-20T20:00:00Z'), f = await seedCheckIn(now);
+    await harness.db.insert(profiles).values({ userId: f.user.id, displayName: 'Later member', createdAt: new Date('2026-10-01T00:00:00Z') });
+    await checkIn(harness.db, { matchId: f.match.id, userId: f.user.id, input: { lat: f.venue.lat, lng: f.venue.lng, accuracyM: 1 }, now });
+    expect((await harness.db.select().from(profiles).where(eq(profiles.userId, f.user.id)))[0]?.ogBadgeRevealedAt).toBeNull();
+  });
+
   it("stamps an eligible profile once and does not move the reveal on a later check-in", async () => {
     vi.stubEnv("CHECKIN_GEOFENCE_BYPASS", "true");
     vi.stubEnv("FOUNDING_MEMBER_CUTOFF", "2026-09-01T00:00:00.000Z");

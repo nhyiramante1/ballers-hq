@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   automaticCheckInCandidate,
   createAutomaticCheckInLedger,
   isInsideCheckInRadius,
+  performAutomaticArrival,
 } from './automatic-check-in';
 
 const match = {
@@ -13,6 +14,13 @@ const match = {
 };
 
 describe('automatic check-in eligibility', () => {
+  it.each([[true, null, 'nudged'], [true, 'earned', 'checked_in'], [false, null, 'checked_in']] as const)
+    ('founder=%s stamp=%s takes the %s path', async (isFoundingMember, ogBadgeRevealedAt, expected) => {
+      const nudge = vi.fn(async () => {}), checkIn = vi.fn(async () => {});
+      expect(await performAutomaticArrival({ isFoundingMember, ogBadgeRevealedAt }, { nudge, checkIn })).toBe(expected);
+      expect(nudge).toHaveBeenCalledTimes(expected === 'nudged' ? 1 : 0);
+      expect(checkIn).toHaveBeenCalledTimes(expected === 'checked_in' ? 1 : 0);
+    });
   it('requires the check-in window and an in-match viewer', () => {
     expect(automaticCheckInCandidate(match, new Date('2026-10-14T19:30:00.000Z'))).toBe(true);
     expect(automaticCheckInCandidate(match, new Date('2026-10-14T19:29:59.999Z'))).toBe(false);

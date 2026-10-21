@@ -15,6 +15,7 @@ import { CornerActionButton } from '@/components/ui/corner-action-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
+import { useHomeOgReveal } from '@/hooks/use-home-og-reveal';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
@@ -72,6 +73,7 @@ export function HomeScreen() {
   const { browseAsGuest } = useExperienceMode();
   const theme = useTheme();
   const { matches, details, ensureDetails, viewer, viewerId, loading, error, refresh, setRsvp } = useMatches();
+  useHomeOgReveal(viewer);
   const pull = usePullToRefresh(refresh);
   const wideWeb = useWideWebLayout();
   const signedOut = isSignedOutFailure(error);

@@ -4,6 +4,14 @@ import { MATCH_CHECK_IN_NOTIFICATION_ACTION } from '@campus-ball/shared/reminder
 import { notificationDestination, notificationResponseDestination, notificationRoute } from './notification-navigation';
 
 describe('notificationRoute', () => {
+  it('opens an OG nudge at the explicit check-in screen and refuses unsafe paths', () => {
+    const url = '/check-in/11111111-1111-4111-a111-111111111111', refresh = vi.fn();
+    const data = { url, kind: 'og_check_in' };
+    expect(notificationResponseDestination(data, 'default', refresh)).toBe(url);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(notificationRoute({ url, kind: 'other' })).toBeNull();
+    expect(notificationRoute({ url: '/check-in/../../account', kind: 'og_check_in' })).toBeNull();
+  });
   it('opens only a UUID rating route and never swallows it as a focused match refresh', () => {
     const url = '/rate/11111111-1111-4111-a111-111111111111';
     const refresh = vi.fn().mockReturnValue(true);

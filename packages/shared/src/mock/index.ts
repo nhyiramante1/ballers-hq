@@ -466,6 +466,7 @@ function mockSquadMembers(
 
 function cloneState(seed: MockState): MockState {
   return {
+    selfCheckIns: copy(seed.selfCheckIns ?? []),
     mvpVotes: { ...(seed.mvpVotes ?? {}) },
     organizerOffers: { ...(seed.organizerOffers ?? {}) },
     resultReportedBy: { ...(seed.resultReportedBy ?? {}) },
@@ -3941,6 +3942,9 @@ export function createMockApi(
       }
       rosterPlayer.checkedInAt = state.now.toISOString();
       rosterPlayer.attendance = arrivalAttendance(rosterPlayer, kickoff, state.now);
+      (state.selfCheckIns ??= []).push({ userId: state.currentUserId, at: state.now.toISOString() });
+      const profile = state.players.find(player => player.id === state.currentUserId);
+      if (profile?.isFoundingMember && !profile.ogBadgeRevealedAt) profile.ogBadgeRevealedAt = state.now.toISOString();
       return { ...updated(match), checkInVerificationSkipped: verificationSkipped };
     },
 
@@ -4305,6 +4309,11 @@ export function createMockApi(
     },
 
     async me() {
+      const profile = state.players.find(player => player.id === state.currentUserId);
+      if (profile?.isFoundingMember && !profile.ogBadgeRevealedAt && state.selfCheckIns?.some(event =>
+        event.userId === state.currentUserId && Date.parse(event.at) <= state.now.getTime())) {
+        profile.ogBadgeRevealedAt = state.now.toISOString();
+      }
       return privateProfileForCurrentViewer();
     },
 
