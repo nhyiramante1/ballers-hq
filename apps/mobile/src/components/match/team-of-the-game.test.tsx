@@ -64,6 +64,6 @@ it.each(['flat', 'angled'] as const)('shows shaped form arrows beside day scores
   expect(html).toContain('Player 1, DEF, day score 98, below overall rating');
   expect(html).not.toContain('day score 97');
   expect(html).toContain('▲'); expect(html).toContain('▼');
-  expect(html).toContain('rgba(126,224,160,1.00)'); expect(html).toContain('rgba(255,155,155,1.00)');
+  expect(html).toContain('rgba(46,230,107,1.00)'); expect(html).toContain('rgba(255,59,59,1.00)');
   setPitchStyle('flat');
 });
