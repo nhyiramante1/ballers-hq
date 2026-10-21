@@ -32,7 +32,7 @@ export async function suggestSquadOpponents(
       isNotNull(matches.awaySquadId),
       isNotNull(matches.awaySquadAcceptedAt),
       isNull(matches.cancelledAt),
-      sql`${scheduledEnd} <= ${now}`,
+      sql`${scheduledEnd} <= ${now.toISOString()}::timestamptz`,
     ))
     .groupBy(matches.squadId, matches.awaySquadId);
 

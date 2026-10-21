@@ -376,7 +376,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           .where(and(eq(profiles.userId, playerId), isNull(profiles.ogBadgeRevealedAt), sql`exists (
             select 1 from ${events} where ${events.userId} = ${playerId}
             and ${events.kind} in ('attendance.present', 'attendance.late')
-            and ${events.createdAt} <= ${now}
+            and ${events.createdAt} <= ${now.toISOString()}::timestamptz
             and jsonb_typeof(${events.payload}->'distanceM') = 'number'
             and ${events.payload} ? 'accuracyM'
           )`)).returning({ at: profiles.ogBadgeRevealedAt });
