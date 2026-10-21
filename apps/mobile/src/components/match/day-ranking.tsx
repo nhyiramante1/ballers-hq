@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Section } from '@/components/ui/section';
 import { ActionButton } from '@/components/ui/action-button';
 import { ThemedText } from '@/components/themed-text';
+import { ViewerStar } from '@/components/ui/viewer-star';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -31,12 +32,15 @@ export function DayRankingContent({ rows, expanded, onToggle }: {
         return <View key={row.matchPlayerId}>
           {!expanded && own?.matchPlayerId === row.matchPlayerId && <ThemedText testID="day-ranking-gap"
             accessibilityLabel="More players between the top five and your place" themeColor="textSecondary" style={styles.gap}>...</ThemedText>}
-          <View testID={`day-ranking-${row.matchPlayerId}`}
+          <View testID={`day-ranking-${row.matchPlayerId}`} accessible
             accessibilityLabel={`${row.rank === null ? 'Unranked' : `Place ${row.rank}`}, ${row.displayName}${row.isViewer ? ', you' : ''}, ${value}`}
             style={[styles.row, { borderColor: theme.border }, row.isViewer && { backgroundColor: theme.backgroundSelected, borderColor: theme.primary }]}>
             <ThemedText type="smallBold" themeColor={row.isViewer ? 'primary' : 'textSecondary'} style={styles.place}>{row.rank === null ? 'NR' : String(row.rank)}</ThemedText>
             <View style={styles.name}>
-              <ThemedText type="smallBold">{row.displayName}{row.isViewer ? ' (you)' : ''}</ThemedText>
+              <View style={styles.nameLine}>
+                <ThemedText type="smallBold" style={styles.nameText}>{row.displayName}</ThemedText>
+                {row.isViewer && <ViewerStar decorative testID={`day-ranking-you-${row.matchPlayerId}`} />}
+              </View>
               {row.rank === null && <ThemedText type="small" themeColor="textSecondary">Not enough ratings</ThemedText>}
             </View>
             {row.rank !== null && <ThemedText type="smallBold" themeColor={row.score === null ? 'textSecondary' : 'primary'}>{value}</ThemedText>}
@@ -53,5 +57,7 @@ const styles = StyleSheet.create({
   list: { gap: Spacing.one },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.two, borderWidth: 1, borderRadius: Radius.md },
   place: { minWidth: 28 }, name: { flex: 1, minWidth: 0 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  nameText: { flexShrink: 1 },
   gap: { textAlign: 'center', paddingVertical: Spacing.half },
 });
