@@ -1,0 +1,58 @@
+[
+  {
+    "count": 2,
+    "theme": "light",
+    "wallMs": 1391.7998000000002,
+    "cpuMs": 1922,
+    "bytes": 691781
+  },
+  {
+    "count": 2,
+    "theme": "dark",
+    "wallMs": 524.9694,
+    "cpuMs": 1016,
+    "bytes": 465924
+  },
+  {
+    "count": 5,
+    "theme": "light",
+    "wallMs": 2374.3941999999997,
+    "cpuMs": 2875,
+    "bytes": 691241
+  },
+  {
+    "count": 5,
+    "theme": "dark",
+    "wallMs": 1446.1490000000003,
+    "cpuMs": 1953,
+    "bytes": 528018
+  },
+  {
+    "count": 7,
+    "theme": "light",
+    "wallMs": 2728.879500000001,
+    "cpuMs": 3219,
+    "bytes": 684613
+  },
+  {
+    "count": 7,
+    "theme": "dark",
+    "wallMs": 1669.8180000000011,
+    "cpuMs": 2063,
+    "bytes": 556522
+  },
+  {
+    "count": 11,
+    "theme": "light",
+    "wallMs": 3626.3315999999995,
+    "cpuMs": 4047,
+    "bytes": 676837
+  },
+  {
+    "count": 11,
+    "theme": "dark",
+    "wallMs": 2920.628999999999,
+    "cpuMs": 3859,
+    "bytes": 611605
+  }
+]
