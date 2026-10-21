@@ -1,0 +1,44 @@
+[
+  {
+    "phase": "after",
+    "theme": "light",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalData": true,
+    "emptyLineupForVisiblePaint": true,
+    "box": {
+      "x": 19.609375,
+      "y": 183.828125,
+      "width": 353.78125,
+      "height": 285.671875
+    },
+    "paintViews": 217,
+    "segments": 215,
+    "strokeColours": [
+      "rgb(144, 151, 155)"
+    ],
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "theme": "dark",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalData": true,
+    "emptyLineupForVisiblePaint": true,
+    "box": {
+      "x": 19.609375,
+      "y": 183.828125,
+      "width": 353.78125,
+      "height": 285.671875
+    },
+    "paintViews": 217,
+    "segments": 215,
+    "strokeColours": [
+      "rgb(140, 146, 150)"
+    ],
+    "errors": []
+  }
+]

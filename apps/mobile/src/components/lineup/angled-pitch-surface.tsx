@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 
 import { useThemePreference } from '@/providers/theme-preference-provider';
-import { angledPitchDrawing, type DrawnSegment, type DrawnStripe } from '@/view-models/angled-pitch';
+import { angledPitchDrawing, pitchPixel, pitchSegmentStroke, type DrawnSegment, type DrawnStripe } from '@/view-models/angled-pitch';
 
 /**
  * **The angled pitch, drawn from the same projection its players stand on — owner, 2026-09-14.**
@@ -20,9 +20,13 @@ import { angledPitchDrawing, type DrawnSegment, type DrawnStripe } from '@/view-
 export function AngledPitchSurface() {
   const dark = useThemePreference().mode === 'dark';
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-  const drawing = size ? angledPitchDrawing(size.width, size.height) : null;
+  const pixelRatio = PixelRatio.get();
+  const drawing = useMemo(() => size ? angledPitchDrawing(pitchPixel(size.width, pixelRatio), pitchPixel(size.height, pixelRatio), pixelRatio) : null, [size, pixelRatio]);
   // One flat slate surface, as in the owner's reference; slightly lifted in light mode so it is not a hole.
   const surface = dark ? '#23292d' : '#2c3438';
+  // Opaque equivalents of the previous 55% paint over each turf. Overlapping round caps
+  // keep their colour instead of accumulating alpha into dark/light beads along curves.
+  const line = dark ? '#8c9296' : '#90979b';
   return (
     <View
       pointerEvents="none"
@@ -34,9 +38,9 @@ export function AngledPitchSurface() {
       {drawing?.stripes.map((stripe, index) => (
         <Stripe key={`s${index}`} stripe={stripe} colour={surface} />
       ))}
-      {drawing?.segments.map((segment, index) => <Segment key={`l${index}`} segment={segment} />)}
+      {drawing?.segments.map((segment, index) => <Segment key={`l${index}`} segment={segment} colour={line} pixelRatio={pixelRatio} />)}
       {drawing?.spots.map((spot, index) => (
-        <View key={`p${index}`} style={[styles.spot, { left: spot.x - 2, top: spot.y - 2 }]} />
+        <View key={`p${index}`} style={[styles.spot, { left: pitchPixel(spot.x - 2, pixelRatio), top: pitchPixel(spot.y - 2, pixelRatio), backgroundColor: line }]} />
       ))}
     </View>
   );
@@ -63,30 +67,27 @@ function Stripe({ stripe, colour }: { stripe: DrawnStripe; colour: string }) {
   );
 }
 
-function Segment({ segment }: { segment: DrawnSegment }) {
-  const dx = segment.x2 - segment.x1;
-  const dy = segment.y2 - segment.y1;
-  // A hair longer than the chord, so the circle's short segments meet instead of reading dashed.
-  const length = Math.hypot(dx, dy) + 1;
+function Segment({ segment, colour, pixelRatio }: { segment: DrawnSegment; colour: string; pixelRatio: number }) {
+  const stroke = pitchSegmentStroke(segment, pixelRatio);
   return (
     <View
       style={[
         styles.line,
         {
-          width: length,
-          left: (segment.x1 + segment.x2) / 2 - length / 2,
-          top: (segment.y1 + segment.y2) / 2 - LINE_WIDTH / 2,
-          transform: [{ rotate: `${Math.atan2(dy, dx)}rad` }],
+          width: stroke.width,
+          height: stroke.thickness,
+          borderRadius: stroke.thickness / 2,
+          backgroundColor: colour,
+          left: stroke.left,
+          top: stroke.top,
+          transform: [{ rotate: `${stroke.rotation}rad` }],
         },
       ]}
     />
   );
 }
 
-const LINE_WIDTH = 1.25;
-const LINE = 'rgba(226, 232, 236, 0.55)';
-
 const styles = StyleSheet.create({
-  line: { position: 'absolute', height: LINE_WIDTH, backgroundColor: LINE },
-  spot: { position: 'absolute', width: 4, height: 4, borderRadius: 2, backgroundColor: LINE },
+  line: { position: 'absolute' },
+  spot: { position: 'absolute', width: 4, height: 4, borderRadius: 2 },
 });
