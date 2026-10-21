@@ -1,0 +1,21 @@
+import { useEffect, useState } from 'react';
+import type { MatchDetail } from '@campus-ball/shared/contract';
+import { Screen } from '@/components/ui/screen';
+import { ThemedText } from '@/components/themed-text';
+import { TeamOfTheGame } from '@/components/match/team-of-the-game';
+import { DayRankingContent } from '@/components/match/day-ranking';
+import { gameTeamFixture } from '@/screen-tests/fixtures/team-of-the-game';
+import { setPitchStyle } from '@/lib/pitch-style';
+export default function FullPreview() {
+  const [match, setMatch] = useState<MatchDetail | null>(null);
+  useEffect(() => { setPitchStyle('flat'); void gameTeamFixture(8).then(game => {
+    const names = ['Marcus Hale', 'Danny Okafor', 'Theo Brandt', 'Riley Chen', 'Miles Ferreira', 'Sam Whitaker', 'Jonah Reyes', 'Ellis Park'];
+    game.players = game.players.map((player, i) => ({ ...player, displayName: names[i]! }));
+    game.dayRanking = game.dayRanking!.map((row, i) => ({ ...row, displayName: names[i]!, isViewer: i === 0 }));
+    setMatch(game);
+  }); }, []);
+  return <Screen><ThemedText type="title">Jama Boys vs Black Stars</ThemedText>{match && <>
+    <TeamOfTheGame match={match} viewerId="user-0" />
+    <DayRankingContent rows={match.dayRanking} expanded onToggle={() => {}} />
+  </>}</Screen>;
+}

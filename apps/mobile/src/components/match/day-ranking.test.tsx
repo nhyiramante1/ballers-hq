@@ -14,6 +14,11 @@ it('renders places, hidden scores, own scores and unranked players without inven
   expect(html).toContain('Full ranking');
   expect(html).toContain('Place 2, Private, Hidden');
   expect(html).toContain('Place 2, My name, you, 82');
+  expect(html).not.toContain(' (you)');
+  expect(html).toContain('day-ranking-you-c');
+  expect(html).not.toContain('day-ranking-you-a');
+  expect(html).toContain('★');
+  expect(html).toContain('aria-hidden="true"');
   expect(html).toContain('Unranked, Unqualified, Not enough ratings');
   expect(html).toContain('>86<');
   expect(html).toContain('>82<');
@@ -40,6 +45,7 @@ it('keeps the ranked viewer in 14th below the top five with a gap', () => {
   expect(html.match(/data-testid="day-ranking-row-/g)).toHaveLength(6);
   expect(html).toContain('day-ranking-gap');
   expect(html).toContain('Place 14, Player 14, you, 86');
+  expect(html).toContain('day-ranking-you-row-14');
   expect(html).not.toContain('day-ranking-row-6"');
   expect(html).not.toContain('day-ranking-row-21"');
 });
@@ -51,6 +57,7 @@ it('shows all ranked and unranked players only when expanded, including an unran
   const expanded = renderToStaticMarkup(<DayRankingContent rows={rows} expanded onToggle={() => {}} />);
   expect(expanded.match(/data-testid="day-ranking-row-/g)).toHaveLength(22);
   expect(expanded).toContain('Unranked, Player 22, you, Not enough ratings');
+  expect(expanded).toContain('day-ranking-you-row-22');
   expect(expanded).toContain('Show less');
   expect(expanded).toContain('aria-expanded="true"');
   expect(expanded).not.toContain('day-ranking-gap');

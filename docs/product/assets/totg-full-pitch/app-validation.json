@@ -1,0 +1,40 @@
+[
+  {
+    "theme": "light",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalFixture": true,
+    "selectedPlayers": 4,
+    "geometry": {
+      "width": 327,
+      "height": 467.140625,
+      "aspect": "0.7 / 1",
+      "hasHalfCrop": false
+    },
+    "viewerStar": "rgb(247, 221, 66)",
+    "sharedShirtStar": "rgb(247, 221, 66)",
+    "spokenYou": true,
+    "noTextYouSuffix": true,
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "viewport": 393,
+    "dpr": 3,
+    "actualExpoWeb": true,
+    "fictionalFixture": true,
+    "selectedPlayers": 4,
+    "geometry": {
+      "width": 327,
+      "height": 467.140625,
+      "aspect": "0.7 / 1",
+      "hasHalfCrop": false
+    },
+    "viewerStar": "rgb(247, 221, 66)",
+    "sharedShirtStar": "rgb(247, 221, 66)",
+    "spokenYou": true,
+    "noTextYouSuffix": true,
+    "errors": []
+  }
+]

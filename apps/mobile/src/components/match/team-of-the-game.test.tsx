@@ -32,12 +32,18 @@ it('renders a small team of two, and hides if the reveal marker is missing', asy
   expect(renderToStaticMarkup(<TeamOfTheGame match={{ ...match, ratingsRevealedAt: null }} viewerId={null} />)).toBe('');
 });
 
-it('follows the saved pitch preference and uses half flat only up to five selected players', async () => {
+it('uses the same full-size flat pitch for small and large teams, retaining the saved angled preference', async () => {
   const small = await gameTeamFixture(4), large = await gameTeamFixture(14);
   const render = (match: typeof small) => renderToStaticMarkup(<TeamOfTheGame match={match} viewerId={null} />);
   setPitchStyle('flat');
-  expect(render(small)).toContain('Half flat pitch');
+  expect(render(small)).toContain('Full flat pitch');
   expect(render(large)).toContain('Full flat pitch');
+  for (const match of [small, await gameTeamFixture(8), await gameTeamFixture(10), await gameTeamFixture(12), large]) {
+    const html = render(match);
+    expect(html).toContain('aspect-ratio:0.7');
+    expect(html).not.toContain('top:-100%');
+    expect(html).not.toContain('height:200%');
+  }
   setPitchStyle('angled');
   expect(render(small)).toContain('Full angled pitch');
   expect(render(large)).toContain('Full angled pitch');

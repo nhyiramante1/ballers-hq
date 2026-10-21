@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { PlayerJersey } from '@/components/lineup/jersey';
 import { ThemedText } from '@/components/themed-text';
+import { ViewerStar } from '@/components/ui/viewer-star';
 
 /**
  * **One player as drawn on a pitch — extracted from `formation-pitch` 2026-09-14.**
@@ -135,13 +136,7 @@ export function LineupMarkerContent({
       )}
       <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }, ...(awaited ? [styles.awaited] : [])]}>
         <PlayerJersey colour={colour} number={player.jerseyNo} scale={f} />
-        {isViewer && (
-          <View
-            accessibilityLabel="You"
-            style={[styles.viewerMark, { right: px(-5), width: px(15), height: px(15), borderRadius: px(8) }]}>
-            <ThemedText style={[styles.viewerStar, { fontSize: px(9), lineHeight: px(10) }]}>★</ThemedText>
-          </View>
-        )}
+        {isViewer && <ViewerStar size={px(15)} style={{ position: 'absolute', top: 0, right: px(-5) }} />}
       </View>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}
         style={[styles.positionLabel, { left: px(8), width: px(30), top: px(27), fontSize: px(player.preferredPositions?.[0] ? 7 : 6), lineHeight: px(10) }, ...(awaited ? [styles.awaited] : [])]}>
@@ -173,6 +168,4 @@ const styles = StyleSheet.create({
   jerseyWrap: { position: 'absolute' },
   playerName: { position: 'absolute', color: '#ffffff', fontWeight: '800', textAlign: 'center', textShadowColor: '#07180d' },
   ratingText: { position: 'absolute', color: '#ffffff', fontWeight: '900', textAlign: 'right', textShadowColor: '#07180d' },
-  viewerMark: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f7dd42', borderWidth: 1, borderColor: '#8c7400' },
-  viewerStar: { color: '#765d00', fontWeight: '900' },
 });
