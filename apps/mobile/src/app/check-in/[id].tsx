@@ -15,7 +15,8 @@ import { useOgRevealStore } from '@/hooks/use-og-reveal-store';
 import type { OgRevealStore } from '@/lib/og-reveal-store';
 import { checkInInputFromLocation, checkInVerificationNotice } from '@/view-models/check-in-location';
 import { isInsideCheckInRadius } from '@/view-models/automatic-check-in';
-import { ogRevealedAt, shouldShowOgRevealPopup } from '@/view-models/og-reveal';
+import { shouldShowOgRevealPopup } from '@/view-models/og-reveal';
+import { presentOgReveal } from '@/lib/present-og-reveal';
 
 const checkInErrors: Partial<Record<ApiClientError['code'], string>> = {
   outside_checkin_window: 'Check-in is not open. It begins 30 minutes before kickoff.',
@@ -39,9 +40,7 @@ async function revealOgBadgeIfEarned(
     const profile = await api.me();
     const lastShown = await store.read(profile.id);
     if (!shouldShowOgRevealPopup(beforeCheckIn, profile, lastShown)) return;
-    const revealedAt = ogRevealedAt(profile);
-    if (revealedAt) await store.write(profile.id, revealedAt);
-    router.push('/og-badge-reveal' as never);
+    await presentOgReveal(profile, store, () => router.push('/og-badge-reveal' as never));
   } catch {
     // Never worth interrupting a successful check-in over. Worst case the popup is missed
     // once; the badge itself is unaffected, since it is read from the server on every visit

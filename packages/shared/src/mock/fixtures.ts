@@ -126,6 +126,8 @@ export type MockCompetition = {
 };
 
 export type MockState = {
+  /** Route check-in provenance; attendance rows alone never earn an OG badge. */
+  selfCheckIns?: Array<{ userId: string; at: string }>;
   /** MVP ballot candidate match-player id, keyed by `${matchId}:${voterUserId}`. */
   mvpVotes?: Record<string, string>;
   /** Pending organiser offers are private workflow state, not part of the match wire shape. */

@@ -1,5 +1,6 @@
 import type { MatchSummary } from '@campus-ball/shared/contract';
 import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 
@@ -17,6 +18,7 @@ import {
   automaticCheckInCandidate,
   createAutomaticCheckInLedger,
   isInsideCheckInRadius,
+  performAutomaticArrival,
 } from '@/view-models/automatic-check-in';
 
 /**
@@ -45,6 +47,7 @@ export function AutomaticCheckInRuntime() {
       const permission = await Location.getForegroundPermissionsAsync();
       if (permission.status !== Location.PermissionStatus.GRANTED) return;
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const profile = await api.me();
 
       for (const match of claimed) {
         if (AppState.currentState !== 'active') return;
@@ -52,7 +55,15 @@ export function AutomaticCheckInRuntime() {
         const measured = checkInInputFromLocation(position.coords, match.venue.checkinRadiusM);
         if (!measured.ok) continue;
         try {
-          await api.checkIn(match.id, measured.input);
+          const result = await performAutomaticArrival(profile, {
+            checkIn: () => api.checkIn(match.id, measured.input),
+            nudge: () => Notifications.scheduleNotificationAsync({
+              content: { title: 'Claim your OG badge',
+                body: `You're at ${match.venue.name}. Tap to check in and claim your OG badge.`,
+                data: { url: `/check-in/${match.id}`, kind: 'og_check_in' } }, trigger: null,
+            }),
+          });
+          if (result === 'nudged') continue;
           setAnnouncement(`You’re checked in at ${match.venue.name}`);
           notifyFocusedMatch(match.slug);
           notifyAutomaticCheckInCompleted();

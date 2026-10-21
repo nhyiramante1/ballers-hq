@@ -1,0 +1,24 @@
+[
+  {
+    "theme": "light",
+    "width": 393,
+    "actualBuild": "Expo web",
+    "fictionalData": true,
+    "selfHealedOnMe": true,
+    "homeOpenedPopup": true,
+    "markerPersistedBeforePopup": true,
+    "noRepeatOnHome": true,
+    "errors": []
+  },
+  {
+    "theme": "dark",
+    "width": 393,
+    "actualBuild": "Expo web",
+    "fictionalData": true,
+    "selfHealedOnMe": true,
+    "homeOpenedPopup": true,
+    "markerPersistedBeforePopup": true,
+    "noRepeatOnHome": true,
+    "errors": []
+  }
+]

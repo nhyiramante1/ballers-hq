@@ -17,8 +17,8 @@ import { useMatchApi } from '@/hooks/use-match-api';
 /**
  * The one-time OG-badge reveal — new brief, 2026-08-24, owner-directed.
  *
- * **Pushed by `check-in/[id].tsx` immediately after a check-in that just earned the badge**,
- * per `shouldShowOgRevealPopup` (`view-models/og-reveal.ts`). This screen does not re-decide
+ * **Opened from Home/Fixtures or immediately after a check-in that earned the badge**,
+ * coordinated by `present-og-reveal`. This screen does not re-decide
  * whether it belongs here — the caller already made that call and persisted it, the same
  * division of responsibility `rate/[id].tsx` uses. It fetches its own copy of the profile
  * purely to render it, exactly as `profile.tsx` does.
@@ -66,7 +66,7 @@ export default function OgBadgeRevealScreen() {
       <Screen presentedAsModal>
         <ThemedText type="section">Could not load your badge</ThemedText>
         {error && <ThemedText themeColor="warning">{error}</ThemedText>}
-        <ActionButton label="Back to match" tone="secondary" onPress={() => router.back()} />
+        <ActionButton label="Back to app" tone="secondary" onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -95,7 +95,7 @@ export default function OgBadgeRevealScreen() {
       <RatingCrest player={player} />
 
       <ActionButton label="Go see it on your profile" onPress={goToProfile} />
-      <ActionButton label="Back to match" tone="secondary" onPress={() => router.back()} />
+      <ActionButton label="Back to app" tone="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }

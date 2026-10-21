@@ -12,6 +12,7 @@ import { Screen } from '@/components/ui/screen';
 import { FixturesWideContext } from '@/components/organiser/organiser-wide-context';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
+import { useHomeOgReveal } from '@/hooks/use-home-og-reveal';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { fixtureSections, hasAnyFixture, ORGANISER_STEPS } from '@/view-models/organiser-home';
@@ -26,7 +27,8 @@ import { tabScreenState } from '@/view-models/tab-screen-state';
  * and the two ways to start; once a fixture exists, the steps are gone and the list is the screen.
  */
 export function FixturesHome() {
-  const { matches, loading, error, refresh } = useMatches();
+  const { matches, viewer, loading, error, refresh } = useMatches();
+  useHomeOgReveal(viewer);
   const wideWeb = useWideWebLayout();
   const state = tabScreenState({ loading, signedOut: isSignedOutFailure(error), hasError: error !== null });
   const sections = fixtureSections(matches);

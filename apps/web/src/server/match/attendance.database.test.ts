@@ -13,7 +13,7 @@ import {
   venues,
 } from "@campus-ball/db";
 import { and, eq, inArray } from "drizzle-orm";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { submitRating } from "../rating/service";
 import { adjudicateNoShows, undoAttendanceVouch, vouchAttendance } from "./attendance";
@@ -155,6 +155,26 @@ describe("played never-locked attendance against a real database", () => {
     expect(closeEvents[0]?.payload).toMatchObject({ snapshotSource: "locked_and_confirmed_at_close" });
     await expect(vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id,
       reporterId: side === "home" ? f.host.id : awayOwner.id, now: NOW })).resolves.toBe("vouch");
+  });
+
+  it('vouch, undo and host-add never award a founding badge', async () => {
+    vi.stubEnv('FOUNDING_MEMBER_CUTOFF', '2099-01-01T00:00:00Z');
+    try {
+      const f = await seedMatch();
+      await vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now: NOW });
+      expect((await harness.db.select().from(profiles).where(eq(profiles.userId, f.player.id)))[0]?.ogBadgeRevealedAt).toBeNull();
+      await undoAttendanceVouch(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now: NOW });
+      await addPlayer(harness.db, { matchId: f.match.id, hostId: f.host.id, userId: f.player.id, name: 'Player', now: NOW });
+      expect((await harness.db.select().from(profiles).where(eq(profiles.userId, f.player.id)))[0]?.ogBadgeRevealedAt).toBeNull();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('keeps an earned badge when a vouch is undone', async () => {
+    const f = await seedMatch(), stamp = new Date('2026-09-01T12:00:00Z');
+    await harness.db.update(profiles).set({ ogBadgeRevealedAt: stamp }).where(eq(profiles.userId, f.player.id));
+    await vouchAttendance(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now: NOW });
+    await undoAttendanceVouch(harness.db, { matchId: f.match.id, playerId: f.absent.id, reporterId: f.host.id, now: NOW });
+    expect((await harness.db.select().from(profiles).where(eq(profiles.userId, f.player.id)))[0]?.ogBadgeRevealedAt).toEqual(stamp);
   });
 
   it("keeps post-lock checked-in, waitlisted, unverified and host-added rows untouched", async () => {

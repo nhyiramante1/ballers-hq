@@ -1,6 +1,19 @@
 import { CHECKIN_OPENS_MINUTES_BEFORE } from '@campus-ball/shared';
 import { lineupClosesAt } from '@campus-ball/shared/match-rules';
 
+export function needsOgCheckInTap(profile: { isFoundingMember?: boolean | null; ogBadgeRevealedAt?: string | null }): boolean {
+  return profile.isFoundingMember === true && !profile.ogBadgeRevealedAt;
+}
+
+/** A missing profile must never bypass the founder's explicit check-in. */
+export async function performAutomaticArrival(profile: Parameters<typeof needsOgCheckInTap>[0], actions: {
+  nudge(): Promise<unknown>; checkIn(): Promise<unknown>;
+}): Promise<'nudged' | 'checked_in'> {
+  if (needsOgCheckInTap(profile)) { await actions.nudge(); return 'nudged'; }
+  await actions.checkIn();
+  return 'checked_in';
+}
+
 type AutomaticCheckInMatch = {
   id: string;
   status: string;
