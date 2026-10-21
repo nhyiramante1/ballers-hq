@@ -2,57 +2,57 @@
   {
     "count": 2,
     "theme": "light",
-    "wallMs": 475.80769999999984,
-    "cpuMs": 750,
-    "bytes": 905500
+    "wallMs": 1391.7998000000002,
+    "cpuMs": 1922,
+    "bytes": 691781
   },
   {
     "count": 2,
     "theme": "dark",
-    "wallMs": 302.35109999999986,
-    "cpuMs": 329,
-    "bytes": 272924
+    "wallMs": 524.9694,
+    "cpuMs": 1016,
+    "bytes": 465924
   },
   {
     "count": 5,
     "theme": "light",
-    "wallMs": 560.7123000000001,
-    "cpuMs": 593,
-    "bytes": 921566
+    "wallMs": 2374.3941999999997,
+    "cpuMs": 2875,
+    "bytes": 691241
   },
   {
     "count": 5,
     "theme": "dark",
-    "wallMs": 645.4343000000003,
-    "cpuMs": 704,
-    "bytes": 323018
+    "wallMs": 1446.1490000000003,
+    "cpuMs": 1953,
+    "bytes": 528018
   },
   {
     "count": 7,
     "theme": "light",
-    "wallMs": 2137.9260000000004,
-    "cpuMs": 2469,
-    "bytes": 749643
+    "wallMs": 2728.879500000001,
+    "cpuMs": 3219,
+    "bytes": 684613
   },
   {
     "count": 7,
     "theme": "dark",
-    "wallMs": 1283.7696999999998,
-    "cpuMs": 1359,
-    "bytes": 549951
+    "wallMs": 1669.8180000000011,
+    "cpuMs": 2063,
+    "bytes": 556522
   },
   {
     "count": 11,
     "theme": "light",
-    "wallMs": 2662.7007000000003,
-    "cpuMs": 3016,
-    "bytes": 723239
+    "wallMs": 3626.3315999999995,
+    "cpuMs": 4047,
+    "bytes": 676837
   },
   {
     "count": 11,
     "theme": "dark",
-    "wallMs": 1838.929400000001,
-    "cpuMs": 1782,
-    "bytes": 578361
+    "wallMs": 2920.628999999999,
+    "cpuMs": 3859,
+    "bytes": 611605
   }
 ]

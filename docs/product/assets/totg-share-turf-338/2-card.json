@@ -1,0 +1,32 @@
+{
+  "version": "fixture",
+  "matchId": "synthetic-turf-proof",
+  "squad": "Jama Black Stars",
+  "kickoffAt": "2026-10-19T17:00:00.000Z",
+  "timezone": "America/New_York",
+  "venue": "Phi Chi",
+  "players": [
+    {
+      "id": "player-1",
+      "name": "Theo Brandt",
+      "number": 2,
+      "colour": "white",
+      "position": "def",
+      "score": null,
+      "xPercent": 50,
+      "yPercent": 14,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-0",
+      "name": "Marcus Hale",
+      "number": 1,
+      "colour": "green",
+      "position": "gk",
+      "score": 8.6,
+      "xPercent": 50,
+      "yPercent": 86,
+      "hasPreferredPosition": true
+    }
+  ]
+}

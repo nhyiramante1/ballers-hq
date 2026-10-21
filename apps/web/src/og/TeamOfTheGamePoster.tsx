@@ -1,61 +1,76 @@
 import { floodlit } from '@campus-ball/shared/theme';
 import { formatRating100 } from '@campus-ball/shared/rating';
-import type { GameTeamCard } from '@/server/match/team-of-the-game-card';
+import type { GameTeamCard, GameTeamPosterPlayer } from '@/server/match/team-of-the-game-card';
 import type { PodiumShirtSources } from './PodiumPoster';
+import { GAME_TEAM_PHONE, GAME_TEAM_NUMBER_INK, compactPosterName, gameTeamPosterSize } from './team-of-the-game-layout';
+export { gameTeamPosterSize } from './team-of-the-game-layout';
 
-export function gameTeamPosterSize(half: boolean) {
-  const pitchWidth = 984;
-  // Same aspect ratios as the in-app TeamOfTheGame flat pitch, not a squashed full pitch.
-  const pitchHeight = Math.round(pitchWidth / (half ? 1.15 : 0.7));
-  return { width: 1080, height: pitchHeight + 290, pitchWidth, pitchHeight };
+/** The native FlatPitchSurface turf and full markings, at the app's full-pitch proportions. */
+function FlatPosterPitch({ turfSource }: { turfSource: string }) {
+  const { pitchWidth: width, pitchHeight: height, scale } = gameTeamPosterSize();
+  const fullHeight = height;
+  const inset = 8 * scale, line = 'rgba(245,247,239,0.64)', stroke = 1.5 * scale;
+  return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', left: 0, top: 0 }}>
+    <defs><clipPath id="turf-card"><rect x="0" y="0" width={width} height={height} rx={GAME_TEAM_PHONE.pitchRadius * scale} /></clipPath></defs>
+    <g clipPath="url(#turf-card)">
+      <image href={turfSource} x="0" y="0" width={width} height={fullHeight} preserveAspectRatio="xMidYMid slice" />
+      <rect x={inset} y={inset} width={width - inset * 2} height={fullHeight - inset * 2} fill="none" stroke={line} strokeWidth={stroke} />
+      <line x1={inset} y1={fullHeight / 2} x2={width - inset} y2={fullHeight / 2} stroke={line} strokeWidth={stroke} />
+      <circle cx={width / 2} cy={fullHeight / 2} r={38 * scale} fill="none" stroke={line} strokeWidth={stroke} />
+      <circle cx={width / 2} cy={fullHeight / 2} r={2.5 * scale} fill={line} />
+      {[false, true].map(bottom => <g key={String(bottom)}>
+        <path d={`M ${width * .19} ${bottom ? fullHeight - inset : inset} v ${bottom ? -fullHeight * .17 : fullHeight * .17} h ${width * .62} v ${bottom ? fullHeight * .17 : -fullHeight * .17}`} fill="none" stroke={line} strokeWidth={stroke} />
+        <path d={`M ${width * .34} ${bottom ? fullHeight - inset : inset} v ${bottom ? -fullHeight * .07 : fullHeight * .07} h ${width * .32} v ${bottom ? fullHeight * .07 : -fullHeight * .07}`} fill="none" stroke={line} strokeWidth={stroke} />
+        <circle cx={width / 2} cy={bottom ? fullHeight * .88 : fullHeight * .12} r={2.5 * scale} fill={line} />
+      </g>)}
+    </g>
+  </svg>;
 }
 
-/** FlatPitchSurface's markings at 3x phone scale, with the same lower-half crop. */
-function FlatPosterPitch({ half, turfSource }: { half: boolean; turfSource: string }) {
-  const { pitchWidth: width, pitchHeight: height } = gameTeamPosterSize(half);
-  const fullHeight = half ? height * 2 : height;
-  const inset = 24, line = 'rgba(245,247,239,0.64)';
-  return <div style={{ display: 'flex', position: 'absolute', inset: 0 }}>
-    <img src={turfSource} alt="" width={width} height={fullHeight}
-      style={{ position: 'absolute', left: 0, top: half ? -height : 0, objectFit: 'cover' }} />
-    <svg width={width} height={height} viewBox={`0 ${half ? height : 0} ${width} ${height}`} style={{ position: 'absolute', left: 0, top: 0 }}>
-      <rect x={inset} y={inset} width={width - inset * 2} height={fullHeight - inset * 2} fill="none" stroke={line} strokeWidth="4.5" />
-      <line x1={inset} y1={fullHeight / 2} x2={width - inset} y2={fullHeight / 2} stroke={line} strokeWidth="4.5" />
-      <circle cx={width / 2} cy={fullHeight / 2} r="114" fill="none" stroke={line} strokeWidth="4.5" />
-      <circle cx={width / 2} cy={fullHeight / 2} r="7.5" fill={line} />
-      {[false, true].map(bottom => <g key={String(bottom)}>
-        <path d={`M ${width * .19} ${bottom ? fullHeight - inset : inset} v ${bottom ? -fullHeight * .17 : fullHeight * .17} h ${width * .62} v ${bottom ? fullHeight * .17 : -fullHeight * .17}`} fill="none" stroke={line} strokeWidth="4.5" />
-        <path d={`M ${width * .34} ${bottom ? fullHeight - inset : inset} v ${bottom ? -fullHeight * .07 : fullHeight * .07} h ${width * .32} v ${bottom ? fullHeight * .07 : -fullHeight * .07}`} fill="none" stroke={line} strokeWidth="4.5" />
-        <circle cx={width / 2} cy={bottom ? fullHeight * .88 : fullHeight * .12} r="7.5" fill={line} />
-      </g>)}
-    </svg>
+function PosterMarker({ player, scale, shirtSource }: { player: GameTeamPosterPlayer; scale: number; shirtSource: string | undefined }) {
+  const spec = GAME_TEAM_PHONE, f = spec.markerFactor * scale, px = (n: number) => n * f;
+  const artWidth = spec.shirt.height * spec.shirt.artWidth / spec.shirt.artHeight;
+  return <div style={{ display: 'flex', position: 'relative', width: px(spec.marker.width), height: px(spec.marker.height) }}>
+    <div style={{ display: 'flex', position: 'absolute', left: px(spec.shirt.left), top: px(spec.shirt.top), width: px(spec.shirt.width), height: px(spec.shirt.height) }}>
+      <img src={shirtSource} alt="" width={px(artWidth)} height={px(spec.shirt.height)}
+        style={{ position: 'absolute', left: px((spec.shirt.width - artWidth) / 2), top: 0 }} />
+      {player.number !== null && <div style={{ display: 'flex', position: 'absolute', left: 0, top: px(spec.number.top), width: px(spec.shirt.width), height: px(spec.number.line),
+        justifyContent: 'center', alignItems: 'center', color: GAME_TEAM_NUMBER_INK[player.colour], fontWeight: 800, fontSize: px(spec.number.font), lineHeight: 1 }}>{player.number}</div>}
+    </div>
+    <div data-testid={`game-team-position-${player.id}`} style={{ display: 'flex', position: 'absolute', left: px(spec.position.left), top: px(spec.position.top),
+      width: px(spec.position.width), height: px(spec.position.line), alignItems: 'center', color: 'rgba(255,255,255,0.58)', fontWeight: 800,
+      fontSize: px(player.hasPreferredPosition === false ? spec.position.fallbackFont : spec.position.font), lineHeight: 1 }}>{player.position.toUpperCase()}</div>
+    {player.score !== null && <div data-testid={`game-team-score-${player.id}`} style={{ display: 'flex', position: 'absolute', right: px(spec.score.right), top: px(spec.score.top),
+      width: px(spec.score.width), height: px(spec.score.line), justifyContent: 'flex-end', alignItems: 'center', color: '#ffffff', fontWeight: 900,
+      fontSize: px(spec.score.font), lineHeight: 1, textShadow: `0px 0px ${px(spec.score.shadow)}px #07180d` }}>{formatRating100(player.score, 'ten')}</div>}
+    <div data-testid={`game-team-name-${player.id}`} style={{ display: 'flex', position: 'absolute', left: px(spec.name.left), top: px(spec.name.top),
+      width: px(spec.name.width), height: px(spec.name.line), justifyContent: 'center', alignItems: 'center', color: '#ffffff', fontWeight: 800,
+      fontSize: px(spec.name.font), lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: `0px 0px ${px(spec.name.shadow)}px #07180d` }}>{compactPosterName(player.name)}</div>
   </div>;
 }
 
-/** Anonymous public snapshot. There is deliberately no viewer star. */
+/** Anonymous export of the native flat TeamOfTheGame design, never a viewer star. */
 export function TeamOfTheGamePoster({ card, theme, shirtSources, turfSource }: { card: GameTeamCard; theme: 'light' | 'dark'; shirtSources: PodiumShirtSources; turfSource: string }) {
-  const colours = floodlit[theme];
+  const colours = floodlit[theme], spec = GAME_TEAM_PHONE;
   const date = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: card.timezone }).format(new Date(card.kickoffAt));
-  const { width, height, pitchWidth, pitchHeight } = gameTeamPosterSize(card.half);
-  return <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: 48, gap: 16,
-    backgroundColor: colours.panel, color: colours.foreground, fontFamily: 'Inter', fontWeight: 700 }}>
-    <div style={{ display: 'flex', fontSize: 46 }}>Team of the Game</div>
-    <div style={{ display: 'flex', fontSize: 28 }}>{card.squad.slice(0, 55)}</div>
-    <div style={{ display: 'flex', fontSize: 20, color: colours.foregroundMuted }}>{`${date} · ${card.venue}`.slice(0, 90)}</div>
-    <div style={{ display: 'flex', position: 'relative', width: pitchWidth, height: pitchHeight, backgroundColor: '#174a2b', borderRadius: 20, overflow: 'hidden' }}>
-      <FlatPosterPitch half={card.half} turfSource={turfSource} />
-      {card.players.map(player => <div key={player.id} style={{ display: 'flex', flexDirection: 'column', position: 'absolute',
-        left: player.xPercent / 100 * 984 - 130, top: player.yPercent / 100 * pitchHeight - 72, width: 260, alignItems: 'center', gap: 4 }}>
-        <div style={{ display: 'flex', position: 'relative', width: 114, height: 99, alignItems: 'center', justifyContent: 'center' }}>
-          <img src={shirtSources[player.colour]} width={114} height={99} alt="" style={{ position: 'absolute', left: 0, top: 0 }} />
-          {player.number !== null && <div style={{ display: 'flex', marginTop: 6, color: player.colour === 'white' || player.colour === 'yellow' ? '#12331e' : '#ffffff', fontSize: 39 }}>{player.number}</div>}
-        </div>
-        <div data-testid={`game-team-label-${player.id}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center',
-          maxWidth: 260, padding: '4px 8px', borderRadius: 6, backgroundColor: '#123b24', color: '#ffffff' }}>
-          <div style={{ display: 'flex', fontSize: 22 }}>{player.name.slice(0, 21)}</div>
-          <div style={{ display: 'flex', fontSize: 20 }}>{player.position.toUpperCase()}{player.score === null ? '' : ` · ${formatRating100(player.score, 'ten')}`}</div>
-        </div>
-      </div>)}
+  const { width, height, pitchWidth, pitchHeight, scale } = gameTeamPosterSize(), f = spec.markerFactor * scale;
+  return <div style={{ display: 'flex', flexDirection: 'column', width, height, padding: spec.outerPadding * scale,
+    backgroundColor: colours.background, color: colours.foreground, fontFamily: 'Inter', fontWeight: 500 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', padding: spec.cardPadding * scale, gap: spec.gap * scale,
+      border: `${spec.border * scale}px solid ${colours.border}`, borderRadius: spec.cardRadius * scale, backgroundColor: colours.panel }}>
+      <div style={{ display: 'flex', fontSize: spec.title * scale, lineHeight: spec.titleLine / spec.title, height: spec.titleLine * scale, fontWeight: 800 }}>Team of the Game</div>
+      <div style={{ display: 'flex', fontSize: spec.small * scale, lineHeight: spec.smallLine / spec.small, height: spec.smallLine * scale, color: colours.foregroundMuted,
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{card.squad.slice(0, 55)}</div>
+      <div style={{ display: 'flex', fontSize: spec.small * scale, lineHeight: spec.smallLine / spec.small, height: spec.smallLine * scale, color: colours.foregroundMuted,
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{`${date} · ${card.venue}`.slice(0, 90)}</div>
+      <div style={{ display: 'flex', position: 'relative', width: pitchWidth, height: pitchHeight, borderRadius: spec.pitchRadius * scale, overflow: 'hidden' }}>
+        {FlatPosterPitch({ turfSource })}
+        {card.players.map(player => <div key={player.id} data-testid={`game-team-marker-${player.id}`} style={{ display: 'flex', position: 'absolute',
+          left: player.xPercent / 100 * pitchWidth - spec.marker.width * f / 2,
+          top: player.yPercent / 100 * pitchHeight - spec.marker.height * f / 2 }}>
+          <PosterMarker player={player} scale={scale} shirtSource={shirtSources[player.colour]} />
+        </div>)}
+      </div>
     </div>
   </div>;
 }

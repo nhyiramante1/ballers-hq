@@ -1,0 +1,131 @@
+{
+  "version": "fixture",
+  "matchId": "synthetic-turf-proof",
+  "squad": "Jama Black Stars",
+  "kickoffAt": "2026-10-19T17:00:00.000Z",
+  "timezone": "America/New_York",
+  "venue": "Phi Chi",
+  "players": [
+    {
+      "id": "player-8",
+      "name": "James Garcia",
+      "number": 9,
+      "colour": "green",
+      "position": "fwd",
+      "score": 7.8,
+      "xPercent": 20,
+      "yPercent": 14,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-9",
+      "name": "Lucas Miller",
+      "number": 10,
+      "colour": "white",
+      "position": "fwd",
+      "score": 7.7,
+      "xPercent": 50,
+      "yPercent": 14,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-10",
+      "name": "Mason Davis",
+      "number": 11,
+      "colour": "green",
+      "position": "fwd",
+      "score": 7.6,
+      "xPercent": 80,
+      "yPercent": 14,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-4",
+      "name": "Noah Williams",
+      "number": 5,
+      "colour": "green",
+      "position": "mid",
+      "score": 8.2,
+      "xPercent": 20,
+      "yPercent": 32,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-5",
+      "name": "Liam Johnson",
+      "number": 6,
+      "colour": "white",
+      "position": "mid",
+      "score": 8.1,
+      "xPercent": 50,
+      "yPercent": 32,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-6",
+      "name": "Elijah Brown",
+      "number": 7,
+      "colour": "green",
+      "position": "mid",
+      "score": 8,
+      "xPercent": 80,
+      "yPercent": 32,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-7",
+      "name": "Oliver Jones",
+      "number": 8,
+      "colour": "white",
+      "position": "mid",
+      "score": 7.9,
+      "xPercent": 50,
+      "yPercent": 50,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-1",
+      "name": "Theo Brandt",
+      "number": 2,
+      "colour": "white",
+      "position": "def",
+      "score": null,
+      "xPercent": 20,
+      "yPercent": 68,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-2",
+      "name": "Miles Ferreira",
+      "number": 3,
+      "colour": "green",
+      "position": "def",
+      "score": 8.4,
+      "xPercent": 50,
+      "yPercent": 68,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-3",
+      "name": "Jaden MacCarthy",
+      "number": 4,
+      "colour": "white",
+      "position": "def",
+      "score": 8.3,
+      "xPercent": 80,
+      "yPercent": 68,
+      "hasPreferredPosition": true
+    },
+    {
+      "id": "player-0",
+      "name": "Marcus Hale",
+      "number": 1,
+      "colour": "green",
+      "position": "gk",
+      "score": 8.6,
+      "xPercent": 50,
+      "yPercent": 86,
+      "hasPreferredPosition": true
+    }
+  ]
+}
