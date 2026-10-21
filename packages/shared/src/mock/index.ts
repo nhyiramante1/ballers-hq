@@ -1,7 +1,7 @@
 import { extendManualLineup } from "../lineup";
 import { canRemoveFromHistory, historyRemovalAvailableAt, NOT_PLAYED_UNDO_MS } from '../history-visibility';
 import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
-import { arrivalAttendance, arrivalCommitment, comingLater, validArrangedArrival } from "../arrivals";
+import { arrivalAttendance, arrivalCommitment, comingLater, lineupEligible, validArrangedArrival } from "../arrivals";
 import { recapRatingsForMatch } from "../rating/recap";
 import { checkInAttendance, controllerLineupClosesAt, OPEN_MATCH_CAP_MIN, FULL_TIME_UNDO_MS, playerHasArrived } from "../match-rules";
 import type {
@@ -664,7 +664,7 @@ function recompute(
   const rates = confirmedPlayers.map((entry) =>
     playerRate(players.find((player) => player.id === entry.userId)),
   );
-  const eligibleIds = confirmedPlayers.map((player) => player.id);
+  const eligibleIds = match.players.filter(lineupEligible).map((player) => player.id);
   const assignedIds = match.players
     .filter((player) => player.team !== null && player.lineupSlot !== null)
     .map((player) => player.id);
@@ -936,8 +936,8 @@ function recompute(
       canEditLineup: canManageRoster,
       isHost: match.hostId === currentUserId,
       rsvp: currentPlayer?.rsvp ?? null,
-      isOnBench: Boolean(currentPlayer && comingLater(currentPlayer)) || (match.lineup.generatedAt !== null &&
-        currentPlayer !== undefined && countsAsConfirmed(currentPlayer) &&
+      isOnBench: Boolean(currentPlayer && comingLater(currentPlayer) && currentPlayer.lineupSlot === null) || (match.lineup.generatedAt !== null &&
+        currentPlayer !== undefined && lineupEligible(currentPlayer) &&
         currentPlayer.team === null && currentPlayer.lineupSlot === null),
       canCheckIn:
         canCheckInStatus &&
@@ -1175,6 +1175,7 @@ export function createMockApi(
     }
   }
   const lineupRosterSnapshots = new Map<string, string[]>();
+  const lineupBenchSnapshots = new Map<string, string[]>();
   const manualLineupTeams = new Map<string, Set<"a"|"b">>();
   for (const match of state.matches) {
     // A few discovery-only fixtures intentionally carry only match identity and squad ownership.
@@ -1182,8 +1183,11 @@ export function createMockApi(
     if (match.lineup?.generatedAt != null) {
       manualLineupTeams.set(match.id, new Set((["a","b"] as const).filter(team =>
         match.lineup.sideSources ? (team=== "a" ? match.lineup.sideSources.home : match.lineup.sideSources.away) === "manual" : !match.lineup.generated)));
-      lineupRosterSnapshots.set(match.id, (match.players ?? []).filter(countsAsConfirmed)
-        .map((player) => player.id).sort());
+      lineupBenchSnapshots.set(match.id, (match.players ?? []).filter(player => lineupEligible(player)
+        && player.lineupSlot === null && (countsAsConfirmed(player)
+          || manualLineupTeams.get(match.id)?.has(player.squadId === match.awaySquad?.id ? 'b' : 'a')))
+        .map(player => player.id));
+      lineupRosterSnapshots.set(match.id, automaticLineupPlayers(match).map(player => player.id).sort());
     }
   }
   const venueCatalogue: Venue[] = fixtureVenues.map((venue) => ({ ...venue }));
@@ -1874,7 +1878,7 @@ export function createMockApi(
 
   function generatedLineup(match: MatchDetail): SaveLineupInput["assignments"] {
     const eligible = eligibleLineupPlayers(match);
-    const candidates = eligible.map((row) => {
+    const candidates = eligible.filter(countsAsConfirmed).map((row) => {
       const profile = state.players.find((player) => player.id === row.userId);
       return {
         playerId: row.id,
@@ -1943,7 +1947,7 @@ export function createMockApi(
       return storeLineup(result, generatedLineup(result), true);
     }
     const snapshot = lineupRosterSnapshots.get(result.id);
-    const currentRoster = eligibleLineupPlayers(result).map((player) => player.id).sort();
+    const currentRoster = automaticLineupPlayers(result).map((player) => player.id).sort();
     const rosterChanged = snapshot !== undefined &&
       (snapshot.length !== currentRoster.length || snapshot.some((id, index) => id !== currentRoster[index]));
     if (result.lineup.generatedAt !== null && rosterChanged) {
@@ -2004,7 +2008,13 @@ export function createMockApi(
   }
 
   function eligibleLineupPlayers(match: MatchDetail): MatchPlayer[] {
-    return match.players.filter(countsAsConfirmed);
+    return match.players.filter(lineupEligible);
+  }
+
+  function automaticLineupPlayers(match: MatchDetail): MatchPlayer[] {
+    const remembered = lineupBenchSnapshots.get(match.id) ?? [];
+    return eligibleLineupPlayers(match).filter(player => countsAsConfirmed(player)
+      || player.lineupSlot !== null || remembered.includes(player.id));
   }
 
   function validateCompleteLineup(match: MatchDetail, input: SaveLineupInput): void {
@@ -2014,7 +2024,7 @@ export function createMockApi(
     const slotIds = new Set<string>();
     for (const assignment of input.assignments) {
       if (!eligibleIds.has(assignment.playerId)) {
-        throw new ApiClientError("lineup_conflict", "Only confirmed roster players may hold a lineup slot");
+        throw new ApiClientError("lineup_conflict", "Only lineup-eligible roster players may hold a lineup slot");
       }
       if (playerIds.has(assignment.playerId)) {
         throw new ApiClientError("validation_failed", "A player may appear only once");
@@ -2137,7 +2147,14 @@ export function createMockApi(
             ? "manual" as const : generated ? "generated" as const : "manual" as const,
       } } : {}),
     };
-    lineupRosterSnapshots.set(match.id, eligibleLineupPlayers(match).map((player) => player.id).sort());
+    const remembered = lineupBenchSnapshots.get(match.id) ?? [];
+    // Capture bench choices at the write, rather than inferring them after a later RSVP clears a slot.
+    lineupBenchSnapshots.set(match.id, eligibleLineupPlayers(match).filter(player => player.lineupSlot === null && (
+      countsAsConfirmed(player)
+      || (!preserveUnstartedSources && !generated && (sideSquadId === undefined || player.squadId === sideSquadId))
+      || ((preserveUnstartedSources || (sideSquadId !== undefined && player.squadId !== sideSquadId)) && remembered.includes(player.id))))
+      .map(player => player.id));
+    lineupRosterSnapshots.set(match.id, automaticLineupPlayers(match).map(player => player.id).sort());
     return updated(match);
   }
 
@@ -2149,8 +2166,8 @@ export function createMockApi(
     const fixedTeams = match.awaySquad || match.opponentName != null ? new Map(eligible.map(player=>[player.id,
       player.squadId===match.awaySquad?.id ? 'b' as const : 'a' as const])) : null;
     const assigned = new Set(canonical.map(row=>row.playerId));
-    const knownBench = (lineupRosterSnapshots.get(match.id) ?? []).filter(id=>!assigned.has(id));
-    const preserved = extendManualLineup(eligible.map(player=>({playerId:player.id,rating:state.players.find(profile=>profile.id===player.userId)?.rating ?? null,
+    const knownBench = lineupBenchSnapshots.get(match.id) ?? [];
+    const preserved = extendManualLineup(eligible.filter(player=>countsAsConfirmed(player) || assigned.has(player.id)).map(player=>({playerId:player.id,rating:state.players.find(profile=>profile.id===player.userId)?.rating ?? null,
       positions:state.players.find(profile=>profile.id===player.userId)?.positions ?? player.preferredPositions ?? [],confirmedAt:player.rsvpAt})),canonical,fixedTeams,match.maxPlayers,!!match.awaySquad,knownBench);
     const manual = manualLineupTeams.get(match.id) ?? new Set();
     return (['a','b'] as const).flatMap(team=>{

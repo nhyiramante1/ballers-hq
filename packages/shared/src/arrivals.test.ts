@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalAttendance, arrivalCommitment, arrivalLabel, validArrangedArrival, arrangedArrivalFromClock } from './arrivals';
+import { arrivalAttendance, arrivalCommitment, arrivalLabel, validArrangedArrival, arrangedArrivalFromClock, lineupEligible } from './arrivals';
 import { countsAsConfirmed } from './match-rules';
 import { punctualityMinutes, showRate } from './reliability';
 const kickoff = new Date('2026-10-20T21:00:00Z');
@@ -50,5 +50,25 @@ describe('fair arrival policy', () => {
     const history=[{kickoffAt:kickoff,attendance:'present' as const,checkedInAt:at(20),firstCommittedAt:at(20)}];
     expect(showRate(history)).toBeGreaterThan(0.8);
     expect(punctualityMinutes(history)).toBeNull();
+  });
+});
+
+
+describe('lineup eligibility without turnout eligibility', () => {
+  it.each(['in', 'conditional', 'out', 'waitlist'] as const)('keeps the existing confirmed rule for %s', rsvp => {
+    for (const isVerified of [false, true]) {
+      const player = { rsvp, isVerified };
+      expect(lineupEligible(player)).toBe(countsAsConfirmed(player));
+    }
+  });
+  it('allows only verified in arranged arrivals before check-in, then restores confirmed semantics', () => {
+    const player = { rsvp: 'in' as const, isVerified: true, arrangedArrivalAt: at(30), checkedInAt: null };
+    expect(lineupEligible(player)).toBe(true);
+    expect(countsAsConfirmed(player)).toBe(false);
+    expect(lineupEligible({ ...player, isVerified: false })).toBe(false);
+    expect(lineupEligible({ ...player, rsvp: 'conditional' })).toBe(false);
+    expect(lineupEligible({ ...player, rsvp: 'out' })).toBe(false);
+    expect(lineupEligible({ ...player, checkedInAt: at(30) })).toBe(true);
+    expect(countsAsConfirmed({ ...player, checkedInAt: at(30) })).toBe(true);
   });
 });

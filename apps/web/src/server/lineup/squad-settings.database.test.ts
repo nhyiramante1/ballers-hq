@@ -866,4 +866,31 @@ describe("item 10 canonical database composition", () => {
     expect(await harness.db.transaction(tx=>refreshProvisionalAutomaticLineup(tx,f.match.id,now))).toBeNull();
   });
 
+  it.each(['home', 'away'] as const)('keeps coming-later players placeable only on their %s side', async side => {
+    const f = await seed();
+    const actor = side === 'home' ? f.host : f.awayOwner;
+    const squad = side === 'home' ? f.home : f.away;
+    const incoming = f.roster.find(row => row.userId === (side === 'home' ? f.homeMember.id : f.awayMember.id))!;
+    await harness.db.update(matchPlayers).set({ arrangedArrivalAt: new Date(f.match.kickoffAt.getTime() + 20 * 60_000),
+      team: null, lineupPosition: null, lineupOrdinal: null }).where(eq(matchPlayers.id, incoming.id));
+    const request = { sideSquadId: squad.id, expectedSettingsRevision: 0, expectedRevision: 1 };
+    // Fixture settings revision is the stored value, not a client assumption.
+    request.expectedSettingsRevision = f.match.squadSettingsRevision;
+    const revision = await generateSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id, input: request, now }, null);
+    let rows = await canonical(f.match.id);
+    expect(rows.find(row => row.id === incoming.id)?.lineupPosition).toBeNull();
+    const team = side === 'home' ? 'a' as const : 'b' as const;
+    const placed = [{ playerId: incoming.id, team, slot: { position: 'fwd' as const, ordinal: 1 } }];
+    await saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id,
+      input: { ...request, expectedRevision: revision, assignments: placed }, now }, null);
+    rows = await canonical(f.match.id);
+    expect(rows.find(row => row.id === incoming.id)).toMatchObject({ team, lineupPosition: 'fwd', lineupOrdinal: 1 });
+    await expect(saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id,
+      input: { ...request, expectedRevision: revision + 1, assignments: [{ ...placed[0]!, team: team === 'a' ? 'b' : 'a' }] }, now }, null))
+      .rejects.toMatchObject({ code: 'lineup_conflict' });
+    await saveSideLineup(harness.db, { matchId: f.match.id, actorId: actor.id,
+      input: { ...request, expectedRevision: revision + 1, assignments: [] }, now }, null);
+    expect((await canonical(f.match.id)).find(row => row.id === incoming.id)?.lineupPosition).toBeNull();
+  });
+
 });

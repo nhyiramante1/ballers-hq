@@ -386,3 +386,27 @@ describe('what the lineup editor hands its own controls', () => {
     expect(renderEditor('h1', detail)).toContain('The lineup is closed.');
   });
 });
+
+
+it('offers a coming-later player on the editor bench with an arrival label and allows saves with them benched or placed', () => {
+  const detail = squadMatch();
+  detail.squad.timezone = 'America/New_York';
+  detail.players.push({ ...player('later', 'home'), displayName: 'Later Player', jerseyNo: 27,
+    arrangedArrivalAt: '2026-09-20T10:20:00Z' });
+  const markup = renderEditor('h1', detail);
+  expect(markup).toContain('Later Player');
+  expect(markup).toContain('Coming later');
+  expect(markup).toContain('6:20 AM');
+  expect(markup).toContain('1 on the bench');
+  expect(markup).not.toContain('Everyone confirmed is on the pitch');
+  expect(saveControl().disabled).toBe(false);
+  saveControl().onPress?.();
+  expect(saveLineup.mock.calls[0]?.[0].assignments.some((row: LineupAssignment) => row.playerId === 'later')).toBe(false);
+  const placed: LineupAssignment[] = [...assignments, { playerId: 'later', team: 'a', slot: { position: 'def', ordinal: 2 } }];
+  const placedMarkup = renderEditorWith(detail, 'h1', placed);
+  expect(pitchProps().players.map(row => row.id)).toContain('later');
+  expect(placedMarkup).not.toContain('Later Player');
+  expect(saveControl().disabled).toBe(false);
+  saveControl().onPress?.();
+  expect(saveLineup.mock.calls[0]?.[0].assignments).toEqual(placed);
+});

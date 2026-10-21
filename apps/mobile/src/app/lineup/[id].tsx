@@ -1,7 +1,7 @@
 import type { Position, Team } from '@campus-ball/shared';
 import { lineupBalance, unevenSidesNote } from '@campus-ball/shared/lineup';
 import type { LineupAssignment, MatchPlayer, TeamColour, TeamColours } from '@campus-ball/shared/contract';
-import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
+import { arrivalLabel, comingLater, lineupEligible } from '@campus-ball/shared/arrivals';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -232,7 +232,7 @@ export default function LineupEditorScreen() {
     [match, viewerId],
   );
   const eligible = useMemo(
-    () => (match ? editablePlayers(match, viewerId).filter(countsAsConfirmed) : []),
+    () => (match ? editablePlayers(match, viewerId).filter(lineupEligible) : []),
     [match, viewerId],
   );
   /**
@@ -243,6 +243,12 @@ export default function LineupEditorScreen() {
   const oneSide = editable.length === 1;
   const angled = oneSide && pitchStyle === 'angled';
   const assignedIds = useMemo(() => new Set(assignments?.map((assignment) => assignment.playerId) ?? []), [assignments]);
+  const benchSubtitle = (player: MatchPlayer) => {
+    const arrival = comingLater(player) && player.arrangedArrivalAt
+      ? `Coming later · ~${new Date(player.arrangedArrivalAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: match!.squad.timezone })}`
+      : arrivalLabel(player, match?.kickoffAt);
+    return [player.jerseyNo == null ? null : `#${player.jerseyNo}`, preferredPositionCopy(player), arrival].filter(Boolean).join(' · ');
+  };
   const unassigned = eligible.filter((player) => !assignedIds.has(player.id));
   const complete = eligible.length > 0 && unassigned.length === 0;
   const preview = useMemo(
@@ -850,12 +856,12 @@ export default function LineupEditorScreen() {
           <DraggablePlayerCard
             key={player.id}
             player={player}
-            subtitle={`${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`}
+            subtitle={benchSubtitle(player)}
             selected={selectedPlayerId === player.id}
             dragging={draggingPlayerId === player.id}
             onPress={() => setSelectedPlayerId((selected) => selected === player.id ? null : player.id)}
             onDrop={(x, y) => dropPlayer(player.id, x, y)}
-            onDragStart={(x, y) => { void beginDrag(player, `${player.jerseyNo == null ? '' : `#${player.jerseyNo} · `}${preferredPositionCopy(player)}`, x, y); }}
+            onDragStart={(x, y) => { void beginDrag(player, benchSubtitle(player), x, y); }}
             onDragMove={moveDrag}
             onDragEnd={endDrag}
           />

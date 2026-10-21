@@ -531,3 +531,14 @@ describe('initialAssignments', () => {
     expect(initialAssignments([row('h1', 'home', null), row('h2', 'home', null)], ['a'], () => 'a')).toEqual([]);
   });
 });
+
+
+it('initializes a manually placed coming-later player and keeps unplaced arrivals off the pitch', () => {
+  const players = [
+    { id: 'placed', rsvp: 'in', isVerified: true, arrangedArrivalAt: '2026-10-20T20:20:00Z', checkedInAt: null,
+      team: 'a', lineupSlot: { position: 'mid', ordinal: 1 } },
+    { id: 'benched', rsvp: 'in', isVerified: true, arrangedArrivalAt: '2026-10-20T20:20:00Z', checkedInAt: null,
+      team: null, lineupSlot: null },
+  ] as MatchPlayer[];
+  expect(initialAssignments(players)).toEqual([{ playerId: 'placed', team: 'a', slot: { position: 'mid', ordinal: 1 } }]);
+});

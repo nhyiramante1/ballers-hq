@@ -1,5 +1,4 @@
-import { comingLater } from '@campus-ball/shared/arrivals';
-import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
+import { comingLater, lineupEligible } from '@campus-ball/shared/arrivals';
 import type { MatchDetail } from '@campus-ball/shared/contract';
 
 type Player = MatchDetail['players'][number];
@@ -18,5 +17,5 @@ type Player = MatchDetail['players'][number];
 export function benchPlayers(players: readonly Player[]): Player[] {
   const anyPlaced = players.some((player) => player.lineupSlot !== null);
   if (!anyPlaced) return players.filter(comingLater);
-  return players.filter((player) => (countsAsConfirmed(player) || comingLater(player)) && player.lineupSlot === null);
+  return players.filter((player) => lineupEligible(player) && player.lineupSlot === null);
 }
