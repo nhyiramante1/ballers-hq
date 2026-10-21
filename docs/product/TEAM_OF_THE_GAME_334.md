@@ -2,7 +2,7 @@
 
 Branch: `codex-new/team-of-the-game-334`, based on `a6d5f6fc`.
 
-Status: implementation and local verification complete except the strict cross-instance, lifetime render-once guarantee. Keep #334 open pending the owner's durable-cache decision. Do not deploy this branch yet.
+Status: implementation and local verification complete under the owner's clarified best-effort cache policy. No database PNG cache or migration. Ready for review, not deployed.
 
 ## Behaviour
 
@@ -22,7 +22,15 @@ Every origin request performs one snapshot/version-check SQL statement before ac
 
 Valid version responses use browser `max-age=0, must-revalidate` and CDN `s-maxage=3600`, with no immutable or long browser caching. A CDN may continue to serve a previously public version for up to an hour after a privacy or not-played change. At origin the old version fails immediately; new share taps resolve to the current public version. Already downloaded images cannot be revoked.
 
-The current PNG implementation uses persistent Next Data Cache and same-instance in-flight coalescing. Cache hits do not invoke ImageResponse. This is NOT a strict lifetime render-once guarantee: eviction and independent cold instances can render the same version again. A durable stored PNG with cross-instance coordination is needed to meet the owner's literal requirement. Permission to add that storage/migration has been requested. No production migration, deployment or OTA has been run.
+The PNG implementation uses persistent Next Data Cache and same-instance in-flight coalescing. Cache hits do not invoke ImageResponse. The owner explicitly accepted best-effort Next/CDN caching instead of a strict lifetime render-once guarantee, and rejected database PNG storage and migrations to keep Neon storage flat. Eviction and independent cold instances can render the same version again. No production migration, deployment or OTA has been run.
+
+### Monthly render budget and worst case
+
+With retained Next cache, expected renders are one per requested content version/theme: `R = sum(requested themes per public version)`, usually one or two for an unchanged shared match, and zero for matches nobody shares. For example, 10 matches/month, one stable version each and both themes shared means about **20 PNG renders/month**, irrespective of repeat views while cached.
+
+There is no architecture-enforced finite monthly worst case under the accepted best-effort policy. The traffic-based worst case is **one render per eligible current-version PNG request reaching origin**, if every request misses Next cache on a separate cold instance. Resolver requests, stale/not-played 404s, ETag 304s and CDN hits render nothing. For a planning example with at most 100 eligible origin PNG requests/day over 31 days, the worst case is **3,100 renders/month**; this is an explicit traffic assumption, not a measured demand forecast or enforced quota.
+
+A single CDN location refilling each hour for a whole 31-day month gives 744 fills per theme, or 1,488 for both themes, before Next cache reuse. This is a stress scenario, NOT a global upper bound: additional CDN locations, evictions, invalidations and parallel cold requests can increase it. No hidden daily render cap or new scheduler/storage is introduced. Production request and ImageResponse CPU measurements are needed before claiming a billed monthly CPU budget.
 
 ## Requests, queries and CPU
 
@@ -51,4 +59,4 @@ The snapshot is one SQL statement with correlated roster, rating, lateness-audit
 - Actual Share button browser checks passed light/dark, including zero image prefetch, selected theme, one tap-time fetch and PNG download filename. HTTP image responses were intercepted with the real server-rendered fixture PNG, not a live production endpoint.
 - Screenshots: `assets/team-of-the-game-334/ratings-first-393-{light,dark}.png`, `recent-first-393-{light,dark}.png`, `team-{2,7}-{flat,angled}-393-{light,dark}.png`, and actual server `share-{light,dark}.png`.
 
-Next owner: Nhyira for durable-cache direction, then Codex New to finish #334. Reviewer should use high reasoning and check origin/CDN privacy semantics, cache guarantees and native sharing. Server publication, production migration and OTA each need the owner's explicit approval after review.
+Next owner: Claude OG, high reasoning, review the feature branch and check origin/CDN privacy semantics, the accepted best-effort cache tradeoff and native sharing. Server publication and OTA need the owner's explicit approval after review. No database migration is needed or authorized by this change.
