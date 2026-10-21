@@ -1,3 +1,4 @@
+import { matchReadFacts } from './read-facts';
 import { canRemoveFromHistory, historyRemovalAvailableAt } from '@campus-ball/shared/history-visibility';
 import { visibleInHistory, hiddenHistoryState } from './history-visibility';
 import { loadLatenessAudits } from "../rating/lateness";
@@ -54,7 +55,6 @@ import type {
   DeclineSquadMatchInput,
   ConvertSquadMatchInput,
   MatchDetail,
-  MatchResult,
   MatchPlayer,
   MatchRole,
   MatchSummary,
@@ -111,7 +111,7 @@ import {
   suggestSquadOpponents as loadSquadOpponentSuggestions,
 } from "./opponent-suggestions";
 import { loadOrganizerFixtureSquads } from "./organizer-fixture";
-import { loadVenueHistory, loadVenueHistories } from './venue-history';
+import { loadVenueHistory } from './venue-history';
 import { desc } from 'drizzle-orm';
 import { canChangeMatchVenue } from '@campus-ball/shared/match-rules';
 import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '@campus-ball/shared';
@@ -187,40 +187,9 @@ async function organizerCandidateAvailable(db: DbLike, userId: string): Promise<
   return candidate !== undefined && candidate.suspendedAt === null;
 }
 
-export function projectMatchResult(
-  match: typeof matches.$inferSelect,
-  now: Date,
-  forfeitSuggestedFor: ("home" | "away")[] = [],
-): MatchResult | null {
-  if (!isOffAppResultMatch(match) && (match.awaySquadId === null || match.awaySquadAcceptedAt === null ||
-      (match.organizerUserId !== null && match.homeSquadAcceptedAt === null) ||
-      match.awaySquadDeclinedAt !== null || match.cancelledAt !== null)) return null;
-  const endsAt = matchEndsAt(match);
-  const reportClosesAt = new Date(endsAt.getTime() + RESULT_WINDOW_MS);
-  const status = match.resultRevision === 0
-    ? (now >= reportClosesAt ? "closed_unreported" as const : "unreported" as const)
-    : match.resultDisputedAt !== null
-      ? "disputed" as const
-      : match.resultChallengeClosesAt !== null && now >= match.resultChallengeClosesAt
-        ? "final" as const
-        : "pending" as const;
-  return {
-    status,
-    reportClosesAt: reportClosesAt.toISOString(),
-    revision: match.resultRevision,
-    outcome: match.resultOutcome,
-    forfeitedSide: match.resultForfeitedSide,
-    homeScore: match.resultHomeScore,
-    awayScore: match.resultAwayScore,
-    reportedAt: match.resultReportedAt?.toISOString() ?? null,
-    challengeClosesAt: match.resultChallengeClosesAt?.toISOString() ?? null,
-    disputeWindowOpen: status === "disputed" && match.resultChallengeClosesAt !== null &&
-      now < match.resultChallengeClosesAt,
-    disputedBySide: match.resultDisputedBySquadId === null ? null
-      : match.resultDisputedBySquadId === match.squadId ? "home" : "away",
-    forfeitSuggestedFor,
-  };
-}
+export { projectMatchResult } from './result-projection';
+import { projectMatchResult } from './result-projection';
+import { loadMatchSummaries } from './summary-list';
 
 export type MatchService = {
   list(userId: string, supportsTwoSidedResultDisputes?: boolean,
@@ -486,7 +455,7 @@ function toRole(
  * squads stops resolving in-app until the recipient joins. The squads brief makes joining
  * immediate and search global, so that path exists — but it is a decision, not a mechanic.
  */
-function visibleToViewer(db: Db, userId: string) {
+export function visibleToViewer(db: Db, userId: string) {
   const mySquadIds = db
     .select({ squadId: squadMembers.squadId })
     .from(squadMembers)
@@ -520,7 +489,7 @@ function visibleToViewer(db: Db, userId: string) {
   );
 }
 
-async function loadDetail(
+export async function loadDetail(
   db: Db,
   matchId: string,
   userId: string,
@@ -534,8 +503,9 @@ async function loadDetail(
      * throwing the card away and keeping the hash. `loadDetail` never returns the card itself.
      *
      * That is defensible for one match. It was being paid **for every match in the list**, and
-     * then again for every match the client re-fetched, because `list` builds each summary by
-     * calling `loadDetail`. The measured cost was the largest single item on Home.
+     * then again for every match the client re-fetched. The list now has a separate batched
+     * summary loader; this option remains useful for internal detail projections and the
+     * original-path parity oracle.
      *
      * **The hash cannot be made cheap without making it wrong.** It is used as an `immutable`
      * one-year cache key for the OG image (`resultCardCacheHeaders`), so a stamp that missed any
@@ -558,8 +528,8 @@ async function loadDetail(
   if (!base) throw new ApiError("not_found", "Match not found");
   if (base.squad.suspendedAt !== null) throw new ApiError("not_found", "Match not found");
   // CB-35. Asked as a second query rather than folded into the select above, so the refusal
-  // is one branch that every caller of `loadDetail` passes through — `get`, `getBySlug` and
-  // each row `list` expands. A `where` on the join would have to be repeated at all three.
+  // is one branch that every detail caller passes through. The list authorizes ids in its
+  // selection query and uses the same visibleToViewer predicate before its batch read.
   const [visible] = await db
     .select({ id: matches.id })
     .from(matches)
@@ -826,22 +796,7 @@ async function loadDetail(
         }),
   ));
 
-  const facts = {
-    publishedAt: base.match.status === "draft" ? null : base.match.createdAt,
-    cancelledAt: base.match.cancelledAt,
-    lockedAt: base.match.lockedAt,
-    kickoffAt: base.match.kickoffAt,
-    durationMin: base.match.durationMin,
-    endedAt: base.match.endedAt,
-    minPlayers: base.match.minPlayers,
-    maxPlayers: base.match.maxPlayers,
-    ratingsRevealedAt: base.match.ratingsRevealedAt,
-    homeSquadId: base.match.squadId,
-    awaySquadId: base.match.awaySquadId,
-    awaySquadAcceptedAt: base.match.awaySquadAcceptedAt,
-    homeMinPlayers: base.match.homeMinPlayers,
-    awayMinPlayers: base.match.awayMinPlayers,
-  };
+  const facts = matchReadFacts(base.match);
   const status = deriveStatus(facts, players, roles.map((role) => ({
     kind: role.kind,
     isRequired: role.isRequired,
@@ -1415,7 +1370,7 @@ async function loadDetail(
   });
 }
 
-function summary(detail: MatchDetail): MatchSummary {
+export function summary(detail: MatchDetail): MatchSummary {
   return {
     endedBy: detail.endedBy ?? null,
     fullTimeUndoUntil: detail.fullTimeUndoUntil ?? null,
@@ -1789,15 +1744,9 @@ export function createMatchService(db: Db = getDb()): MatchService {
        */
       const stamped = [...visibleRows].reverse()
         .find((row) => row.status === "completed" || row.status === "settled")?.id ?? null;
-      const venueHistories = await loadVenueHistories(db, [...hostedDrafts, ...visibleRows].map(row => row.id));
-      return Promise.all([...hostedDrafts, ...visibleRows]
-        .map(async (row) => summary(await loadDetail(db, row.id, userId, {
-          allowUnavailableAwaySquad: true,
-          supportsTwoSidedResultDisputes,
-          supportsSocialPlatform,
-          skipCardVersions: row.id !== stamped,
-          venueHistory: venueHistories.get(row.id) ?? [],
-        }))));
+      return loadMatchSummaries(db, [...hostedDrafts, ...visibleRows].map(row => row.id), userId, {
+        stampedId: stamped, supportsTwoSidedResultDisputes,
+      });
     },
 
     get(matchId, userId, sideSquadId, supportsTwoSidedResultDisputes = false,

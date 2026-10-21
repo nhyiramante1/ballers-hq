@@ -22,7 +22,7 @@ import { deriveStatus } from "./state";
 import { activeMembershipSquadIds } from "./squad-side";
 
 const FINAL_GAP_MS = 20 * 60_000;
-const REMIND_COOLDOWN_MS = 30 * 60_000;
+export const REMIND_COOLDOWN_MS = 30 * 60_000;
 const PROGRESS_EVENT = "notification.filling_progress.sent";
 const MANUAL_EVENT = "notification.squad_reminder.sent";
 const PLAYER_PING_EVENT = "notification.player_ping.sent";

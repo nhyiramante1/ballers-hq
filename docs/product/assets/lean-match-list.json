@@ -1,0 +1,25 @@
+{
+  "base": "201dc17a",
+  "matches": 16,
+  "before": {
+    "queries": 397,
+    "milliseconds": 479.82
+  },
+  "after": {
+    "queries": 20,
+    "milliseconds": 37.89
+  },
+  "batchOnly": {
+    "oneMatch": 15,
+    "sixteenMatches": 15
+  },
+  "me": {
+    "queries": 4,
+    "milliseconds": 5.24
+  },
+  "eligibleMe": {
+    "queries": 5,
+    "healStatements": 1
+  },
+  "runtime": "PGlite, same migrated disposable database, one warmed sample, excludes network latency"
+}

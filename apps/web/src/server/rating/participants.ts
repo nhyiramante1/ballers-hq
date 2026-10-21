@@ -16,6 +16,14 @@ export async function ratingMembers(db: DbLike, matchId: string): Promise<Rating
     .where(and(inArray(squadMembers.squadId, sideIds), isNull(squads.archivedAt),
       isNull(squads.suspendedAt), isNull(profiles.suspendedAt)));
   const roster = await db.select().from(matchPlayers).where(eq(matchPlayers.matchId, matchId));
+  return projectRatingMembers(match, members, roster);
+}
+
+/** Identical participant/side selection for detail reads and the batched list. */
+export function projectRatingMembers(match: Pick<typeof matches.$inferSelect, 'organizerUserId' | 'squadId' | 'awaySquadId' | 'awaySquadAcceptedAt' | 'awaySquadDeclinedAt'>,
+  members: readonly { userId: string; squadId: string }[],
+  roster: readonly Pick<typeof matchPlayers.$inferSelect, 'userId' | 'squadId' | 'checkedInAt' | 'attendance'>[]): RatingParticipant[] {
+  const sideIds = [match.squadId, ...(match.awaySquadId && match.awaySquadAcceptedAt && !match.awaySquadDeclinedAt ? [match.awaySquadId] : [])];
   const byUser = new Map<string, RatingParticipant>();
   for (const member of members) {
     if (member.userId === match.organizerUserId) continue;

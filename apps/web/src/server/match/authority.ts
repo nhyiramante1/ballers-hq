@@ -58,6 +58,12 @@ export async function loadSquadMatchAuthority(
       isNull(squads.archivedAt),
       isNull(squads.suspendedAt),
     ));
+  return squadMatchAuthority(match, userId, memberships, now);
+}
+
+/** Shared pure authority rule for single-match writes and the batched summary read. */
+export function squadMatchAuthority(match: SquadMatchAuthoritySubject, userId: string,
+  memberships: readonly { squadId: string; role: string }[], now: Date): SquadMatchAuthority {
   const controls = (squadId: string | null): boolean => {
     if (squadId === null) return false;
     const role = memberships.find((membership) => membership.squadId === squadId)?.role;
