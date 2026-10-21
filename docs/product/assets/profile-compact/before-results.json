@@ -1,0 +1,126 @@
+[
+  {
+    "phase": "before",
+    "width": 393,
+    "theme": "light",
+    "accountBox": {
+      "x": 16,
+      "y": 139,
+      "width": 108.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 16,
+      "y": 203,
+      "width": 361,
+      "height": 68
+    },
+    "toggleBox": {
+      "x": 333,
+      "y": 141,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 262,
+      "y": 875.359375,
+      "width": 115,
+      "height": 81
+    },
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "width": 393,
+    "theme": "dark",
+    "accountBox": {
+      "x": 16,
+      "y": 139,
+      "width": 108.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 16,
+      "y": 203,
+      "width": 361,
+      "height": 68
+    },
+    "toggleBox": {
+      "x": 333,
+      "y": 141,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 262,
+      "y": 906.671875,
+      "width": 115,
+      "height": 81
+    },
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "width": 320,
+    "theme": "light",
+    "accountBox": {
+      "x": 16,
+      "y": 165,
+      "width": 108.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 16,
+      "y": 229,
+      "width": 288,
+      "height": 68
+    },
+    "toggleBox": {
+      "x": 260,
+      "y": 167,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 213.328125,
+      "y": 855.3125,
+      "width": 90.671875,
+      "height": 96
+    },
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "width": 320,
+    "theme": "dark",
+    "accountBox": {
+      "x": 16,
+      "y": 165,
+      "width": 108.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 16,
+      "y": 229,
+      "width": 288,
+      "height": 68
+    },
+    "toggleBox": {
+      "x": 260,
+      "y": 167,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 213.328125,
+      "y": 886.609375,
+      "width": 90.671875,
+      "height": 96
+    },
+    "overflow": false,
+    "errors": []
+  }
+]

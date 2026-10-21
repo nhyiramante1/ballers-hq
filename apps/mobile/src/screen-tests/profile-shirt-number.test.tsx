@@ -2,9 +2,11 @@ import { createElement, type ReactNode } from 'react';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
 
-const { layout, nothing } = vi.hoisted(() => ({
+const { layout, nothing, actions, push } = vi.hoisted(() => ({
   layout: { wide: false },
   nothing: () => null,
+  actions: [] as { label: string; accessibilityLabel?: string; labelStyle?: unknown; onPress: () => void }[],
+  push: vi.fn(),
 }));
 
 vi.mock('react', async (importOriginal) => {
@@ -19,7 +21,7 @@ vi.mock('react', async (importOriginal) => {
 
 vi.mock('expo-router', async () => {
   const { staticRouter } = await import('@/test-support/screen-render');
-  return { router: staticRouter, useFocusEffect: () => {} };
+  return { router: { ...staticRouter, push }, useFocusEffect: () => {} };
 });
 vi.mock('expo-symbols', () => ({ SymbolView: nothing }));
 vi.mock('@/hooks/use-match-api', async () => {
@@ -34,11 +36,17 @@ vi.mock('@/app/account', () => ({ default: nothing }));
 vi.mock('@/components/player/jersey-card', () => ({
   JerseyCard: ({ player }: { player: { displayName: string } }) => createElement('span', null, `${player.displayName} shirt`),
 }));
-vi.mock('@/components/player/rating-crest', () => ({ RatingCrest: nothing }));
+vi.mock('@/components/player/rating-crest', () => ({
+  RatingCrest: ({ reliabilityShown, player }: { reliabilityShown?: boolean; player: { badge: string } }) =>
+    createElement('span', null, reliabilityShown && player.badge === 'always' ? 'Reliability mark' : null),
+}));
 vi.mock('@/components/player/stat-tile', () => ({ StatTile: nothing }));
 vi.mock('@/components/ui/first-visit-hint', () => ({ FirstVisitHint: nothing }));
 vi.mock('@/components/ui/action-button', () => ({
-  ActionButton: ({ label }: { label: string }) => createElement('span', null, label),
+  ActionButton: (props: { label: string; accessibilityLabel?: string; labelStyle?: unknown; onPress: () => void }) => {
+    actions.push(props);
+    return createElement('span', { 'aria-label': props.accessibilityLabel }, props.label);
+  },
 }));
 vi.mock('@/components/ui/loading-ball', () => ({ CenteredLoadingScreen: nothing }));
 vi.mock('@/components/ui/reliability-badge', () => ({
@@ -68,8 +76,8 @@ describe('the own shirt-number prompt', () => {
 
     expect(markup).toContain('aria-label="Pick your shirt number"');
     expect(markup).toContain(`${player.displayName} shirt`);
-    expect(markup).toContain('Found a bug or have an idea? Tell us.');
-    expect(markup.indexOf('profile-feedback')).toBeLessThan(markup.indexOf(`${player.displayName} shirt`));
+    expect(markup).not.toContain('Found a bug or have an idea? Tell us.');
+    expect(markup.indexOf('profile-actions')).toBeLessThan(markup.indexOf(`${player.displayName} shirt`));
   });
 
   it('stops presenting the shirt as an action once a number is set', async () => {
@@ -107,5 +115,33 @@ describe('the wide Profile rail', () => {
     expect(wide).toContain('Switch to organising');
     expect(wide.match(/>Account</g)).toHaveLength(1);
     expect(wide.match(/Reliability mark/g)).toHaveLength(1);
+  });
+});
+
+describe('compact Profile header', () => {
+  it('keeps Account then Feedback before the card and preserves both destinations', async () => {
+    layout.wide = false;
+    actions.length = 0;
+    push.mockClear();
+    const player = await api.me();
+    const markup = renderStaticScreen(ProfileTab, { api, pathname: '/profile', state: state(player) });
+
+    expect(markup).not.toContain('data-testid="profile-feedback"');
+    expect(markup.indexOf('>Account<')).toBeLessThan(markup.indexOf('>Feedback<'));
+    expect(markup.indexOf('>Feedback<')).toBeLessThan(markup.indexOf(`${player.displayName} shirt`));
+    const feedback = actions.find(action => action.accessibilityLabel === 'Send feedback');
+    expect(feedback?.label).toBe('Feedback');
+    expect(feedback?.labelStyle).toMatchObject({ fontWeight: '500', textTransform: 'none' });
+    feedback!.onPress();
+    expect(push).toHaveBeenLastCalledWith('/feedback');
+    actions.find(action => action.label === 'Account')!.onPress();
+    expect(push).toHaveBeenLastCalledWith('/account');
+  });
+
+  it('keeps feedback available in the signed-out header without an Account control', () => {
+    layout.wide = false;
+    const markup = renderStaticScreen(ProfileTab, { api, pathname: '/profile', state: [null, false, null, true] });
+    expect(markup).toContain('aria-label="Send feedback"');
+    expect(markup).not.toContain('>Account<');
   });
 });

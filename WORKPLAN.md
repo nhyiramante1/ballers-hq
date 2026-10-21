@@ -1,3 +1,34 @@
+# #341 Compact Profile header and in-card reliability mark. Codex Third, 2026-10-21.
+
+Branch: codex-third/profile-compact, based on current main aefbc02a. Narrow Profile
+puts Feedback between Account and the theme toggle. It fits at 320 pixels without
+wrapping or overlap; the fallback below the stats was not needed. Per the owner's
+follow-up, Feedback has lighter 14-pixel, medium-weight mixed-case text while Account
+stays bold. Both keep 48-pixel button targets and their existing destinations.
+
+The positive Always there badge now sits inside the identity card, directly above
+the position. No separate badge row or empty non-positive-badge wrapper remains.
+The narrow own-card avatar uses the existing 72-pixel size and tighter gaps to keep
+the badge and handle on one line at 320 pixels. Rating size/value and jersey size
+are unchanged. Wide Profile, Home feedback, Account settings and organising Account
+placement remain unchanged. No new request, dependency or native configuration.
+
+Evidence: docs/product/PROFILE_COMPACT.md and eight real-app before/after screenshots
+under docs/product/assets/profile-compact/. At 393 x 852, the stats appear 146 pixels
+earlier and end at y=810/light and y=842/dark, fully in view without scrolling.
+At 320 pixels, the Profile header also fits and stats end at y=770/light or y=802/dark.
+These returning-user captures dismiss the existing first-visit tip identically before
+and after. The tip and larger accessibility text can still require scrolling.
+
+Validation: 18 focused tests PASS; all four workspace typechecks PASS; final exact-tree
+fast gate 459 files / 4,091 tests PASS. Browser checks pass both widths and themes,
+including header ordering, badge alignment, single-line handle, both destinations,
+no page errors and no horizontal overflow. No native device/simulator was available.
+No merge, main push, pull-request change, deployment or EAS publish was performed.
+
+Next owner: Claude OG. Reasoning: high. Next: review the branch and before/after images.
+Blocker before merge/publication: owner approval. Implementation is complete.
+
 # #337 Send feedback is visible on Profile and at the bottom of Home. Codex Third, 2026-10-21.
 
 Review branch: codex-third/feedback-visible, based on current main a6d5f6fc.

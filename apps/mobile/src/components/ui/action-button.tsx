@@ -1,5 +1,5 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type TextStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
@@ -50,6 +50,7 @@ export type ActionButtonIcon = SymbolViewProps['name'];
  */
 type ActionButtonProps = PressableProps & {
   label: string;
+  labelStyle?: StyleProp<TextStyle>;
   tone?: 'primary' | 'secondary' | 'warning' | 'danger' | 'dangerSoft';
   icon?: ActionButtonIcon;
   /** Keep a disabled control visually steady when nearby status copy explains why it cannot be pressed. */
@@ -58,6 +59,7 @@ type ActionButtonProps = PressableProps & {
 
 export function ActionButton({
   label,
+  labelStyle,
   tone = 'primary',
   icon,
   dimWhenDisabled = true,
@@ -150,7 +152,7 @@ export function ActionButton({
         adjusting the *column* was fixing the wrong axis: the button was always centred; its
         second line was not.
       */}
-      <ThemedText type="label" style={[styles.label, { color }]}>
+      <ThemedText type="label" style={[styles.label, { color }, labelStyle]}>
         {label}
       </ThemedText>
     </Pressable>
