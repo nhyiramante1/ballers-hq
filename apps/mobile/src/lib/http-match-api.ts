@@ -1,4 +1,5 @@
 import { trackAppMutation } from './app-update-safety';
+import type { UpdateMatchVenueInput } from '@campus-ball/shared/contract';
 import { observeRequiredUpdate } from './required-update-signal';
 import {
   feedbackReceiptSchema,
@@ -284,6 +285,10 @@ export function createHttpMatchApi({
     createMatch: (input: CreateMatchInput) => post(input.opponentName == null ? routes.matches : routes.offAppMatches, input, matchDetailSchema),
     updateMatchDetails: (matchId, input: UpdateMatchDetailsInput) =>
       request(routes.match(encodeURIComponent(matchId)), matchDetailSchema, {
+        method: 'PATCH', body: JSON.stringify(input),
+      }),
+    updateMatchVenue: (matchId, input: UpdateMatchVenueInput) =>
+      request(`${routes.match(encodeURIComponent(matchId))}/venue`, matchDetailSchema, {
         method: 'PATCH', body: JSON.stringify(input),
       }),
     createSquadMatch: (input: CreateSquadMatchInput) =>

@@ -23,6 +23,7 @@ import { lineupGraceNotice } from '@/view-models/live-match';
 import { mapsUrl } from '@/view-models/venues';
 import { homeMatchUsesColumns } from '@/view-models/web-wide-layout';
 import { HomeMatchTimeline } from '@/components/home/home-match-timeline';
+import { VenueChangeNotice } from '@/components/match/venue-change-notice';
 
 export function SquadNextMatch({
   match,
@@ -53,6 +54,7 @@ export function SquadNextMatch({
   const openLabel = `Open ${matchTitle(match)} match at ${match.venue.name}`;
   const trailingNotices = (
     <>
+      <VenueChangeNotice match={match} now={now} />
       {generated && match.lineup.isStale && (
         <ThemedText type="small" themeColor="warning">Lineup needs refreshing after a roster change.</ThemedText>
       )}

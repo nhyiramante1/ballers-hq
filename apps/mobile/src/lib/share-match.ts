@@ -54,11 +54,13 @@ export function shareStatusCopy(match: Pick<MatchSummary, 'status' | 'venue' | '
 
 export function buildSharePayload(match: MatchSummary): SharePayload {
   const publicUrl = publicMatchUrl(match.slug);
+  const cardUrl = new URL(ogCardUrl(match.slug));
+  if (match.latestVenueChange) cardUrl.searchParams.set('location', `${match.venue.id}-${Date.parse(match.latestVenueChange.changedAt)}`);
   return {
     title: `${match.venue.name} match`,
     message: `${shareStatusCopy(match)}\n${publicUrl}`,
     publicUrl,
-    cardUrl: ogCardUrl(match.slug),
+    cardUrl: cardUrl.toString(),
   };
 }
 

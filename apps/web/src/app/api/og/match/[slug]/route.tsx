@@ -142,6 +142,6 @@ export async function GET(
   return new ImageResponse(<MatchCard {...cardProps(match)} />, {
     width: 1200,
     height: 630,
-    headers: resultCardCacheHeaders(new URL(request.url).searchParams.get("v")),
+    headers: { 'Cache-Control': 'no-store', 'CDN-Cache-Control': 'no-store', 'Vercel-CDN-Cache-Control': 'no-store' },
   });
 }

@@ -113,6 +113,14 @@ export const RECENT_WINDOW_MS = 48 * 60 * 60_000;
  * been scheduled. Drop the status check and Recent fills with cancelled matches; drop the time
  * check and it fills with every match a squad has ever played.
  */
+export function canChangeMatchVenue(match: {
+  status: MatchStatus; kickoffAt: string; durationMin: number; endedAt?: string | null;
+}, now = new Date()): boolean {
+  return !['draft', 'cancelled', 'completed', 'settled'].includes(match.status) &&
+    now.getTime() < (match.endedAt ? Date.parse(match.endedAt)
+      : Date.parse(match.kickoffAt) + match.durationMin * 60_000);
+}
+
 export function showsInRecent(
   match: { status: MatchStatus; kickoffAt: string },
   now: Date,

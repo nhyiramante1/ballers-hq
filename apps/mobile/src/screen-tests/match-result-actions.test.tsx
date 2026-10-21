@@ -127,6 +127,16 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it('offers Change location only to match controllers before full time', async () => {
+    const source = await baseMatch();
+    const open = { ...source, status: 'filling' as const, endedAt: null,
+      kickoffAt: new Date(Date.now() + 60_000).toISOString(),
+      viewer: { ...source.viewer, canManageMatch: true } };
+    expect(render(open).button('Change location')).toBeDefined();
+    expect(render({ ...open, viewer: { ...open.viewer, canManageMatch: false } }).button('Change location')).toBeUndefined();
+    expect(render({ ...open, endedAt: new Date().toISOString() }).button('Change location')).toBeUndefined();
+    expect(render({ ...open, status: 'cancelled' }).button('Change location')).toBeUndefined();
+  });
   it.each([false, true])('offers call off to a non-host controller before kickoff and Full time after kickoff (wide=%s)', async wide => {
     seams.wide = wide;
     const base = await baseMatch();

@@ -766,7 +766,18 @@ export type OpponentResponse = z.infer<typeof opponentResponseSchema>;
 export const guestSquadChoiceSchema = z.object({ id, name: z.string() });
 export type GuestSquadChoice = z.infer<typeof guestSquadChoiceSchema>;
 
+export const venueChangeSchema = z.object({
+  changedAt: isoDateTime,
+  from: z.object({ id, name: z.string() }),
+  to: z.object({ id, name: z.string() }),
+  actorName: z.string(),
+});
+export type VenueChange = z.infer<typeof venueChangeSchema>;
+export const updateMatchVenueInput = z.object({ venueId: id }).strict();
+export type UpdateMatchVenueInput = z.infer<typeof updateMatchVenueInput>;
+
 export const matchSummarySchema = z.object({
+  latestVenueChange: venueChangeSchema.nullable().optional(),
   ratingsRevealedAt: isoDateTime.nullable().optional(),
   notPlayedAt: isoDateTime.nullable().optional(),
   attendanceUnrecorded: z.boolean().optional(),
@@ -860,6 +871,7 @@ export const organizerTrailEntrySchema = z.object({
 export type OrganizerTrailEntry = z.infer<typeof organizerTrailEntrySchema>;
 
 export const matchDetailSchema = matchSummarySchema.extend({
+  venueHistory: z.array(venueChangeSchema).optional(),
   hiddenFromHistoryAt: isoDateTime.nullable().optional(),
   /** Display-only identity for a neutral organiser; absent on older servers and ordinary matches. */
   organizerName: z.preprocess(

@@ -1,4 +1,6 @@
 import { extendManualLineup } from "../lineup";
+import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '../contract';
+import { canChangeMatchVenue } from '../match-rules';
 import { canRemoveFromHistory, historyRemovalAvailableAt, NOT_PLAYED_UNDO_MS } from '../history-visibility';
 import { settledArrivalRating, ratingAdjustment, type LatenessRatingAudit } from "../rating";
 import { arrivalAttendance, arrivalCommitment, comingLater, validArrangedArrival } from "../arrivals";
@@ -198,6 +200,7 @@ export interface MatchApi {
   getPublicMatch(slug: string): Promise<PublicMatch>;
   createMatch(input: CreateMatchInput): Promise<MatchDetail>;
   updateMatchDetails(matchId: string, input: UpdateMatchDetailsInput): Promise<MatchDetail>;
+  updateMatchVenue(matchId: string, input: UpdateMatchVenueInput): Promise<MatchDetail>;
   /** Creates a pending challenge through the dedicated additive route. */
   createSquadMatch(input: CreateSquadMatchInput): Promise<MatchDetail>;
   /** Public, active, distinct squads available to the selected home squad. */
@@ -392,6 +395,7 @@ export interface MockMatchApi extends MatchApi {
   listRatings(): MockRating[];
   /** Mock-only observation seam for lineup push recipient and event parity. */
   listLineupNotifications(): MockLineupNotification[];
+  listVenueNotifications(): Array<{ matchId: string; userIds: string[]; change: VenueChange }>;
 }
 
 export class ApiClientError extends Error {
@@ -988,6 +992,7 @@ function summary(match: MatchDetail): MatchSummary {
     attendanceUnrecorded: match.attendanceUnrecorded ?? false,
     title: match.title ?? null,
     result: match.result ?? null,
+    latestVenueChange: match.latestVenueChange ?? null,
     resultTeamColours: !match.awaySquad && !match.opponentName && match.result?.status === "final"
       ? match.lineup.teamColours : null,
     id: match.id,
@@ -1145,6 +1150,7 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const venueNotifications: Array<{ matchId: string; userIds: string[]; change: VenueChange }> = [];
   const fullTimeRestored = new Set<string>();
   const latenessAudits = new Map<string,Record<string,LatenessRatingAudit>>();
   const historyRemovals: { matchId: string; userId: string; at: string }[] = [];
@@ -2660,6 +2666,34 @@ export function createMockApi(
       };
       if (asOrganizer) organizerSettings.set(id, {});
       state.matches.push(match);
+      return copy(updated(match));
+    },
+
+    listVenueNotifications() { return copy(venueNotifications); },
+    async updateMatchVenue(matchId, input) {
+      const parsed = updateMatchVenueInput.safeParse(input);
+      if (!parsed.success) throw new ApiClientError('validation_failed', 'Choose a venue');
+      const current = updated(findVisibleMatch(matchId));
+      if (!current.viewer.canManageMatch) throw new ApiClientError('not_found', 'Match not found');
+      if (!canChangeMatchVenue(current, state.now)) throw new ApiClientError('validation_failed', 'Location can only change before full time');
+      if (current.venue.id === parsed.data.venueId) return copy(current);
+      const venue = venueCatalogue.find(candidate => candidate.id === parsed.data.venueId);
+      if (!venue || (venue.squadId && !state.squads.some(squad => squad.id === venue.squadId &&
+        squad.memberIds.includes(state.currentUserId)))) throw new ApiClientError('validation_failed', 'Venue is not available');
+      const actor = state.players.find(player => player.id === state.currentUserId);
+      const changedAt = new Date(Math.max(state.now.getTime(), Date.parse(current.latestVenueChange?.changedAt ?? '') + 1 || 0));
+      const change: VenueChange = { from: { id: current.venue.id, name: current.venue.name },
+        to: { id: venue.id, name: venue.name }, actorName: footballDisplayName({
+          displayName: actor?.displayName ?? 'Match controller', nickname: actor?.nickname ?? null }), changedAt: changedAt.toISOString() };
+      const match = findMatch(matchId);
+      match.venue = copy(venue);
+      match.latestVenueChange = change;
+      match.venueHistory = [...(match.venueHistory ?? []), change];
+      (state.organizerTrailEvents ??= []).push({ matchId, kind: 'match.venue_changed', userId: state.currentUserId,
+        createdAt: change.changedAt, payload: { from: change.from, to: change.to, actorName: change.actorName } });
+      venueNotifications.push({ matchId, change, userIds: [...new Set(match.players.flatMap(player =>
+        player.userId && player.userId !== state.currentUserId && player.rsvp !== 'out' ? [player.userId] : []))]
+        .filter(id => state.players.some(player => player.id === id && player.matchNotificationsEnabled && player.matchCallsNotificationsEnabled)) });
       return copy(updated(match));
     },
 

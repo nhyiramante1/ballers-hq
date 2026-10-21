@@ -5,6 +5,8 @@ import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
 import type { TeamMode } from '@campus-ball/shared';
 import { APP_NAME } from '@campus-ball/shared/config';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { canChangeMatchVenue } from '@campus-ball/shared/match-rules';
+import { VenueChangeNotice, venueChangeTime } from '@/components/match/venue-change-notice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
@@ -179,6 +181,11 @@ export default function MatchDetailScreen() {
       {!wideWeb && showsLockProgress(match) && <MatchLockProgress match={match} />}
     </>
   );
+  const locationHistory = (match.venueHistory?.length ?? 0) > 0 ? <Section title="Location history">
+    {match.venueHistory?.map((change, index) => <ThemedText key={`${change.changedAt}-${index}`} type="small">
+      {change.from.name} → {change.to.name} · {change.actorName} · {venueChangeTime(change, match.squad.timezone)}
+    </ThemedText>)}
+  </Section> : null;
   if (cancellation) {
     return (
       <Screen
@@ -196,6 +203,7 @@ export default function MatchDetailScreen() {
           <ThemedText>{match.venue.name}</ThemedText>
           <ThemedText themeColor="textSecondary">{match.notPlayedAt ? 'Attendance and results do not count.' : cancellation.body}</ThemedText>
         </View>
+        {locationHistory}
         <RemoveHistoryControl match={match} now={now} pending={pending} onRemove={removeFromHistory} />
         {match.viewer.canUndoNotPlayed && (!match.viewer.historyRemovalAvailableAt || now < new Date(match.viewer.historyRemovalAvailableAt)) && <ActionButton label="Undo not played" tone="secondary"
           disabled={pending} onPress={() => setConfirmingNotPlayed(true)} />}
@@ -456,6 +464,10 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      <VenueChangeNotice match={match} now={now} />
+      {match.viewer.canManageMatch && canChangeMatchVenue(match, now) && <ActionButton label="Change location"
+        tone="secondary" onPress={() => router.push(`/match/${match.id}/location` as never)} />}
+      {locationHistory}
       {endedLabel && <Section title="Full time">
         <ThemedText themeColor="textSecondary">{endedLabel}</ThemedText>
         {canUndoFullTime && <ActionButton label="Undo Full time" tone="secondary" disabled={pending}
