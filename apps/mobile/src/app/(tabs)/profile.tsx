@@ -12,7 +12,6 @@ import { FirstVisitHint } from '@/components/ui/first-visit-hint';
 import { FeedbackEntry } from '@/components/ui/feedback-entry';
 import { ActionButton } from '@/components/ui/action-button';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
-import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Screen } from '@/components/ui/screen';
 import { ProfileWideContext } from '@/components/profile/profile-wide-context';
 import { Spacing } from '@/constants/theme';
@@ -155,8 +154,14 @@ function ProfileScreen() {
   return (
     <Screen
       wideLayout
-      leadingControl={!wideWeb && player ? <ActionButton label="Account" tone="secondary" style={styles.accountAction}
-        onPress={() => router.push('/account')} /> : undefined}
+      contentStyle={!wideWeb ? styles.compactContent : undefined}
+      leadingControl={!wideWeb ? <View testID="profile-actions" style={styles.headerActions}>
+        {player && <ActionButton label="Account" tone="secondary" style={styles.headerAction}
+          onPress={() => router.push('/account')} />}
+        <ActionButton label="Feedback" accessibilityLabel="Send feedback" tone="secondary" style={styles.headerAction}
+          labelStyle={styles.feedbackLabel}
+          onPress={() => router.push('/feedback')} />
+      </View> : undefined}
       wideContext={player ? (
         <ProfileWideContext
           profile={player}
@@ -169,7 +174,7 @@ function ProfileScreen() {
           onSwitchMode={(target) => { void switchMode(target); }}
         />
       ) : undefined}>
-      <FeedbackEntry placement="profile" />
+      {wideWeb && <FeedbackEntry placement="profile" />}
       {/* The caption only introduces the empty and error states. When the card is real the
           jersey is the first thing on screen and introduces itself, so the label would just
           be a smaller, weaker restatement of the shirt below it. */}
@@ -212,13 +217,7 @@ function ProfileScreen() {
             <JerseyCard player={player} isOwn />
           )}
 
-          <RatingCrest player={player} nameShown={false} />
-
-          {!wideWeb && (
-            <View style={styles.reliability}>
-              <ReliabilityBadge badge={player.badge} />
-            </View>
-          )}
+          <RatingCrest player={player} nameShown={false} reliabilityShown={!wideWeb} />
 
           <View style={styles.stats}>
             <StatTile label="Turning up" value={showRateCopy(player.showRate, player.matchesPlayed)} />
@@ -236,7 +235,9 @@ function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  accountAction: { alignSelf: 'flex-start' },
-  reliability: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
+  compactContent: { gap: Spacing.two },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  headerAction: { paddingHorizontal: Spacing.two },
+  feedbackLabel: { fontSize: 14, fontWeight: '500', letterSpacing: 0, textTransform: 'none' },
   stats: { flexDirection: 'row', gap: Spacing.two },
 });

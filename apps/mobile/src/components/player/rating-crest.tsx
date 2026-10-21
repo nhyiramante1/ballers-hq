@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
 import { PlayerBadge } from '@/components/player/player-badge';
+import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { showsFoundingBadge } from '@/view-models/founding-member';
@@ -25,11 +26,13 @@ export function RatingCrest({
   player,
   nameShown = true,
   detailsShown = true,
+  reliabilityShown = false,
 }: {
   player: PlayerSummary;
   nameShown?: boolean;
   /** A wide player card moves these facts into its context rail. */
   detailsShown?: boolean;
+  reliabilityShown?: boolean;
 }) {
   const theme = useTheme();
   const { value, qualifier } = ratingParts(player);
@@ -45,14 +48,14 @@ export function RatingCrest({
       accessibilityLabel={value === null
         ? `${player.displayName}, rating hidden`
         : `${player.displayName}, rating ${value}${qualifier ? `, ${qualifier}` : ''}`}
-      style={[styles.crest, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
+      style={[styles.crest, reliabilityShown && styles.compactCrest, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
       {/*
         CV-110. Clipped to the avatar's corner rather than placed in the identity column, so the
         mark travels with the face instead of competing with the positions line. The wrapper
         exists only to anchor it — `Avatar` owns its own circle and must not learn about badges.
       */}
       <View>
-        <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="xl" />
+        <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size={reliabilityShown ? 'lg' : 'xl'} />
         {showsFoundingBadge(player) && (
           <View style={styles.badgeSlot}>
             <PlayerBadge kind="founder" />
@@ -62,6 +65,7 @@ export function RatingCrest({
 
       <View style={styles.identity}>
         {nameShown && <ThemedText type="section">{player.displayName}</ThemedText>}
+        {reliabilityShown && <ReliabilityBadge badge={player.badge} compact />}
         <ThemedText type="caption" themeColor="textSecondary">
           {positionLine}
         </ThemedText>
@@ -69,7 +73,7 @@ export function RatingCrest({
         {detailsShown && player.snapHandle && <ThemedText type="small" themeColor="textSecondary">@{player.snapHandle}</ThemedText>}
       </View>
 
-      <View style={styles.numberColumn}>
+      <View style={[styles.numberColumn, reliabilityShown && styles.compactNumberColumn]}>
         <ThemedText
           type="scoreboard"
           themeColor={value === null ? 'textSecondary' : 'text'}
@@ -92,6 +96,8 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
   },
   identity: { flex: 1, minWidth: 0, gap: Spacing.one },
+  compactCrest: { gap: Spacing.two },
+  compactNumberColumn: { minWidth: 76 },
   // Overhangs the edge deliberately: fully inside, an 88pt circle swallows a 20pt mark.
   badgeSlot: { position: 'absolute', right: -2, bottom: -2 },
   numberColumn: { minWidth: 84, flexShrink: 0, alignItems: 'flex-end', gap: 2 },

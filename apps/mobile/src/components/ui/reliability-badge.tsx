@@ -25,7 +25,7 @@ const POSITIVE_LABEL = 'Always there';
  * which is why `components/ui/**` has a single owner. A caller may still skip rendering
  * this to control layout; it may not render a negative one.
  */
-export function ReliabilityBadge({ badge }: { badge: PlayerSummary['badge'] }) {
+export function ReliabilityBadge({ badge, compact = false }: { badge: PlayerSummary['badge']; compact?: boolean }) {
   const theme = useTheme();
 
   if (!showsReliabilityMark(badge)) {
@@ -35,8 +35,8 @@ export function ReliabilityBadge({ badge }: { badge: PlayerSummary['badge'] }) {
   return (
     <View
       accessibilityLabel={`Reliability: ${POSITIVE_LABEL}`}
-      style={[styles.badge, { borderColor: theme.primary }]}>
-      <ThemedText type="caption" style={{ color: theme.primary }}>
+      style={[styles.badge, compact && styles.compact, { borderColor: theme.primary }]}>
+      <ThemedText type="caption" style={[{ color: theme.primary }, compact && styles.compactLabel]}>
         {POSITIVE_LABEL}
       </ThemedText>
     </View>
@@ -44,6 +44,8 @@ export function ReliabilityBadge({ badge }: { badge: PlayerSummary['badge'] }) {
 }
 
 const styles = StyleSheet.create({
+  compact: { maxWidth: '100%' },
+  compactLabel: { fontSize: 10, lineHeight: 14, letterSpacing: 0.5 },
   // **Tightened 2026-08-26, owner-reported.** This is a mark that sits beside a name, not a
   // control, and it was padded like one — wide enough on a match roster to help squeeze the name
   // column into breaking mid-word. The border and the colour carry the meaning; the padding was

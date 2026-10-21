@@ -51,6 +51,18 @@ describe('shared button accessibility state', () => {
  * anyone could tidy away.
  */
 describe('a wrapping label stays centred', () => {
+  it('supports a quieter label without shrinking the button or leaking text styles to the pressable', () => {
+    const output = ActionButton({ label: 'Feedback', tone: 'secondary', labelStyle: { fontWeight: '500', textTransform: 'none' } }) as ReactElement<{
+      children: ReactElement<{ style: object }>[];
+      labelStyle?: unknown;
+      style: (state: { pressed: boolean }) => object;
+    }>;
+    const label = output.props.children.filter(Boolean).at(-1) as ReactElement<{ style: object }>;
+    expect(StyleSheet.flatten(label.props.style)).toMatchObject({ fontWeight: '500', textTransform: 'none', textAlign: 'center' });
+    expect(StyleSheet.flatten(output.props.style({ pressed: false }))).toMatchObject({ minHeight: 48 });
+    expect(output.props.labelStyle).toBeUndefined();
+  });
+
   it('centres every line of the label, not just the text block', () => {
     const output = ActionButton({ label: 'Tap again to remove' }) as ReactElement<{
       children: ReactElement<{ style: object }>[];

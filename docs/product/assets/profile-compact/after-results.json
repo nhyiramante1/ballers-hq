@@ -1,0 +1,198 @@
+[
+  {
+    "phase": "after",
+    "width": 393,
+    "theme": "light",
+    "accountBox": {
+      "x": 16,
+      "y": 139,
+      "width": 92.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 116.328125,
+      "y": 139,
+      "width": 77.859375,
+      "height": 48
+    },
+    "toggleBox": {
+      "x": 333,
+      "y": 141,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 262,
+      "y": 729.359375,
+      "width": 115,
+      "height": 81
+    },
+    "badgeBox": {
+      "x": 113,
+      "y": 617.359375,
+      "width": 88.8125,
+      "height": 20
+    },
+    "positionBox": {
+      "x": 113,
+      "y": 641.359375,
+      "width": 163,
+      "height": 15
+    },
+    "handleBox": {
+      "x": 113,
+      "y": 684.359375,
+      "width": 163,
+      "height": 20
+    },
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "width": 393,
+    "theme": "dark",
+    "accountBox": {
+      "x": 16,
+      "y": 139,
+      "width": 92.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 116.328125,
+      "y": 139,
+      "width": 77.859375,
+      "height": 48
+    },
+    "toggleBox": {
+      "x": 333,
+      "y": 141,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 262,
+      "y": 760.671875,
+      "width": 115,
+      "height": 81
+    },
+    "badgeBox": {
+      "x": 113,
+      "y": 648.671875,
+      "width": 88.8125,
+      "height": 20
+    },
+    "positionBox": {
+      "x": 113,
+      "y": 672.671875,
+      "width": 163,
+      "height": 15
+    },
+    "handleBox": {
+      "x": 113,
+      "y": 715.671875,
+      "width": 163,
+      "height": 20
+    },
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "width": 320,
+    "theme": "light",
+    "accountBox": {
+      "x": 16,
+      "y": 165,
+      "width": 92.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 116.328125,
+      "y": 165,
+      "width": 77.859375,
+      "height": 48
+    },
+    "toggleBox": {
+      "x": 260,
+      "y": 167,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 213.328125,
+      "y": 674.3125,
+      "width": 90.671875,
+      "height": 96
+    },
+    "badgeBox": {
+      "x": 113,
+      "y": 562.3125,
+      "width": 88.8125,
+      "height": 20
+    },
+    "positionBox": {
+      "x": 113,
+      "y": 586.3125,
+      "width": 90,
+      "height": 15
+    },
+    "handleBox": {
+      "x": 113,
+      "y": 629.3125,
+      "width": 90,
+      "height": 20
+    },
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "width": 320,
+    "theme": "dark",
+    "accountBox": {
+      "x": 16,
+      "y": 165,
+      "width": 92.328125,
+      "height": 48
+    },
+    "feedbackBox": {
+      "x": 116.328125,
+      "y": 165,
+      "width": 77.859375,
+      "height": 48
+    },
+    "toggleBox": {
+      "x": 260,
+      "y": 167,
+      "width": 44,
+      "height": 44
+    },
+    "statsBox": {
+      "x": 213.328125,
+      "y": 705.609375,
+      "width": 90.671875,
+      "height": 96
+    },
+    "badgeBox": {
+      "x": 113,
+      "y": 593.609375,
+      "width": 88.8125,
+      "height": 20
+    },
+    "positionBox": {
+      "x": 113,
+      "y": 617.609375,
+      "width": 90,
+      "height": 15
+    },
+    "handleBox": {
+      "x": 113,
+      "y": 660.609375,
+      "width": 90,
+      "height": 20
+    },
+    "overflow": false,
+    "errors": []
+  }
+]
