@@ -18,6 +18,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { countsAsConfirmed } from '@campus-ball/shared/match-rules';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { createFixtureState } from '../../../../../packages/shared/src/mock/fixtures';
+import { balanceLineup } from '@campus-ball/shared/lineup';
 import { checkIn } from "../match/check-in";
 import { addPlayer } from "../match/add-player";
 import { setRsvp } from "../match/rsvp";
@@ -111,6 +112,35 @@ describe("saved lineups against a real database", () => {
   async function expectCode(promise: Promise<unknown>, code: ApiError["code"]) {
     await expect(promise).rejects.toMatchObject({ code });
   }
+
+  it('#352 server and mock generation use the same preference-driven formation pass', async () => {
+    const f = await seed();
+    const preferred: Position[][] = [['def', 'gk'], ['fwd'], ['mid'], ['fwd', 'mid'], ['mid', 'fwd'], ['fwd']];
+    const selected = f.roster.slice(0, 6);
+    for (const [i, row] of selected.entries()) {
+      await harness.db.update(profiles).set({ rating: 80, positions: preferred[i] }).where(eq(profiles.userId, row.userId!));
+    }
+    await generateLineup(harness.db, { matchId: f.match.id, hostId: f.host.id, input: { expectedRevision: 0 }, now: f.now }, null);
+    const expected = balanceLineup(selected.map((row, i) => ({ playerId: row.id, rating: 80, positions: preferred[i]! })));
+    expect(await assignments(f.match.id)).toEqual(expect.arrayContaining(expected));
+
+    const state = createFixtureState();
+    const match = state.matches.find(m => m.status === 'locked')!;
+    const template = match.players[0]!;
+    state.currentUserId = f.host.id;
+    match.hostId = f.host.id;
+    match.teamMode = 'auto';
+    match.lineup = { ...match.lineup, revision: 0 };
+    match.players = selected.map((row, i) => ({ ...template, id: row.id, userId: row.userId,
+      squadId: match.squad.id, isVerified: true, rsvp: 'in', rsvpAt: row.rsvpAt.toISOString(),
+      team: null, lineupSlot: null, checkedInAt: null, arrangedArrivalAt: null, attendance: 'unknown',
+      preferredPositions: preferred[i]! }));
+    state.players = selected.map((row, i) => ({ ...state.players[0]!, id: row.userId!, rating: 80, positions: preferred[i]! }));
+    const generated = await createMockApi(state).generateLineup(match.id, { expectedRevision: 0 });
+    const mock = generated.players.flatMap(p => p.team && p.lineupSlot ? [{ playerId: p.id, team: p.team, slot: p.lineupSlot }] : []);
+    expect(mock.sort((a,b) => a.playerId.localeCompare(b.playerId))).toEqual(expected);
+    expect(expected.every(row => preferred[selected.findIndex(p => p.id === row.playerId)]?.includes(row.slot.position))).toBe(true);
+  });
 
   it("keeps controllers writable after grace and refuses exactly at the rating deadline", async () => {
     const f = await seed();

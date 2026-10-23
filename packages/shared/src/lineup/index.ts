@@ -247,16 +247,41 @@ export function lineupSlots(teamSize: number, hasGoalkeeper = true): LineupSlot[
   );
 }
 
+/** Bounded small-sided alternatives; the current shape is first and wins exact ties. */
+function preferredShapes(players: readonly LineupCandidate[]): LineupSlot[][] {
+  const hasKeeper = players.some(player => player.positions.includes('gk'));
+  const fallback = lineupSlots(players.length, hasKeeper);
+  // Preserve large-match reachability/performance and the neutral-roster default.
+  if (players.length > 11 || players.every(player => player.positions.length === 0)) return [fallback];
+  const outfield = players.length - Number(hasKeeper);
+  const shapes = [fallback];
+  const key = (slots: readonly LineupSlot[]) => ['def', 'mid', 'fwd'].map(position =>
+    slots.filter(slot => slot.position === position).length).join(':');
+  const fallbackKey = key(fallback);
+  // Tiny games may omit a line. Five or more outfielders retain all three lines;
+  // no alternative crowds more than five players (or a small side's majority + one) onto a row.
+  const minimum = outfield >= 5 ? 1 : 0;
+  const maximum = Math.min(5, Math.ceil(outfield / 2) + 1);
+  for (let def = minimum; def <= maximum; def++) {
+    for (let mid = minimum; mid <= maximum; mid++) {
+      const fwd = outfield - def - mid;
+      if (fwd < minimum || fwd > maximum || `${def}:${mid}:${fwd}` === fallbackKey) continue;
+      const counts = { gk: Number(hasKeeper), def, mid, fwd };
+      shapes.push(POSITION.flatMap(position => Array.from({ length: counts[position] }, (_, i) =>
+        ({ position, ordinal: i + 1 }))));
+    }
+  }
+  return shapes;
+}
+
 function slotTeam(
   players: readonly LineupCandidate[],
   team: Team,
-  formationSlots: readonly LineupSlot[] = lineupSlots(
-    players.length,
-    players.some((player) => player.positions.includes("gk")),
-  ),
+  formationSlots?: readonly LineupSlot[],
 ): SlottedTeam {
   const ordered = [...players].sort((left, right) => left.playerId.localeCompare(right.playerId));
-  const slots = [...formationSlots];
+  const shapes = formationSlots ? [formationSlots] : preferredShapes(ordered);
+  let slots = [...shapes[0] ?? []];
   if (slots.length !== ordered.length) {
     throw new Error("A formation needs exactly one slot per selected player");
   }
@@ -275,12 +300,16 @@ function slotTeam(
    * in player order, which is the lowest-slot-index sequence the bitmask version produced.
    */
   const positions = ["gk", "def", "mid", "fwd"] as const;
-  const remaining = positions.map((position) => slots.filter((slot) => slot.position === position).length);
+  const countsFor = (shape: readonly LineupSlot[]) => positions.map(position =>
+    shape.filter(slot => slot.position === position).length);
   const hasListedGoalkeeper = ordered.some((player) => player.positions.includes("gk"));
+  const primaryWeight = ordered.length * 11 + 1; // Larger than every possible legacy displacement cost combined.
   const costs = ordered.map((player) => positions.map((position) =>
     position === "gk" && hasListedGoalkeeper && !player.positions.includes("gk")
       ? Number.POSITIVE_INFINITY
-      : preferenceCost(player, position)));
+      : preferenceCost(player, position) + (formationSlots || player.positions.length === 0 ? 0
+        : !player.positions.includes(position) ? primaryWeight * (ordered.length + 1)
+          : player.positions[0] !== position ? primaryWeight : 0)));
   const memo = new Map<string, { cost: number; choice: number }>();
 
   function solve(playerIndex: number, counts: readonly number[]): number {
@@ -299,8 +328,14 @@ function slotTeam(
     return best.cost;
   }
 
-  const optimalCost = solve(0, remaining);
-  const counts = [...remaining];
+  // All shapes share this memo: an assignment suffix depends only on remaining line counts,
+  // not on which shape reached it. Avoid a separate solver pass per shape in every balance swap.
+  let best = Number.POSITIVE_INFINITY;
+  for (const shape of shapes) {
+    const score = solve(0, countsFor(shape));
+    if (score < best) { best = score; slots = [...shape]; }
+  }
+  const counts = countsFor(slots);
   const ordinals = positions.map((position) => slots
     .filter((slot) => slot.position === position)
     .map((slot) => slot.ordinal)
@@ -315,7 +350,9 @@ function slotTeam(
     if (ordinal === undefined) throw new Error("Formation slotting exhausted a positional line");
     assignments.push({ playerId: player.playerId, team, slot: { position, ordinal } });
   }
-  return { assignments, preferenceCost: optimalCost };
+  // Preserve the existing rating-versus-position weighting of the cross-side balancer.
+  const legacyCost = assignments.reduce((sum, row, i) => sum + preferenceCost(ordered[i]!, row.slot.position), 0);
+  return { assignments, preferenceCost: legacyCost };
 }
 
 /** Assigns positions within one persisted squad side without redistributing its players. */
@@ -429,10 +466,7 @@ function refillOrdinaryFormation(
 
   return (["a", "b"] as const).flatMap((team) => {
     const teamPlayers = selected.filter((candidate) => teams.get(candidate.playerId) === team);
-    const targetSlots = lineupSlots(
-      teamPlayers.length,
-      teamPlayers.some((player) => player.positions.includes("gk")),
-    );
+    const targetSlots = assignLineupSide(teamPlayers, team).map(row => row.slot);
     const availableSlots = new Map(targetSlots.map((slot) => [`${slot.position}:${slot.ordinal}`, slot]));
     const listedKeepers = teamPlayers.filter((candidate) => candidate.positions.includes("gk"));
     const validPriorKeeper = listedKeepers.find((candidate) =>
