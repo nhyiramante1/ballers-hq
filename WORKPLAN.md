@@ -1,3 +1,35 @@
+# #352 Preference-driven formation shapes — Codex OG, 2026-10-22
+
+Base current main `50af7f1f`; branch `codex-og/formation-from-preferences`.
+Earlier252/254 compact Home work a41b7962 and New's326 completion d91c1d79 are already
+ancestors of main; no duplicate implementation. Board326 closed with that evidence.
+
+Shared slotTeam now chooses shape and assignments jointly using one memoized solver.
+It maximizes players in listed positions, then primary choices, then existing displacement
+cost; exact ties retain the current default. Existing rating-gap/position-weight formula
+across teams is unchanged. Goal slot exists only when that side has a listed keeper;
+only listed keepers may occupy it. Preference shapes apply per proposed side, including
+the balancer's existing equal-size swaps; fixed squad sides never exchange players.
+Auto refills use the same selected shape. Manual extendManualLineup/controller ownership
+is unchanged, including intentional benches and controller ordinals.
+
+Valid alternatives: sizes1-11; tiny outfield groups can omit a line; at5+ outfielders retain
+def/mid/fwd, max row min(5,ceil(outfield/2)+1). Default always available; >11 preserve
+the existing scalable shape. Neutral players are not penalized for undeclared positions.
+No new request/query/dependency/schema/native configuration. No production write.
+
+Validation:160 focused tests across shared lineup/new shape/mock, actual angled renderer
+and one real-database lineup file PASS; all4 typechecks PASS; bounded fast suite464files/
+4147tests PASS. No full release/whole database suite. Exact six-player case now0 misplaced
+versus2 before. Computer-use screenshots at393px use actual FormationPitch with fictional
+board-case data; before is its frozen pre-fix assignments, not a second production route.
+Evidence: docs/product/FORMATION_FROM_PREFERENCES.md and assets/preference-shapes.
+
+Next owner: Claude OG. Required reasoning: high. Immediate next action: independent review
+of the solver priorities, valid-shape bounds, manual ownership and before/after captures.
+Blocker before main/publication: reviewer acceptance, merge-seat full gate and separate
+owner confirmation; app publication remains owner-controlled. No seat wake sent.
+
 # #343 Full ranking opens registered player profiles. Codex Third, 2026-10-21.
 
 Branch: codex-third/ranking-profile, based on current main 9b876237. Registered Full

@@ -31,7 +31,7 @@ describe("assignLineupSide", () => {
       .toBe(assignments.length);
   });
 
-  it("finds the owner-reported seven-a-side optimum instead of stranding Jonah up front", () => {
+  it("now keeps all seven on primary lines instead of forcing two secondary choices", () => {
     const assignments = assignLineupSide([
       player("Danny", 80, ["fwd"]),
       player("Theo", 80, ["mid", "fwd"]),
@@ -47,10 +47,10 @@ describe("assignLineupSide", () => {
       Andre: "def",
       Danny: "fwd",
       Ellis: "gk",
-      Jonah: "mid",
+      Jonah: "def",
       Marcus: "mid",
       Sam: "def",
-      Theo: "fwd",
+      Theo: "mid",
     });
   });
 
@@ -183,7 +183,7 @@ describe("fillLineupFormation", () => {
 
     expect(generated.map((row) => row.playerId).sort()).toEqual(["first", "second"]);
     expect(generated.find((row) => row.playerId === "first")?.slot.position).toBe("gk");
-    expect(generated.find((row) => row.playerId === "second")?.slot.position).toBe("mid");
+    expect(generated.find((row) => row.playerId === "second")?.slot.position).toBe("def");
   });
 
   it("grows a one-side off-app lineup past its first formation, up to max (owner, 2026-09-30)", () => {
@@ -224,7 +224,7 @@ describe("fillLineupFormation", () => {
     const generated = fillLineupFormation(candidates, null, null);
 
     expect(Object.fromEntries(generated.map((row) => [row.playerId, row.slot.position]))).toEqual({
-      ian: "mid",
+      ian: "fwd",
       nhyira: "fwd",
       ose: "def",
     });
@@ -280,7 +280,7 @@ describe("fillLineupFormation", () => {
     const candidates = [candidate("remaining", "2026-09-22T12:01:00.000Z", ["def"])];
 
     expect(fillLineupFormation(candidates, formation, new Map([["remaining", "a" as const]]))).toEqual([
-      { playerId: "remaining", team: "a", slot: { position: "mid", ordinal: 1 } },
+      { playerId: "remaining", team: "a", slot: { position: "def", ordinal: 1 } },
     ]);
   });
 
@@ -769,15 +769,15 @@ describe("unlisted positions lose to listed ones", () => {
   it.each([
     { theo: "a-theo", jonah: "z-jonah" },
     { theo: "z-theo", jonah: "a-jonah" },
-  ])("puts the def/mid player in midfield and the mid/fwd player up front ($theo, $jonah)", ({ theo, jonah }) => {
+  ])("keeps def/mid and mid/fwd players on their primary lines with a flexible shape ($theo, $jonah)", ({ theo, jonah }) => {
     const candidate = (playerId: string, positions: ("gk" | "def" | "mid" | "fwd")[]) => ({ playerId, rating: 80, positions });
     const slotted = assignLineupSide([
       candidate("m-danny", ["fwd"]), candidate(theo, ["mid", "fwd"]), candidate("m-marcus", ["mid"]),
       candidate(jonah, ["def", "mid"]), candidate("m-sam", ["def"]), candidate("m-andre", ["def"]), candidate("m-ellis", ["gk"]),
     ], "a");
     const at = (id: string) => slotted.find((row) => row.playerId === id)?.slot.position;
-    expect(at(jonah)).toBe("mid");
-    expect(at(theo)).toBe("fwd");
+    expect(at(jonah)).toBe("def");
+    expect(at(theo)).toBe("mid");
     expect(at("m-ellis")).toBe("gk");
   });
 });

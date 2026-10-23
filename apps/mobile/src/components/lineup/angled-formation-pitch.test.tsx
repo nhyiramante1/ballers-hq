@@ -13,6 +13,7 @@ import { DENSITY_FACTOR, LineupMarkerContent, markerBox } from './marker-content
 import { PlayerJersey } from './jersey';
 import { FlatPitchSurface } from './flat-pitch-surface';
 import { AngledPitchSurface } from './angled-pitch-surface';
+import { assignLineupSide } from '@campus-ball/shared/lineup';
 
 type TestElement = ReactElement<Record<string, unknown> & { children?: unknown }>;
 
@@ -169,6 +170,20 @@ describe('the empty own side', () => {
 });
 
 describe('the flat one-side view (owner, 2026-09-30)', () => {
+  it.each([false, true])('#352 renders two forwards and no defender without losing a marker (flat: %s)', flat => {
+    const candidates = [
+      { playerId: 'Gura', rating: 80, positions: ['fwd', 'mid'] as const },
+      { playerId: 'Michel', rating: 80, positions: ['mid', 'fwd'] as const },
+      { playerId: 'Tjay', rating: 80, positions: ['fwd'] as const },
+    ];
+    const shape = assignLineupSide(candidates, 'a');
+    const players = shape.map(row => ({ ...lineup[0]!, id: row.playerId, displayName: row.playerId, team: row.team, lineupSlot: row.slot }));
+    const output = AngledFormationPitch({ players, squadName: 'Preference fixture', colour: 'green', flat });
+    expect(walk(output).filter(e => e.type === LineupMarkerContent)).toHaveLength(3);
+    expect(new Set(placements(output).map(p => `${p.left}:${p.top}`)).size).toBe(3);
+    expect(shape.filter(row => row.slot.position === 'fwd')).toHaveLength(2);
+    expect(shape.some(row => row.slot.position === 'def')).toBe(false);
+  });
   it('draws the top-down turf instead of the angled surface', () => {
     const flat = AngledFormationPitch({ players: lineup, squadName: 'Riverside FC', colour: 'green', flat: true });
     const flatTypes = walk(flat).map((element) => element.type);
