@@ -8,26 +8,32 @@ import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { useMatchApi } from '@/hooks/use-match-api';
 import { readPendingReferral, writePendingReferral } from '@/lib/pending-referral-store';
+import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { Spacing } from '@/constants/theme';
 import { InviteField } from './invite-field';
 import { InviteCodeCard } from './invite-code-card';
 
 export function InviteCodeSection() {
   const api = useMatchApi();
+  // Real accounts only. The guest demo runs on the mock, whose code is made up: sharing it
+  // would send real people a link to a code the server has never issued.
+  const { mode } = useExperienceMode();
+  const real = mode === 'real';
   const [summary, setSummary] = useState<ReferralSummary | null>(null);
   const [input, setInput] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fallback, setFallback] = useState<string | null>(null);
   useFocusEffect(useCallback(() => {
+    if (!real) return;
     let active = true;
     setSummary(null);
     Promise.all([api.referral(), readPendingReferral()]).then(([value, saved]) => {
       if (active) { setSummary(value); setInput(saved ?? ''); }
     }).catch(() => { /* Additive rollout/network failure never takes down the profile. */ });
     return () => { active = false; };
-  }, [api]));
-  if (!summary?.available || !summary.code) return null;
+  }, [api, real]));
+  if (!real || !summary?.available || !summary.code) return null;
   const url = referralUrl(summary.code);
   async function apply() {
     setPending(true); setError(null);
