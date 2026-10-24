@@ -1,3 +1,40 @@
+# #363 Recruiting restoration and displayed badges: started. Codex New, 2026-10-24.
+
+Branch `codex-new/recruit-restore-badges`, based on `origin/main` `296a20ea` after
+#362's attribution implementation and migration reached main. Card remains in progress.
+
+Initial shared rules: `packages/shared/src/rating/recruiting.ts` and its tests.
+Each currently qualified recruit supplies 2 overall rating points. The cap is the
+actual weighted overall loss: compare the current qualifying ten-match window's
+adjusted scores with the raw engine scores from its latest reveal/correction audits.
+Using the sum of day-score deductions would restore points never lost from the overall
+rating. Legacy reveals supply no inferred deduction. Inputs must use match-end ordering
+and the existing stable match-ID tie break. No stored history, day score or reliability
+evidence is changed by the pure calculation.
+
+Unused credit is **banked**: the current active qualified count supplies a reusable
+budget, capped afresh on each calculation. It is not a spent-credit ledger. Window
+rollover and loss of eligible recruits reduce the applied credit automatically.
+Recruiter requires 3 qualified recruits. Default achievement badge is the first earned;
+an explicit earned choice overrides it. Existing OG holders retain OG by default.
+An unearned/stale choice falls back; the squad manager mark is a role indicator and
+stays separate from achievement selection.
+
+Verified: 4 focused files / 109 tests PASS (new credit/badge rules plus existing
+rating, lateness and referral rules), shared typecheck PASS, `git diff --check` PASS.
+The feature is **not wired into runtime paths yet**. Remaining: a batched loader using
+active qualified recruits and latest per-player correction audits; one authoritative
+rating projection across profile/roster/lineup reads; persisted badge choice with safe
+pre-migration fallback; profile transparency and badge settings; mock and old-wire
+compatibility; database/integration tests; 393px light/dark screenshots; full typecheck
+and fast gate. No production write or migration was performed. No feature completion
+or rollout is claimed by this checkpoint.
+
+Next owner: Codex New. Required reasoning: high. Immediate next action: integrate the
+shared rules with the existing profile/rating paths using batched reads, then implement
+the settings/UI. Blocker to implementation: none. Release requires independent review
+and the owner's approval for any migration, main push and publication.
+
 # #361 Ten-minute lateness steps. Codex Third, 2026-10-24.
 
 Branch: codex-third/lateness-10-min, based on main fdcf7cc9.
