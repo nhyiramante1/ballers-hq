@@ -8,18 +8,20 @@ import * as migrationSchema from './migration-schema';
 
 it('keeps runtime profile queries safe before migration while Kit retains the full desired schema', () => {
   const runtime = getTableColumns(runtimeProfiles), desired = getTableColumns(migrationProfiles);
-  expect(Object.keys(desired)).toEqual([...Object.keys(runtime), 'showDayRating']);
+  expect(Object.keys(desired)).toEqual([...Object.keys(runtime), 'showDayRating', 'referralCode', 'referralAttempts', 'referralWindowAt']);
   expect(desired.showDayRating).toMatchObject({ name: 'show_day_rating', notNull: true, default: true });
-  expect(getTableConfig(migrationProfiles).checks.map(c => c.name)).toEqual(getTableConfig(runtimeProfiles).checks.map(c => c.name));
+  expect(getTableConfig(migrationProfiles).checks.map(c => c.name)).toEqual(['profiles_referral_code_valid', ...getTableConfig(runtimeProfiles).checks.map(c => c.name)]);
 });
 
-it('makes Drizzle Kit generate only the additive preference column, not destructive profile changes', async () => {
+it('makes Drizzle Kit generate additive rollout columns and referrals, not destructive profile changes', async () => {
   const { generateDrizzleJson, generateMigration } = await import('drizzle-kit/api');
   const before = generateDrizzleJson(runtimeSchema);
   const after = generateDrizzleJson(migrationSchema, before.id);
   const statements = await generateMigration(before, after);
-  expect(statements).toHaveLength(1);
-  expect(statements[0]).toContain('ADD COLUMN "show_day_rating" boolean DEFAULT true NOT NULL');
-  expect(statements[0]).not.toContain('DROP');
+  const migration = statements.join('\n');
+  expect(migration).toContain('ADD COLUMN "show_day_rating" boolean DEFAULT true NOT NULL');
+  expect(migration).toContain('ADD COLUMN "referral_code" text');
+  expect(migration).toContain('CREATE TABLE "referrals"');
+  expect(migration).not.toContain('DROP');
   // Importing drizzle-kit is slow under the full parallel suite; 5 s timed out at the merge gate.
 }, 30_000);

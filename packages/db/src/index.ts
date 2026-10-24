@@ -5,6 +5,7 @@ import * as schema from "./schema";
 export * as schema from "./schema";
 export * from "./schema";
 export { dayRatingProfiles } from './day-rating-schema';
+export { referralProfiles, referrals } from './referral-schema';
 
 let client: ReturnType<typeof postgres> | undefined;
 

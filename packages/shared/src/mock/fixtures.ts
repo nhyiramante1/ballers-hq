@@ -126,6 +126,7 @@ export type MockCompetition = {
 };
 
 export type MockState = {
+  referralData?: import('./referrals').MockReferralData;
   /** Private counterpart of saved rating_history inputs, never part of player or match DTOs. */
   ratingHistory?: Array<{ matchId: string; userId: string; before: number; matchScore: number }>;
   /** Route check-in provenance; attendance rows alone never earn an OG badge. */

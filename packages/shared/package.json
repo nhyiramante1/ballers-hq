@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./config": "./src/config.ts",
+    "./referrals": "./src/referrals.ts",
     "./contract": "./src/contract.ts",
     "./day-ranking": "./src/day-ranking.ts",
     "./team-of-the-game": "./src/team-of-the-game.ts",

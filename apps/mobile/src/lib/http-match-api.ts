@@ -9,6 +9,7 @@ import {
   matchSummarySchema,
   moderationReportV19Schema,
   myProfileSchema,
+  referralSummarySchema,
   playerSummarySchema,
   pitchClashSchema,
   publicMatchSchema,
@@ -474,6 +475,8 @@ export function createHttpMatchApi({
     tapInAsGuest: (slug, input: GuestTapInInput) =>
       post(routes.guestTapIn(encodeURIComponent(slug)), input, publicMatchSchema),
     me: () => request(routes.me, myProfileSchema),
+    referral: () => request(routes.referral, referralSummarySchema),
+    applyReferral: (input) => request(routes.referral, referralSummarySchema, { method: 'POST', body: JSON.stringify(input) }),
     // CB-31. Cross-lane, declared: this file is Claude OG's, and adding `updateProfile` to
     // `MatchApi` forces every implementation to exist. `PATCH` on the same path `me` reads,
     // because it is the same resource and the body is deliberately partial — the screen

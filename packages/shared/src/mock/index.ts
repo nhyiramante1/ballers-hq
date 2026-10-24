@@ -1,4 +1,6 @@
 import { extendManualLineup } from "../lineup";
+import { mockReferralApi } from './referrals';
+import type { ApplyReferralInput, ReferralSummary } from '../contract';
 import { RATING_WINDOW_MS } from '../types';
 import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '../contract';
 import { canChangeMatchVenue } from '../match-rules';
@@ -300,6 +302,8 @@ export interface MatchApi {
   sayOnMyWay(matchId: string, input: OnMyWayInput): Promise<MatchDetail>;
   tapInAsGuest(slug: string, input: GuestTapInInput): Promise<PublicMatch>;
   me(): Promise<MyProfile>;
+  referral(): Promise<ReferralSummary>;
+  applyReferral(input: ApplyReferralInput): Promise<ReferralSummary>;
   /**
    * CB-31. Editing your own profile — the first write this API has ever offered against a
    * person rather than a match.
@@ -385,6 +389,8 @@ export interface MatchApi {
 }
 
 export interface MockMatchApi extends MatchApi {
+  /** Private test seam, never part of MatchApi/public player DTOs. */
+  listReferrals(): import('./referrals').MockReferralData['rows'];
   listHistoryRemovals(): { matchId: string; userId: string; at: string }[];
   advanceTo(date: Date): void;
   /** Mock scheduler seam, mirroring the server reveal transaction. */
@@ -471,6 +477,7 @@ function mockSquadMembers(
 
 function cloneState(seed: MockState): MockState {
   return {
+    referralData: seed.referralData ? copy(seed.referralData) : undefined,
     ratingHistory: copy(seed.ratingHistory ?? []),
     selfCheckIns: copy(seed.selfCheckIns ?? []),
     mvpVotes: { ...(seed.mvpVotes ?? {}) },
@@ -1171,6 +1178,7 @@ export function createMockApi(
   }));
   const blockedByUsers = new Set(options.blockedByUserIds ?? []);
   const state = cloneState(seed);
+  const referralApi = mockReferralApi(state);
   const venueNotifications: Array<{ matchId: string; userIds: string[]; change: VenueChange }> = [];
   const fullTimeRestored = new Set<string>();
   const latenessAudits = new Map<string,Record<string,LatenessRatingAudit>>();
@@ -4728,6 +4736,9 @@ export function createMockApi(
      * `calvin-ballers-2` would hand somebody a squad they did not ask to create and make the
      * two indistinguishable in search.
      */
+    listReferrals() { return copy(state.referralData?.rows ?? []); },
+    async referral() { return referralApi.referral(); },
+    async applyReferral(input) { return referralApi.applyReferral(input); },
     async createSquad(input) {
       const parsed = createSquadInput.safeParse(input);
       if (!parsed.success) {
@@ -4759,6 +4770,7 @@ export function createMockApi(
         timezone: resolveSquadTimeZone(input.timezone),
       };
       state.squads.push(squad);
+      referralApi.qualify();
       return memberSquad(squad);
     },
 
@@ -4989,6 +5001,7 @@ export function createMockApi(
         }
         if (!squad.memberIds.includes(state.currentUserId)) {
           squad.memberIds.push(state.currentUserId);
+          referralApi.qualify();
           squad.memberRoles ??= { [squad.createdBy]: "owner" };
           squad.memberRoles[state.currentUserId] = "member";
         }
@@ -5007,6 +5020,7 @@ export function createMockApi(
       }
       if (!squad.memberIds.includes(state.currentUserId)) {
         squad.memberIds.push(state.currentUserId);
+        referralApi.qualify();
         squad.memberRoles ??= { [squad.createdBy]: "owner" };
         squad.memberRoles[state.currentUserId] = "member";
       }

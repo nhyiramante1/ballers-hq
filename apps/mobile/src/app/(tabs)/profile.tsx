@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { JerseyCard } from '@/components/player/jersey-card';
+import { InviteCodeSection } from '@/components/referrals/invite-code-section';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { StatTile } from '@/components/player/stat-tile';
 import { ThemedText } from '@/components/themed-text';
@@ -224,6 +225,7 @@ function ProfileScreen() {
             <StatTile label="Timing" value={punctualityCopy(player.punctualityMinutes)} />
             <StatTile label="MVP awards" value={String(player.mvpAwards ?? 0)} />
           </View>
+          <InviteCodeSection />
 
           {modeError && (
             <ThemedText accessibilityRole="alert" themeColor="warning">{modeError}</ThemedText>

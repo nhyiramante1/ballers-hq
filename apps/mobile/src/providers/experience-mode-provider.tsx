@@ -102,6 +102,8 @@ export function ExperienceModeProvider({ children }: PropsWithChildren) {
         timersRef.current.push(setTimeout(() => send({ type: 'grace-elapsed' }), effect.delayMs));
         return;
       case 'enter-real-app':
+        // Let the invite route consume its saved code before the default launch landing.
+        if (pathnameRef.current === '/join') return;
         router.replace('/');
         return;
     }

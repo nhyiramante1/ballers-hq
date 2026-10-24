@@ -7,6 +7,16 @@ import { createHttpMatchApi } from './http-match-api';
 import { appMutationPending } from './app-update-safety';
 
 describe('createHttpMatchApi', () => {
+  it('keeps invite-code attribution on the session-owned referral endpoint', async () => {
+    const summary = { available: true, code: 'ABC234', qualifiedCount: 0, canApply: true, attributed: false };
+    const fetcher = vi.fn(async () => Response.json(summary));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    expect(await api.referral()).toEqual(summary);
+    await api.applyReferral({ code: 'DEF567' });
+    expect(fetcher).toHaveBeenLastCalledWith('https://ball.example/api/me/referral', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ code: 'DEF567' }),
+    }));
+  });
   it('changes location only through the dedicated PATCH route, never the legacy details route', async () => {
     const mock = createMockApi(); const [listed] = await mock.listMatches();
     const detail = await mock.getMatch(listed.id);

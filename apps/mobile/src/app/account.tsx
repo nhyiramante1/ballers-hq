@@ -16,6 +16,7 @@ import { BlockedPlayersSection } from '@/components/account/blocked-players-sect
 import { AccountActionButton } from '@/components/account/account-action-button';
 import { SettingsGroup, SettingsRow } from '@/components/account/settings-group';
 import { FeedbackEntry } from '@/components/ui/feedback-entry';
+import { InviteCodeSection } from '@/components/referrals/invite-code-section';
 import {
   accountControls,
   profileFormErrors,
@@ -397,6 +398,7 @@ export default function AccountScreen({ asTab = false }: { asTab?: boolean } = {
         />
       ) : undefined}>
       {asTab && <FeedbackEntry placement="profile" />}
+      {player && <InviteCodeSection />}
       {!asTab && (
         <View style={styles.pinnedRow}>
           <BackButton />
