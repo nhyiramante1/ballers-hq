@@ -190,7 +190,7 @@ it('prefers the recorded lateness-adjusted engine score over history and the raw
   const f = await formFixture();
   await h.db.update(ratings).set({ overall: 50 }).where(ne(ratings.rateeId, f.people[0]!.id));
   const audit = settledArrivalRating({ rawEngineScore: 88, raterCount: 3, kickoffAt: f.match.kickoffAt,
-    checkedInAt: new Date(f.match.kickoffAt.getTime() + 30 * 60000), attendance: 'late',
+    checkedInAt: new Date(f.match.kickoffAt.getTime() + 60 * 60000), attendance: 'late',
     firstCommittedAt: new Date(f.match.kickoffAt.getTime() - 3600000) });
   expect(audit.adjustedEngineScore).toBeLessThan(84.5);
   await h.db.update(ratingHistory).set({ matchScore: 99, before: 85 }).where(eq(ratingHistory.userId, f.people[0]!.id));

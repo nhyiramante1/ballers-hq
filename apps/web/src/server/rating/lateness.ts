@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import { events, matchPlayers, matches, profiles, ratingHistory, type Db } from '@campus-ball/db';
-import { latenessEnvelopeSchema, latenessAuditSchema, settledArrivalRating, computePlayerRating, type LatenessRatingAudit } from '@campus-ball/shared/rating';
+import { latenessEnvelopeSchema, latenessAuditSchema, settledArrivalRating, computePlayerRating, type LatenessRatingAudit, type LatenessRulesVersion } from '@campus-ball/shared/rating';
 import { loadMatchForUpdate, recordEvent, type DbLike } from '../match/repository';
 import { scheduleResultCardWarm } from '../match/result-card-warm';
 
@@ -25,6 +25,8 @@ export function latenessAuditsFromPayloads(payloads: readonly unknown[]): Map<st
 /** Re-evaluate original raw aggregates, never subtract from an already adjusted history score. */
 export async function recomputeLatenessInTransaction(tx: DbLike, args: {
   matchId: string; actorId?: string; reason: string; now: Date;
+  /** Owner maintenance only. Ordinary corrections retain each recorded audit's rule. */
+  rulesVersionOverride?: LatenessRulesVersion;
 }): Promise<number> {
   if (!args.reason.trim()) throw new Error('An attendance correction needs an audit reason');
   const loaded = await loadMatchForUpdate(tx, args.matchId);
@@ -37,6 +39,7 @@ export async function recomputeLatenessInTransaction(tx: DbLike, args: {
     const prior = player.userId ? previous.get(player.userId) : undefined;
     if (!prior || !player.userId) continue;
     const next = settledArrivalRating({ ...player, kickoffAt: loaded.facts.kickoffAt,
+      rulesVersion: args.rulesVersionOverride ?? prior.rulesVersion,
       rawEngineScore: prior.rawEngineScore, raterCount: prior.raterCount, averaging: prior.averaging });
     if (JSON.stringify(latenessAuditSchema.parse(next)) !== JSON.stringify(prior)) changed[player.userId] = next;
   }

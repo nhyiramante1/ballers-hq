@@ -31,6 +31,7 @@ export const latenessEnvelopeSchema = z.object({
 
 /** Keep all arithmetic in the engine's precision; presentation rounds at the final boundary. */
 export function settledArrivalRating(input: {
+  rulesVersion?: string;
   rawEngineScore: number; raterCount: number; kickoffAt: Date;
   checkedInAt: Date | null; attendance: string;
   firstCommittedAt?: Date | null; arrangedArrivalAt?: Date | null;
@@ -42,6 +43,7 @@ export function settledArrivalRating(input: {
   const commitment = arrivalCommitment(input, input.kickoffAt);
   const excused = input.excused === true || input.addedAfterFullTimeAt != null;
   const result = applyLatenessPenalty({
+    rulesVersion: input.rulesVersion,
     rawEngineScore: input.rawEngineScore,
     rawDayScore: 20 + (input.rawEngineScore - 50) * 80 / 49,
     raterCount: input.raterCount, kickoffAt: input.kickoffAt, arrivalAt,

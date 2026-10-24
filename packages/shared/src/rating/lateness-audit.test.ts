@@ -7,8 +7,8 @@ const input={kickoffAt,firstCommittedAt:at(-30),checkedInAt:at(45),attendance:'l
 describe('settled arrival audit and presentation',()=>{
  it('keeps an immutable raw audit and one shared adjusted score with readable explanations',()=>{
   const audit=settledArrivalRating(input);expect(latenessAuditSchema.parse(audit)).toEqual(audit);
-  expect(audit).toMatchObject({rawEngineScore:86.75,rawDayScore:80,adjustedDayScore:71,penalty:9,minutesLate:45});
-  expect(latenessSummary(audit)).toBe('Late 45 min · -9');expect(latenessDetails(audit)).toBe('Before lateness 80 · Late deduction 9 · On the day 71');
+  expect(audit).toMatchObject({rawEngineScore:86.75,rawDayScore:80,adjustedDayScore:75,penalty:5,minutesLate:45});
+  expect(latenessSummary(audit)).toBe('Late 45 min · -5');expect(latenessDetails(audit)).toBe('Before lateness 80 · Late deduction 5 · On the day 75');
   expect(audit.evidence.firstCommittedAt).toBe(at(-30).toISOString());
  });
  it('preserves fractional dynamic caps without subtracting engine points as day points',()=>{
@@ -20,7 +20,7 @@ describe('settled arrival audit and presentation',()=>{
   const audit=settledArrivalRating(input),ballot={raterName:'Peer',stars:4};
   expect(receivedRatingResult({eligible:true,revealed:false,ratings:[ballot,ballot,ballot],adjustment:audit})).toEqual({status:'pending'});
   expect(receivedRatingResult({eligible:true,revealed:true,ratings:[ballot,ballot],adjustment:audit})).toEqual({status:'not_enough'});
-  expect(revealedDayScore({status:'revealed',averageStars:4,raterNames:['A','B','C'],adjustment:audit})).toBe(71);
+  expect(revealedDayScore({status:'revealed',averageStars:4,raterNames:['A','B','C'],adjustment:audit})).toBe(75);
   expect(revealedDayScore({status:'revealed',averageStars:4,raterNames:['A','B','C']})).toBe(80);
  });
  it('requires actual played arrival evidence and never guesses a commitment from a late RSVP',()=>{

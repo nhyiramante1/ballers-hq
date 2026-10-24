@@ -13,7 +13,7 @@ import {
 import type { ReceivedRatingResult } from "../contract";
 import type { Attendance } from "../types";
 
-export { applyLatenessPenalty, LATENESS_RULES_VERSION } from "./lateness";
+export { applyLatenessPenalty, LATENESS_RULES_VERSION, LEGACY_LATENESS_RULES_VERSION, type LatenessRulesVersion } from "./lateness";
 export { settledArrivalRating, ratingAdjustment, ratingAdjustmentSchema, latenessAuditSchema, latenessEnvelopeSchema, latenessSummary, latenessDetails } from "./lateness-audit";
 export type { LatenessRatingAudit, RatingAdjustment } from "./lateness-audit";
 export { recapRatingsForMatch, settledRecapDayScores } from "./recap";

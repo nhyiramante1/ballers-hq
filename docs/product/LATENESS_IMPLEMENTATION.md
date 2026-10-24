@@ -7,7 +7,9 @@ ranking read the same settled adjustment. Explicit MVP ballots retain their own 
 ## Calculation and evidence
 
 The existing shared `applyLatenessPenalty` is reused: first minute free, one day point per
-started five minutes, capped at `6 + 12/n` for at least three valid non-self raters. The baseline
+started ten minutes for new reveals under `2026-10-24-v2`, capped at `6 + 12/n` for at least
+three valid non-self raters. Reveals recorded under `2026-10-18-v1` keep five-minute steps,
+including later corrections. The baseline
 is kickoff, or a declared ETA plus ten minutes. Day points convert to engine points by 49/80;
 the engine floor stays 50. Current rating still uses the existing prior, confidence weights,
 chronological last-ten window and display flooring.
@@ -41,7 +43,8 @@ production backfill or silent retroactive deduction.
 
 `recomputeLatenessInTransaction` is the internal hook for an already authorized attendance
 repair. It starts from the audited raw aggregate, never the previously reduced match score,
-updates affected history/profile materializations atomically, and appends
+using the audit's recorded lateness rules version. It updates affected history/profile
+materializations atomically and appends
 `rating.lateness.corrected` with a monotonic revision, reason and previous evidence.
 Unchanged retries produce no new history. Existing legacy vouch-arrival repair calls this
 inside its fingerprint-guarded transaction. `recomputeRevealedLateness` wraps the same hook
@@ -50,8 +53,9 @@ Public DTOs change with the correction, so result/podium version hashes change a
 
 ## Presentation
 
-The personal card and web reveal show `Late 45 min · -9` with
-`Before lateness 80 · Late deduction 9 · On the day 71`. Current overall rating remains separate.
+New reveals show `Late 45 min · -5` with
+`Before lateness 80 · Late deduction 5 · On the day 75` on the personal card and web reveal.
+Older reveals keep their recorded values. Current overall rating remains separate.
 Home shows the adjusted day score and short explanation. Walk-ins show `Joined on the day`.
 The existing public podium and result share posters carry the same explanation; this change
 does not introduce a personal-share button or change the approved shirt/podium layouts.

@@ -19,8 +19,8 @@ describe('concurrent lateness reveals on separate PostgreSQL connections',()=>{
   await db.insert(ratings).values(people.slice(1).map(user=>({matchId:match!.id,raterId:user.id,rateeId:people[0]!.id,overall:87})));
   const results=await Promise.all([revealRatings(a.db,{matchId:match!.id,now}),revealRatings(b.db,{matchId:match!.id,now})]);
   expect(results.map(result=>result.status).sort()).toEqual(['already_revealed','revealed']);
-  const history=await db.select().from(ratingHistory).where(eq(ratingHistory.matchId,match!.id));expect(history).toHaveLength(1);expect(history[0]!.matchScore).toBeCloseTo(87-9*49/80);
+  const history=await db.select().from(ratingHistory).where(eq(ratingHistory.matchId,match!.id));expect(history).toHaveLength(1);expect(history[0]!.matchScore).toBeCloseTo(87-5*49/80);
   expect((await db.select().from(events).where(eq(events.kind,'rating.lateness.applied')))).toHaveLength(1);
-  expect((await loadLatenessAudits(db,match!.id)).get(people[0]!.id)?.penalty).toBe(9);
+  expect((await loadLatenessAudits(db,match!.id)).get(people[0]!.id)?.penalty).toBe(5);
  });
 });

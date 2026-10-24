@@ -120,7 +120,7 @@ describe('day ranking and rating privacy with real Postgres', () => {
   it('uses the recorded lateness-adjusted engine value, not the raw day mean', async () => {
     const f = await seed();
     const audit = settledArrivalRating({ rawEngineScore: 88, raterCount: 3, kickoffAt: f.match.kickoffAt,
-      checkedInAt: new Date(f.match.kickoffAt.getTime() + 30 * 60_000), attendance: 'late',
+      checkedInAt: new Date(f.match.kickoffAt.getTime() + 60 * 60_000), attendance: 'late',
       firstCommittedAt: new Date(f.match.kickoffAt.getTime() - 60 * 60_000) });
     expect(audit.adjustedEngineScore).toBeLessThan(84.5);
     await h.db.insert(events).values({ matchId: f.match.id, kind: 'rating.lateness.applied',

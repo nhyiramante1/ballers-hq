@@ -1,8 +1,11 @@
 import { MAX_RATING, MIN_RATERS_TO_APPLY, MIN_RATING, RATER_SHRINK } from "../types";
 
-export const LATENESS_RULES_VERSION = "2026-10-18-v1";
+export const LEGACY_LATENESS_RULES_VERSION = "2026-10-18-v1";
+export const LATENESS_RULES_VERSION = "2026-10-24-v2";
+export type LatenessRulesVersion = typeof LEGACY_LATENESS_RULES_VERSION | typeof LATENESS_RULES_VERSION;
 
 export type LatenessRatingInput = {
+  rulesVersion?: string;
   rawEngineScore: number;
   rawDayScore: number;
   raterCount: number;
@@ -14,7 +17,7 @@ export type LatenessRatingInput = {
 };
 
 export type LatenessRatingResult = {
-  rulesVersion: typeof LATENESS_RULES_VERSION;
+  rulesVersion: LatenessRulesVersion;
   rawEngineScore: number;
   rawDayScore: number;
   adjustedEngineScore: number;
@@ -32,6 +35,10 @@ function timestamp(date: Date): number {
 }
 
 export function applyLatenessPenalty(input: LatenessRatingInput): LatenessRatingResult {
+  const rulesVersion = input.rulesVersion ?? LATENESS_RULES_VERSION;
+  if (rulesVersion !== LEGACY_LATENESS_RULES_VERSION && rulesVersion !== LATENESS_RULES_VERSION) {
+    throw new RangeError(`Unsupported lateness rules version: ${rulesVersion}`);
+  }
   const { rawEngineScore, rawDayScore, raterCount } = input;
   if (!Number.isFinite(rawEngineScore) || rawEngineScore < MIN_RATING || rawEngineScore > MAX_RATING) {
     throw new RangeError(`rawEngineScore must be between ${MIN_RATING} and ${MAX_RATING}`);
@@ -49,7 +56,7 @@ export function applyLatenessPenalty(input: LatenessRatingInput): LatenessRating
     : timestamp(input.arrangedArrivalAt) + 10 * 60_000;
   const delay = arrival === null ? null : Math.max(0, arrival - baseline);
   const result: LatenessRatingResult = {
-    rulesVersion: LATENESS_RULES_VERSION,
+    rulesVersion,
     rawEngineScore,
     rawDayScore,
     adjustedEngineScore: rawEngineScore,
@@ -65,7 +72,8 @@ export function applyLatenessPenalty(input: LatenessRatingInput): LatenessRating
   if (input.excused) return { ...result, reason: "excused" };
   if (input.commitment === "unknown" || delay === null) return { ...result, reason: "unknown" };
   if (raterCount < MIN_RATERS_TO_APPLY) return { ...result, reason: "not_enough_raters" };
-  const basePenalty = Math.ceil(Math.max(0, delay - 60_000) / (5 * 60_000));
+  const stepMinutes = rulesVersion === LEGACY_LATENESS_RULES_VERSION ? 5 : 10;
+  const basePenalty = Math.ceil(Math.max(0, delay - 60_000) / (stepMinutes * 60_000));
   const enginePointsPerDayPoint = (MAX_RATING - MIN_RATING) / 80;
   const penalty = Math.min(basePenalty, result.cap!, rawDayScore - 20,
     (rawEngineScore - MIN_RATING) / enginePointsPerDayPoint);
