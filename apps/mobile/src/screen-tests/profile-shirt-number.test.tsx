@@ -41,6 +41,8 @@ vi.mock('@/components/player/rating-crest', () => ({
     createElement('span', null, reliabilityShown && player.badge === 'always' ? 'Reliability mark' : null),
 }));
 vi.mock('@/components/player/stat-tile', () => ({ StatTile: nothing }));
+// Reads the experience mode, whose provider pulls in the Better Auth Expo client.
+vi.mock('@/components/referrals/invite-code-section', () => ({ InviteCodeSection: nothing }));
 vi.mock('@/components/ui/first-visit-hint', () => ({ FirstVisitHint: nothing }));
 vi.mock('@/components/ui/action-button', () => ({
   ActionButton: (props: { label: string; accessibilityLabel?: string; labelStyle?: unknown; onPress: () => void }) => {
