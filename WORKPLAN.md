@@ -1,3 +1,33 @@
+# #361 Ten-minute lateness steps. Codex Third, 2026-10-24.
+
+Branch: codex-third/lateness-10-min, based on main fdcf7cc9.
+New reveals record 2026-10-24-v2: one point per started ten minutes after the
+existing one-minute grace. Caps, floors, ETA, walk-in/excuse/quorum rules remain.
+Corrections use each player's recorded version. Old v1 reveals keep five-minute
+steps. Mock parity and dynamic personal/Home/web/poster explanation checks pass.
+No new ordinary-path query, dependency, API, schema or native configuration.
+
+Owner exception script: apps/web/scripts/backfill-lateness-10-min.ts. Requires
+--match 06e27242-8d49-4c5a-9c10-8dc12d5d08a7 and rejects every other match.
+Default SELECT-only preview prints old/new deduction, day and overall per player.
+--apply calls normal audited recompute atomically with the requested reason,
+updating history, profiles and card versions. Retry is idempotent.
+Commands and rollout detail: docs/product/LATENESS_10_MIN.md.
+
+Focused shared/model/render/disposable PostgreSQL: 9 files / 112 tests PASS.
+Real two-connection PostgreSQL reveal race: 1 test PASS. All four typechecks PASS.
+CLI --help PASS without loading production env. Final fast gate: 464 files /
+4,160 tests PASS with one fork worker, outside the sandbox. Initial two-worker
+fork runs stalled after their workers exited; the thread-pool retry hit a Windows
+native access violation. Single-fork full run passed with no source workaround.
+PostgreSQL startup also required an outside-sandbox retry.
+No whole-release/database suite, physical device, live DB, main push, deployment,
+OTA publication or production backfill performed.
+
+Next owner: Claude OG. Required reasoning: high. Immediate next action: review
+version preservation and the owner script, then run the main merge gate.
+Blocker before main/publication/production apply: separate owner confirmation.
+
 # #352 Preference-driven formation shapes — Codex OG, 2026-10-22
 
 Base current main `50af7f1f`; branch `codex-og/formation-from-preferences`.

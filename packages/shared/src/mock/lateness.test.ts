@@ -12,10 +12,15 @@ function world(n=3){
  return{seed,match,own,at,api:createMockApi(seed)};
 }
 describe('mock lateness reveal parity',()=>{
+ it.each([[9,1],[25,3],[45,5],[60,6]])('new mock reveals use ten-minute steps at %i minutes',async(minutes,penalty)=>{
+  const f=world();f.own.checkedInAt=f.at(minutes);const api=createMockApi(f.seed);
+  await api.revealRatings(f.match.id);
+  expect(api.listLatenessAudits(f.match.id)[f.seed.currentUserId]).toMatchObject({rulesVersion:'2026-10-24-v2',penalty});
+ });
  it('settles and projects once, preserving raw ballots and current rating on retry',async()=>{
   const {api,match,seed}=world();const ballots=api.listRatings();
   await api.revealRatings(match.id);const result=(await api.getMatch(match.id)).ratingReceived;
-  expect(result).toMatchObject({status:'revealed',adjustment:{penalty:9,minutesLate:45,reason:'late'}});
+  expect(result).toMatchObject({status:'revealed',adjustment:{penalty:5,minutesLate:45,reason:'late'}});
   const audit=api.listLatenessAudits(match.id)[seed.currentUserId];expect(audit?.rawEngineScore).toBe(87);
   const first=(await api.me()).rating;await api.revealRatings(match.id);expect((await api.me()).rating).toBe(first);expect(api.listRatings()).toEqual(ballots);
  });
