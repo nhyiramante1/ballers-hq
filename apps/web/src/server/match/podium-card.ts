@@ -42,15 +42,30 @@ export type PodiumCardData = {
   players: PodiumPlayer[];
 };
 
-/** Votes lead; qualifying day ratings fill only the remaining places, each labelled by source. */
+/**
+ * **A podium place by voting needs at least three votes — owner, Sat 2026-10-24 (#367).** On 10-23
+ * five players had one vote each; any vote earned a place and equal votes were ordered by
+ * match-player id, so the third place went to whoever's id sorted early, over better-rated players.
+ */
+export const MIN_PODIUM_VOTES = 3;
+
+/** Day rating first, then how many rated it; id only so the order is stable. */
+const byDayRating = (a: PodiumCandidate, b: PodiumCandidate) =>
+  (b.dayRating ?? -Infinity) - (a.dayRating ?? -Infinity) || b.raterCount - a.raterCount || a.id.localeCompare(b.id);
+
+/**
+ * Players with `MIN_PODIUM_VOTES` or more lead, by votes; equal votes are ordered by day rating but
+ * keep a joint rank, because a tie in the vote is a joint MVP. Every other place is decided by day
+ * rating, and with nobody on three votes the whole podium is. Each place is labelled by source.
+ */
 export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awarded: boolean): Pick<PodiumCardData, 'source' | 'players'> {
-  const source = awarded ? 'MVP vote' : 'Top rated';
-  const voted = awarded ? [...candidates].filter(player => player.votes > 0)
-    .sort((a, b) => b.votes - a.votes || a.id.localeCompare(b.id)).slice(0, 3) : [];
+  const voted = awarded ? [...candidates].filter(player => player.votes >= MIN_PODIUM_VOTES)
+    .sort((a, b) => b.votes - a.votes || byDayRating(a, b)).slice(0, 3) : [];
+  const source = voted.length > 0 ? 'MVP vote' : 'Top rated';
   const placed = new Set(voted.map(player => player.id));
   const rated = [...candidates].filter(player => player.visible && !placed.has(player.id) &&
     player.raterCount >= MIN_RATERS_TO_APPLY && player.dayRating !== null)
-    .sort((a, b) => b.dayRating! - a.dayRating! || a.id.localeCompare(b.id))
+    .sort(byDayRating)
     .slice(0, 3 - voted.length);
   const project = (ordered: PodiumCandidate[], kind: PodiumPlayer['source'], offset: number): PodiumPlayer[] => {
     let rank = offset;
