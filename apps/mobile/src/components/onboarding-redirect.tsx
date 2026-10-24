@@ -7,7 +7,7 @@ import { useExperienceMode } from '@/providers/experience-mode-provider';
 import { needsOnboarding } from '@/view-models/onboarding';
 import { needsRoleChoice } from '@/view-models/role-choice';
 
-const EXCLUDED = new Set(['/entry', '/sign-in', '/welcome', '/onboarding']);
+const EXCLUDED = new Set(['/entry', '/sign-in', '/welcome', '/onboarding', '/join']);
 
 /** Resumes an unfinished setup after an authenticated app restart. */
 export function OnboardingRedirect() {

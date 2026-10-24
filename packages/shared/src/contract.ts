@@ -1919,7 +1919,21 @@ export const squadVenueApiErrorSchema = z.object({
  * Routes
  * ------------------------------------------------------------------ */
 
+/** Private referral DTO: never included in public player summaries. */
+export const referralSummarySchema = z.object({
+  available: z.boolean(),
+  code: z.string().nullable(),
+  qualifiedCount: z.number().int().nonnegative(),
+  canApply: z.boolean(),
+  attributed: z.boolean(),
+});
+export type ReferralSummary = z.infer<typeof referralSummarySchema>;
+// Shape validation only: even malformed code guesses consume the server rate limit.
+export const applyReferralInputSchema = z.object({ code: z.string().max(100) });
+export type ApplyReferralInput = z.infer<typeof applyReferralInputSchema>;
+
 export const routes = {
+  referral: "/api/me/referral",
   offAppMatches: "/api/matches/off-app",
   me: "/api/me",
   /**

@@ -1,12 +1,14 @@
 import { CURRENT_ONBOARDING_VERSION } from '@campus-ball/shared/config';
 import { deviceTimeZone } from '@campus-ball/shared/time';
-import type { MyProfile, Squad, SquadInvitation, SquadSearchResult } from '@campus-ball/shared/contract';
+import type { MyProfile, ReferralSummary, Squad, SquadInvitation, SquadSearchResult } from '@campus-ball/shared/contract';
 import { ApiClientError } from '@campus-ball/shared/mock';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ProfileFields } from '@/components/account/profile-fields';
+import { InviteField } from '@/components/referrals/invite-field';
+import { readPendingReferral, writePendingReferral } from '@/lib/pending-referral-store';
 import { ThemedText } from '@/components/themed-text';
 import { ActionButton } from '@/components/ui/action-button';
 import { LoadingBall } from '@/components/ui/loading-ball';
@@ -47,6 +49,8 @@ export default function OnboardingScreen() {
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [referral, setReferral] = useState<ReferralSummary | null>(null);
+  const [inviteCode, setInviteCode] = useState('');
 
   const loadMembership = useCallback(async () => {
     const [mine, waiting] = await Promise.all([api.listMySquads(), api.listMyInvitations()]);
@@ -56,6 +60,9 @@ export default function OnboardingScreen() {
 
   useEffect(() => {
     let active = true;
+    Promise.all([api.referral(), readPendingReferral()]).then(([value, saved]) => {
+      if (active) { setReferral(value); setInviteCode(saved ?? ''); }
+    }).catch(() => { /* Optional attribution cannot block account setup before rollout. */ });
     Promise.all([api.me(), api.listMySquads(), api.listMyInvitations(), api.popularSquads()])
       .then(([mine, memberships, waiting, topSquads]) => {
         if (!active) return;
@@ -84,6 +91,11 @@ export default function OnboardingScreen() {
     setPending(true);
     setError(null);
     try {
+      if (referral?.canApply && inviteCode.trim()) {
+        const savedReferral = await api.applyReferral({ code: inviteCode });
+        setReferral(savedReferral);
+        if (savedReferral.attributed) await writePendingReferral(null);
+      }
       const update = profileUpdateFrom(profile, form);
       if (update) {
         const saved = await api.updateProfile(update);
@@ -227,6 +239,8 @@ export default function OnboardingScreen() {
             onChange={(patch) => setForm({ ...form, ...patch })}
             onTogglePosition={(position) => setForm({ ...form, positions: togglePosition(form.positions, position) })}
           />
+          {referral?.available && referral.canApply && <InviteField value={inviteCode} onChange={setInviteCode} disabled={pending} />}
+          {referral?.attributed && <ThemedText type="small" themeColor="textSecondary">Your inviter is saved. Joining any squad counts once.</ThemedText>}
           <ActionButton
             label={pending ? 'Saving…' : organising ? 'Finish setup' : 'Continue to squads'}
             disabled={pending || formErrors.length > 0}

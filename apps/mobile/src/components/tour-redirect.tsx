@@ -8,7 +8,7 @@ import { needsOnboarding } from '@/view-models/onboarding';
 import { needsRoleChoice } from '@/view-models/role-choice';
 import { needsTour, tourAppliesTo } from '@/view-models/tour';
 
-const EXCLUDED = new Set(['/entry', '/sign-in', '/welcome', '/onboarding', '/tour']);
+const EXCLUDED = new Set(['/entry', '/sign-in', '/welcome', '/onboarding', '/tour', '/join']);
 
 /**
  * Shows the feature walkthrough to anyone who has finished setup and has not seen the

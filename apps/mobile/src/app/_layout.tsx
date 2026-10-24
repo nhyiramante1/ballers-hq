@@ -1,7 +1,9 @@
 // First, so the native splash is told to stay up before anything renders (owner, 2026-10-02).
 import { launchSplash } from '@/lib/launch-splash';
 import { useFonts } from 'expo-font';
-import { DarkTheme, router, Stack, ThemeProvider, usePathname } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider, usePathname, useGlobalSearchParams } from 'expo-router';
+import { normalizeReferralCode } from '@campus-ball/shared/referrals';
+import { writePendingReferral } from '@/lib/pending-referral-store';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -52,6 +54,7 @@ export default function RootLayout() {
 function ExperienceRoot() {
   const { mode, checkingSession } = useExperienceMode();
   const pathname = usePathname();
+  const { ref } = useGlobalSearchParams<{ ref?: string }>();
   // Until the mode is known there is deliberately no product tree underneath the entry layer.
   // A restored lineup route therefore cannot draw the guest demo formation for even one frame.
   const entryOverlayVisible = mode === null;
@@ -59,8 +62,14 @@ function ExperienceRoot() {
 
   useEffect(() => {
     const redirect = experienceEntryRedirect(mode, checkingSession, pathname);
+    const code = pathname === '/join' ? normalizeReferralCode(ref) : null;
+    if (code) {
+      let active = true;
+      void writePendingReferral(code).then(() => { if (active && redirect) router.replace(redirect); });
+      return () => { active = false; };
+    }
     if (redirect) router.replace(redirect);
-  }, [checkingSession, mode, pathname]);
+  }, [checkingSession, mode, pathname, ref]);
 
   return (
     /**
