@@ -9,9 +9,21 @@ The first full-width recovery row was rejected: vertical space is expensive. The
 shortcut replaces the existing small brand-caption slot above the player's name with
 `↺ Win back lateness`, plus an 8px red dot for an unseen deduction. It does not add a
 content row or header height, and does not move check-in, rating or match content down.
+Following the owner's 22:12 revision, it is now a small filled/outlined chip with a
+chevron rather than bare link text. Its 21px visual surface paints into the existing
+header whitespace without changing layout height or reducing caption type size.
 When no day points remain to recover, the ordinary brand caption returns instead.
 The control has a button role, descriptive accessibility label/hint, keyboard support,
-and 14px touch expansion around its small visible label.
+and 14px touch expansion around its small visible label. The unseen badge is 18px
+including its 2px edge (14px red centre), enlarged from the original 8px speck.
+
+While Home is focused and the deduction is unseen, the badge gently breathes over
+1.4 seconds: opacity 1 to 0.6 and scale 1 to 1.12, then back. It never flashes off.
+Only opacity/transform animate, so layout does not shift. Motion starts only after the
+OS explicitly reports Reduce Motion disabled; enabled, unknown or failed preference
+reads keep a fully visible static dot. Live preference changes stop/restart it, and a
+late initial query cannot override a newer OS event. Seen state unmounts the badge;
+blur/unmount stops the animation and removes the listener. No new dependency or polling.
 
 Playing Home and Organising Home both expose it. **The Profile tab does not get a dot**:
 the owner asked for an easy Home route, not a second navigation badge. Existing Profile,
@@ -97,15 +109,20 @@ $env:PLAYWRIGHT_LIBRARY = 'C:\Users\nhyir\Experiments\codex-portable-workaround\
 node scripts/recruiting-home-render.cjs
 ```
 
-Final gates: **474 fast files / 4,204 tests PASS**; **12 database files / 193 tests PASS**;
-all four workspace typechecks and diff check PASS. The final compact-header preview
+Final visual revision: **475 fast files / 4,210 tests PASS**, including the new motion
+lifecycle file; all four workspace typechecks and diff check PASS. Unchanged backend
+baseline: **12 database files / 193 tests PASS** (not repeated for the visual-only revision).
+The final compact-header preview
 rerun (one file / two tests) passes all twelve 393px scene/theme/state captures and
 equal-header-height checks. The focused
 database cases cover seen/clear/new-correction, stale device writes, ownership validation,
 all four qualification paths, capped partial returns, concurrent delivery claims,
 opt-outs, zero-loss suppression and early-departure suppression. Existing referral,
 membership, invitation, bootstrap, profile, lateness and account-delete regressions
-are included in the broader database gate.
+are included in the broader database gate. The visual-only revision additionally tests
+the 1.4-second pulse, Reduce Motion, live preference changes, failed/stale preference
+queries and cleanup, with updated busy-Home previews in both themes. Static PNGs show
+badge size/placement, not native animation playback. Backend behavior is unchanged.
 
 Next owner: Claude New, to assign independent review. Reasoning: medium. Review the
 header placement, audit seen marker, qualification snapshot locks and delivery claims.

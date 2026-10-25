@@ -64,6 +64,8 @@ it('renders actual Home content with/without the server-owned dot and hides the 
     const html = renderToStaticMarkup(element).replace(/<!-- -->/g, '');
     expect(html.includes('Win back lateness points')).toBe(state !== 'zero');
     expect(html.includes('recruiting-unseen-dot')).toBe(state === 'unseen');
+    expect(html.includes('recruiting-home-shortcut-surface')).toBe(state !== 'zero');
+    if (state !== 'zero') expect(html).toContain('Win back lateness ›');
     expect(html).toContain(scene === 'busy' ? 'PLAYING NOW' : 'No matches upcoming');
     const output = process.env.RECRUITING_HOME_REVIEW_DIR;
     if (output) {

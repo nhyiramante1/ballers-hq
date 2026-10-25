@@ -15,6 +15,14 @@ const { pathToFileURL } = require('node:url');
       const key = `${scene}-${mode}`;
       if (headerHeights.has(key) && Math.abs(headerHeights.get(key) - height) > 1) throw new Error(`${key} header height differs: ${headerHeights.get(key)} vs ${height}`);
       headerHeights.set(key, height);
+      if (state !== 'zero') {
+        const chip = await page.locator('[data-testid="recruiting-home-shortcut-surface"]').boundingBox();
+        if (!chip || chip.height < 21) throw new Error(`${key} chip is too cramped`);
+      }
+      if (state === 'unseen') {
+        const dot = await page.locator('[data-testid="recruiting-unseen-dot"]').boundingBox();
+        if (!dot || dot.width < 18 || dot.height < 18) throw new Error(`${key} badge is too small`);
+      }
       await page.screenshot({ path: `${base}-393.png`, fullPage: true });
       if (scene === 'busy') await page.screenshot({ path: `${base}-393-top.png`, fullPage: false });
       process.stdout.write(`${scene}-${state}-${mode}: captured at 393px\n`);

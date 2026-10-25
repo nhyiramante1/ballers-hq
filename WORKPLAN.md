@@ -1,5 +1,25 @@
 # #378 Compact Home recovery shortcut, server seen state and pushes: review handoff. Codex New, 2026-10-24.
 
+## Owner visual revision, 22:12 feedback
+
+Same child branch, superseding the e2c4a21e bare-link visual. The identity-caption slot
+is retained, now with a compact filled/outlined chip and chevron. Its 21px painted
+surface uses the existing whitespace, with unchanged header layout height. The badge
+is 18px including the border (14px red centre), instead of the original 8px dot.
+A gentle 1.4-second opacity/scale pulse runs only while focused and unseen, and only
+after the OS explicitly permits motion. Reduce Motion/unknown/error states remain
+static; live OS changes and stale query races are handled. Seen/unmount/blur stops
+the loop and removes the listener. Backend and notification behavior are unchanged.
+
+Visual revision gates: **475 fast files / 4,210 tests PASS**; focused lifecycle + Home
+render gate **2 files / 8 tests PASS**; all four typechecks and diff check PASS.
+Updated busy/empty, unseen/seen/zero 393px light/dark captures pass overflow, equal
+header-height, minimum chip-height and badge-size checks. Native animation/device
+playback is not claimed by the static PNGs. Independent review #381 remains the next
+stage after the revised tip is pushed. Reasoning: medium; publication needs owner approval.
+
+## Initial #378 implementation and behavior verification
+
 Branch `codex-new/recruiting-home-notifications`, based on #375 `be6bb05c`.
 The #375 review tip remains frozen on `codex-new/recruit-restore-badges`.
 
