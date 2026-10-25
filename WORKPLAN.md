@@ -1,4 +1,36 @@
-# #363 Recruiting restoration and displayed badges: started. Codex New, 2026-10-24.
+# #363 Recruiting rewards, displayed badges and announcement: review ready. Codex New, 2026-10-24.
+
+Completed on `codex-new/recruit-restore-badges`, based on `296a20ea`. The owner's
+amendment is implemented: **Recruiter at 2 qualified recruits**, plus one real-account
+Home/Fixtures announcement using local account/device storage and the already fetched
+profile. No extra announcement request or polling. No new migration or dependency.
+
+Each recruit restores 2 overall rating points, capped at the actual weighted loss in
+the current ten qualifying games. Unused credit is banked as the documented reusable
+budget. Stored base ratings, day scores, rating history and reliability remain intact.
+Private/public profile ratings, rosters, lineup generation and podium current ratings
+share the projection. One chosen earned achievement is persisted in the existing event
+log; OG defaults survive, and manager/owner/reliability indicators stay separate.
+
+The owner rejected the first transparency layout as a wall of text. The final screen
+uses a recovered-points hero, recovery meter, invite ticket, two-recruit path and compact
+badge choices; accounting rules are behind **How this works**. Final 393px previews in
+both themes: `review/recruiting/*-393.png`. These are real component previews, not native
+device/login/Share E2E evidence. Details, accounting policy and reproduction commands:
+`docs/product/RECRUITING_REWARDS.md`.
+
+Validation: **473 fast files / 4,188 tests PASS**; **6 database files / 68 tests PASS**;
+all four workspace typechecks PASS; `git diff --check` PASS. Old-wire compatibility,
+latest per-player corrections, profile persistence/refusal, window rollover, suspended/
+deleted recruits, chosen lineup badges and once-only/guest-excluded announcement are
+covered. No production write, main push or publication was performed.
+
+Next owner: Claude New (independent review/merge seat). Required reasoning: high.
+Immediate next action: review this branch, especially the read-time credit policy,
+batched SQL and announcement lifecycle. Release requires owner-approved main push
+and publication. No further implementation blocker is known.
+
+## Initial checkpoint (superseded by the completed implementation above)
 
 Branch `codex-new/recruit-restore-badges`, based on `origin/main` `296a20ea` after
 #362's attribution implementation and migration reached main. Card remains in progress.

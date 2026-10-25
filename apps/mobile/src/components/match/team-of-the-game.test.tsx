@@ -32,6 +32,14 @@ it('renders a small team of two, and hides if the reveal marker is missing', asy
   expect(renderToStaticMarkup(<TeamOfTheGame match={{ ...match, ratingsRevealedAt: null }} viewerId={null} />)).toBe('');
 });
 
+it('renders only the chosen achievement beside a lineup shirt', async () => {
+  const match = await gameTeamFixture(4);
+  match.players[0]!.displayedBadge = 'recruiter';
+  const html = renderToStaticMarkup(<TeamOfTheGame match={match} viewerId={null} />);
+  expect(html.match(/aria-label="Recruiter"/g)).toHaveLength(1);
+  expect(html).not.toContain('aria-label="Founding member"');
+});
+
 it('uses the same full-size flat pitch for small and large teams, retaining the saved angled preference', async () => {
   const small = await gameTeamFixture(4), large = await gameTeamFixture(14);
   const render = (match: typeof small) => renderToStaticMarkup(<TeamOfTheGame match={match} viewerId={null} />);

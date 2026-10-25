@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StyleSheet, type TextStyle } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
+vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
 const seams = vi.hoisted(() => ({ width: 393, fontScale: 1, score: null as { children: unknown; style: TextStyle } | null, jerseyWidths: [] as number[] }));
 vi.mock('react-native', async original => ({ ...await original<object>(), useWindowDimensions: () => ({ width: seams.width, height: 900, scale: 3, fontScale: seams.fontScale }) }));
 vi.mock('@/components/player/jersey-card', () => ({ JerseyCard: ({ width }: { width: number }) => { seams.jerseyWidths.push(width); return null; } }));

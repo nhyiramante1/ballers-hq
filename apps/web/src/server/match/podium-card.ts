@@ -9,6 +9,7 @@ import { footballDisplayName } from '@campus-ball/shared/player-name';
 import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } from './result-card';
 import { hasMatchAttendance } from './played';
 import { dayRatingPreferences } from '../profile/day-rating';
+import { loadRecruiting } from '../profile/recruiting';
 
 export type PodiumCandidate = {
   showDayRating?: boolean;
@@ -117,6 +118,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
   }));
   const arrivalAudits = await loadLatenessAudits(db,match.id);
   const preferences = await dayRatingPreferences(db, participantIds);
+  const recruiting = await loadRecruiting(db, participantIds);
   const candidates: PodiumCandidate[] = roster.map(({ player, profile }) => {
     const received = given.filter(rating => rating.userId === player.userId);
     // Same conversion and averaging order as receivedRatingResult and the app's /10 view.
@@ -133,7 +135,7 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
       colour: player.team === 'a' ? match.teamAColour : player.team === 'b' ? match.teamBColour : 'black',
       dayRating: audit ? audit.adjustedDayScore / 10 : averageStars === null ? null : Math.round(averageStars * 20) / 10,
       ...(audit ? {adjustment:ratingAdjustment(audit)} : {}),
-      currentRating: profile ? displayRating(profile.rating) : null,
+      currentRating: profile ? displayRating(recruiting.get(profile.userId)?.rating ?? profile.rating) : null,
       raterCount: received.length,
       votes: contest !== null && awardedContests.has(contest) ? valid.filter(vote => vote.candidateId === player.id).length : 0,
       visible: player.isVerified && (player.checkedInAt !== null || player.attendance === 'present' || player.attendance === 'late') &&

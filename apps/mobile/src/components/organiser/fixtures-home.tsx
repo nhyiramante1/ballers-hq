@@ -14,6 +14,7 @@ import { FixturesWideContext } from '@/components/organiser/organiser-wide-conte
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { useHomeOgReveal } from '@/hooks/use-home-og-reveal';
+import { RecruitingAnnouncement } from '@/components/referrals/recruiting-announcement';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { fixtureSections, hasAnyFixture, ORGANISER_STEPS } from '@/view-models/organiser-home';
@@ -86,6 +87,7 @@ export function FixturesHome() {
         </>
       )}
       <FeedbackEntry placement="home" />
+      <RecruitingAnnouncement profile={viewer} />
     </Screen>
   );
 }

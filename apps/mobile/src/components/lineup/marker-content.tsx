@@ -9,6 +9,7 @@ import { StyleSheet, View } from 'react-native';
 import { PlayerJersey } from '@/components/lineup/jersey';
 import { ThemedText } from '@/components/themed-text';
 import { ViewerStar } from '@/components/ui/viewer-star';
+import { AchievementBadge } from '@/components/player/achievement-badge';
 
 /**
  * **One player as drawn on a pitch — extracted from `formation-pitch` 2026-09-14.**
@@ -140,6 +141,7 @@ export function LineupMarkerContent({
       )}
       <View style={[styles.jerseyWrap, { left: px(17), top: px(1), width: px(38), height: px(34) }, ...(awaited ? [styles.awaited] : [])]}>
         <PlayerJersey colour={colour} number={player.jerseyNo} scale={f} />
+        <View style={{ position: 'absolute', left: px(-7), top: 0 }}><AchievementBadge player={player} size="xs" /></View>
         {isViewer && <ViewerStar size={px(15)} style={{ position: 'absolute', top: 0, right: px(-5) }} />}
       </View>
       <ThemedText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.2}

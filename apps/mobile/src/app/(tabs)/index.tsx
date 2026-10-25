@@ -17,6 +17,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { useHomeOgReveal } from '@/hooks/use-home-og-reveal';
+import { RecruitingAnnouncement } from '@/components/referrals/recruiting-announcement';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
@@ -190,6 +191,7 @@ export function HomeScreen() {
         {!wideWeb && run && <YourRunCard run={run} />}
       </>}
       <FeedbackEntry placement="home" />
+      <RecruitingAnnouncement profile={viewer} />
     </Screen>
   );
 }

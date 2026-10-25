@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { events, matchPlayers, matches, profiles, type Db } from "@campus-ball/db";
 import type { GenerateLineupInput, LineupAssignment, SaveLineupInput, GenerateSideLineupInput, SaveSideLineupInput, UpdateSideSharingInput } from "@campus-ball/shared";
 import { lineupContext } from "./context";
+import { loadRecruiting } from '../profile/recruiting';
 import { extendManualLineup, fillLineupFormation, lineupChangeNotificationUserIds, lineupRosterIsStale } from "@campus-ball/shared/lineup";
 import { countsAsConfirmed, controllerLineupClosesAt, isPastScheduledEnd } from "@campus-ball/shared/match-rules";
 
@@ -89,11 +90,14 @@ function assertCompleteAssignments(
 }
 
 async function roster(tx: DbLike, matchId: string) {
-  return tx
+  const rows = await tx
     .select({ player: matchPlayers, profile: profiles })
     .from(matchPlayers)
     .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId))
     .where(eq(matchPlayers.matchId, matchId));
+  const recruiting = await loadRecruiting(tx, rows.flatMap(row => row.player.userId ? [row.player.userId] : []));
+  return rows.map(row => ({ ...row, profile: row.profile ? { ...row.profile,
+    rating: recruiting.get(row.profile.userId)?.rating ?? row.profile.rating } : null }));
 }
 
 type RosterRows = Awaited<ReturnType<typeof roster>>;

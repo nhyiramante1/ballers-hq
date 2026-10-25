@@ -84,6 +84,8 @@ import { qstashClientFromEnv } from "../qstash/client";
 import { excludeDemoMatches } from "../demo-match/config";
 import { scheduleMatchReminders } from "../qstash/service";
 import { loadHistories, toPlayerSummary } from "../player/service";
+import { loadRecruiting } from '../profile/recruiting';
+import { displayRating } from '@campus-ball/shared/rating';
 import { ratingWindowIsOpen, scheduledRatingRevealAt } from "../rating/service";
 import { ratingMembers } from "../rating/participants";
 import { searchSquads } from "../squad/membership";
@@ -398,6 +400,7 @@ function toMatchPlayer(
       : null,
     badge: summary?.badge ?? "new",
     rating: summary?.rating ?? null,
+    displayedBadge: summary?.displayedBadge ?? null,
     jerseyNo: summary?.jerseyNo ?? row.guestJerseyNo ?? null,
     preferredPositions: summary?.positions ?? (row.guestPreferredPosition ? [row.guestPreferredPosition] : []),
   };
@@ -755,10 +758,12 @@ export async function loadDetail(
   });
 
   const userIds = playerRows.flatMap((row) => row.matchPlayer.userId ? [row.matchPlayer.userId] : []);
-  const histories = await loadHistories(db, userIds, now);
+  const [histories, recruiting] = await Promise.all([loadHistories(db, userIds, now), loadRecruiting(db, userIds)]);
   const summaries = new Map<string, PlayerSummary>();
   for (const view of playerRows) {
     const summary = playerSummary(view, histories, options.supportsSocialPlatform);
+    const rewards = view.matchPlayer.userId ? recruiting.get(view.matchPlayer.userId) : undefined;
+    if (summary && rewards) { summary.rating = displayRating(rewards.rating); summary.displayedBadge = rewards.displayedBadge; }
     if (summary) summaries.set(summary.id, summary);
   }
   /**

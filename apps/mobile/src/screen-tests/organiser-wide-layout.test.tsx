@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let wideWeb = false;
 let fixtureMatches: MatchDetail[] = [];
+vi.mock('@/components/referrals/recruiting-announcement', () => ({ RecruitingAnnouncement: () => null }));
 
 vi.mock('@/hooks/use-wide-web-layout', () => ({ useWideWebLayout: () => wideWeb }));
 vi.mock('@/hooks/use-matches', () => ({

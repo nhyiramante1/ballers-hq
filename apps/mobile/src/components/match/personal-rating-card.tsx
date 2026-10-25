@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ActionButton } from '@/components/ui/action-button';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { JerseyCard } from '@/components/player/jersey-card';
 import { StatTile } from '@/components/player/stat-tile';
@@ -9,7 +10,7 @@ import { dayRatingFontSize, DAY_RATING_INK_INSET, DAY_RATING_TRACKING } from '@/
 import type { PersonalRevealData } from '@/view-models/match-reveal';
 import { formatRating100, latenessSummary, latenessDetails } from '@campus-ball/shared/rating';
 
-export function PersonalRatingCard({ data }: { data: PersonalRevealData }) {
+export function PersonalRatingCard({ data, onRestore }: { data: PersonalRevealData; onRestore?: () => void }) {
   const [jerseyWidth, setJerseyWidth] = useState(152);
   const { width, fontScale } = useWindowDimensions();
   const [measuredRatingWidth, setRatingWidth] = useState<number | null>(null);
@@ -39,6 +40,7 @@ export function PersonalRatingCard({ data }: { data: PersonalRevealData }) {
       <ThemedText type="small" themeColor="textSecondary">{data.squadName}{data.jerseyNo === null ? '' : ` · #${data.jerseyNo}`}</ThemedText>
       {latenessSummary(data.adjustment) && <ThemedText type="smallBold" themeColor="textSecondary">{latenessSummary(data.adjustment)}</ThemedText>}
       {latenessDetails(data.adjustment) && <ThemedText type="caption" themeColor="textSecondary">{latenessDetails(data.adjustment)}</ThemedText>}
+      {(data.adjustment?.penalty ?? 0) > 0 && onRestore && <ActionButton label="Lateness restored by recruiting" tone="secondary" onPress={onRestore} />}
       <StatTile label="Current overall rating" value={formatRating100(data.current)} />
     </Section>
   );

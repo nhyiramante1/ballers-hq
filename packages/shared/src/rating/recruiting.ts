@@ -3,7 +3,7 @@ import { MIN_RATERS_TO_APPLY, RATING_WINDOW_MATCHES } from '../types';
 
 /** Overall engine-rating points, not stars or day-score points. Board #363. */
 export const RECRUIT_RESTORE_POINTS = 2;
-export const RECRUITER_BADGE_THRESHOLD = 3;
+export const RECRUITER_BADGE_THRESHOLD = 2;
 
 export type RecruitRatingMatch = MatchRatingAggregate & {
   /** Original score from the latest reveal/correction audit; absent for legacy reveals. */
@@ -56,7 +56,7 @@ export type EarnedPlayerBadge = 'founder' | 'recruiter';
 export type BadgeEvidence = {
   isFoundingMember?: boolean;
   ogBadgeRevealedAt?: string | null;
-  /** The third currently eligible recruit's qualification timestamp, computed by the server. */
+  /** The threshold recruit's qualification timestamp, computed by the server. */
   recruiterEarnedAt?: string | null;
   qualifiedCount: number;
 };

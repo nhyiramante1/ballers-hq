@@ -1,7 +1,7 @@
 import { APP_NAME } from '@campus-ball/shared/config';
 import type { ReferralSummary } from '@campus-ball/shared/contract';
 import { referralUrl } from '@campus-ball/shared/referrals';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
@@ -51,6 +51,7 @@ export function InviteCodeSection() {
   }
   return <View style={styles.section}>
     <InviteCodeCard code={summary.code} qualifiedCount={summary.qualifiedCount} pending={pending} onShare={() => { void share(); }} />
+    <ActionButton label="Lateness restored and displayed badge" tone="secondary" onPress={() => router.push('/recruiting' as never)} />
     {fallback && <ThemedText selectable>Share unavailable. Copy this link: {fallback}</ThemedText>}
     {summary.canApply && <>
       <InviteField value={input} onChange={setInput} disabled={pending} />

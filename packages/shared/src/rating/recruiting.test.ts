@@ -66,8 +66,9 @@ describe('one displayed achievement badge', () => {
     expect(displayedPlayerBadge(founder)).toBe('founder');
     expect(displayedPlayerBadge(both)).toBe('founder');
   });
-  it('awards Recruiter at three eligible recruits, never at two or before qualification', () => {
-    expect(earnedPlayerBadges({ ...both, qualifiedCount: 2 })).toEqual(['founder']);
+  it('awards Recruiter at two eligible recruits, never at one or before qualification', () => {
+    expect(earnedPlayerBadges({ ...both, qualifiedCount: 1 })).toEqual(['founder']);
+    expect(earnedPlayerBadges({ ...both, qualifiedCount: 2 })).toEqual(['founder', 'recruiter']);
     expect(earnedPlayerBadges({ ...both, recruiterEarnedAt: null })).toEqual(['founder']);
     expect(earnedPlayerBadges(both)).toEqual(['founder', 'recruiter']);
   });
@@ -78,7 +79,7 @@ describe('one displayed achievement badge', () => {
     expect(displayedPlayerBadge(recruiterFirst, 'founder')).toBe('founder');
   });
   it('falls back when a chosen badge is no longer earned; eligibility alone never shows OG', () => {
-    expect(displayedPlayerBadge({ ...both, qualifiedCount: 2 }, 'recruiter')).toBe('founder');
+    expect(displayedPlayerBadge({ ...both, qualifiedCount: 1 }, 'recruiter')).toBe('founder');
     expect(displayedPlayerBadge({ qualifiedCount: 0, isFoundingMember: true, ogBadgeRevealedAt: null })).toBeNull();
     expect(displayedPlayerBadge({ qualifiedCount: 0 }, 'founder')).toBeNull();
   });

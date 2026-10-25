@@ -1,7 +1,9 @@
-import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { Image, type ImageSource } from 'expo-image';
+import { StyleSheet, View, Text } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
+import founderMark from '@/assets/images/og-badge.webp';
+import managerMark from '@/assets/images/manager-badge.webp';
 
 /**
  * A small round badge worn on a player — CV-110.
@@ -43,13 +45,14 @@ import { useTheme } from '@/hooks/use-theme';
  * award popup. All three sizes share one ratio (see `SIZES`) so the asset scales down cleanly to
  * every one of them from a single source file rather than needing a per-size export.
  */
-export type PlayerBadgeKind = 'founder' | 'manager';
+export type PlayerBadgeKind = 'founder' | 'recruiter' | 'manager';
 
 const FOUNDER_ACCESSIBILITY_LABEL = 'Founding member';
 
 const MANAGER_ACCESSIBILITY_LABEL = 'Squad manager';
 
 const SIZES = {
+  xs: { box: 16 },
   // Owner, 2026-08-24: "make og badge a little bigger" — all three tiers up ~15% from CV-110's
   // originals, same proportions, so the corner mark, the roster mark and the popup hero move
   // together.
@@ -69,6 +72,11 @@ export function PlayerBadge({
 }) {
   const theme = useTheme();
   const { box } = SIZES[size];
+  if (kind === 'recruiter') return <View role="img" aria-label="Recruiter"
+    style={{ width: box, height: box, borderRadius: box / 2, backgroundColor: '#e4bc63',
+      borderWidth: 1, borderColor: '#916d25', alignItems: 'center', justifyContent: 'center' }}>
+    <Text style={{ fontSize: Math.round(box * 0.55), fontWeight: '900', color: '#241d0f' }}>R</Text>
+  </View>;
 
   if (kind === 'founder') {
     return (
@@ -81,7 +89,7 @@ export function PlayerBadge({
         style={{ width: box, height: box }}
       >
         <Image
-          source={require('@/assets/images/og-badge.webp')}
+          source={founderMark as ImageSource}
           style={styles.markImage}
           contentFit="contain"
           // Static asset; nothing to fade in from, and CV-108's manager mark does not transition
@@ -99,7 +107,7 @@ export function PlayerBadge({
       style={{ width: box, height: box }}
     >
       <Image
-        source={require('@/assets/images/manager-badge.webp')}
+        source={managerMark as ImageSource}
         style={styles.markImage}
         contentFit="contain"
         /**

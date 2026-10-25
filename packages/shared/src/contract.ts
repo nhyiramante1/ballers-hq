@@ -35,6 +35,12 @@ import {
 
 const id = z.uuid();
 const isoDateTime = z.iso.datetime();
+export const achievementBadgeSchema = z.enum(['founder', 'recruiter']);
+export const recruitingProfileSchema = z.object({
+  code: z.string().nullable(), qualifiedCount: z.number().int().nonnegative(),
+  latenessLost: z.number().nonnegative(), restored: z.number().nonnegative(), banked: z.number().nonnegative(),
+  earnedBadges: z.array(achievementBadgeSchema),
+});
 
 /* ------------------------------------------------------------------ *
  * Entities
@@ -93,6 +99,7 @@ export const socialPlatformSchema = z.preprocess(
 export type SocialPlatform = z.infer<typeof socialPlatformSchema>;
 
 export const playerSummarySchema = z.object({
+  displayedBadge: achievementBadgeSchema.nullable().optional(),
   id,
   displayName: z.string(),
   /**
@@ -166,6 +173,7 @@ export type NotificationCategory = z.infer<typeof notificationCategorySchema>;
 
 /** Private account shape. Notification preferences never belong on another player's card. */
 export const myProfileSchema = playerSummarySchema.extend({
+  recruiting: recruitingProfileSchema.optional(),
   /** Private preference; omitted by older servers means on. */
   showDayRating: z.boolean().optional(),
   supportsSquadMatchSettings: z.preprocess(value => value === undefined ? false : value, z.boolean().optional()),
@@ -210,6 +218,7 @@ export const teamColoursSchema = z.object({ a: teamColourSchema, b: teamColourSc
 export type TeamColours = z.infer<typeof teamColoursSchema>;
 
 export const matchPlayerSchema = z.object({
+  displayedBadge: achievementBadgeSchema.nullable().optional(),
   id,
   /** Persisted home/away identity for squad matches; null for legacy and ordinary matches. */
   squadId: z.preprocess(
@@ -1734,6 +1743,7 @@ export const MVP_BALLOT_QUORUM = MIN_MVP_BALLOTS;
  * no display name.
  */
 export const updateProfileInput = z.object({
+  displayedBadge: achievementBadgeSchema.optional(),
   showDayRating: z.boolean().optional(),
   displayName: z.string().min(2).max(40).optional(),
   /** Empty in the UI is sent as null so the account name becomes the football-label fallback. */
