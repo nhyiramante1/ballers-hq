@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
-import { accounts, events, matches, profiles, ratingHistory, referrals, squads, users, venues } from '@campus-ball/db';
+import { accounts, events, matches, profiles, ratingHistory, referrals, squadMembers, squads, users, venues } from '@campus-ball/db';
 import { eq, sql } from 'drizzle-orm';
 import { loadRecruiting } from './recruiting';
 import { createPlayerService } from '../player/service';
@@ -76,6 +76,21 @@ describe('recruiting projection with real migrations', () => {
     for (let n = 2; n <= 11; n++) await game(n, 85, 85);
     const value = (await loadRecruiting(h.db, [id])).get(id)!;
     expect(value.latenessLost).toBe(0); expect(value.restored).toBe(0);
+  });
+  it.each([{ raw: 90, restored: 4, banked: 0 }, { raw: 61, restored: 0.375, banked: 3.625 }])(
+    'revokes credit, bank and badge after recruits leave all squads (raw score $raw)', async ({ raw, restored, banked }) => {
+    const id = await player(); const game = await world(id); await game(1, 60, raw);
+    const one = await recruit(id); const two = await recruit(id);
+    const [team] = await h.db.insert(squads).values({ name: 'Recruit membership', normalizedHandle: crypto.randomUUID(), createdBy: id }).returning();
+    if (!team) throw new Error('Failed to seed recruit membership squad');
+    await h.db.insert(squadMembers).values([{ squadId: team.id, userId: one }, { squadId: team.id, userId: two }]);
+    const before = (await loadRecruiting(h.db, [id])).get(id);
+    expect(before).toMatchObject({ qualifiedCount: 2, displayedBadge: 'recruiter' });
+    expect(before?.restored).toBeCloseTo(restored);
+    expect(before?.banked).toBeCloseTo(banked);
+    await h.db.delete(squadMembers).where(eq(squadMembers.squadId, team.id));
+    // Attribution stays sticky (#362); the reward bank must track current eligibility (#374).
+    expect((await loadRecruiting(h.db, [id])).get(id)).toMatchObject({ qualifiedCount: 0, restored: 0, banked: 0, displayedBadge: null });
   });
   it('preserves OG, persists an earned choice, refuses forged choices, and falls back when no longer earned', async () => {
     vi.stubEnv('FOUNDING_MEMBER_CUTOFF', '2026-10-01T00:00:00Z');

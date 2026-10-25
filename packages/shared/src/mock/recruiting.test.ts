@@ -2,6 +2,22 @@ import { expect, it } from 'vitest';
 import { createMockApi } from './index';
 import { createReviewFixtureState } from './fixtures';
 
+it('stops supplying reward credit and badges when qualified recruits leave every squad', async () => {
+  const state = createReviewFixtureState();
+  const id = state.currentUserId;
+  const recruits = state.players.filter(player => player.id !== id).slice(0, 2);
+  if (recruits.length !== 2) throw new Error('Missing recruit fixtures');
+  state.referralData = { codes: { [id]: 'ABC234' }, accountCreatedAt: {}, attempts: {},
+    rows: recruits.map(player => ({ referrerUserId: id, referredUserId: player.id,
+      createdAt: '2026-10-24T12:00:00Z', qualifiedAt: '2026-10-24T12:00:00Z' })) };
+  expect((await createMockApi(state).me()).recruiting?.qualifiedCount).toBe(2);
+  const left = new Set(recruits.map(player => player.id));
+  for (const squad of state.squads) squad.memberIds = squad.memberIds.filter(member => !left.has(member));
+  const after = await createMockApi(state).me();
+  expect(after.recruiting?.qualifiedCount).toBe(0);
+  expect(after.recruiting?.earnedBadges).not.toContain('recruiter');
+});
+
 it('mirrors the two-recruit badge, persisted choice and active-account exclusions in the mock', async () => {
   const state = createReviewFixtureState();
   const id = state.currentUserId;
