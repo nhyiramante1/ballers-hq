@@ -22,6 +22,7 @@ import {
   type LatenessRatingAudit,
 } from "@campus-ball/shared/rating";
 import { ApiError } from "../errors";
+import { PODIUM_VOTE_MINIMUM_RULE } from "../match/podium-rule";
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { retryPostgresDeadlock } from "../account/delete";
@@ -469,6 +470,8 @@ export async function revealRatings(
         submittedRatings: rows.length,
         mvpContests: mvp.contests,
         mvpAwards: mvp.awards,
+        // #367: the podium this reveal is shown under; earlier reveals keep theirs.
+        podiumRule: PODIUM_VOTE_MINIMUM_RULE,
       },
     });
     return { status: "revealed", updatedPlayers: aggregates.length };

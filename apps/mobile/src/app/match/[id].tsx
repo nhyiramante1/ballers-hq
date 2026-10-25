@@ -20,6 +20,8 @@ import { MatchRatingCard } from '@/components/rating/match-rating-card';
 import { AttendanceRow } from '@/components/match/attendance-row';
 import { recapDayRating } from '@/view-models/recap-rating';
 import { CheckInCallout } from '@/components/match/check-in-callout';
+import { FullTimeControl } from '@/components/match/full-time-control';
+import { fullTimeProminence } from '@/view-models/full-time-prominence';
 import { RoleRow, roleClaimantAvatarUrl } from '@/components/match/role-row';
 import { RosterRow } from '@/components/match/roster-row';
 import { RsvpControl } from '@/components/match/rsvp-control';
@@ -441,22 +443,18 @@ export default function MatchDetailScreen() {
         />
       </Section>
     ) : null;
-  const fullTimePanel = match.viewer.canEndMatch === true ? (
-    <Section title="Match control">
-      <ThemedText themeColor="textSecondary">
-        The game finished before its scheduled time? End it so ratings open now.
-      </ThemedText>
-      {/* Secondary on purpose: a once-a-match control should not outshout the check-in call beside it. */}
-      <ActionButton label="Full time" tone="secondary" disabled={pending} onPress={() => setConfirmingFullTime(true)} />
-    </Section>
-  ) : null;
+  const fullTimePlacement = fullTimeProminence(match, now);
+  const prominentFullTime = fullTimePlacement === 'prominent';
+  const fullTimePanel = fullTimePlacement !== 'hidden' ? <FullTimeControl prominent={prominentFullTime}
+    pending={pending} onConfirm={() => setConfirmingFullTime(true)} /> : null;
   const wideContext = wideWeb ? (
     <View style={styles.wideRail}>
+      {prominentFullTime && fullTimePanel}
       {statusPanel}
       {checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
-      {fullTimePanel}
+      {!prominentFullTime && fullTimePanel}
       {rsvpPanel}
       {remindPanel}
       {checkInPanel}
@@ -467,6 +465,7 @@ export default function MatchDetailScreen() {
 
   return (
     <Screen pinnedHeader={pinnedHeader} wideLayout wideContext={wideContext}>
+      {!wideWeb && prominentFullTime && fullTimePanel}
       <VenueChangeNotice match={match} now={now} />
       {match.viewer.canManageMatch && canChangeMatchVenue(match, now) && <ActionButton label="Change location"
         tone="secondary" onPress={() => router.push(`/match/${match.id}/location` as never)} />}
@@ -572,7 +571,7 @@ export default function MatchDetailScreen() {
       {!wideWeb && checkInCall && (
         <CheckInCallout prompt={checkInCall} onCheckIn={() => router.push(`/check-in/${match.id}?start=1` as never)} />
       )}
-      {!wideWeb && fullTimePanel}
+      {!wideWeb && !prominentFullTime && fullTimePanel}
       {/*
         **CV-185. A challenge is named by who is playing, not by where — the owner's note.**
 

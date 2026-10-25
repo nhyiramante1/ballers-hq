@@ -141,14 +141,14 @@ describe('rating-window rollout against PostgreSQL', () => {
     const q = queue();
     expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toMatchObject([{ outcome: 'rescheduled' }]);
     const target = new Date(f.match.endedAt!.getTime() + RATING_WINDOW_MS);
-    expect(q.publish.mock.calls.map(([args]) => args.notBefore)).toEqual([target, new Date(target.getTime() - 4 * HOUR)]);
+    expect(q.publish.mock.calls.map(([args]) => args.notBefore)).toEqual([target, new Date(target.getTime() - 4 * HOUR), new Date(f.match.endedAt!.getTime() + 20 * 60_000 + 3 * HOUR)]);
     expect(q.publish.mock.calls[0]![0]).toMatchObject({ body: JSON.stringify({ matchId: f.match.id }),
       destination: 'https://ball.example/api/webhooks/qstash/rating-reveal' });
     expect(q.cancel).not.toHaveBeenCalled();
     expect((await stored(f.match.id)).ratingsRevealedAt).toBeNull();
     const beforeEvents = await matchEvents(f.match.id);
     expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toEqual([]);
-    expect(q.publish).toHaveBeenCalledTimes(2);
+    expect(q.publish).toHaveBeenCalledTimes(3);
     expect(await matchEvents(f.match.id)).toEqual(beforeEvents);
     expect(await runRatingRevealJob(harness.db, f.match.id, target)).toMatchObject({ status: 'revealed' });
     const afterReveal = await matchEvents(f.match.id);
@@ -198,7 +198,7 @@ describe('rating-window rollout against PostgreSQL', () => {
     expect(await backfillRatingWindow(harness.db, null, false, NOW)).toHaveLength(1);
     expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toMatchObject([{ outcome: hours === 20 ? 'reveal queued' : 'rescheduled' }]);
     expect(q.publish.mock.calls[0]![0].deduplicationId).toBe(q.publish.mock.calls[1]![0].deduplicationId);
-    expect(q.accepted.size).toBe(hours === 20 ? 1 : 2);
+    expect(q.accepted.size).toBe(hours === 20 ? 1 : 3);
     expect((await matchEvents(f.match.id)).filter(event => event.kind === 'rating.window.changed')).toHaveLength(1);
     expect(await backfillRatingWindow(harness.db, q.client, true, NOW)).toEqual([]);
   });

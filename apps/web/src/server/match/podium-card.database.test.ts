@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
-import { matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squadMembers, squads, userBlocks, users, venues } from '@campus-ball/db';
-import { eq } from 'drizzle-orm';
+import { events, matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squadMembers, squads, userBlocks, users, venues } from '@campus-ball/db';
+import { and, eq } from 'drizzle-orm';
 import { ratingStarsToEngineScore } from '@campus-ball/shared/rating';
 import { loadPodiumCardData } from './podium-card';
+import { PODIUM_VOTE_MINIMUM_RULE } from './podium-rule';
+import { revealRatings } from '../rating/service';
 import { createMatchService } from './service';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -40,6 +42,51 @@ describe('podium reveal, public data and actual image route', () => {
   }
   const get = (slug: string, query = '') => GET(new Request(`http://localhost/api/og/match/${slug}/podium${query}`), { params: Promise.resolve({ slug }) });
 
+  /**
+   * #367, owner Sat 10-24: future reveals need three votes for a podium place by voting, and break
+   * equal votes by day rating. Revealed through the real `revealRatings`, which records the rule.
+   */
+  it.each([
+    ['three votes for Marcus place him by voting', [0, 0, 0], 'MVP vote', ['MVP vote', 'Top rated', 'Top rated']],
+    ['two and one place nobody by voting', [0, 0, 1], 'Top rated', ['Top rated', 'Top rated', 'Top rated']],
+  ] as const)('a new reveal records the vote-minimum podium: %s', async (_label, choices, source, sources) => {
+    const f = await seed(false);
+    await harness.db.insert(matchMvpVotes).values(choices.map((candidate, i) => ({ matchId: f.match.id, voterId: f.people[i + 3]!.id, candidateMatchPlayerId: f.players[candidate]!.id })));
+    expect((await revealRatings(harness.db, { matchId: f.match.id, now: f.now })).status).toBe('revealed');
+    const [event] = await harness.db.select().from(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'ratings.revealed')));
+    expect(event?.payload).toMatchObject({ podiumRule: PODIUM_VOTE_MINIMUM_RULE });
+    const card = (await loadPodiumCardData(harness.db, f.match.slug, new Date()))!;
+    expect(card.source).toBe(source);
+    expect(card.players.map(player => player.name)).toEqual(['Marcus Hale', 'Theo Brandt', 'Riley Chen']);
+    expect(card.players.map(player => player.source)).toEqual(sources);
+  });
+  it('an earlier reveal, with no recorded rule, keeps its one-vote podium and its image version', async () => {
+    const f = await seed();
+    await award(f);
+    const before = (await loadPodiumCardData(harness.db, f.match.slug))!;
+    expect(before.players.map(player => [player.name, player.source])).toEqual([['Marcus Hale', 'MVP vote'], ['Theo Brandt', 'MVP vote'], ['Riley Chen', 'Top rated']]);
+    // The same ballots under a recorded #367 reveal read Top rated: the record is what decides.
+    await harness.db.insert(events).values({ kind: 'ratings.revealed', matchId: f.match.id, payload: { podiumRule: PODIUM_VOTE_MINIMUM_RULE } });
+    expect((await loadPodiumCardData(harness.db, f.match.slug))?.source).toBe('Top rated');
+    await harness.db.delete(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'ratings.revealed')));
+    expect((await loadPodiumCardData(harness.db, f.match.slug))?.version).toBe(before.version);
+  });
+  it('a new reveal never uses a sub-quorum score to break equal MVP votes', async () => {
+    const f = await seed(false);
+    await harness.db.delete(ratings).where(and(eq(ratings.matchId, f.match.id),
+      eq(ratings.rateeId, f.people[0]!.id), eq(ratings.raterId, f.people[4]!.id)));
+    await harness.db.delete(ratings).where(and(eq(ratings.matchId, f.match.id),
+      eq(ratings.rateeId, f.people[0]!.id), eq(ratings.raterId, f.people[5]!.id)));
+    const choices = [1, 0, 0, 0, 1, 1];
+    await harness.db.insert(matchMvpVotes).values(choices.map((candidate, index) => ({
+      matchId: f.match.id, voterId: f.people[index]!.id, candidateMatchPlayerId: f.players[candidate]!.id,
+    })));
+    await revealRatings(harness.db, { matchId: f.match.id, now: f.now });
+    const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
+    expect(card.players.map(player => [player.name, player.rank, player.source]))
+      .toEqual([['Theo Brandt', 1, 'MVP vote'], ['Marcus Hale', 2, 'MVP vote'], ['Riley Chen', 3, 'Top rated']]);
+    expect(card.players[1]!.dayRating).toBeNull();
+  });
   it('passes the full nickname through the public DTO and invalidates the image version', async () => {
     const fixture = await seed();
     const before = (await loadPodiumCardData(harness.db, fixture.match.slug))!;

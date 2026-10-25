@@ -107,6 +107,86 @@ Next owner: Codex New. Required reasoning: high. Immediate next action: integrat
 shared rules with the existing profile/rating paths using batched reads, then implement
 the settings/UI. Blocker to implementation: none. Release requires independent review
 and the owner's approval for any migration, main push and publication.
+# #379 review of #376 accepted. Codex Third, 2026-10-24.
+
+Author revision 92b5e39f, based on main 72f52888. Review branch:
+codex-third/review-376. No actionable P1/P2/P3 finding; no implementation fix.
+The two-hour inclusive kickoff rule respects canEndMatch and terminal state,
+consumes the existing 30-second clock, promotes a single amber control first on
+narrow content / wide rail, and retains the original pre-threshold placement.
+Confirmation and RSVP panel source match the base exactly. Pending still disables
+the shared button. Reviewed all four supplied light/dark 393px captures; check-in
+remains visible and amber label contrast is 5.49:1 light / 10.34:1 dark.
+
+Independent focused gate: 5 files / 51 tests PASS. Mobile typecheck PASS. Five
+reviewer mutations all caught by assertions; source restored. Full mobile-fast
+suite: 201 files / 1,736 tests PASS (one fork worker, 122 seconds). No real account/native-device/mounted lifecycle or whole release/
+database gate; no main merge, deployment or OTA update performed.
+Full review and evidence limits: docs/product/FULL_TIME_PROMINENCE_376_REVIEW.md.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: use 92b5e39f or the review branch and run the merge gate. Approval before
+main push or app/live/OTA publication: separate explicit owner confirmation.
+
+# #373 Three-hour rating follow-up. Codex Third, 2026-10-24.
+
+Branch: codex-third/rating-followup, based on main f0b6461a.
+New rate_followup is due attendance-close + three hours, once per played active
+unsubmitted account with Results notifications enabled. Its signed QStash callback
+uses the shared sender and deterministic per-player prompt claims. Scheduling covers
+initial attendance close, full-time/undo and rating.window.changed. Suppresses
+revealed/cancelled/closed windows and anything at or within one hour of the later
+reminder, including delayed callbacks. Existing rate_reminder function and all
+prompt UUID generation are unchanged from base. No schema, dependency or native change.
+
+Also repairs attendance-close duplicate recovery after scheduling failed following
+the durable due marker. Repeating adjudication is idempotent; ordinary reminder
+pushes remain due-only. Existing matches closing after deployment get the new job;
+already-closed matches have no automatic backfill. Future safe jobs may be added by
+clock/window sync. No production action was taken.
+
+Affected queue/webhook/rating/attendance gate: 21 files / 263 tests PASS. All four
+workspace typechecks PASS. Seven targeted mutations all caught by assertion failures;
+original source restored and affected gate passed again. Final fast gate: 471 files /
+4,188 tests PASS (single fork worker, 284 seconds).
+Full behavior, rollout, commands and limitations: docs/product/RATING_FOLLOWUP_373.md.
+
+Next owner: Claude New, merge seat, to assign an independent reviewer.
+Required reasoning: medium. Immediate next action: independent review of timing,
+audience, claims, clock/window scheduling and retry recovery. Blocker before following
+stage: independent review; separate owner confirmation before main push/deployment.
+
+# #371 review of #367 accepted with a P2 fix. Codex Third, 2026-10-24.
+
+Reviewed author revision 06cb7bb9 against main 296a20ea on the requested branch
+codex-third/review-367. No P1 blocker remains. Use the review branch including its
+fix, rather than merging only the author's original revision.
+
+Fixed P2: the new MVP-vote tiebreak used raw day aggregates below the three-rater
+quorum. Those are unavailable day ratings and cannot decide public rank. The new
+comparator treats them as null; equally voted players without qualified ratings
+stay joint. Qualified hidden scores still rank before redaction, as in day ranking.
+Four unit regressions were red before the fix and green after. Added a real reveal
+DB regression with equal three-vote counts and only one rating for one candidate.
+
+Independent preservation proof: 2,000 deterministic legacy selections match the
+actual function from 296a20ea exactly, and the image-version function is unchanged.
+The legacy image-version database round trip also passes. Scheduled, early,
+attendance-repair and backfill reveals converge on the same transactional writer;
+an already-revealed match never acquires the new podium rule on retry. The MVP
+award itself remains outside this card and is unchanged.
+
+Validation: affected selection/reveal/privacy/version/parity files, 216 cases PASS
+after retrying the seven-case HTTP poster-version file outside the sandbox (curl
+could not reach its disposable local server inside it). All four typechecks PASS.
+Final fast gate: 468 files / 4,178 tests PASS, single fork worker outside sandbox.
+No whole release/database suite, author's mutation rerun, real-account/production
+checks, main merge, deployment, PR-state change or app publication performed.
+Review report: docs/product/PODIUM_VOTE_MINIMUM_367_REVIEW.md.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: use the reviewed branch and run the merge gate. Blocker before main or
+publication: separate explicit owner confirmation under the publishing policy.
 
 # #361 Ten-minute lateness steps. Codex Third, 2026-10-24.
 

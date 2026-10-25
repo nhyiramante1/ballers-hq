@@ -1,7 +1,7 @@
 import { loadLatenessAudits } from "../rating/lateness";
 import { createHash } from 'node:crypto';
 import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
-import { matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues, type Db } from '@campus-ball/db';
+import { events, matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues, type Db } from '@campus-ball/db';
 import { MIN_MVP_BALLOTS, MIN_RATERS_TO_APPLY, type TeamColour } from '@campus-ball/shared';
 import { mvpContestKey } from '@campus-ball/shared/mvp';
 import { displayRating, engineScoreToRatingStars, LEGACY_DAY_RATING_AVERAGING, matchRatingMean, ratingAdjustment, type RatingAdjustment } from '@campus-ball/shared/rating';
@@ -10,6 +10,7 @@ import { resultCardBlockedCandidateIds, resultCardScore, type ResultCardScore } 
 import { hasMatchAttendance } from './played';
 import { dayRatingPreferences } from '../profile/day-rating';
 import { loadRecruiting } from '../profile/recruiting';
+import { MIN_PODIUM_VOTES, PODIUM_VOTE_MINIMUM_RULE, recordedPodiumRule, type PodiumRule } from './podium-rule';
 
 export type PodiumCandidate = {
   showDayRating?: boolean;
@@ -43,11 +44,23 @@ export type PodiumCardData = {
   players: PodiumPlayer[];
 };
 
-/** Votes lead; qualifying day ratings fill only the remaining places, each labelled by source. */
-export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awarded: boolean): Pick<PodiumCardData, 'source' | 'players'> {
-  const source = awarded ? 'MVP vote' : 'Top rated';
-  const voted = awarded ? [...candidates].filter(player => player.votes > 0)
-    .sort((a, b) => b.votes - a.votes || a.id.localeCompare(b.id)).slice(0, 3) : [];
+/**
+ * Votes lead; qualifying day ratings fill only the remaining places, each labelled by source.
+ *
+ * **`rule` is the one the match's reveal recorded (#367, owner Sat 2026-10-24).** Under
+ * `PODIUM_VOTE_MINIMUM_RULE` a player is placed by voting only with `MIN_PODIUM_VOTES` or more, and
+ * equal votes are broken by day rating — a higher rating ranks above. `'legacy'` is every podium
+ * revealed before that: any vote places a player and equal votes share a rank in id order. Those
+ * podiums are already out and mean something to people, so they are kept exactly as they were.
+ */
+export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awarded: boolean, rule: PodiumRule = 'legacy'): Pick<PodiumCardData, 'source' | 'players'> {
+  const minimum = rule === PODIUM_VOTE_MINIMUM_RULE;
+  // A sub-quorum aggregate is not a day rating and must not decide a public vote tie.
+  const rating = (player: PodiumCandidate) => player.raterCount >= MIN_RATERS_TO_APPLY
+    ? player.dayRating ?? -Infinity : -Infinity;
+  const voted = awarded ? [...candidates].filter(player => player.votes >= (minimum ? MIN_PODIUM_VOTES : 1))
+    .sort((a, b) => b.votes - a.votes || (minimum ? rating(b) - rating(a) : 0) || a.id.localeCompare(b.id)).slice(0, 3) : [];
+  const source = (minimum ? voted.length > 0 : awarded) ? 'MVP vote' : 'Top rated';
   const placed = new Set(voted.map(player => player.id));
   const rated = [...candidates].filter(player => player.visible && !placed.has(player.id) &&
     player.raterCount >= MIN_RATERS_TO_APPLY && player.dayRating !== null)
@@ -56,8 +69,11 @@ export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awar
   const project = (ordered: PodiumCandidate[], kind: PodiumPlayer['source'], offset: number): PodiumPlayer[] => {
     let rank = offset;
     const value = (player: PodiumCandidate) => kind === 'MVP vote' ? player.votes : player.dayRating!;
+    // Under the vote minimum, equal votes are not a joint place unless the day ratings are equal too.
+    const level = (a: PodiumCandidate, b: PodiumCandidate) => value(a) === value(b) &&
+      !(minimum && kind === 'MVP vote' && rating(a) !== rating(b));
     return ordered.map((player, index) => {
-      if (index === 0 || value(player) !== value(ordered[index - 1]!)) rank = offset + index + 1;
+      if (index === 0 || !level(player, ordered[index - 1]!)) rank = offset + index + 1;
       return { id: player.id, name: player.name, number: player.number, colour: player.colour,
         dayRating: player.showDayRating !== false && player.raterCount >= MIN_RATERS_TO_APPLY ? player.dayRating : null,
         currentRating: player.currentRating, rank, source: kind, visible: player.visible,
@@ -142,7 +158,9 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
         (player.userId === null ? player.guestName !== null : profile !== null && profile.visibility === 'public' && profile.suspendedAt === null && !blocked.has(player.userId)),
     };
   });
-  const selected = selectPodiumPlayers(candidates, awardedContests.size > 0);
+  const [revealed] = await db.select({ payload: events.payload }).from(events)
+    .where(and(eq(events.matchId, match.id), eq(events.kind, 'ratings.revealed')));
+  const selected = selectPodiumPlayers(candidates, awardedContests.size > 0, recordedPodiumRule(revealed?.payload));
   const opponent = match.awaySquadAcceptedAt !== null ? away?.name : match.opponentName;
   const matchup = opponent ? `${base.squadName} v ${opponent}` : base.squadName;
   const card: Omit<PodiumCardData, 'version'> = {
