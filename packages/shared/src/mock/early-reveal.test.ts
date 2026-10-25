@@ -32,7 +32,44 @@ function world() {
   return { seed, match, rater, peer, late };
 }
 
+function crossSquadWorld() {
+  const w = world();
+  const home = w.seed.squads[0]!;
+  const away = { ...home, id: '60000000-0000-4000-8000-000000000099',
+    name: 'Visitors', handle: 'visitors', createdBy: w.late.userId!,
+    memberIds: [w.late.userId!], memberRoles: {} };
+  home.memberIds = [w.rater.userId!, w.peer.userId!];
+  w.seed.squads.push(away);
+  w.match.awaySquad = { id: away.id, name: away.name, crest: away.crest, timezone: away.timezone };
+  w.match.opponentResponse = { status: 'accepted', respondedAt: w.match.kickoffAt };
+  w.late.squadId = away.id;
+  for (const player of w.seed.players) player.allowCrossSquadRatings = true;
+  return w;
+}
+
 describe('#385 mock early reveal parity', () => {
+  it.each(['outgoing', 'incoming'] as const)('does not wait for a late candidate hidden by an %s block', async direction => {
+    const { seed, match, late } = crossSquadWorld();
+    const api = createMockApi(seed, direction === 'outgoing' ? {
+      userBlocks: [{ blockedUserId: late.userId!, displayName: 'Late player', createdAt: seed.now.toISOString() }],
+    } : { blockedByUserIds: [late.userId!] });
+    await api.revealRatings(match.id, { onlyIfEveryoneRated: true });
+    expect((await api.getMatch(match.id)).viewer.canRate).toBe(false);
+  });
+  it('applies the viewer block symmetrically when the viewer is the late candidate', async () => {
+    const { seed, match, rater, late } = crossSquadWorld();
+    seed.currentUserId = late.userId!;
+    const api = createMockApi(seed, { blockedByUserIds: [rater.userId!] });
+    await api.revealRatings(match.id, { onlyIfEveryoneRated: true });
+    expect((await api.getMatch(match.id)).viewer.canRate).toBe(false);
+  });
+  it('still waits for an unrelated rater who has not seen the late candidate', async () => {
+    const { seed, match, late } = crossSquadWorld();
+    seed.ratingScreenSeen = [];
+    const api = createMockApi(seed, { blockedByUserIds: [late.userId!] });
+    await api.revealRatings(match.id, { onlyIfEveryoneRated: true });
+    expect((await api.getMatch(match.id)).viewer.canRate).toBe(true);
+  });
   it('waits on unseen late candidates; only a marked screen load acknowledges them', async () => {
     const { seed, match } = world();
     const api = createMockApi(seed);

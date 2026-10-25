@@ -2337,7 +2337,12 @@ export function createMockApi(
             return { availableAt: Math.max(player?.attendanceVouchedBy?.at ? Date.parse(player.attendanceVouchedBy.at)
               : player?.checkedInAt ? Date.parse(player.checkedInAt) : -Infinity,
               player?.addedAfterFullTimeAt ? Date.parse(player.addedAfterFullTimeAt) : -Infinity),
-              offered: showAsRatingCandidateToViewer(rater, candidate, { windowOpen: true, blocked: false,
+              offered: showAsRatingCandidateToViewer(rater, candidate, { windowOpen: true,
+                // Mock block state is scoped to the current viewer, but the gate checks
+                // every rater. Apply those known pairs symmetrically, not to other pairs.
+                blocked: [rater.userId, candidate.userId].includes(state.currentUserId) &&
+                  [rater.userId, candidate.userId].some(id => id !== state.currentUserId && id !== null &&
+                    (blockedUsers.some(block => block.blockedUserId === id) || blockedByUsers.has(id))),
                 homeSquadId: match.squad.id, awaySquadId: match.opponentResponse?.status === 'accepted' ? match.awaySquad?.id : null,
                 rateeAllowsCrossSquadRatings: state.players.find(row => row.id === candidate.userId)?.allowCrossSquadRatings ?? false }),
               rated: given.some(row => row.rateeId === candidate.userId),
