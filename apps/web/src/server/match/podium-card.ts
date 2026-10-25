@@ -1,7 +1,10 @@
 import { loadLatenessAudits } from "../rating/lateness";
+import { z } from 'zod';
+import { ratingAdjustmentSchema } from '@campus-ball/shared/rating';
+import type { DbLike } from './repository';
 import { createHash } from 'node:crypto';
-import { and, eq, inArray, isNull, ne, or } from 'drizzle-orm';
-import { events, matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues, type Db } from '@campus-ball/db';
+import { and, eq, inArray, ne, or } from 'drizzle-orm';
+import { events, matchMvpAwards, matchMvpVotes, matchPlayers, matches, profiles, ratings, squads, userBlocks, venues } from '@campus-ball/db';
 import { MIN_MVP_BALLOTS, MIN_RATERS_TO_APPLY, type TeamColour } from '@campus-ball/shared';
 import { mvpContestKey } from '@campus-ball/shared/mvp';
 import { displayRating, engineScoreToRatingStars, LEGACY_DAY_RATING_AVERAGING, matchRatingMean, ratingAdjustment, type RatingAdjustment } from '@campus-ball/shared/rating';
@@ -43,6 +46,11 @@ export type PodiumCardData = {
   source: 'MVP vote' | 'Top rated';
   players: PodiumPlayer[];
 };
+
+export const FROZEN_PODIUM_SCORES_KIND = 'rating.recommit.podium_frozen';
+const frozenScoresSchema = z.array(z.object({ id: z.string(), dayRating: z.number().nullable(),
+  currentRating: z.number().nullable(), adjustment: ratingAdjustmentSchema.optional() }));
+export type FrozenPodiumScores = z.infer<typeof frozenScoresSchema>;
 
 /**
  * Votes lead; qualifying day ratings fill only the remaining places, each labelled by source.
@@ -91,18 +99,19 @@ export function podiumCardVersion(card: Omit<PodiumCardData, 'version'>): string
   return `pd7-${createHash('sha256').update(JSON.stringify(card)).digest('hex')}`;
 }
 
-export async function loadPodiumCardData(db: Db, slug: string, now = new Date()): Promise<PodiumCardData | null> {
-  const [base] = await db.select({ match: matches, squadName: squads.name, timezone: squads.timezone, venue: venues.name })
+async function buildPodiumCardData(db: DbLike, slug: string, now = new Date(),
+  captureScores?: (scores: FrozenPodiumScores) => void): Promise<PodiumCardData | null> {
+  const [base] = await db.select({ match: matches, squadName: squads.name, suspendedAt: squads.suspendedAt, timezone: squads.timezone, venue: venues.name })
     .from(matches).innerJoin(squads, eq(squads.id, matches.squadId)).innerJoin(venues, eq(venues.id, matches.venueId))
-    .where(and(eq(matches.slug, slug), isNull(squads.suspendedAt)));
+    .where(eq(matches.slug, slug));
   // The persisted reveal marker, not a scheduled timestamp or request parameter, is the privacy gate.
-  if (!base || base.match.ratingsRevealedAt === null || base.match.ratingsRevealedAt > now || base.match.cancelledAt !== null ||
+  if (!base || (base.suspendedAt !== null && !captureScores) || base.match.ratingsRevealedAt === null || base.match.ratingsRevealedAt > now || base.match.cancelledAt !== null ||
       !['completed', 'settled'].includes(base.match.status)) return null;
   const match = base.match;
   if (!await hasMatchAttendance(db, match.id)) return null;
   const [away] = match.awaySquadId === null ? [] : await db.select({ name: squads.name, suspendedAt: squads.suspendedAt })
     .from(squads).where(eq(squads.id, match.awaySquadId));
-  if (match.awaySquadId !== null && match.awaySquadAcceptedAt !== null && (!away || away.suspendedAt !== null)) return null;
+  if (match.awaySquadId !== null && match.awaySquadAcceptedAt !== null && (!away || (away.suspendedAt !== null && !captureScores))) return null;
 
   const roster = await db.select({ player: matchPlayers, profile: profiles }).from(matchPlayers)
     .leftJoin(profiles, eq(profiles.userId, matchPlayers.userId)).where(eq(matchPlayers.matchId, match.id));
@@ -135,6 +144,10 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
   const arrivalAudits = await loadLatenessAudits(db,match.id);
   const preferences = await dayRatingPreferences(db, participantIds);
   const recruiting = await loadRecruiting(db, participantIds);
+  const [frozenRow] = await db.select({ payload: events.payload }).from(events)
+    .where(and(eq(events.matchId, match.id), eq(events.kind, FROZEN_PODIUM_SCORES_KIND)));
+  const frozen = frozenScoresSchema.safeParse(frozenRow?.payload);
+  const frozenById = new Map((frozen.success ? frozen.data : []).map(row => [row.id, row]));
   const candidates: PodiumCandidate[] = roster.map(({ player, profile }) => {
     const received = given.filter(rating => rating.userId === player.userId);
     // Same conversion and averaging order as receivedRatingResult and the app's /10 view.
@@ -154,10 +167,14 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
       currentRating: profile ? displayRating(recruiting.get(profile.userId)?.rating ?? profile.rating) : null,
       raterCount: received.length,
       votes: contest !== null && awardedContests.has(contest) ? valid.filter(vote => vote.candidateId === player.id).length : 0,
+      // Only numerical inputs freeze. Names, privacy, moderation, blocks and participation remain live.
+      ...frozenById.get(player.id),
       visible: player.isVerified && (player.checkedInAt !== null || player.attendance === 'present' || player.attendance === 'late') &&
         (player.userId === null ? player.guestName !== null : profile !== null && profile.visibility === 'public' && profile.suspendedAt === null && !blocked.has(player.userId)),
     };
   });
+  captureScores?.(candidates.map(({ id, dayRating, currentRating, adjustment }) =>
+    ({ id, dayRating, currentRating, ...(adjustment ? { adjustment } : {}) })));
   const [revealed] = await db.select({ payload: events.payload }).from(events)
     .where(and(eq(events.matchId, match.id), eq(events.kind, 'ratings.revealed')));
   const selected = selectPodiumPlayers(candidates, awardedContests.size > 0, recordedPodiumRule(revealed?.payload));
@@ -169,4 +186,17 @@ export async function loadPodiumCardData(db: Db, slug: string, now = new Date())
     venue: base.venue, score: resultCardScore(match, now), ...selected,
   };
   return { ...card, version: podiumCardVersion(card) };
+}
+
+/** Public projection always retains the normal moderation/privacy gates. */
+export function loadPodiumCardData(db: DbLike, slug: string, now = new Date()): Promise<PodiumCardData | null> {
+  return buildPodiumCardData(db, slug, now);
+}
+
+/** Private owner maintenance: numerical inputs only, including temporarily moderated matches.
+ * Never returns the public card or a participant's identity to a route. */
+export async function capturePodiumScoresForRepair(db: DbLike, slug: string, now: Date): Promise<FrozenPodiumScores | undefined> {
+  let captured: FrozenPodiumScores | undefined;
+  await buildPodiumCardData(db, slug, now, scores => { captured = scores; });
+  return captured;
 }

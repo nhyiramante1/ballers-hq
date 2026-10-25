@@ -1,4 +1,4 @@
-import { arrivalAttendance, validArrangedArrival } from "@campus-ball/shared/arrivals";
+import { arrivalAttendance, validArrangedArrival, resetsArrivalCommitment } from "@campus-ball/shared/arrivals";
 import { and, eq } from "drizzle-orm";
 import { matchPlayers, matchRoles, matches, squadMembers } from "@campus-ball/db";
 import type { Db } from "@campus-ball/db";
@@ -173,7 +173,8 @@ export async function setRsvp(
     if (args.arrangedArrivalAt === null && existing?.arrangedArrivalAt && now.getTime() > match.kickoffAt.getTime() - 30 * 60_000) {
       throw new ApiError("validation_failed", "The arranged arrival is fixed 30 minutes before kickoff");
     }
-    const firstCommittedAt = existing?.firstCommittedAt ?? (rsvpCountsAsConfirmed(decision.rsvp)
+    const resetCommitment = resetsArrivalCommitment(decision.rsvp, match.kickoffAt, now);
+    const firstCommittedAt = resetCommitment ? null : existing?.firstCommittedAt ?? (rsvpCountsAsConfirmed(decision.rsvp)
       && (!existing || existing.commitmentTracked || now < match.kickoffAt) ? now : null);
     const arrangedArrivalAt = decision.rsvp === "in" ? eta : null;
     const walkIn = firstCommittedAt != null && firstCommittedAt >= match.kickoffAt && decision.rsvp === "in";
@@ -189,7 +190,7 @@ export async function setRsvp(
         .set({
           rsvp: decision.rsvp,
           rsvpAt: now,
-          firstCommittedAt, commitmentTracked: existing.commitmentTracked || firstCommittedAt != null,
+          firstCommittedAt, commitmentTracked: existing.commitmentTracked || firstCommittedAt != null || resetCommitment,
           arrangedArrivalAt, ...arrival,
           ...(arrangedArrivalAt && !checkedInAt ? { team: null, lineupPosition: null, lineupOrdinal: null } : {}),
           ...(existing.squadId === null && rosterSquadId !== null ? { squadId: rosterSquadId } : {}),
@@ -230,6 +231,7 @@ export async function setRsvp(
 
     await recordEvent(tx, {
       kind: `rsvp.${decision.rsvp}`,
+      createdAt: now,
       matchId: args.matchId,
       userId: subjectUserId,
       payload: { requested: args.requested, granted: decision.rsvp, squadId: rosterSquadId, ...actorPayload },

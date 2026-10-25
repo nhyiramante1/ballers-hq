@@ -2,9 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { arrivalAttendance, arrivalCommitment, arrivalLabel, validArrangedArrival, arrangedArrivalFromClock, lineupEligible, defaultVouchArrival, validVouchArrival, vouchedArrivalFromClock } from './arrivals';
 import { countsAsConfirmed } from './match-rules';
 import { punctualityMinutes, showRate } from './reliability';
+import { resetsArrivalCommitment, replayArrivalCommitment } from './arrivals';
 const kickoff = new Date('2026-10-20T21:00:00Z');
 const at = (m: number) => new Date(kickoff.getTime() + m * 60_000);
 describe('fair arrival policy', () => {
+  it('resets only on Out at least an hour before kickoff, including the exact boundary', () => {
+    expect(resetsArrivalCommitment('out', kickoff, at(-61))).toBe(true);
+    expect(resetsArrivalCommitment('out', kickoff, at(-60))).toBe(true);
+    expect(resetsArrivalCommitment('out', kickoff, new Date(at(-60).getTime() + 1))).toBe(false);
+    for (const time of [-59, 0, 60]) expect(resetsArrivalCommitment('out', kickoff, at(time))).toBe(false);
+    expect(resetsArrivalCommitment('in', kickoff, at(-61))).toBe(false);
+  });
+  it('replays only evidenced qualifying resets, never erasing the last-hour promise', () => {
+    const trail = (out: number, join = 60) => [
+      { id: '1', kind: 'rsvp.in', at: at(-180) }, { id: '2', kind: 'rsvp.out', at: at(out) },
+      { id: '3', kind: 'rsvp.in', at: at(join) }];
+    expect(replayArrivalCommitment(at(-180), kickoff, trail(-61))).toEqual({ reset: true, firstCommittedAt: at(60) });
+    expect(replayArrivalCommitment(at(-180), kickoff, trail(-60, -30))).toEqual({ reset: true, firstCommittedAt: at(-30) });
+    for (const time of [-59, 1]) expect(replayArrivalCommitment(at(-180), kickoff, trail(time))).toEqual({ reset: false, firstCommittedAt: at(-180) });
+    expect(arrivalAttendance({ firstCommittedAt: replayArrivalCommitment(at(-180), kickoff, trail(-61)).firstCommittedAt }, kickoff, at(146))).toBe('present');
+  });
+  it('does not invent event order when a qualifying withdrawal and rejoin have identical timestamps', () => {
+    expect(replayArrivalCommitment(at(-180), kickoff, [
+      { id: 'a', kind: 'rsvp.out', at: at(-90) }, { id: 'b', kind: 'rsvp.in', at: at(-90) },
+    ])).toEqual({ reset: false, firstCommittedAt: at(-180), ambiguous: true });
+  });
   it('does not confuse a post-kickoff RSVP with having played, before or after full time', () => {
     const walk = { firstCommittedAt: at(2), commitment: 'walk_in', checkedInAt: null };
     for (const attendance of ['unknown', 'no_show']) {

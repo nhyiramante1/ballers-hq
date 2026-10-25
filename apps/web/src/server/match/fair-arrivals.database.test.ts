@@ -48,6 +48,26 @@ describe('fair arrivals against migrated PostgreSQL', () => {
     for(const [requested,time] of [['in',-60],['out',-50],['in',20]] as const) await setRsvp(h.db,{matchId:f.match.id,userId:member,requested,now:f.at(time)});
     expect(await f.row(member)).toMatchObject({firstCommittedAt:f.at(-60),checkedInAt:null});
   });
+  it.each([-61, -60])('resets a qualifying Out at %s minutes and clears the old arranged ETA', async out => {
+    const f = await seed(), member = f.people[1].id;
+    await setRsvp(h.db, { matchId: f.match.id, userId: member, requested: 'in', arrangedArrivalAt: f.at(30).toISOString(), now: f.at(-180) });
+    await setRsvp(h.db, { matchId: f.match.id, userId: member, requested: 'out', now: f.at(out) });
+    expect(await f.row(member)).toMatchObject({ firstCommittedAt: null, arrangedArrivalAt: null, commitmentTracked: true });
+    await setRsvp(h.db, { matchId: f.match.id, userId: member, requested: 'in', now: f.at(60) });
+    expect(await f.row(member)).toMatchObject({ firstCommittedAt: f.at(60), arrangedArrivalAt: null, attendance: 'present' });
+  });
+  it.each([-59, 1])('does not erase the original commitment after a late Out at %s minutes', async out => {
+    const f = await seed(), member = f.people[1].id;
+    for (const [requested, minutes] of [['in', -180], ['out', out], ['in', 60]] as const)
+      await setRsvp(h.db, { matchId: f.match.id, userId: member, requested, now: f.at(minutes) });
+    expect(await f.row(member)).toMatchObject({ firstCommittedAt: f.at(-180), checkedInAt: null });
+  });
+  it('starts a fresh pre-kickoff commitment rather than exempting all subsequent arrivals', async () => {
+    const f = await seed(), member = f.people[1].id;
+    for (const [requested, minutes] of [['in', -180], ['out', -90], ['in', -30]] as const)
+      await setRsvp(h.db, { matchId: f.match.id, userId: member, requested, now: f.at(minutes) });
+    expect(await f.row(member)).toMatchObject({ firstCommittedAt: f.at(-30), checkedInAt: null });
+  });
   it('allows controller additions hours after full time, keeps earliest arrival, and closes at reveal', async()=>{
     const f=await seed(),member=f.people[1].id;
     await h.db.update(matches).set({endedAt:f.at(40),status:'completed'}).where(eq(matches.id,f.match.id));

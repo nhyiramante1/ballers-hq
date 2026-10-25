@@ -27,6 +27,8 @@ export async function recomputeLatenessInTransaction(tx: DbLike, args: {
   matchId: string; actorId?: string; reason: string; now: Date;
   /** Owner maintenance only. Ordinary corrections retain each recorded audit's rule. */
   rulesVersionOverride?: LatenessRulesVersion;
+  /** Scoped maintenance must not silently correct unrelated players in the same match. */
+  userIds?: readonly string[];
 }): Promise<number> {
   if (!args.reason.trim()) throw new Error('An attendance correction needs an audit reason');
   const loaded = await loadMatchForUpdate(tx, args.matchId);
@@ -36,6 +38,7 @@ export async function recomputeLatenessInTransaction(tx: DbLike, args: {
   const players = await tx.select().from(matchPlayers).where(eq(matchPlayers.matchId, args.matchId));
   const changed: Record<string, LatenessRatingAudit> = {};
   for (const player of players) {
+    if (args.userIds && (!player.userId || !args.userIds.includes(player.userId))) continue;
     const prior = player.userId ? previous.get(player.userId) : undefined;
     if (!prior || !player.userId) continue;
     const next = settledArrivalRating({ ...player, kickoffAt: loaded.facts.kickoffAt,
