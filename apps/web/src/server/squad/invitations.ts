@@ -13,6 +13,7 @@ import type { SquadInvitation, SquadPendingInvitation } from "@campus-ball/share
 import { ApiError } from "../errors";
 import { assertDirectInteractionAllowed } from "../moderation/service";
 import { joinSquadMembership, squadJoinNotice, type SquadJoinNotice } from "./membership";
+import { retryPostgresDeadlock } from '../account/delete';
 
 /**
  * Squad invitations — CV-77.
@@ -227,7 +228,7 @@ export async function respondToInvitation(
 ): Promise<{ notification: SquadJoinNotice | null }> {
   const now = args.now ?? new Date();
 
-  return db.transaction(async (tx) => {
+  return retryPostgresDeadlock(() => db.transaction(async (tx) => {
     /**
      * Locked, because two taps on a slow connection are two requests. Without it both could read
      * `pending` and both accept — harmless for membership, which `joinSquadMembership` makes
@@ -272,5 +273,5 @@ export async function respondToInvitation(
         ? await squadJoinNotice(tx, { squadId: squad.id, squadName: squad.name, joinerId: args.userId })
         : null,
     };
-  });
+  }));
 }

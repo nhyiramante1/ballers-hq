@@ -14,7 +14,7 @@ import {
  * mistake into navigation outside the intended match flow. Old payloads carried only `slug`;
  * new ones also carry `url`, so both forms remain usable across an app rollout.
  */
-export type NotificationRoute = `/m/${string}` | `/rate/${string}` | `/check-in/${string}` | "/squads";
+export type NotificationRoute = `/m/${string}` | `/rate/${string}` | `/check-in/${string}` | "/squads" | '/recruiting';
 export type NotificationDestination = NotificationRoute | `/m/${string}?checkin=1`;
 
 export function notificationRoute(data: unknown): NotificationRoute | null {
@@ -26,6 +26,7 @@ export function notificationRoute(data: unknown): NotificationRoute | null {
       return value.url as `/check-in/${string}`;
     }
     if (value.url === '/squads') return '/squads';
+    if (value.url === '/recruiting') return '/recruiting';
     if (/^\/rate\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.url)) {
       return value.url as `/rate/${string}`;
     }
@@ -49,7 +50,7 @@ export function notificationDestination(
 ): NotificationRoute | null {
   const route = notificationRoute(data);
   if (!route) return null;
-  if (route === '/squads' || route.startsWith('/rate/') || route.startsWith('/check-in/')) return route;
+  if (route === '/squads' || route === '/recruiting' || route.startsWith('/rate/') || route.startsWith('/check-in/')) return route;
   const slug = route.slice('/m/'.length);
   return refreshFocusedMatch(slug) ? null : route;
 }

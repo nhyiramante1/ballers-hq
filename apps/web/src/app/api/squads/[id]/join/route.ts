@@ -4,6 +4,7 @@ import { apiResponse, parseId, requireUserId } from "@/server/http";
 import { notifySquadMemberJoined } from "@/server/push/squad-events";
 import { bestEffortApnsSender } from "@/server/push/runtime";
 import { joinSquadWithNotice } from "@/server/squad/membership";
+import { notifyRecruitQualified } from '@/server/push/recruiting-events';
 
 /**
  * `POST /api/squads/[id]/join` — immediate for public squads and refused for private ones.
@@ -23,6 +24,7 @@ export async function POST(
     const db = getDb();
     const { squad, notification } = await joinSquadWithNotice(db, { squadId, userId });
     if (notification) await notifySquadMemberJoined(db, bestEffortApnsSender(), notification);
+    await notifyRecruitQualified(db, bestEffortApnsSender(), userId);
     return squadSchema.parse(squad);
   });
 }

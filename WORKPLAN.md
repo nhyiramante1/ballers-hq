@@ -1,4 +1,47 @@
-# #375 Day-rating restoration revision: review handoff. Codex New, 2026-10-24.
+# #378 Compact Home recovery shortcut, server seen state and pushes: review handoff. Codex New, 2026-10-24.
+
+Branch `codex-new/recruiting-home-notifications`, based on #375 `be6bb05c`.
+The #375 review tip remains frozen on `codex-new/recruit-restore-badges`.
+
+Owner's busy-Home correction implemented: no full-width pill or extra content row.
+`↺ Win back lateness` replaces the existing brand-caption slot above the player name
+while recovery is possible. It has the red dot only for an unseen positive deduction,
+and restores the brand caption when nothing remains. Both Home modes expose it;
+the Profile tab stays unchanged. Expanded touch target, no additional header height.
+
+The server owns `profile.recruiting.seen` events, validated against the authenticated
+player's audit UUID. The screen marks only the audit it rendered, so old-device writes
+cannot clear a newer deduction or regress a newer seen marker. New/increased lateness
+corrections bring the dot back; reductions do not. The marker fields stay private.
+No additional Home request, polling, migration, dependency or native-config change.
+
+Recovery copy is folded into the existing personal reveal push, not a second push.
+Qualification notices snapshot the actual returned day-point delta transactionally
+under the inviter profile lock (join, invitation, create, apply-code-after-membership).
+Post-commit senders use deterministic delivery claims, Results/global opt-outs and
+eligibility checks. At the cap they announce only the points actually returned;
+zero-return qualifiers and early departures cause no reward push. Delivery is best
+effort at-most-once using the existing iOS APNs transport, not a guaranteed outbox retry.
+
+Busy and empty Home previews in both themes, unseen/seen/zero recovery:
+`review/recruiting-home/home-*-393.png`. Busy first-screen crops: `*-393-top.png`.
+Actual Home/check-in/rating/match components are used; native gestures/media and the
+Screen shell are isolated. Edge verifies 393px width and equal header height across
+all recovery states. The rejected full-width previews remain in `before/`.
+
+Validation: full fast **474 files / 4,204 tests PASS**; focused migrated PostgreSQL
+**12 files / 193 tests PASS**; all four workspace typechecks PASS; diff check PASS.
+Final compact-header preview rerun: **1 file / 2 tests PASS**, all 12 scene/theme/state
+captures pass width/height checks. No native APNs/device/login/touch E2E, production
+write, main push or publication was performed. Details and reproduction:
+`docs/product/RECRUITING_HOME_NOTIFICATIONS.md`.
+
+Next owner: Claude New, to assign independent review. Reasoning: medium. Immediate
+next action: review this child branch together with #363/#375, including snapshot
+locks, seen markers and delivery claims. Owner approval is required for main push
+and publication. Implementation blocker: none.
+
+## #375 Day-rating restoration revision (completed on parent branch)
 
 Supersedes the #363 accounting below. Same branch `codex-new/recruit-restore-badges`.
 Each currently eligible recruit returns a fixed **2 day-rating points** taken for
