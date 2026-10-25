@@ -1,4 +1,45 @@
-# #363 Recruiting rewards, displayed badges and announcement: review ready. Codex New, 2026-10-24.
+# #375 Day-rating restoration revision: review handoff. Codex New, 2026-10-24.
+
+Supersedes the #363 accounting below. Same branch `codex-new/recruit-restore-badges`.
+Each currently eligible recruit returns a fixed **2 day-rating points** taken for
+lateness in the latest ten qualifying games, newest late game first. The overall is
+recomputed through the normal rater weights and prior, not increased by 2. Stored base,
+history, original audit and public revealed day rankings/podium/result-card/recap stay
+unchanged. The player's private day score includes `latenessRestored` and its detail line.
+
+Imported review witnesses from #374 / `348ff9c2` are now passing with revised day-unit
+expectations. Final 21:35 policy: immediate qualification; one shared seven-day clawback
+window for losing all squad memberships or deleting the account. Mature recruits count
+permanently despite later departure/deletion; suspension always excludes them. Early
+forfeits are recorded transactionally in existing events by leave, manager removal and
+account deletion, preventing later clock-based resurrection. Lifetime attribution is
+unchanged. Mock parity includes durable early exits and saved badge-choice cloning.
+
+Screen and popup say points are returned. Per the latest chat correction, the unnecessary
+"not a bonus" wording has been removed from both. The screen leads with the lost
+amount, caps the returned bar at it, and computes invites to the next floored overall
+through the same real formula. If the cap cannot reach the next whole rating, it counts
+invites to full recovery instead. Cap-reached/no-loss states stop the reward pitch.
+Badge choices and two-recruit threshold are unchanged. Optional fields preserve old wire
+parsing; no migration, dependency, polling or additional announcement request.
+
+393px light/dark previews for partial, full-return and no-loss states are under
+`review/recruiting`; before comparisons from the old component are under `before/`.
+Only component/Edge layout was exercised, not device/native sharing/login or production.
+Temporary baseline source/test files were removed after capturing those comparisons.
+
+Validation after the final seven-day policy: full fast **473 files / 4,200 tests PASS**;
+focused migrated PostgreSQL **11 files / 133 tests PASS**; all four workspace typechecks
+PASS. Final arithmetic/private-reveal/announcement/preview rerun: **6 files / 41 tests
+PASS**, including saved badge-choice cloning and the final copy correction.
+Headless Edge verifies 393px width and no returned-number clipping in both themes. See
+`docs/product/RECRUITING_REWARDS.md` for the new formula and accounting policy.
+
+Next owner: Claude New (merge seat), to assign independent re-review #374.
+Required reasoning: medium. Next: review revised tip and witnesses. Approval required
+before main push/publication: explicit owner approval. No production action performed.
+
+## #363 implementation (historical; accounting superseded by #375 above)
 
 Completed on `codex-new/recruit-restore-badges`, based on `296a20ea`. The owner's
 amendment is implemented: **Recruiter at 2 qualified recruits**, plus one real-account

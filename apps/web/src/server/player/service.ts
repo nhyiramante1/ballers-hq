@@ -401,6 +401,8 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         ...(rewards ? { displayedBadge: rewards.displayedBadge, recruiting: {
           code: rewards.code, qualifiedCount: rewards.qualifiedCount, latenessLost: rewards.latenessLost,
           restored: rewards.restored, banked: rewards.banked, earnedBadges: rewards.earnedBadges,
+          invitesToNextRating: rewards.invitesToNextRating, targetRating: rewards.targetRating,
+          invitesToRecoverAll: rewards.invitesToRecoverAll,
         } } : {}),
         showDayRating: row.showDayRating,
         matchNotificationsEnabled: row.notificationsEnabled,

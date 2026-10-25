@@ -8,6 +8,8 @@ export const ratingAdjustmentSchema = z.object({
   rawDayScore: z.number().min(20).max(100),
   adjustedDayScore: z.number().min(20).max(100),
   penalty: z.number().nonnegative(),
+  /** Private own-score projection only; immutable public reveal audit is unchanged. */
+  latenessRestored: z.number().nonnegative().optional(),
   minutesLate: z.number().nonnegative().nullable(),
   reason: z.enum(['late', 'on_time', 'not_enough_raters', 'excused', 'walk_in', 'unknown']),
 });
@@ -72,7 +74,7 @@ export function latenessSummary(result: RatingAdjustment | null | undefined): st
 }
 export function latenessDetails(result: RatingAdjustment | null | undefined): string | null {
   return result && result.penalty > 0
-    ? `Before lateness ${Math.round(result.rawDayScore)} · Late deduction ${points(result.penalty)} · On the day ${Math.round(result.adjustedDayScore)}`
+    ? `Before lateness ${Math.round(result.rawDayScore)} · Late deduction ${points(result.penalty)}${result.latenessRestored ? ` · Lateness restored +${points(result.latenessRestored)} day-rating points` : ''} · On the day ${Math.round(result.adjustedDayScore + (result.latenessRestored ?? 0))}`
     : null;
 }
 export { LATENESS_RULES_VERSION };

@@ -10,8 +10,8 @@ import { useOgRevealStore } from '@/hooks/use-og-reveal-store';
 import { presentRecruitingAnnouncement } from '@/lib/recruiting-announcement';
 import { useExperienceMode } from '@/providers/experience-mode-provider';
 
-export const RECRUITING_ANNOUNCEMENT_TITLE = 'Bring friends. Get lateness points back.';
-export const RECRUITING_ANNOUNCEMENT_COPY = `Invite friends with your code. Each player who signs up with it and joins a squad restores ${RECRUIT_RESTORE_POINTS} lateness points to your overall rating, up to what you lost in your last 10 games. ${RECRUITER_BADGE_THRESHOLD} recruits earn the Recruiter badge.`;
+export const RECRUITING_ANNOUNCEMENT_TITLE = 'Win back what lateness cost you.';
+export const RECRUITING_ANNOUNCEMENT_COPY = `Lost day-rating points for being late? Each friend who signs up with your code and joins a squad returns ${RECRUIT_RESTORE_POINTS} day-rating points taken for lateness in your last 10 games. ${RECRUITER_BADGE_THRESHOLD} recruits earn the Recruiter badge.`;
 
 /** No fetch: the Home profile already contains the code and reward summary. */
 export function RecruitingAnnouncement({ profile }: { profile: MyProfile | null }) {

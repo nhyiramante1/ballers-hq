@@ -996,7 +996,8 @@ export async function loadDetail(
   const ownArrivalAudit = base.match.ratingsRevealedAt && base.match.ratingsRevealedAt <= now
     ? (await loadLatenessAudits(db, matchId)).get(userId) : undefined;
   const ratingReceived = receivedRatingResult({
-    ...(ownArrivalAudit ? { adjustment: ratingAdjustment(ownArrivalAudit) } : {}),
+    ...(ownArrivalAudit ? { adjustment: { ...ratingAdjustment(ownArrivalAudit),
+      latenessRestored: recruiting.get(userId)?.restoredByMatch[matchId] ?? 0 } } : {}),
     averaging: recordedAveraging(ownArrivalAudit),
     eligible: ratingResultEligible,
     revealed: base.match.ratingsRevealedAt !== null,

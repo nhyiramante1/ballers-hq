@@ -1,5 +1,5 @@
 import type { MyProfile } from '@campus-ball/shared/contract';
-import { RECRUIT_RESTORE_POINTS, RECRUITER_BADGE_THRESHOLD } from '@campus-ball/shared/rating/recruiting';
+import { RECRUIT_RESTORE_POINTS, RECRUITER_BADGE_THRESHOLD, RECRUIT_CLAWBACK_DAYS } from '@campus-ball/shared/rating/recruiting';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
@@ -22,23 +22,30 @@ export function RecruitingPanel({ profile, pending, onShare, onChoose }: {
   const recovery = reward.latenessLost > 0 ? Math.min(1, reward.restored / reward.latenessLost) : 0;
   const crewProgress = Math.min(reward.qualifiedCount, RECRUITER_BADGE_THRESHOLD);
   const unlocked = crewProgress === RECRUITER_BADGE_THRESHOLD;
+  const invites = reward.invitesToRecoverAll ?? Math.ceil(remaining / RECRUIT_RESTORE_POINTS);
+  const countdown = remaining <= 0 ? 'All your lateness points have been returned.'
+    : reward.invitesToNextRating && reward.targetRating != null
+      ? `${reward.invitesToNextRating} more ${reward.invitesToNextRating === 1 ? 'invite' : 'invites'} to reach ${reward.targetRating}`
+      : `${invites} more ${invites === 1 ? 'invite wins' : 'invites win'} back all your lateness points`;
   return <View style={styles.page}>
     <View style={styles.heading}>
       <ThemedText type="caption" themeColor="textSecondary" style={styles.kicker}>YOUR COMEBACK</ThemedText>
-      <ThemedText type="title" style={styles.title}>Bring your people.</ThemedText>
+      <ThemedText type="title" style={styles.title}>Win back what lateness cost you.</ThemedText>
     </View>
 
-    <View style={styles.recovery} accessibilityLabel={`Restored by recruiting: +${points(reward.restored)}. Rating lost to lateness: ${points(reward.latenessLost)} over your last 10 games.`}>
+    <View style={styles.recovery} accessibilityLabel={`Restored by recruiting: ${points(reward.restored)} of ${points(reward.latenessLost)} day-rating points lost to lateness over your last 10 games.`}>
+      {reward.latenessLost > 0 ? <>
+      <ThemedText type="small" themeColor="textSecondary">{points(reward.latenessLost)} day-rating points taken for lateness</ThemedText>
       <View style={styles.heroRow}>
-        <ThemedText type="scoreboard" themeColor="primary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
-          style={[styles.hero, { fontSize: Math.min(88, Math.floor(245 / ((points(reward.restored).length + 1) * 0.65))) }]}>+{points(reward.restored)}</ThemedText>
+        <ThemedText testID="recruiting-returned-number" type="scoreboard" themeColor="primary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
+          style={[styles.hero, { fontSize: Math.min(88, Math.floor(175 / ((points(reward.restored).length + 1) * 0.7))) }]}>+{points(reward.restored)}</ThemedText>
         <View style={styles.heroAside}>
-          <ThemedText type="smallBold">points back</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">on your rating</ThemedText>
+          <ThemedText type="smallBold">day-rating points</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">returned from lateness</ThemedText>
         </View>
       </View>
       <View style={styles.between}>
-        <ThemedText type="caption" themeColor="textSecondary">LATENESS · LAST 10 GAMES</ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">LOST · LAST 10 GAMES</ThemedText>
         <ThemedText type="smallBold">−{points(reward.latenessLost)}</ThemedText>
       </View>
       <View accessibilityRole="progressbar" accessibilityLabel="Lateness points restored"
@@ -47,9 +54,11 @@ export function RecruitingPanel({ profile, pending, onShare, onChoose }: {
         <View style={[styles.recoveryFill, { width: `${recovery * 100}%`, backgroundColor: theme.primary }]} />
       </View>
       <View style={styles.between}>
-        <ThemedText type="small" themeColor="primary">{points(reward.restored)} restored</ThemedText>
+        <ThemedText type="small" themeColor="primary">{points(reward.restored)} returned</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">{remaining > 0 ? `${points(remaining)} to go` : reward.latenessLost > 0 ? 'All caught up' : 'No lateness to recover'}</ThemedText>
       </View>
+      <ThemedText type="small">{countdown}</ThemedText>
+      </> : <ThemedText type="small">Nothing to win back. You have not lost points to lateness.</ThemedText>}
     </View>
 
     <View style={styles.invite}>
@@ -58,14 +67,14 @@ export function RecruitingPanel({ profile, pending, onShare, onChoose }: {
           <ThemedText type="caption" themeColor="textSecondary" style={styles.kicker}>YOUR INVITE</ThemedText>
           <ThemedText type="code" selectable style={styles.code}>{reward.code ?? '······'}</ThemedText>
         </View>
-        <View style={[styles.ticketReward, { borderColor: theme.border }]}>
+        {remaining > 0 && <View style={[styles.ticketReward, { borderColor: theme.border }]}>
           <ThemedText type="section" themeColor="primary">+{RECRUIT_RESTORE_POINTS}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">per recruit</ThemedText>
-        </View>
-        <View style={[styles.notch, styles.topNotch, { backgroundColor: theme.background, borderColor: theme.border }]} />
-        <View style={[styles.notch, styles.bottomNotch, { backgroundColor: theme.background, borderColor: theme.border }]} />
+          <ThemedText type="caption" themeColor="textSecondary">back per recruit</ThemedText>
+        </View>}
+        {remaining > 0 && <><View style={[styles.notch, styles.topNotch, { backgroundColor: theme.background, borderColor: theme.border }]} />
+        <View style={[styles.notch, styles.bottomNotch, { backgroundColor: theme.background, borderColor: theme.border }]} /></>}
       </View>
-      <ActionButton label="Invite a player" accessibilityLabel="Share my code" disabled={pending || !reward.code} onPress={onShare}
+      <ActionButton label={remaining > 0 ? 'Invite a player' : 'Share my code'} accessibilityLabel="Share my code" disabled={pending || !reward.code} onPress={onShare}
         icon={{ ios: 'square.and.arrow.up', android: 'share', web: 'share' }} />
     </View>
 
@@ -125,9 +134,10 @@ export function RecruitingRules({ profile }: { profile: MyProfile }) {
   const reward = profile.recruiting;
   if (!reward) return null;
   return <View style={styles.rules}>
-    <ThemedText type="small">A recruit signs up with your code and joins any squad. Each restores {RECRUIT_RESTORE_POINTS} points, up to the lateness lost in your current 10 rated games.</ThemedText>
-    <ThemedText type="small" themeColor="textSecondary">Day scores, match history, show rate and punctuality stay unchanged.</ThemedText>
-    <ThemedText type="small" themeColor="textSecondary">Banked credit: {points(reward.banked)} points. Unused credit carries forward; the amount restored is recalculated with your current window. Deleted or suspended recruits stop counting.</ThemedText>
+    <ThemedText type="small">A recruit signs up with your code and joins a squad. Each returns {RECRUIT_RESTORE_POINTS} day-rating points taken for lateness in your current 10 rated games, newest late game first.</ThemedText>
+    <ThemedText type="small" themeColor="textSecondary">Your overall follows from the restored day scores through the normal formula, not +2 overall per recruit. Public results and match history, show rate and punctuality stay unchanged.</ThemedText>
+    <ThemedText type="small" themeColor="textSecondary">Banked credit: {points(reward.banked)} day-rating points. Unused credit carries forward; the amount returned is recalculated with your current window.</ThemedText>
+    <ThemedText type="small" themeColor="textSecondary">Points return as soon as your recruit qualifies. If they leave every squad or delete their account within {RECRUIT_CLAWBACK_DAYS} days, their points are taken back. After {RECRUIT_CLAWBACK_DAYS} days they count for good. A suspended recruit stops counting at any time.</ThemedText>
     <ThemedText type="small" themeColor="textSecondary">{RECRUITER_BADGE_THRESHOLD} recruits unlock Recruiter. Choose one earned badge for cards, rosters and lineups. Your first earned badge is the default; squad roles are separate.</ThemedText>
   </View>;
 }

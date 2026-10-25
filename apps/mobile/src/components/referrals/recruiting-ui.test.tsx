@@ -11,6 +11,7 @@ import { AlertDialogSurface } from '@/components/ui/alert-dialog';
 import { RECRUITING_ANNOUNCEMENT_COPY, RECRUITING_ANNOUNCEMENT_TITLE } from './recruiting-announcement';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { Colors } from '@/constants/theme';
+import { recruitingCredit } from '@campus-ball/shared/rating/recruiting';
 
 const theme = vi.hoisted(() => ({ mode: 'light' as 'light' | 'dark' }));
 vi.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -28,8 +29,11 @@ vi.mock('@/hooks/use-theme', async () => {
 
 it('renders the real transparency, badge choice, and announcement surfaces at 393px in both themes', async () => {
   const noop = () => {};
+  const credit = recruitingCredit([{ score: 85.4, rawEngineScore: 85.4 + 5.75 * 49 / 80, raterCount: 3 }], 2);
   const profile = { ...await createMockApi().me(), avatarUrl: null, displayedBadge: 'recruiter' as const,
-    recruiting: { code: 'ABC234', qualifiedCount: 2, latenessLost: 5.75, restored: 4, banked: 0, earnedBadges: ['founder', 'recruiter'] as const } };
+    recruiting: { code: 'ABC234', qualifiedCount: 2, latenessLost: 5.75, restored: 4, banked: 0,
+      invitesToNextRating: credit.invitesToNextRating, targetRating: credit.targetRating,
+      invitesToRecoverAll: credit.invitesToRecoverAll, earnedBadges: ['founder', 'recruiter'] as const } };
   // A mutable array matches the JSON API contract.
   const p = { ...profile, recruiting: { ...profile.recruiting, earnedBadges: [...profile.recruiting.earnedBadges] } };
   for (const mode of ['light', 'dark'] as const) {
@@ -43,6 +47,10 @@ it('renders the real transparency, badge choice, and announcement surfaces at 39
     const popupContent = (popup as ReactElement<{ children: ReactElement }>).props.children;
     const views = {
       transparency: () => <RecruitingPanel profile={p} pending={false} onShare={noop} onChoose={noop} />,
+      'cap-reached': () => <RecruitingPanel profile={{ ...p, recruiting: { ...p.recruiting,
+        restored: 5.75, banked: 0.25, qualifiedCount: 3, invitesToNextRating: null, targetRating: null, invitesToRecoverAll: 0 } }} pending={false} onShare={noop} onChoose={noop} />,
+      'no-losses': () => <RecruitingPanel profile={{ ...p, recruiting: { ...p.recruiting,
+        latenessLost: 0, restored: 0, banked: 4, invitesToNextRating: null, targetRating: null, invitesToRecoverAll: 0 } }} pending={false} onShare={noop} onChoose={noop} />,
       popup: () => popupContent,
       badge: () => <RatingCrest player={p} />,
     };
@@ -54,11 +62,24 @@ it('renders the real transparency, badge choice, and announcement surfaces at 39
       if (name === 'transparency') {
         for (const text of ['ABC234', 'Restored by recruiting', '2/2 recruits', 'Displayed badge', 'How this works']) expect(html).toContain(text);
         expect(html).not.toContain('Banked credit:');
+        expect(html).toContain('day-rating points');
+        expect(html).not.toContain('not a bonus');
+        expect(html).toContain('1 more invite to reach 83');
         const rules = renderToStaticMarkup(<RecruitingRules profile={p} />);
         expect(rules).toContain('Banked credit:');
         expect(rules).toContain('punctuality stay unchanged');
       }
-      if (name === 'popup') { expect(html).toContain('2 recruits earn'); expect(html).toContain('Share my code'); }
+      if (name === 'cap-reached') {
+        expect(html).toContain('All your lateness points have been returned.');
+        expect(html).not.toContain('Invite a player');
+        expect(html).not.toContain('back per recruit');
+      }
+      if (name === 'no-losses') {
+        expect(html).toContain('Nothing to win back.');
+        expect(html).not.toContain('Invite a player');
+        expect(html).not.toContain('back per recruit');
+      }
+      if (name === 'popup') { expect(html).toContain('2 recruits earn'); expect(html).toContain('Share my code'); expect(html).not.toContain('Not a bonus'); }
       if (name === 'badge') { expect(html).toContain('aria-label="Recruiter"'); expect(html).not.toContain('aria-label="Founding member"'); }
       const output = process.env.RECRUITING_REVIEW_DIR;
       if (output) {

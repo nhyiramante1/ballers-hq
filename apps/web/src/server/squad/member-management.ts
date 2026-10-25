@@ -10,6 +10,7 @@ import type { SquadMember, SquadRole } from "@campus-ball/shared";
 import { and, asc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 
 import { ApiError } from "../errors";
+import { recordRecruitRewardExit } from '../profile/recruiting';
 import { createPlayerService } from "../player/service";
 
 async function assertMembership(db: Db, squadId: string, userId: string) {
@@ -102,6 +103,7 @@ export async function removeSquadMember(
       eq(squadMembers.squadId, args.squadId),
       eq(squadMembers.userId, args.userId),
     ));
+    await recordRecruitRewardExit(tx, args.userId, now);
 
     const activeMatches = await tx.select({
       id: matches.id,

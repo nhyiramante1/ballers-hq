@@ -1,6 +1,7 @@
 import { extendManualLineup } from "../lineup";
 import { mockReferralApi } from './referrals';
-import { recruitingCredit, displayedPlayerBadge, earnedPlayerBadges, RECRUITER_BADGE_THRESHOLD } from '../rating/recruiting';
+import { recruitingCredit, displayedPlayerBadge, earnedPlayerBadges, RECRUITER_BADGE_THRESHOLD,
+  recruitRewardEligible, RECRUIT_CLAWBACK_MS } from '../rating/recruiting';
 import type { ApplyReferralInput, ReferralSummary } from '../contract';
 import { RATING_WINDOW_MS } from '../types';
 import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '../contract';
@@ -479,6 +480,8 @@ function mockSquadMembers(
 function cloneState(seed: MockState): MockState {
   return {
     referralData: seed.referralData ? copy(seed.referralData) : undefined,
+    displayedBadges: { ...(seed.displayedBadges ?? {}) },
+    recruitRewardEarlyExits: [...(seed.recruitRewardEarlyExits ?? [])],
     ratingHistory: copy(seed.ratingHistory ?? []),
     selfCheckIns: copy(seed.selfCheckIns ?? []),
     mvpVotes: { ...(seed.mvpVotes ?? {}) },
@@ -1313,13 +1316,18 @@ export function createMockApi(
 
   function withMvpAwards(player: MockPlayerFixture): MockPlayerFixture {
     const rewards = recruitingFor(player);
-    return { ...player, rating: player.rating == null ? null : player.rating + rewards.restored,
+    return { ...player, rating: player.rating == null ? null : Math.floor(rewards.rating),
       displayedBadge: rewards.displayedBadge, mvpAwards: mvpAwardCounts().get(player.id) ?? 0 };
   }
 
   function recruitingFor(player: MockPlayerFixture) {
     const qualified = (state.referralData?.rows ?? []).filter(row => row.referrerUserId === player.id && row.qualifiedAt
-      && hasActiveProfileAccount(row.referredUserId)).sort((a, b) => a.qualifiedAt!.localeCompare(b.qualifiedAt!));
+      && recruitRewardEligible({ qualifiedAt: row.qualifiedAt, now: state.now,
+        suspended: state.players.find(p => p.id === row.referredUserId)?.suspendedAt != null,
+        hasAccount: hasActiveProfileAccount(row.referredUserId),
+        hasSquad: state.squads.some(squad => squad.memberIds.includes(row.referredUserId)),
+        earlyExit: state.recruitRewardEarlyExits?.includes(row.referredUserId) }))
+      .sort((a, b) => a.qualifiedAt!.localeCompare(b.qualifiedAt!));
     const evidence = { ...player, qualifiedCount: qualified.length,
       recruiterEarnedAt: qualified[RECRUITER_BADGE_THRESHOLD - 1]?.qualifiedAt ?? null };
     const history = state.matches.filter(match => match.status !== 'cancelled' && state.ratingsRevealedAt[match.id])
@@ -1327,13 +1335,25 @@ export function createMockApi(
       .flatMap(match => {
         const audit = latenessAudits.get(match.id)?.[player.id];
         const received = state.ratings.filter(rating => rating.matchId === match.id && rating.rateeId === player.id && rating.raterId !== player.id);
-        return !received.length ? [] : [{ raterCount: received.length,
+        return !received.length ? [] : [{ matchId: match.id, raterCount: received.length,
           score: audit?.adjustedEngineScore ?? matchRatingMean(received.map(r => r.overall), LEGACY_DAY_RATING_AVERAGING, 'engine'),
           ...(audit ? { rawEngineScore: audit.rawEngineScore } : {}) }];
       });
-    return { ...recruitingCredit(history, qualified.length), code: state.referralData?.codes[player.id] ?? null,
+    return { ...recruitingCredit(history, qualified.length, player.rating ?? undefined), code: state.referralData?.codes[player.id] ?? null,
       qualifiedCount: qualified.length, earnedBadges: earnedPlayerBadges(evidence),
       displayedBadge: displayedPlayerBadge(evidence, state.displayedBadges?.[player.id]) };
+  }
+
+  function recordRecruitRewardExit(userId: string) {
+    const row = state.referralData?.rows.find(row => row.referredUserId === userId);
+    if (!row?.qualifiedAt) return;
+    const age = state.now.getTime() - Date.parse(row.qualifiedAt);
+    const hasAccount = state.players.some(player => player.id === userId) && !state.deletedUserIds.includes(userId);
+    if (age >= 0 && age < RECRUIT_CLAWBACK_MS && (!hasAccount ||
+      !state.squads.some(squad => squad.memberIds.includes(userId)))) {
+      const exits = state.recruitRewardEarlyExits ??= [];
+      if (!exits.includes(userId)) exits.push(userId);
+    }
   }
 
   /**
@@ -1908,7 +1928,8 @@ export function createMockApi(
           averageStars: receivedAverageStars(state.ratings.filter(rating => rating.matchId === match.id &&
             rating.rateeId === state.currentUserId && rating.raterId !== rating.rateeId).map(rating => engineScoreToRatingStars(rating.overall)),
             recordedAveraging(latenessAudits.get(match.id)![state.currentUserId]!)),
-          adjustment:ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!)}} : {}),
+          adjustment:{...ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!),
+            latenessRestored: recruitingFor(state.players.find(player => player.id === state.currentUserId)!).restoredByMatch[match.id] ?? 0}}} : {}),
       organizerTrail: organizerTrail(canonical),
       headToHead: context.viewerSquadId && opponent
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
@@ -4986,6 +5007,7 @@ export function createMockApi(
         throw new ApiClientError("not_found", "Squad member not found");
       }
       squad.memberIds = squad.memberIds.filter((id) => id !== userId);
+      recordRecruitRewardExit(userId);
       if (squad.memberRoles) delete squad.memberRoles[userId];
       for (const match of state.matches) {
         if (match.squad.id !== squadId || !acceptsMatchActions(match.status)) continue;
@@ -5087,6 +5109,7 @@ export function createMockApi(
       }
 
       squad.memberIds = squad.memberIds.filter((id) => id !== state.currentUserId);
+      recordRecruitRewardExit(state.currentUserId);
       const remaining = new Set(squad.memberIds);
 
       /**
@@ -5360,6 +5383,7 @@ export function createMockApi(
       }
 
       state.deletedUserIds.push(me);
+      recordRecruitRewardExit(me);
       state.lineupPreferences = state.lineupPreferences?.filter(row => row.userId !== me);
       return { transferred, cancelled };
     },

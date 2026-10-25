@@ -13,6 +13,7 @@ import {
 import { acceptsMatchActions } from "@campus-ball/shared/match-rules";
 import type { LeaveSquadOutcome } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import { recordRecruitRewardExit } from '../profile/recruiting';
 import { loadMatchForUpdate, recordEvent, type DbLike } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { transferHostLocked, type HostCandidate } from "../match/host";
@@ -113,6 +114,7 @@ export async function removeSquadMembershipLocked(
   if (removed.length === 0) {
     throw new ApiError("not_a_squad_member", "You are not in this squad");
   }
+  await recordRecruitRewardExit(tx, args.userId, args.now);
 
   const remaining = await tx
     .select({ userId: squadMembers.userId, joinedAt: squadMembers.joinedAt })

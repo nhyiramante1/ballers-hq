@@ -40,6 +40,9 @@ export const recruitingProfileSchema = z.object({
   code: z.string().nullable(), qualifiedCount: z.number().int().nonnegative(),
   latenessLost: z.number().nonnegative(), restored: z.number().nonnegative(), banked: z.number().nonnegative(),
   earnedBadges: z.array(achievementBadgeSchema),
+  invitesToNextRating: z.number().int().positive().nullable().optional(),
+  targetRating: z.number().int().nullable().optional(),
+  invitesToRecoverAll: z.number().int().nonnegative().optional(),
 });
 
 /* ------------------------------------------------------------------ *

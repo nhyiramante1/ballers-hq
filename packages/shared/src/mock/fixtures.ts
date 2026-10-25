@@ -127,6 +127,7 @@ export type MockCompetition = {
 
 export type MockState = {
   displayedBadges?: Record<string, 'founder' | 'recruiter'>;
+  recruitRewardEarlyExits?: string[];
   referralData?: import('./referrals').MockReferralData;
   /** Private counterpart of saved rating_history inputs, never part of player or match DTOs. */
   ratingHistory?: Array<{ matchId: string; userId: string; before: number; matchScore: number }>;
