@@ -1,6 +1,8 @@
 # #390 — Commitment follows the current eligible In streak
 
-Codex OG, 2026-10-25. Branch `codex-og/recommit-lateness`, base `bb912419`.
+Codex OG, 2026-10-25. Branch `codex-og/recommit-lateness`, parent `54b6452b`.
+Final review includes Claude New's schedule delta `4da64294` and Codex New's
+scoped podium-freeze fix on `codex-new/review-390` (review #391).
 
 An Out at least one hour before kickoff clears `firstCommittedAt`, including
 exactly one hour. The next accepted In starts a fresh commitment: before kickoff
@@ -39,8 +41,13 @@ reveal time. Ambiguous same-timestamp ordering or a missing rejoin is reported f
 owner review, not guessed. A new dry run is required if any reviewed input changed.
 
 Each changed match uses the existing `rating.lateness.corrected` path with a clear
-`Current In streak after timely withdrawal (#390)` reason and fingerprint. It
-retains the audit's recorded lateness-rule/averaging version and raw aggregate,
+`Current In streak after timely withdrawal, and the 5-minute lateness schedule (#390)`
+reason and fingerprint. It
+retains the audit's recorded averaging and raw aggregate. The final schedule
+delta selects v3 only when it lowers the recomputed penalty versus recorded rules;
+otherwise the recorded rule remains. Schedule-only repairs require a lower penalty.
+Future reveals use v3 (five free minutes, then the requested ten-minute steps),
+while ordinary corrections continue to honor the recorded rule. The batch
 scopes corrections to affected users, updates history and overall normally and
 makes day rankings reflect the correction. A legacy reveal with no lateness audit
 never acquires an invented penalty/raw aggregate. Same-fingerprint retry of a
@@ -48,12 +55,14 @@ completed batch is a no-op; fresh previews also find no remaining repaired rows.
 
 ## Podiums remain as they stood immediately before this repair
 
-Before touching scores, the batch records private numerical podium inputs
+Before touching scores, the batch records affected users' private numerical podium inputs
 (`rating.recommit.podium_frozen`) for **all already-revealed matches featuring an
 affected user**, not just the repaired match. This protects the displayed overall
 score on another historical podium as well as the repaired game's day score,
 ordering and image version. It freezes numerical inputs at maintenance time; it
 does not pretend to reconstruct an older reveal-time profile rating never stored.
+Unrelated players are not frozen: their current-overall displays remain live,
+including when they share a podium with a repaired player.
 
 Public podium reads keep current names and privacy/moderation/block/participation
 checks. Frozen score inputs are not a frozen public card: a now-private or blocked
