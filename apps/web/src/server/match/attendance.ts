@@ -21,6 +21,8 @@ import { scheduleResultCardWarm } from "./result-card-warm";
 import { checkInAttendance } from "@campus-ball/shared/match-rules";
 import { hasMatchAttendance } from "./played";
 import { notPlayedState } from "./not-played-state";
+import { attended } from "@campus-ball/shared/rating";
+import { notifyNewPlayerToRate } from "../push/new-player-to-rate";
 
 type AttendancePlayer = {
   id: string;
@@ -402,7 +404,7 @@ export async function vouchAttendance(
   args: { matchId: string; playerId: string; reporterId: string; arrivedAt?: Date; now?: Date },
 ): Promise<VouchDecision> {
   const now = args.now ?? new Date();
-  const decision = await db.transaction(async (tx) => {
+  const outcome = await db.transaction(async (tx) => {
     const loaded = await loadMatchForUpdate(tx, args.matchId);
     const status = deriveStatus(loaded.facts, loaded.players, loaded.roles, now);
     const [match] = await tx.select().from(matches)
@@ -411,6 +413,7 @@ export async function vouchAttendance(
       userId: matchPlayers.userId,
       squadId: matchPlayers.squadId,
       attendance: matchPlayers.attendance,
+      checkedInAt: matchPlayers.checkedInAt,
       rsvp: matchPlayers.rsvp,
       isVerified: matchPlayers.isVerified,
       firstCommittedAt: matchPlayers.firstCommittedAt, arrangedArrivalAt: matchPlayers.arrangedArrivalAt, addedAfterFullTimeAt: matchPlayers.addedAfterFullTimeAt,
@@ -452,7 +455,7 @@ export async function vouchAttendance(
       subjectAttendance: subject.attendance,
       subjectConfirmed: (subject.rsvp === "in" || subject.rsvp === "conditional") && subject.isVerified,
     });
-    if (decision === "already_resolved") return decision;
+    if (decision === "already_resolved") return { decision, newRateeUserId: null };
 
     const arrivedAt = args.arrivedAt ?? defaultVouchArrival(subject, match.kickoffAt, now);
     if (!validVouchArrival(match, arrivedAt, now)) throw new ApiError('validation_failed', 'Choose an arrival from one hour before kickoff to now, no later than full time plus grace');
@@ -466,11 +469,11 @@ export async function vouchAttendance(
       target: [attendanceReports.matchId, attendanceReports.subjectId, attendanceReports.reporterId],
       set: { kind: "vouch", createdAt: now },
     }).returning({ id: attendanceReports.id }) : [{ id: args.playerId }];
-    await tx.update(matchPlayers).set({ attendance: arrivalAttendance(subject, loaded.facts.kickoffAt, arrivedAt), checkedInAt: arrivedAt, updatedAt: now }).where(and(
+    const updated = await tx.update(matchPlayers).set({ attendance: arrivalAttendance(subject, loaded.facts.kickoffAt, arrivedAt), checkedInAt: arrivedAt, updatedAt: now }).where(and(
       eq(matchPlayers.matchId, args.matchId),
       eq(matchPlayers.id, args.playerId),
       inArray(matchPlayers.attendance, ["no_show", "unknown"]),
-    ));
+    )).returning({ id: matchPlayers.id });
     if (inserted.length > 0) {
       await recordEvent(tx, {
         kind: "attendance.vouched",
@@ -481,11 +484,20 @@ export async function vouchAttendance(
       });
     }
     await refreshProvisionalAutomaticLineup(tx, args.matchId, now);
-    return decision;
+    return { decision, newRateeUserId: updated.length > 0 && !attended(subject) ? subject.userId : null };
   });
   scheduleResultCardWarm(db, args.matchId);
   await revealAfterAttendanceRepair(db, args.matchId, now);
-  return decision;
+  // #383: both live vouches and post-close repairs can introduce a rating candidate.
+  // Resolve after commit/reveal checks; corrections, retries and undo never introduce one.
+  if (outcome.newRateeUserId) {
+    try {
+      await notifyNewPlayerToRate(db, bestEffortApnsSender(), args.matchId, outcome.newRateeUserId, args.now);
+    } catch (error) {
+      console.error("[push] New player to rate failed", { matchId: args.matchId, error });
+    }
+  }
+  return outcome.decision;
 }
 
 export async function undoAttendanceVouch(
