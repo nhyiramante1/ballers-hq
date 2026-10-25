@@ -10,6 +10,17 @@ function world(){
  return {seed,match,viewer,api:createMockApi(seed)};
 }
 describe('mock fair arrivals parity',()=>{
+ it.each([-61, -60, -59, 1])('uses the same timely-withdrawal boundary at %s minutes', async out => {
+  const {api,match,viewer}=world();
+  const at=(min:number)=>new Date(Date.parse(match.kickoffAt)+min*60_000);
+  api.advanceTo(at(out));
+  await api.setRsvp(match.id,{rsvp:'out'});
+  api.advanceTo(at(60));
+  const joined=await api.setRsvp(match.id,{rsvp:'in'});
+  expect(joined.players.find(player=>player.id===viewer.id)).toMatchObject(out<=-60
+    ? {firstCommittedAt:at(60).toISOString(),commitment:'walk_in',attendance:'present'}
+    : {firstCommittedAt:now.toISOString(),commitment:'before_kickoff',checkedInAt:null});
+ });
  it('separates arranged arrivals from lock and pitch, then permits the actual check-in',async()=>{
   const {api,match,viewer}=world();
   const eta=new Date(Date.parse(match.kickoffAt)+30*60_000).toISOString();

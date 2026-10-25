@@ -3,6 +3,28 @@ import { countsAsConfirmed, playerHasArrived, type ConfirmablePlayer, lineupClos
 /** Durable arrival semantics shared by server, mock and both clients. */
 export type ArrivalPlan = { firstCommittedAt?: Date | string | null; arrangedArrivalAt?: Date | string | null; addedAfterFullTimeAt?: Date | string | null };
 const ms = (value: Date | string) => new Date(value).getTime();
+/** A timely withdrawal releases the promise; a last-hour flip must not erase lateness. */
+export function resetsArrivalCommitment(rsvp: string, kickoff: Date | string, at: Date | string): boolean {
+  return rsvp === 'out' && ms(at) <= ms(kickoff) - 60 * 60_000;
+}
+
+/** Historical repair only: require a recorded qualifying Out, never guess a missing streak. */
+export function replayArrivalCommitment(firstCommittedAt: Date | null, kickoff: Date,
+  history: readonly { kind: string; at: Date; id: string }[]): { reset: boolean; firstCommittedAt: Date | null; ambiguous?: true } {
+  if (history.some(event => resetsArrivalCommitment(event.kind === 'rsvp.out' ? 'out' : '', kickoff, event.at) &&
+    history.some(other => other.at.getTime() === event.at.getTime() && ['rsvp.in', 'rsvp.conditional', 'rsvp.promoted'].includes(other.kind)))) {
+    return { reset: false, firstCommittedAt, ambiguous: true };
+  }
+  let first = firstCommittedAt, reset = false;
+  for (const event of [...history].sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id))) {
+    if (resetsArrivalCommitment(event.kind === 'rsvp.out' ? 'out' : '', kickoff, event.at)) {
+      first = null; reset = true;
+    } else if (reset && first === null && ['rsvp.in', 'rsvp.conditional', 'rsvp.promoted'].includes(event.kind)) {
+      first = event.at;
+    }
+  }
+  return { reset, firstCommittedAt: first };
+}
 export function arrivalCommitment(plan: ArrivalPlan, kickoff: Date | string): 'before_kickoff' | 'walk_in' | 'unknown' {
   if (plan.firstCommittedAt == null) return 'unknown';
   return ms(plan.firstCommittedAt) < ms(kickoff) ? 'before_kickoff' : 'walk_in';

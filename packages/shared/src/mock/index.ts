@@ -1,4 +1,5 @@
 import { extendManualLineup } from "../lineup";
+import { resetsArrivalCommitment } from '../arrivals';
 import { lateCandidatesHaveBeenSeen } from '../rating/early-reveal';
 import { mockReferralApi } from './referrals';
 import { recruitingCredit, displayedPlayerBadge, earnedPlayerBadges, RECRUITER_BADGE_THRESHOLD,
@@ -3476,7 +3477,8 @@ export function createMockApi(
       const eta = input.arrangedArrivalAt === undefined ? rosterPlayer?.arrangedArrivalAt ?? null : input.arrangedArrivalAt;
       if (input.arrangedArrivalAt != null && (input.rsvp !== "in" || !validArrangedArrival(kickoff, state.now, new Date(input.arrangedArrivalAt)))) throw new ApiClientError("validation_failed", "Declare a valid arrival at least 30 minutes before kickoff");
       if (input.arrangedArrivalAt === null && rosterPlayer?.arrangedArrivalAt && state.now.getTime() > kickoff.getTime() - 30 * 60_000) throw new ApiClientError("validation_failed", "The arranged arrival is fixed 30 minutes before kickoff");
-      const firstCommittedAt = rosterPlayer?.firstCommittedAt ?? (rsvpCountsAsConfirmed(input.rsvp) && (!rosterPlayer || rosterPlayer.commitment !== undefined || state.now < kickoff) ? state.now.toISOString() : null);
+      const firstCommittedAt = resetsArrivalCommitment(input.rsvp, kickoff, state.now) ? null
+        : rosterPlayer?.firstCommittedAt ?? (rsvpCountsAsConfirmed(input.rsvp) && (!rosterPlayer || rosterPlayer.commitment !== undefined || state.now < kickoff) ? state.now.toISOString() : null);
       if (rosterPlayer?.squadId && input.squadId && rosterPlayer.squadId !== input.squadId) {
         throw new ApiClientError("validation_failed", "An existing roster side cannot be changed");
       }
@@ -3524,6 +3526,8 @@ export function createMockApi(
         }
       }
       rosterPlayer.firstCommittedAt = firstCommittedAt;
+      if (rosterPlayer.commitment !== undefined || firstCommittedAt !== null || resetsArrivalCommitment(input.rsvp, kickoff, state.now))
+        rosterPlayer.commitment = arrivalCommitment({ firstCommittedAt }, kickoff);
       rosterPlayer.arrangedArrivalAt = input.rsvp === "in" ? eta : null;
       if (firstCommittedAt && new Date(firstCommittedAt) >= kickoff && input.rsvp === "in" && !rosterPlayer.checkedInAt) {
         rosterPlayer.checkedInAt = state.now.toISOString(); rosterPlayer.attendance = "present";
