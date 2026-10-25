@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLatenessPenalty, LATENESS_RULES_VERSION, LEGACY_LATENESS_RULES_VERSION, type LatenessRatingInput } from "./lateness";
+import { applyLatenessPenalty, LATENESS_RULES_VERSION, LEGACY_LATENESS_RULES_VERSION, TEN_MINUTE_LATENESS_RULES_VERSION, type LatenessRatingInput } from "./lateness";
 import { computePlayerRating, ratingMatchWeight } from "./index";
 
 const kickoffAt = new Date("2026-10-18T21:00:00Z");
@@ -18,8 +18,22 @@ describe("approved lateness penalty", () => {
   it.each([
     [-60, 0], [0, 0], [60, 0], [61, 1], [300, 1], [660, 1], [661, 2],
     [15 * 60, 2], [20 * 60, 2], [45 * 60, 5], [60 * 60, 6],
-  ])("charges %s seconds late by started blocks after one minute: %s", (seconds, penalty) => {
-    expect(applyLatenessPenalty({ ...base, arrivalAt: at(seconds) }).penalty).toBe(penalty);
+  ])("v2 (recorded on 10-24 reveals) charges %s seconds late by started blocks after one minute: %s", (seconds, penalty) => {
+    expect(applyLatenessPenalty({ ...base, rulesVersion: TEN_MINUTE_LATENESS_RULES_VERSION, arrivalAt: at(seconds) }).penalty).toBe(penalty);
+  });
+
+  // Owner, Sun 2026-10-25: up to 5 min 0; over 5 up to 10 -1; over 10 up to 20 -2; over 20 up to 30 -3; ...
+  it.each([
+    [-60, 0], [0, 0], [120, 0], [300, 0], [301, 1], [360, 1], [600, 1], [601, 2], [660, 2],
+    [20 * 60, 2], [20 * 60 + 1, 3], [21 * 60, 3], [30 * 60, 3], [30 * 60 + 1, 4], [45 * 60, 5], [60 * 60, 6],
+  ])("v3 (current) charges %s seconds late: %s - five minutes are free", (seconds, penalty) => {
+    const result = applyLatenessPenalty({ ...base, arrivalAt: at(seconds) });
+    expect(result.rulesVersion).toBe(LATENESS_RULES_VERSION);
+    expect(result.penalty).toBe(penalty);
+  });
+
+  it("v3 still caps a very late arrival exactly as before (146 minutes, 3 raters)", () => {
+    expect(applyLatenessPenalty({ ...base, arrivalAt: at(146 * 60) }).penalty).toBe(10);
   });
 
   it.each([[3, 10], [6, 8], [12, 7]])("caps %s raters at %s visible day points", (raterCount, cap) => {
@@ -56,11 +70,18 @@ describe("approved lateness penalty", () => {
   });
 
   it.each([[600, 0], [660, 0], [661, 1], [1260, 1], [1261, 2]])(
-    "uses declared ETA plus ten minutes, then the first-minute grace (%s seconds after ETA)",
+    "v2 uses declared ETA plus ten minutes, then the first-minute grace (%s seconds after ETA)",
     (seconds, penalty) => {
       const arrangedArrivalAt = at(3600);
       const arrivalAt = at(3600 + seconds);
-      expect(applyLatenessPenalty({ ...base, arrangedArrivalAt, arrivalAt }).penalty).toBe(penalty);
+      expect(applyLatenessPenalty({ ...base, rulesVersion: TEN_MINUTE_LATENESS_RULES_VERSION, arrangedArrivalAt, arrivalAt }).penalty).toBe(penalty);
+    },
+  );
+
+  it.each([[600, 0], [900, 0], [901, 1], [1200, 1], [1201, 2]])(
+    "v3 uses declared ETA plus ten minutes, then the five free minutes (%s seconds after ETA)",
+    (seconds, penalty) => {
+      expect(applyLatenessPenalty({ ...base, arrangedArrivalAt: at(3600), arrivalAt: at(3600 + seconds) }).penalty).toBe(penalty);
     },
   );
 
@@ -117,7 +138,7 @@ describe("approved lateness penalty", () => {
   });
 });
 
-for (const [rulesVersion, expected] of [[LEGACY_LATENESS_RULES_VERSION, [2, 5, 9, 10]], [LATENESS_RULES_VERSION, [1, 3, 5, 6]]] as const) {
+for (const [rulesVersion, expected] of [[LEGACY_LATENESS_RULES_VERSION, [2, 5, 9, 10]], [TEN_MINUTE_LATENESS_RULES_VERSION, [1, 3, 5, 6]], [LATENESS_RULES_VERSION, [1, 3, 5, 6]]] as const) {
   it.each([9, 25, 45, 60])(`uses recorded ${rulesVersion} at %s minutes`, minutes => {
     const result = applyLatenessPenalty({ ...base, rulesVersion, arrivalAt: at(minutes * 60) });
     expect(result.rulesVersion).toBe(rulesVersion);

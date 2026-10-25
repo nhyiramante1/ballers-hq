@@ -12,10 +12,10 @@ function world(n=3){
  return{seed,match,own,at,api:createMockApi(seed)};
 }
 describe('mock lateness reveal parity',()=>{
- it.each([[9,1],[25,3],[45,5],[60,6]])('new mock reveals use ten-minute steps at %i minutes',async(minutes,penalty)=>{
+ it.each([[2,0],[5,0],[6,1],[9,1],[11,2],[25,3],[45,5],[60,6]])('new mock reveals use the v3 five-free-minutes schedule at %i minutes',async(minutes,penalty)=>{
   const f=world();f.own.checkedInAt=f.at(minutes);const api=createMockApi(f.seed);
   await api.revealRatings(f.match.id);
-  expect(api.listLatenessAudits(f.match.id)[f.seed.currentUserId]).toMatchObject({rulesVersion:'2026-10-24-v2',penalty});
+  expect(api.listLatenessAudits(f.match.id)[f.seed.currentUserId]).toMatchObject({rulesVersion:'2026-10-25-v3',penalty});
  });
  it('settles and projects once, preserving raw ballots and current rating on retry',async()=>{
   const {api,match,seed}=world();const ballots=api.listRatings();

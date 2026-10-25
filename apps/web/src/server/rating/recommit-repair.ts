@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { events, matchPlayers, matches, profiles, ratingHistory, type Db } from '@campus-ball/db';
 import { arrivalAttendance, arrivalCommitment, replayArrivalCommitment } from '@campus-ball/shared/arrivals';
-import { settledArrivalRating } from '@campus-ball/shared/rating';
+import { LATENESS_RULES_VERSION, settledArrivalRating, type LatenessRulesVersion } from '@campus-ball/shared/rating';
 import type { DbLike } from '../match/repository';
 import { FROZEN_PODIUM_SCORES_KIND, capturePodiumScoresForRepair } from '../match/podium-card';
 import { scheduleResultCardWarm } from '../match/result-card-warm';
 import { loadLatenessAudits, recomputeLatenessInTransaction } from './lateness';
 
-export const RECOMMIT_REPAIR_REASON = 'Current In streak after timely withdrawal (#390)';
+export const RECOMMIT_REPAIR_REASON = 'Current In streak after timely withdrawal, and the 5-minute lateness schedule (#390)';
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 async function plan(db: DbLike) {
@@ -35,15 +35,25 @@ async function plan(db: DbLike) {
           : 'Current In has no recorded rejoin after the qualifying Out' });
         continue;
       }
-      if (!replay.reset || replay.firstCommittedAt?.getTime() === player.firstCommittedAt?.getTime()) continue;
-      const arrangedArrivalAt = replay.firstCommittedAt && replay.firstCommittedAt < match.kickoffAt ? player.arrangedArrivalAt : null;
-      const nextPlan = { ...player, firstCommittedAt: replay.firstCommittedAt, arrangedArrivalAt };
-      const attendance = player.checkedInAt && (player.attendance === 'present' || player.attendance === 'late')
-        ? arrivalAttendance(nextPlan, match.kickoffAt, player.checkedInAt) : player.attendance;
+      const recommit = replay.reset && replay.firstCommittedAt?.getTime() !== player.firstCommittedAt?.getTime();
       const audit = prior.get(player.userId);
-      const next = audit ? settledArrivalRating({ ...nextPlan, attendance, kickoffAt: match.kickoffAt,
-        rulesVersion: audit.rulesVersion, rawEngineScore: audit.rawEngineScore,
-        raterCount: audit.raterCount, averaging: audit.averaging }) : null;
+      // Owner 10-25: the 5-minute schedule also corrects past reveals, but only where it LOWERS a
+      // penalty; just past each 10-minute mark it is one point harsher than v2, and a repair must
+      // never raise anyone's deduction.
+      if (!recommit && !(audit && audit.penalty > 0)) continue;
+      const arrangedArrivalAt = recommit
+        ? (replay.firstCommittedAt && replay.firstCommittedAt < match.kickoffAt ? player.arrangedArrivalAt : null)
+        : player.arrangedArrivalAt;
+      const nextPlan = recommit ? { ...player, firstCommittedAt: replay.firstCommittedAt, arrangedArrivalAt } : player;
+      const attendance = recommit && player.checkedInAt && (player.attendance === 'present' || player.attendance === 'late')
+        ? arrivalAttendance(nextPlan, match.kickoffAt, player.checkedInAt) : player.attendance;
+      const settle = (rulesVersion: string) => settledArrivalRating({ ...nextPlan, attendance, kickoffAt: match.kickoffAt,
+        rulesVersion, rawEngineScore: audit!.rawEngineScore, raterCount: audit!.raterCount, averaging: audit!.averaging });
+      const recorded = audit ? settle(audit.rulesVersion) : null;
+      const scheduled = audit ? settle(LATENESS_RULES_VERSION) : null;
+      const next = recorded && scheduled && scheduled.penalty < recorded.penalty ? scheduled : recorded;
+      const nextRulesVersion = (next === scheduled && scheduled !== null ? LATENESS_RULES_VERSION : audit?.rulesVersion ?? null) as LatenessRulesVersion | null;
+      if (!recommit && !(audit && next && next.penalty < audit.penalty)) continue;
       const [profile] = await db.select().from(profiles).where(eq(profiles.userId, player.userId));
       const saved = await db.select().from(ratingHistory).where(eq(ratingHistory.userId, player.userId)).orderBy(asc(ratingHistory.id));
       rows.push({ matchId, slug: match.slug, playerId: player.id, userId: player.userId,
@@ -52,7 +62,8 @@ async function plan(db: DbLike) {
           penalty: audit?.penalty ?? null },
         next: { commitment: arrivalCommitment(nextPlan, match.kickoffAt), firstCommittedAt: replay.firstCommittedAt?.toISOString() ?? null,
           arrangedArrivalAt: arrangedArrivalAt?.toISOString() ?? null, attendance,
-          penalty: next?.penalty ?? null },
+          penalty: next?.penalty ?? null, rulesVersion: nextRulesVersion },
+        cause: recommit ? (nextRulesVersion === LATENESS_RULES_VERSION && audit?.rulesVersion !== LATENESS_RULES_VERSION ? 'both' : 'recommit') : 'schedule',
         sourceHash: hash({ trail, audit, profile, saved, updatedAt: player.updatedAt, match }) });
     }
   }
@@ -107,8 +118,13 @@ export async function repairRecommitLateness(db: Db, options: {
     }).where(and(eq(matchPlayers.id, row.playerId), eq(matchPlayers.matchId, row.matchId)));
     for (const matchId of [...new Set(current.map(row => row.matchId))].sort()) {
       const players = current.filter(row => row.matchId === matchId);
-      corrected += await recomputeLatenessInTransaction(tx, { matchId, now,
-        userIds: players.map(row => row.userId), reason: `${RECOMMIT_REPAIR_REASON}; fingerprint ${fingerprint}` });
+      // Players moving to the 5-minute schedule are recomputed under it; the rest keep their recorded rules.
+      const onSchedule = players.filter(row => row.next.rulesVersion === LATENESS_RULES_VERSION).map(row => row.userId);
+      const recorded = players.filter(row => row.next.rulesVersion !== LATENESS_RULES_VERSION).map(row => row.userId);
+      if (onSchedule.length) corrected += await recomputeLatenessInTransaction(tx, { matchId, now, userIds: onSchedule,
+        rulesVersionOverride: LATENESS_RULES_VERSION, reason: `${RECOMMIT_REPAIR_REASON}; fingerprint ${fingerprint}` });
+      if (recorded.length) corrected += await recomputeLatenessInTransaction(tx, { matchId, now, userIds: recorded,
+        reason: `${RECOMMIT_REPAIR_REASON}; fingerprint ${fingerprint}` });
       await tx.insert(events).values({ kind: 'rating.recommit.repaired', matchId, createdAt: now,
         payload: { fingerprint, reason: RECOMMIT_REPAIR_REASON, players } });
     }

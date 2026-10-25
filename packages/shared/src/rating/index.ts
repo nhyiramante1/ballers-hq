@@ -14,7 +14,7 @@ import type { ReceivedRatingResult } from "../contract";
 import type { Attendance } from "../types";
 export { lateCandidatesHaveBeenSeen } from './early-reveal';
 
-export { applyLatenessPenalty, LATENESS_RULES_VERSION, LEGACY_LATENESS_RULES_VERSION, type LatenessRulesVersion } from "./lateness";
+export { applyLatenessPenalty, latenessSteps, LATENESS_RULES_VERSION, LEGACY_LATENESS_RULES_VERSION, TEN_MINUTE_LATENESS_RULES_VERSION, type LatenessRulesVersion } from "./lateness";
 export { settledArrivalRating, ratingAdjustment, ratingAdjustmentSchema, latenessAuditSchema, latenessEnvelopeSchema, latenessSummary, latenessDetails } from "./lateness-audit";
 export type { LatenessRatingAudit, RatingAdjustment } from "./lateness-audit";
 export { recapRatingsForMatch, settledRecapDayScores } from "./recap";

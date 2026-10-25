@@ -2,9 +2,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
 import { accounts, events, matchPlayers, matches, profiles, ratingHistory, ratings, squadMembers, squads, users, venues } from '@campus-ball/db';
 import { and, eq } from 'drizzle-orm';
-import { computePlayerRating } from '@campus-ball/shared/rating';
+import { computePlayerRating, LATENESS_RULES_VERSION, TEN_MINUTE_LATENESS_RULES_VERSION } from '@campus-ball/shared/rating';
 import { revealRatings } from './service';
-import { loadLatenessAudits } from './lateness';
+import { loadLatenessAudits, recomputeLatenessInTransaction } from './lateness';
 import { repairRecommitLateness, RECOMMIT_REPAIR_REASON } from './recommit-repair';
 import { createMatchService } from '../match/service';
 import { FROZEN_PODIUM_SCORES_KIND, loadPodiumCardData } from '../match/podium-card';
@@ -47,6 +47,45 @@ describe('#390 historical commitment repair', () => {
     await revealRatings(h.db, { matchId: match.id, now });
     return { now, at, match, member, host, player, people };
   }
+
+  /**
+   * Owner 10-25: the 5-minute schedule (v3) also corrects past reveals, only where it LOWERS a
+   * penalty. A game revealed under v2 is reproduced by settling the member under v2 explicitly.
+   * The Out here is after kickoff, so no re-commit reset is involved: this is the schedule alone.
+   */
+  async function revealedUnderV2(arrivalMinutes: number, out = 10, join = 20) {
+    const f = await seed(out, join);
+    await h.db.update(matchPlayers).set({ checkedInAt: f.at(arrivalMinutes) }).where(eq(matchPlayers.id, f.player.id));
+    await h.db.transaction(tx => recomputeLatenessInTransaction(tx, { matchId: f.match.id, now: f.now, userIds: [f.member.id],
+      rulesVersionOverride: TEN_MINUTE_LATENESS_RULES_VERSION, reason: 'test: as revealed under v2' }));
+    expect((await loadLatenessAudits(h.db, f.match.id)).get(f.member.id)).toMatchObject({ rulesVersion: TEN_MINUTE_LATENESS_RULES_VERSION });
+    return f;
+  }
+
+  it('lowers a 2-minutes-late v2 deduction to 0 under the 5-minute schedule', async () => {
+    const f = await revealedUnderV2(2);
+    expect((await loadLatenessAudits(h.db, f.match.id)).get(f.member.id)?.penalty).toBe(1);
+    const report = await repairRecommitLateness(h.db);
+    const row = report.rows.find(candidate => candidate.userId === f.member.id);
+    expect(row).toMatchObject({ cause: 'schedule', old: { penalty: 1 }, next: { penalty: 0, rulesVersion: LATENESS_RULES_VERSION } });
+    await repairRecommitLateness(h.db, { apply: true, expectedFingerprint: report.fingerprint, now: f.now });
+    expect((await loadLatenessAudits(h.db, f.match.id)).get(f.member.id)).toMatchObject({ penalty: 0, rulesVersion: LATENESS_RULES_VERSION });
+    expect((await repairRecommitLateness(h.db)).rows).toEqual([]);
+  });
+
+  it('never raises a deduction: 10.5 minutes late stays at the v2 penalty of 1, not v3 2', async () => {
+    const f = await revealedUnderV2(10.5);
+    expect((await loadLatenessAudits(h.db, f.match.id)).get(f.member.id)?.penalty).toBe(1);
+    expect((await repairRecommitLateness(h.db)).rows.filter(row => row.userId === f.member.id)).toEqual([]);
+  });
+
+  it('a re-commit repair keeps the recorded rules when the 5-minute schedule would be harsher', async () => {
+    // Out 2 h before kickoff, In again 30 min before: a fresh pre-kickoff streak, so lateness still
+    // applies. 10.5 min late is 1 under v2 but 2 under v3; the repair must keep 1.
+    const f = await revealedUnderV2(10.5, -120, -30);
+    const row = (await repairRecommitLateness(h.db)).rows.find(candidate => candidate.userId === f.member.id);
+    expect(row).toMatchObject({ cause: 'recommit', next: { penalty: 1, rulesVersion: TEN_MINUTE_LATENESS_RULES_VERSION } });
+  });
 
   it('previews without writes, repairs ranking/history/overall, and keeps every podium score and version', async () => {
     const f = await seed();
