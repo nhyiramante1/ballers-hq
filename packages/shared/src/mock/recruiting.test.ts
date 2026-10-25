@@ -87,3 +87,26 @@ it('records an actual mock removal early so the reward cannot reappear after the
   api.advanceTo(new Date('2026-11-10T20:00:00Z'));
   expect((await api.me()).recruiting?.qualifiedCount).toBe(0);
 });
+
+it('marks only the displayed mock deduction seen and keeps repeated reveal idempotent', async () => {
+  const now = new Date('2026-10-24T20:00:00Z');
+  const state = createReviewFixtureState(now), match = state.matches.find(row => row.slug === 'review-squad-completed')!;
+  const kickoff = new Date(now.getTime() - 28 * 3_600_000);
+  match.kickoffAt = kickoff.toISOString(); match.status = 'completed'; match.endedAt = new Date(kickoff.getTime() + 90 * 60_000).toISOString();
+  delete state.ratingsRevealedAt[match.id];
+  const own = match.players.find(row => row.userId === state.currentUserId)!;
+  own.checkedInAt = new Date(kickoff.getTime() + 45 * 60_000).toISOString(); own.attendance = 'late';
+  own.firstCommittedAt = new Date(kickoff.getTime() - 60_000).toISOString();
+  const raters = state.players.filter(player => player.id !== state.currentUserId).slice(0, 3);
+  state.ratings = state.ratings.filter(row => row.matchId !== match.id);
+  state.ratings.push(...raters.map(player => ({ matchId: match.id, raterId: player.id, rateeId: state.currentUserId, stars: 4, overall: 86 })));
+  const api = createMockApi(state);
+  await api.revealRatings(match.id);
+  const reward = (await api.me()).recruiting!;
+  expect(reward.unseenLateness).toBe(true);
+  await api.updateProfile({ recruitingSeen: reward.latestDeductionId! });
+  expect((await api.me()).recruiting?.unseenLateness).toBe(false);
+  await api.revealRatings(match.id);
+  expect((await api.me()).recruiting?.latestDeductionId).toBe(reward.latestDeductionId);
+  await expect(api.updateProfile({ recruitingSeen: '70000000-0000-4000-8000-000000000099' })).rejects.toMatchObject({ code: 'validation_failed' });
+});

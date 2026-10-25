@@ -403,6 +403,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           restored: rewards.restored, banked: rewards.banked, earnedBadges: rewards.earnedBadges,
           invitesToNextRating: rewards.invitesToNextRating, targetRating: rewards.targetRating,
           invitesToRecoverAll: rewards.invitesToRecoverAll,
+          latestDeductionId: rewards.latestDeductionId, unseenLateness: rewards.unseenLateness,
         } } : {}),
         showDayRating: row.showDayRating,
         matchNotificationsEnabled: row.notificationsEnabled,
@@ -446,6 +447,28 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         : { ...rest, ...(rawInput.snapHandle !== undefined ? { socialPlatform: "snapchat" as const } : {}) };
       void requestedPlatform;
       assertVisiblePlayerId(playerId);
+      if (input.recruitingSeen !== undefined) {
+        if (Object.entries(input).some(([key, value]) => key !== 'recruitingSeen' && value !== undefined)) {
+          throw new ApiError('validation_failed', 'Mark recruiting seen separately from profile changes.');
+        }
+        await db.transaction(async tx => {
+          await tx.select({ id: profiles.userId }).from(profiles).where(eq(profiles.userId, playerId)).for('update');
+          const [audit] = await tx.select({ id: events.id }).from(events).where(and(
+            eq(events.id, input.recruitingSeen!),
+            inArray(events.kind, ['rating.lateness.applied', 'rating.lateness.corrected']),
+            sql`${events.payload}->'players' ? ${playerId}`,
+            sql`coalesce((${events.payload}->'players'->${playerId}->>'penalty')::double precision, 0) > 0`,
+          ));
+          if (!audit) throw new ApiError('validation_failed', 'That lateness deduction is not yours.');
+          const [seen] = await tx.select({ id: events.id }).from(events).where(and(
+            eq(events.userId, playerId), eq(events.kind, 'profile.recruiting.seen'),
+            sql`${events.payload}->>'deductionId' = ${audit.id}`,
+          )).limit(1);
+          if (!seen) await tx.insert(events).values({ userId: playerId, kind: 'profile.recruiting.seen',
+            payload: { deductionId: audit.id }, createdAt: sql`clock_timestamp()` });
+        });
+        return service.getMine(playerId, supportsAppMode, supportsSocialPlatform);
+      }
       if (input.displayedBadge !== undefined) {
         if (Object.entries(input).some(([key, value]) => key !== 'displayedBadge' && value !== undefined)) {
           throw new ApiError('validation_failed', 'Save your badge separately from other profile changes.');

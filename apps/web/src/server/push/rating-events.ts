@@ -16,6 +16,9 @@ import type { ApnsSender } from "./apns";
 import { sendMatchNotification, type PushDeliveryResult } from "./transactional";
 import { playedRatingUserIds } from "../rating/participants";
 import { hasMatchAttendance } from "../match/played";
+import { loadRecruiting } from '../profile/recruiting';
+import { loadLatenessAudits } from '../rating/lateness';
+import { recruitingEventId } from '../referrals/reward-notice';
 
 export type RatingRevealPushResult = PushDeliveryResult & {
   eligiblePlayers: number;
@@ -153,17 +156,32 @@ export async function notifyRatingsRevealed(
     slug = rows[0]?.slug ?? (await db.select({ slug: matches.slug })
       .from(matches).where(eq(matches.id, matchId)))[0]?.slug;
     let delivery: PushDeliveryResult = { sent: 0, failed: 0, retired: 0 };
-    const send = async (userIds: string[], title: string, body: string) => {
-      if (!slug || userIds.length === 0) return;
-      const next = await sendMatchNotification(db, sender, userIds, { title, body, slug }, { category: "results", matchId });
+    const claim = await db.insert(events).values({ id: recruitingEventId('personal-reveal', matchId),
+      kind: 'notification.ratings_revealed.claim', matchId, payload: { status: 'claimed' },
+    }).onConflictDoNothing().returning({ id: events.id });
+    const send = async (userIds: string[], title: string, body: string, url?: string) => {
+      if (!claim.length || !slug || userIds.length === 0) return;
+      const next = await sendMatchNotification(db, sender, userIds, { title, body, slug, ...(url ? { url } : {}) }, { category: "results", matchId });
       delivery = {
         sent: delivery.sent + next.sent,
         failed: delivery.failed + next.failed,
         retired: delivery.retired + next.retired,
       };
     };
+    const [recruiting, audits] = claim.length ? await Promise.all([
+      loadRecruiting(db, [...ratingRecipients]), loadLatenessAudits(db, matchId),
+    ]) : [new Map(), new Map()];
+    const recoverable = new Set<string>();
+    for (const userId of ratingRecipients) {
+      const reward = recruiting.get(userId), audit = audits.get(userId);
+      if (!reward || !audit || audit.penalty <= 0 || reward.latenessLost <= reward.restored ||
+        reward.restoredByMatch[matchId] === undefined || reward.restoredByMatch[matchId] >= audit.penalty) continue;
+      recoverable.add(userId);
+      await send([userId], `Lateness took ${Math.round(audit.penalty * 100) / 100} day-rating points`,
+        `${mvpRecipients.has(userId) ? 'Your ratings and MVP are ready.' : 'Your ratings are ready.'} Invite a player with your code to win them back.`, '/recruiting');
+    }
     await send(
-      [...ratingRecipients].filter((userId) => mvpRecipients.has(userId)),
+      [...ratingRecipients].filter((userId) => mvpRecipients.has(userId) && !recoverable.has(userId)),
       "Your ratings and MVP are ready",
       "Your match ratings and MVP result are now available. Tap to see the match.",
     );
@@ -173,7 +191,7 @@ export async function notifyRatingsRevealed(
       "Not enough teammates rated you this time. The match MVP result is now available.",
     );
     await send(
-      [...ratingRecipients].filter((userId) => !mvpRecipients.has(userId)),
+      [...ratingRecipients].filter((userId) => !mvpRecipients.has(userId) && !recoverable.has(userId)),
       "Your ratings are ready",
       "Your match ratings are now available. Tap to see your result.",
     );

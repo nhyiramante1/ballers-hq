@@ -11,6 +11,8 @@ import { MIN_RATERS_TO_APPLY, RATING_WINDOW_MATCHES } from '@campus-ball/shared'
 const ownerId = sql.raw('"profiles"."user_id"');
 
 export type RecruitingView = RecruitingCredit & {
+  latestDeductionId: string | null;
+  unseenLateness: boolean;
   code: string | null;
   qualifiedCount: number;
   earnedBadges: EarnedPlayerBadge[];
@@ -42,6 +44,18 @@ export async function loadRecruiting(db: DbLike, userIds: readonly string[], now
     choice: sql<EarnedPlayerBadge | null>`(select e.payload->>'badge' from events e
       where e.user_id = ${ownerId} and e.kind = 'profile.badge.selected'
       order by e.created_at desc, e.id desc limit 1)`,
+    deduction: sql<{ id: string; seen: boolean } | null>`(select jsonb_build_object('id', e.id, 'seen',
+      exists(select 1 from events s where s.user_id = ${ownerId} and s.kind = 'profile.recruiting.seen'
+        and s.payload->>'deductionId' = e.id::text))
+      from events e where e.kind in ('rating.lateness.applied', 'rating.lateness.corrected')
+        and e.payload->'players' ? (${ownerId}::text)
+        and coalesce((e.payload->'players'->(${ownerId}::text)->>'penalty')::double precision, 0)
+          > coalesce((e.payload->'previous'->(${ownerId}::text)->>'penalty')::double precision, 0)
+        and e.match_id in (select h.match_id from rating_history h join matches m on m.id = h.match_id
+          where h.user_id = ${ownerId} and m.cancelled_at is null and h.rater_count >= ${MIN_RATERS_TO_APPLY}
+          order by coalesce(m.ended_at, m.kickoff_at + m.duration_min * interval '1 minute') desc, h.match_id desc
+          limit ${RATING_WINDOW_MATCHES})
+      order by e.created_at desc, (e.payload->>'revision')::integer desc, e.id desc limit 1)`,
     history: sql<RecruitRatingMatch[]>`coalesce((select jsonb_agg(w.item order by w.ends_at, w.match_id) from (
       select h.match_id, coalesce(m.ended_at, m.kickoff_at + m.duration_min * interval '1 minute') as ends_at,
         jsonb_build_object('matchId', h.match_id, 'score', h.match_score, 'raterCount', h.rater_count,
@@ -64,6 +78,7 @@ export async function loadRecruiting(db: DbLike, userIds: readonly string[], now
     // profiles.rating remains the authoritative base. Reward reads must never silently repair
     // imported/legacy bases or count a history repair as a recruiting credit.
     return [row.userId, { ...credit, code: row.code, qualifiedCount,
+      latestDeductionId: row.deduction?.id ?? null, unseenLateness: row.deduction != null && !row.deduction.seen,
       earnedBadges: earnedPlayerBadges(evidence), displayedBadge: displayedPlayerBadge(evidence, row.choice) }];
   }));
 }

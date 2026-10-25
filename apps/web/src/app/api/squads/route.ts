@@ -2,6 +2,8 @@ import { getDb } from "@campus-ball/db";
 import { createSquadInput, squadSchema } from "@campus-ball/shared";
 import { apiResponse, parseJson, requireUserId } from "@/server/http";
 import { createSquad, listMySquads } from "@/server/squad/membership";
+import { notifyRecruitQualified } from '@/server/push/recruiting-events';
+import { bestEffortApnsSender } from '@/server/push/runtime';
 
 /**
  * `GET /api/squads` — the squads you belong to, which the Squad tab's switcher lists.
@@ -23,6 +25,9 @@ export async function POST(request: Request) {
   return apiResponse(async () => {
     const userId = await requireUserId(request);
     const input = await parseJson(request, createSquadInput);
-    return squadSchema.parse(await createSquad(getDb(), { userId, input }));
+    const db = getDb();
+    const squad = await createSquad(db, { userId, input });
+    await notifyRecruitQualified(db, bestEffortApnsSender(), userId);
+    return squadSchema.parse(squad);
   });
 }

@@ -1,6 +1,6 @@
 import type { MyProfile } from '@campus-ball/shared/contract';
 import { referralUrl } from '@campus-ball/shared/referrals';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Share } from 'react-native';
 import { Screen } from '@/components/ui/screen';
 import { BackButton } from '@/components/ui/back-button';
@@ -18,6 +18,17 @@ export default function RecruitingScreen() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fallback, setFallback] = useState<string | null>(null);
+  const seen = useRef<string | null>(null);
+  useEffect(() => {
+    const deductionId = profile?.recruiting?.latestDeductionId;
+    if (mode !== 'real' || !deductionId || !profile?.recruiting?.unseenLateness || seen.current === deductionId) return;
+    seen.current = deductionId;
+    // Runs after the loaded screen has rendered. Send only the audit actually displayed,
+    // so a concurrent correction cannot be marked seen without ever being shown.
+    void api.updateProfile({ recruitingSeen: deductionId }).then(setProfile).catch(() => {
+      seen.current = null; setError('Could not clear your lateness indicator. Reopen this screen to try again.');
+    });
+  }, [api, mode, profile?.recruiting?.latestDeductionId, profile?.recruiting?.unseenLateness]);
   useEffect(() => {
     let active = true;
     if (mode === 'real') api.me().then(value => { if (active) setProfile(value); })

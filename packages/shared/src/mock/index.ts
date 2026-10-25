@@ -482,6 +482,8 @@ function cloneState(seed: MockState): MockState {
     referralData: seed.referralData ? copy(seed.referralData) : undefined,
     displayedBadges: { ...(seed.displayedBadges ?? {}) },
     recruitRewardEarlyExits: [...(seed.recruitRewardEarlyExits ?? [])],
+    recruitingDeductions: copy(seed.recruitingDeductions ?? []),
+    recruitingSeen: copy(seed.recruitingSeen ?? {}),
     ratingHistory: copy(seed.ratingHistory ?? []),
     selfCheckIns: copy(seed.selfCheckIns ?? []),
     mvpVotes: { ...(seed.mvpVotes ?? {}) },
@@ -1339,7 +1341,11 @@ export function createMockApi(
           score: audit?.adjustedEngineScore ?? matchRatingMean(received.map(r => r.overall), LEGACY_DAY_RATING_AVERAGING, 'engine'),
           ...(audit ? { rawEngineScore: audit.rawEngineScore } : {}) }];
       });
-    return { ...recruitingCredit(history, qualified.length, player.rating ?? undefined), code: state.referralData?.codes[player.id] ?? null,
+    const credit = recruitingCredit(history, qualified.length, player.rating ?? undefined);
+    const deduction = state.recruitingDeductions?.filter(row => row.userId === player.id && credit.restoredByMatch[row.matchId] !== undefined).at(-1);
+    return { ...credit, code: state.referralData?.codes[player.id] ?? null,
+      latestDeductionId: deduction?.id ?? null,
+      unseenLateness: Boolean(deduction && !state.recruitingSeen?.[player.id]?.includes(deduction.id)),
       qualifiedCount: qualified.length, earnedBadges: earnedPlayerBadges(evidence),
       displayedBadge: displayedPlayerBadge(evidence, state.displayedBadges?.[player.id]) };
   }
@@ -2386,6 +2392,9 @@ export function createMockApi(
           addedAfterFullTimeAt:player?.addedAfterFullTimeAt?new Date(player.addedAfterFullTimeAt):null});
       }
       latenessAudits.set(matchId,audits);
+      for (const [userId, audit] of Object.entries(audits)) if (audit.penalty > 0) {
+        (state.recruitingDeductions ??= []).push({ userId, matchId, id: createId() });
+      }
       state.ratingsRevealedAt[matchId]=state.now.toISOString();
       refreshNotPlayedRatings(matchId);
     },
@@ -4218,6 +4227,17 @@ export function createMockApi(
       const arrivedAt = parsed.data.arrivedAt !== undefined ? new Date(parsed.data.arrivedAt) : defaultVouchArrival(subject, match.kickoffAt, state.now);
       if (!validVouchArrival(match, arrivedAt, state.now)) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
       subject.attendance = arrivalAttendance(subject, new Date(match.kickoffAt), arrivedAt);
+      const prior = subject.userId ? latenessAudits.get(matchId)?.[subject.userId] : undefined;
+      if (prior && subject.userId) {
+        const corrected = settledArrivalRating({ ...prior, ...subject, rulesVersion: prior.rulesVersion,
+          kickoffAt: new Date(match.kickoffAt), checkedInAt: arrivedAt,
+          firstCommittedAt: subject.firstCommittedAt ? new Date(subject.firstCommittedAt) : null,
+          arrangedArrivalAt: subject.arrangedArrivalAt ? new Date(subject.arrangedArrivalAt) : null,
+          addedAfterFullTimeAt: subject.addedAfterFullTimeAt ? new Date(subject.addedAfterFullTimeAt) : null });
+        latenessAudits.get(matchId)![subject.userId] = corrected;
+        if (corrected.penalty > prior.penalty) (state.recruitingDeductions ??= []).push({ userId: subject.userId, matchId, id: createId() });
+        refreshNotPlayedRatings(matchId);
+      }
       subject.checkedInAt = arrivedAt.toISOString();
       subject.attendanceVouchedBy = {
         userId: state.currentUserId,
@@ -4432,6 +4452,15 @@ export function createMockApi(
       const player = state.players.find((candidate) => candidate.id === state.currentUserId);
       if (!player) {
         throw new ApiClientError("unauthorized", "No signed-in player");
+      }
+      if (input.recruitingSeen !== undefined) {
+        if (Object.entries(input).some(([key, value]) => key !== 'recruitingSeen' && value !== undefined) ||
+          !state.recruitingDeductions?.some(row => row.userId === player.id && row.id === input.recruitingSeen)) {
+          throw new ApiClientError('validation_failed', 'That lateness deduction is not yours.');
+        }
+        const seen = (state.recruitingSeen ??= {})[player.id] ??= [];
+        if (!seen.includes(input.recruitingSeen)) seen.push(input.recruitingSeen);
+        return privateProfileForCurrentViewer();
       }
       const parsed = updateProfileInput.safeParse(input);
       if (!parsed.success) {

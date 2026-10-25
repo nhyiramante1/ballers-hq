@@ -4,6 +4,8 @@ import { eq, sql } from 'drizzle-orm';
 import type { ReferralSummary } from '@campus-ball/shared/contract';
 import { REFERRAL_ALPHABET, normalizeReferralCode, referralWindowOpen } from '@campus-ball/shared/referrals';
 import { ApiError } from '../errors';
+import { prepareRecruitQualification, recordRecruitQualification } from './reward-notice';
+import { retryPostgresDeadlock } from '../account/delete';
 
 const unavailable: ReferralSummary = { available: false, code: null, qualifiedCount: 0, canApply: false, attributed: false };
 
@@ -38,9 +40,15 @@ export function createReferralService(db: Db = getDb(), generate = () =>
     summary,
     async apply(userId: string, rawCode: string): Promise<ReferralSummary> {
       if (!await ready(userId)) return unavailable;
-      const [row] = await db.select({ status: sql<string>`apply_referral(${userId}::uuid, ${normalizeReferralCode(rawCode) ?? ''})` })
-        .from(referralProfiles).where(eq(referralProfiles.userId, userId));
-      const status = row?.status;
+      const status = await retryPostgresDeadlock(() => db.transaction(async tx => {
+        const code = normalizeReferralCode(rawCode) ?? '';
+        const qualification = await prepareRecruitQualification(tx, userId, code);
+        const [row] = await tx.select({ status: sql<string>`apply_referral(${userId}::uuid, ${code})` })
+          .from(referralProfiles).where(eq(referralProfiles.userId, userId));
+        if (row?.status === 'ok') await recordRecruitQualification(tx, qualification);
+        // Refusals still COMMIT the existing SQL rate-limit update before mapping to an API error.
+        return row?.status;
+      }));
       if (status === 'rate_limited') throw new ApiError('rate_limited', 'Too many invite-code attempts. Try again in 20 minutes.');
       if (status === 'already_set') throw new ApiError('validation_failed', 'Your inviter is already saved and cannot be changed.');
       if (status === 'expired') throw new ApiError('forbidden', 'Invite codes can only be added in your first 7 days.');

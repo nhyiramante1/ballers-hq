@@ -43,6 +43,8 @@ export const recruitingProfileSchema = z.object({
   invitesToNextRating: z.number().int().positive().nullable().optional(),
   targetRating: z.number().int().nullable().optional(),
   invitesToRecoverAll: z.number().int().nonnegative().optional(),
+  latestDeductionId: z.uuid().nullable().optional(),
+  unseenLateness: z.boolean().optional(),
 });
 
 /* ------------------------------------------------------------------ *
@@ -1746,6 +1748,7 @@ export const MVP_BALLOT_QUORUM = MIN_MVP_BALLOTS;
  * no display name.
  */
 export const updateProfileInput = z.object({
+  recruitingSeen: z.uuid().optional(),
   displayedBadge: achievementBadgeSchema.optional(),
   showDayRating: z.boolean().optional(),
   displayName: z.string().min(2).max(40).optional(),
