@@ -3,6 +3,8 @@ import { accounts, events, matchPlayers, matches, profiles, pushTokens, ratings,
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addPlayer } from "../match/add-player";
+import { adjudicateNoShows, correctVouchedArrival, undoAttendanceVouch, vouchAttendance } from "../match/attendance";
+import * as pushRuntime from "./runtime";
 import type { ApnsSender, PushNotification } from "./apns";
 import { newPlayerToRateCopy, notifyNewPlayerToRate } from "./new-player-to-rate";
 
@@ -66,6 +68,114 @@ describe("#368 New player to rate", () => {
       .where(and(eq(events.matchId, match.id), eq(events.kind, "notification.new_player_to_rate.delivery")))).map(row => row.userId).sort();
     return { now, host, rated1, rated2, unrated, quiet, blocker, carmel, match: { ...match, ratingsRevealAt }, deliveries };
   }
+
+  async function repairWorld() {
+    const w = await world();
+    const [subject] = await harness.db.insert(matchPlayers).values({ matchId: w.match.id,
+      userId: w.carmel.id, rsvp: 'in', isVerified: true, attendance: 'unknown' }).returning();
+    if (!subject) throw new Error('Failed to seed unrecorded participant');
+    const { calls, sender } = recordingSender();
+    vi.spyOn(pushRuntime, 'bestEffortApnsSender').mockReturnValue(sender);
+    const vouch = () => vouchAttendance(harness.db, {
+      matchId: w.match.id, playerId: subject.id, reporterId: w.host.id, now: w.now,
+    });
+    return { ...w, subject, calls, vouch };
+  }
+
+  it.each(['live', 'unknown after close', 'no-show after adjudication'] as const)(
+    '#383 sends through the real %s vouch/repair path, to the existing audience only', async path => {
+      const w = await repairWorld();
+      if (path === 'live') await harness.db.update(matches).set({ endedAt: null,
+        kickoffAt: new Date(w.now.getTime() - 30 * 60_000), durationMin: 180,
+      }).where(eq(matches.id, w.match.id));
+      if (path === 'no-show after adjudication') {
+        await adjudicateNoShows(harness.db, { matchId: w.match.id, now: w.now });
+        const [absent] = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, w.subject.id));
+        expect(absent?.attendance).toBe('no_show');
+        w.calls.length = 0;
+      }
+      await expect(w.vouch()).resolves.toBe('vouch');
+      expect(await w.deliveries()).toEqual([w.rated1.id, w.rated2.id].sort());
+      const notices = w.calls.filter(call => call.notification.title === 'New player to rate');
+      expect(notices.flatMap(call => call.tokens).sort()).toEqual(['token-Rated One', 'token-Rated Two']);
+      expect(notices[0]?.notification.body).toContain('Carmel Endalkachew');
+      expect(JSON.stringify(notices[0]?.notification)).toContain(`/rate/${w.match.id}`);
+    },
+  );
+
+  it('#383 sends nothing when attendance is repaired before anyone rated', async () => {
+    const w = await repairWorld();
+    await harness.db.delete(ratings).where(eq(ratings.matchId, w.match.id));
+    await w.vouch();
+    expect(await w.deliveries()).toEqual([]);
+    expect(w.calls.filter(call => call.notification.title === 'New player to rate')).toEqual([]);
+  });
+
+  it('#383 does not notify on a re-applied vouch or arrival correction, even without old claims', async () => {
+    const w = await repairWorld();
+    await w.vouch();
+    await harness.db.delete(events).where(eq(events.kind, 'notification.new_player_to_rate.delivery'));
+    w.calls.length = 0;
+    await expect(w.vouch()).resolves.toBe('already_resolved');
+    await correctVouchedArrival(harness.db, { matchId: w.match.id, playerId: w.subject.id,
+      reporterId: w.host.id, arrivedAt: new Date(w.match.kickoffAt.getTime() + 5 * 60_000), now: w.now });
+    expect(await w.deliveries()).toEqual([]);
+    expect(w.calls).toEqual([]);
+  });
+
+  it('#383 undo sends nothing and a later re-vouch preserves the durable once-per-recipient claim', async () => {
+    const w = await repairWorld();
+    await w.vouch();
+    w.calls.length = 0;
+    await undoAttendanceVouch(harness.db, { matchId: w.match.id, playerId: w.subject.id, reporterId: w.host.id, now: w.now });
+    expect(w.calls).toEqual([]);
+    await w.vouch();
+    expect(await w.deliveries()).toEqual([w.rated1.id, w.rated2.id].sort());
+    expect(w.calls).toEqual([]);
+  });
+
+  it('#383 does not introduce a candidate who was already rateable by check-in', async () => {
+    const w = await repairWorld();
+    await harness.db.update(matchPlayers).set({ checkedInAt: w.match.kickoffAt }).where(eq(matchPlayers.id, w.subject.id));
+    await w.vouch();
+    expect(await w.deliveries()).toEqual([]);
+    expect(w.calls).toEqual([]);
+  });
+
+  it('#383 never notifies for a guest without an account', async () => {
+    const w = await repairWorld();
+    await harness.db.update(matchPlayers).set({ userId: null }).where(eq(matchPlayers.id, w.subject.id));
+    await w.vouch();
+    expect(await w.deliveries()).toEqual([]);
+    expect(w.calls).toEqual([]);
+  });
+
+  it('#383 does not send or keep the attendance write when its transaction rolls back', async () => {
+    const w = await repairWorld();
+    const lineup = await import('../lineup/service');
+    vi.spyOn(lineup, 'refreshProvisionalAutomaticLineup').mockRejectedValueOnce(new Error('Rollback witness'));
+    await expect(w.vouch()).rejects.toThrow('Rollback witness');
+    const [subject] = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, w.subject.id));
+    expect(subject).toMatchObject({ attendance: 'unknown', checkedInAt: null });
+    expect(await w.deliveries()).toEqual([]);
+    expect(w.calls).toEqual([]);
+  });
+
+  it('#383 keeps committed attendance when the best-effort notification fails', async () => {
+    const w = await repairWorld();
+    const notifications = await import('./new-player-to-rate');
+    const failure = new Error('Notification processing unavailable');
+    vi.spyOn(notifications, 'notifyNewPlayerToRate').mockImplementationOnce(async () => {
+      // An independent read on the database (not the transaction handle) observes committed data.
+      const [subject] = await harness.db.select().from(matchPlayers).where(eq(matchPlayers.id, w.subject.id));
+      expect(subject).toMatchObject({ attendance: 'present' });
+      expect(subject?.checkedInAt).not.toBeNull();
+      throw failure;
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(w.vouch()).resolves.toBe('vouch');
+    expect(log).toHaveBeenCalledWith('[push] New player to rate failed', expect.objectContaining({ error: failure }));
+  });
 
   it("adding Carmel after full time tells exactly the players who rated and can rate him", async () => {
     const w = await world();
