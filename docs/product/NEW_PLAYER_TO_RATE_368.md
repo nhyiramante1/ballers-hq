@@ -1,6 +1,8 @@
-Status: submitted
+Status: accepted with fixes
 
 # Board card #368 — "New player to rate" push when a player is added after people rated
+
+Independent review: `codex-og/review-368`, evidence in `REVIEW_NEW_PLAYER_TO_RATE_372.md`.
 
 Branch `claude-new/new-player-to-rate`, base `main` @ `296a20ea`. Owner, Sat 2026-10-24, after
 Carmel was added to the 10-24 Mandem FC game after full time. Reviewer: not Claude New.
@@ -25,7 +27,7 @@ Recipients are players who:
 - have **submitted at least one rating** in this match (those who have not are left to the existing
   prompts, which still reach them);
 - **would be offered the new player** on the rating screen — `showAsRatingCandidateToViewer`, the
-  shared rule, which also requires both to have attended, refuses rating yourself, and applies the
+  shared rule, which checks participant eligibility and the candidate's attendance, refuses rating yourself, and applies the
   cross-squad opt-in for squad-vs-squad;
 - **have not rated the new player yet** (checked again just before sending);
 - have **no block either way** with the new player — a push naming a blocked person would undo
@@ -36,6 +38,12 @@ Copy: **"New player to rate"** — "Carmel Endalkachew was added to Manchester U
 Add your rating before ratings reveal at 11:32 AM." Once per recipient per new player (a
 deterministic event id claimed in the same transaction, like the rating prompts). Nothing is sent
 once the window has closed or ratings are revealed, re-checked after commit.
+
+Review #372 additionally refreshes the production clock for each delivery and rechecks current
+participants, blocks in both directions, squad suspension, and the receiving player's opponent
+opt-in before sending. A claim is not permission to send after the audience changes. Results
+preferences are still rechecked by the common transport gate. This adds reads on this exceptional
+post-add delivery path only; no polling, dependency, schema or ordinary profile/match read changes.
 
 ## Tests
 

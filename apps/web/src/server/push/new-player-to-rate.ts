@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { events, matches, profiles, ratings, squads, userBlocks, users, venues, type Db } from "@campus-ball/db";
 import { matchTitle } from "@campus-ball/shared/match-title";
 import { footballDisplayName } from "@campus-ball/shared/player-name";
@@ -33,12 +33,34 @@ export function newPlayerToRateCopy(name: string, title: string, revealAt: Date,
   return { title: "New player to rate", body: `${name} was added to ${title}. Add your rating before ratings reveal at ${at}.` };
 }
 
+/** A durable claim is not permission to name a person after their audience changes. */
+async function stillOffered(db: Db, match: typeof matches.$inferSelect, rateeUserId: string, userId: string) {
+  const members = await ratingMembers(db, match.id);
+  const [profile] = await db.select({ allowCrossSquadRatings: profiles.allowCrossSquadRatings })
+    .from(profiles).where(eq(profiles.userId, rateeUserId));
+  const [blocked] = await db.select({ id: userBlocks.id }).from(userBlocks).where(or(
+    and(eq(userBlocks.blockerId, userId), eq(userBlocks.blockedUserId, rateeUserId)),
+    and(eq(userBlocks.blockerId, rateeUserId), eq(userBlocks.blockedUserId, userId)),
+  )).limit(1);
+  const [suspended] = await db.select({ id: squads.id }).from(squads).where(and(
+    inArray(squads.id, [match.squadId, ...(match.awaySquadId ? [match.awaySquadId] : [])]),
+    isNotNull(squads.suspendedAt),
+  )).limit(1);
+  return !blocked && !suspended && profile !== undefined && showAsRatingCandidateToViewer(
+    members.find(member => member.userId === userId), members.find(member => member.userId === rateeUserId), {
+      windowOpen: true, blocked: false, homeSquadId: match.squadId,
+      awaySquadId: match.awaySquadAcceptedAt && !match.awaySquadDeclinedAt ? match.awaySquadId : null,
+      rateeAllowsCrossSquadRatings: profile.allowCrossSquadRatings,
+    },
+  );
+}
+
 export async function notifyNewPlayerToRate(
-  db: Db, sender: ApnsSender | null, matchId: string, rateeUserId: string, now = new Date(),
+  db: Db, sender: ApnsSender | null, matchId: string, rateeUserId: string, now?: Date,
 ): Promise<{ claimed: number }> {
   const claimed = await db.transaction(async (tx) => {
     const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
-    if (!match || match.cancelledAt || match.ratingsRevealedAt || !match.ratingsRevealAt || now >= match.ratingsRevealAt) return [];
+    if (!match || match.cancelledAt || match.ratingsRevealedAt || !match.ratingsRevealAt || (now ?? new Date()) >= match.ratingsRevealAt) return [];
     const members = await ratingMembers(tx, matchId);
     const ratee = members.find(member => member.userId === rateeUserId);
     if (!ratee) return [];
@@ -59,10 +81,10 @@ export async function notifyNewPlayerToRate(
       awaySquadId: match.awaySquadAcceptedAt && !match.awaySquadDeclinedAt ? match.awaySquadId : null,
       rateeAllowsCrossSquadRatings: rateeProfile.allowCrossSquadRatings ?? false,
     };
-    // Attendance on both sides and never rating yourself are the shared rule's calls, not repeated here.
-    const candidates = members.filter(rater => rater.userId !== null &&
+    // Participant eligibility and never rating yourself belong to the shared rule, not a second copy here.
+    const candidates = members.flatMap(rater => rater.userId !== null &&
       submitted.has(rater.userId) && !alreadyRated.has(rater.userId) &&
-      !blocked.has(rater.userId) && showAsRatingCandidateToViewer(rater, ratee, context)).map(rater => rater.userId!);
+      !blocked.has(rater.userId) && showAsRatingCandidateToViewer(rater, ratee, context) ? [rater.userId] : []);
     const audience = await eligibleNotificationUserIds(tx, candidates, "results");
     if (audience.length === 0) return [];
     const [squad] = await tx.select({ name: squads.name, timezone: squads.timezone, suspendedAt: squads.suspendedAt }).from(squads)
@@ -86,12 +108,17 @@ export async function notifyNewPlayerToRate(
   });
   for (const row of claimed) {
     // Re-read after commit: the window may have closed, or they may have rated the new player meanwhile.
-    const [current] = await db.select({ revealedAt: matches.ratingsRevealedAt, revealAt: matches.ratingsRevealAt, cancelledAt: matches.cancelledAt })
-      .from(matches).where(eq(matches.id, matchId));
+    const [current] = await db.select().from(matches).where(eq(matches.id, matchId));
     const [rated] = await db.select({ id: ratings.id }).from(ratings)
       .where(and(eq(ratings.matchId, matchId), eq(ratings.raterId, row.userId), eq(ratings.rateeId, rateeUserId)));
-    if (!current || current.revealedAt || current.cancelledAt || !current.revealAt || now >= current.revealAt || rated) {
+    if (!current || current.ratingsRevealedAt || current.cancelledAt || !current.ratingsRevealAt || rated) {
       await db.update(events).set({ payload: { status: "skipped", rateeUserId, reason: "window_or_rating_changed" } }).where(eq(events.id, row.id));
+      continue;
+    }
+    const offered = await stillOffered(db, current, rateeUserId, row.userId);
+    // Refresh time after the eligibility reads as well as after any previous recipient's send.
+    if (!offered || (now ?? new Date()) >= current.ratingsRevealAt) {
+      await db.update(events).set({ payload: { status: "skipped", rateeUserId, reason: "window_or_audience_changed" } }).where(eq(events.id, row.id));
       continue;
     }
     const delivery = await sendAppNotification(db, sender, [row.userId], {
