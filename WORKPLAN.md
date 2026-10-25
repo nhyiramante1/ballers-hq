@@ -1,3 +1,21 @@
+# #389 review of #388 accepted: no badges on formations. Codex Third, 2026-10-25.
+
+Reviewed claude-new/no-lineup-badges at 8779d54a over main 54b6452b.
+Review branch codex-third/review-388. No actionable finding or implementation fix.
+The shared marker removal reaches match/editor, flat/angled/one-side and wide web
+formations and Team of the Game. Server posters have no achievement rendering.
+Cards and roster rows retain their chosen badge behavior.
+
+Full mobile gate: 208 files / 1,761 tests PASS; server poster/form + roster checks: 3 files / 20 tests
+PASS; mobile typecheck PASS. Restoring the base badge overlay triggers all three
+negative regression cases; exact reviewed marker restored, final 2 files / 8 tests PASS.
+Diff check PASS. No native/browser screenshot or production/publication action.
+Report: docs/product/NO_LINEUP_BADGES_388_REVIEW.md.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: gate this accepted branch and integrate the app-only change. Separate
+owner confirmation before main push or live/OTA publication.
+
 # #386 recruiting full-database gate regressions. Codex Third, 2026-10-24.
 
 Same branch codex-third/review-363, runtime base a3875264 unchanged. Reproduced both

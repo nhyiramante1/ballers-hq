@@ -32,11 +32,14 @@ it('renders a small team of two, and hides if the reveal marker is missing', asy
   expect(renderToStaticMarkup(<TeamOfTheGame match={{ ...match, ratingsRevealedAt: null }} viewerId={null} />)).toBe('');
 });
 
-it('renders only the chosen achievement beside a lineup shirt', async () => {
+// Owner, standing rule restated 2026-10-25: no achievement badges on formations. #363 had added
+// one beside the lineup shirt; this pinned that, and now pins its absence.
+it('draws no achievement badge on the Team of the Game formation, whichever badge a player shows', async () => {
   const match = await gameTeamFixture(4);
   match.players[0]!.displayedBadge = 'recruiter';
+  match.players[1]!.displayedBadge = 'founder';
   const html = renderToStaticMarkup(<TeamOfTheGame match={match} viewerId={null} />);
-  expect(html.match(/aria-label="Recruiter"/g)).toHaveLength(1);
+  expect(html).not.toContain('aria-label="Recruiter"');
   expect(html).not.toContain('aria-label="Founding member"');
 });
 
