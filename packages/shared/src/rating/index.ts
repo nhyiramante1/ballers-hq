@@ -280,7 +280,8 @@ export function displayRating(rating: number): number {
 /** One revealed day score for personal/Home/history presentations, including legacy reveals. */
 export function revealedDayScore(result: ReceivedRatingResult | null | undefined): number | null {
   if (result?.status !== 'revealed' || result.raterNames.length < MIN_RATERS_TO_APPLY) return null;
-  return result.adjustment?.adjustedDayScore ?? result.averageStars * 20;
+  return result.adjustment ? Math.min(result.adjustment.rawDayScore,
+    result.adjustment.adjustedDayScore + (result.adjustment.latenessRestored ?? 0)) : result.averageStars * 20;
 }
 
 export { newPlayersToRate } from './new-players';

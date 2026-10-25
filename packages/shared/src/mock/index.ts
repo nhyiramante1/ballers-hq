@@ -1,5 +1,7 @@
 import { extendManualLineup } from "../lineup";
 import { mockReferralApi } from './referrals';
+import { recruitingCredit, displayedPlayerBadge, earnedPlayerBadges, RECRUITER_BADGE_THRESHOLD,
+  recruitRewardEligible, RECRUIT_CLAWBACK_MS } from '../rating/recruiting';
 import type { ApplyReferralInput, ReferralSummary } from '../contract';
 import { RATING_WINDOW_MS } from '../types';
 import { updateMatchVenueInput, type UpdateMatchVenueInput, type VenueChange } from '../contract';
@@ -478,6 +480,10 @@ function mockSquadMembers(
 function cloneState(seed: MockState): MockState {
   return {
     referralData: seed.referralData ? copy(seed.referralData) : undefined,
+    displayedBadges: { ...(seed.displayedBadges ?? {}) },
+    recruitRewardEarlyExits: [...(seed.recruitRewardEarlyExits ?? [])],
+    recruitingDeductions: copy(seed.recruitingDeductions ?? []),
+    recruitingSeen: copy(seed.recruitingSeen ?? {}),
     ratingHistory: copy(seed.ratingHistory ?? []),
     selfCheckIns: copy(seed.selfCheckIns ?? []),
     mvpVotes: { ...(seed.mvpVotes ?? {}) },
@@ -1311,7 +1317,49 @@ export function createMockApi(
   }
 
   function withMvpAwards(player: MockPlayerFixture): MockPlayerFixture {
-    return { ...player, mvpAwards: mvpAwardCounts().get(player.id) ?? 0 };
+    const rewards = recruitingFor(player);
+    return { ...player, rating: player.rating == null ? null : Math.floor(rewards.rating),
+      displayedBadge: rewards.displayedBadge, mvpAwards: mvpAwardCounts().get(player.id) ?? 0 };
+  }
+
+  function recruitingFor(player: MockPlayerFixture) {
+    const qualified = (state.referralData?.rows ?? []).filter(row => row.referrerUserId === player.id && row.qualifiedAt
+      && recruitRewardEligible({ qualifiedAt: row.qualifiedAt, now: state.now,
+        suspended: state.players.find(p => p.id === row.referredUserId)?.suspendedAt != null,
+        hasAccount: hasActiveProfileAccount(row.referredUserId),
+        hasSquad: state.squads.some(squad => squad.memberIds.includes(row.referredUserId)),
+        earlyExit: state.recruitRewardEarlyExits?.includes(row.referredUserId) }))
+      .sort((a, b) => a.qualifiedAt!.localeCompare(b.qualifiedAt!));
+    const evidence = { ...player, qualifiedCount: qualified.length,
+      recruiterEarnedAt: qualified[RECRUITER_BADGE_THRESHOLD - 1]?.qualifiedAt ?? null };
+    const history = state.matches.filter(match => match.status !== 'cancelled' && state.ratingsRevealedAt[match.id])
+      .sort((a, b) => mockMatchEndsAt(a).getTime() - mockMatchEndsAt(b).getTime() || a.id.localeCompare(b.id))
+      .flatMap(match => {
+        const audit = latenessAudits.get(match.id)?.[player.id];
+        const received = state.ratings.filter(rating => rating.matchId === match.id && rating.rateeId === player.id && rating.raterId !== player.id);
+        return !received.length ? [] : [{ matchId: match.id, raterCount: received.length,
+          score: audit?.adjustedEngineScore ?? matchRatingMean(received.map(r => r.overall), LEGACY_DAY_RATING_AVERAGING, 'engine'),
+          ...(audit ? { rawEngineScore: audit.rawEngineScore } : {}) }];
+      });
+    const credit = recruitingCredit(history, qualified.length, player.rating ?? undefined);
+    const deduction = state.recruitingDeductions?.filter(row => row.userId === player.id && credit.restoredByMatch[row.matchId] !== undefined).at(-1);
+    return { ...credit, code: state.referralData?.codes[player.id] ?? null,
+      latestDeductionId: deduction?.id ?? null,
+      unseenLateness: Boolean(deduction && !state.recruitingSeen?.[player.id]?.includes(deduction.id)),
+      qualifiedCount: qualified.length, earnedBadges: earnedPlayerBadges(evidence),
+      displayedBadge: displayedPlayerBadge(evidence, state.displayedBadges?.[player.id]) };
+  }
+
+  function recordRecruitRewardExit(userId: string) {
+    const row = state.referralData?.rows.find(row => row.referredUserId === userId);
+    if (!row?.qualifiedAt) return;
+    const age = state.now.getTime() - Date.parse(row.qualifiedAt);
+    const hasAccount = state.players.some(player => player.id === userId) && !state.deletedUserIds.includes(userId);
+    if (age >= 0 && age < RECRUIT_CLAWBACK_MS && (!hasAccount ||
+      !state.squads.some(squad => squad.memberIds.includes(userId)))) {
+      const exits = state.recruitRewardEarlyExits ??= [];
+      if (!exits.includes(userId)) exits.push(userId);
+    }
   }
 
   /**
@@ -1783,6 +1831,7 @@ export function createMockApi(
     const canPingSquadMember = remindSquadId !== null && acceptsMatchActions(canonical.status);
     const players = visiblePlayers.map((player) => {
       const profile = state.players.find((candidate) => candidate.id === player.userId);
+      const projected = profile ? withMvpAwards(profile) : null;
       const activeCandidate = hasActiveProfileAccount(player.userId)
         ? player
         : { ...player, userId: null };
@@ -1792,6 +1841,8 @@ export function createMockApi(
       );
       return {
         ...player,
+        rating: projected?.rating ?? player.rating,
+        displayedBadge: projected?.displayedBadge ?? null,
         showAsRatingCandidateToViewer: showAsRatingCandidateToViewer(
           activeViewer,
           activeCandidate,
@@ -1883,7 +1934,8 @@ export function createMockApi(
           averageStars: receivedAverageStars(state.ratings.filter(rating => rating.matchId === match.id &&
             rating.rateeId === state.currentUserId && rating.raterId !== rating.rateeId).map(rating => engineScoreToRatingStars(rating.overall)),
             recordedAveraging(latenessAudits.get(match.id)![state.currentUserId]!)),
-          adjustment:ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!)}} : {}),
+          adjustment:{...ratingAdjustment(latenessAudits.get(match.id)![state.currentUserId]!),
+            latenessRestored: recruitingFor(state.players.find(player => player.id === state.currentUserId)!).restoredByMatch[match.id] ?? 0}}} : {}),
       organizerTrail: organizerTrail(canonical),
       headToHead: context.viewerSquadId && opponent
         ? squadHeadToHead(aggregateRows(), context.viewerSquadId, opponent, state.now)
@@ -1961,6 +2013,7 @@ export function createMockApi(
     const { history: _history, appModeChosenAt: _appModeChosenAt, ...summaryPlayer } =
       withMvpAwards(player);
     return copy({ ...summaryPlayer, supportsSquadMatchSettings: true,
+      recruiting: recruitingFor(player),
       showDayRating: player.showDayRating !== false,
       lineupViewMode: player.lineupViewMode ?? "both", lineupViewRevision: player.lineupViewRevision ?? 0,
       allowCrossSquadRatings: player.allowCrossSquadRatings ?? false,
@@ -1974,7 +2027,7 @@ export function createMockApi(
       const profile = state.players.find((player) => player.id === row.userId);
       return {
         playerId: row.id,
-        rating: profile?.rating ?? null,
+        rating: profile ? withMvpAwards(profile).rating : null,
         positions: profile?.positions ?? row.preferredPositions ?? [],
         confirmedAt: row.rsvpAt,
       };
@@ -2339,6 +2392,9 @@ export function createMockApi(
           addedAfterFullTimeAt:player?.addedAfterFullTimeAt?new Date(player.addedAfterFullTimeAt):null});
       }
       latenessAudits.set(matchId,audits);
+      for (const [userId, audit] of Object.entries(audits)) if (audit.penalty > 0) {
+        (state.recruitingDeductions ??= []).push({ userId, matchId, id: createId() });
+      }
       state.ratingsRevealedAt[matchId]=state.now.toISOString();
       refreshNotPlayedRatings(matchId);
     },
@@ -4171,6 +4227,17 @@ export function createMockApi(
       const arrivedAt = parsed.data.arrivedAt !== undefined ? new Date(parsed.data.arrivedAt) : defaultVouchArrival(subject, match.kickoffAt, state.now);
       if (!validVouchArrival(match, arrivedAt, state.now)) throw new ApiClientError('validation_failed', 'Choose a valid arrival time');
       subject.attendance = arrivalAttendance(subject, new Date(match.kickoffAt), arrivedAt);
+      const prior = subject.userId ? latenessAudits.get(matchId)?.[subject.userId] : undefined;
+      if (prior && subject.userId) {
+        const corrected = settledArrivalRating({ ...prior, ...subject, rulesVersion: prior.rulesVersion,
+          kickoffAt: new Date(match.kickoffAt), checkedInAt: arrivedAt,
+          firstCommittedAt: subject.firstCommittedAt ? new Date(subject.firstCommittedAt) : null,
+          arrangedArrivalAt: subject.arrangedArrivalAt ? new Date(subject.arrangedArrivalAt) : null,
+          addedAfterFullTimeAt: subject.addedAfterFullTimeAt ? new Date(subject.addedAfterFullTimeAt) : null });
+        latenessAudits.get(matchId)![subject.userId] = corrected;
+        if (corrected.penalty > prior.penalty) (state.recruitingDeductions ??= []).push({ userId: subject.userId, matchId, id: createId() });
+        refreshNotPlayedRatings(matchId);
+      }
       subject.checkedInAt = arrivedAt.toISOString();
       subject.attendanceVouchedBy = {
         userId: state.currentUserId,
@@ -4386,11 +4453,29 @@ export function createMockApi(
       if (!player) {
         throw new ApiClientError("unauthorized", "No signed-in player");
       }
+      if (input.recruitingSeen !== undefined) {
+        if (Object.entries(input).some(([key, value]) => key !== 'recruitingSeen' && value !== undefined) ||
+          !state.recruitingDeductions?.some(row => row.userId === player.id && row.id === input.recruitingSeen)) {
+          throw new ApiClientError('validation_failed', 'That lateness deduction is not yours.');
+        }
+        const seen = (state.recruitingSeen ??= {})[player.id] ??= [];
+        if (!seen.includes(input.recruitingSeen)) seen.push(input.recruitingSeen);
+        return privateProfileForCurrentViewer();
+      }
       const parsed = updateProfileInput.safeParse(input);
       if (!parsed.success) {
         throw new ApiClientError("validation_failed", "Profile changes are invalid");
       }
       const update = parsed.data;
+      if (update.displayedBadge !== undefined) {
+        if (Object.entries(update).some(([key, value]) => key !== 'displayedBadge' && value !== undefined)) {
+          throw new ApiClientError('validation_failed', 'Save your badge separately from other profile changes.');
+        }
+        if (!recruitingFor(player).earnedBadges.includes(update.displayedBadge)) {
+          throw new ApiClientError('validation_failed', 'Choose a badge you have earned.');
+        }
+        (state.displayedBadges ??= {})[player.id] = update.displayedBadge;
+      }
       if (update.showDayRating !== undefined) player.showDayRating = update.showDayRating;
       refuseObjectionableName(update.displayName, "Account name");
       refuseObjectionableName(update.nickname, "Nickname");
@@ -4951,6 +5036,7 @@ export function createMockApi(
         throw new ApiClientError("not_found", "Squad member not found");
       }
       squad.memberIds = squad.memberIds.filter((id) => id !== userId);
+      recordRecruitRewardExit(userId);
       if (squad.memberRoles) delete squad.memberRoles[userId];
       for (const match of state.matches) {
         if (match.squad.id !== squadId || !acceptsMatchActions(match.status)) continue;
@@ -5052,6 +5138,7 @@ export function createMockApi(
       }
 
       squad.memberIds = squad.memberIds.filter((id) => id !== state.currentUserId);
+      recordRecruitRewardExit(state.currentUserId);
       const remaining = new Set(squad.memberIds);
 
       /**
@@ -5325,6 +5412,7 @@ export function createMockApi(
       }
 
       state.deletedUserIds.push(me);
+      recordRecruitRewardExit(me);
       state.lineupPreferences = state.lineupPreferences?.filter(row => row.userId !== me);
       return { transferred, cancelled };
     },

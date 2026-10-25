@@ -3,11 +3,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Avatar } from '@/components/ui/avatar';
-import { PlayerBadge } from '@/components/player/player-badge';
+import { AchievementBadge, achievementBadge } from './achievement-badge';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { showsFoundingBadge } from '@/view-models/founding-member';
 import { ratingParts } from '@/view-models/player';
 
 /**
@@ -56,9 +55,9 @@ export function RatingCrest({
       */}
       <View>
         <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size={reliabilityShown ? 'lg' : 'xl'} />
-        {showsFoundingBadge(player) && (
+        {achievementBadge(player) && (
           <View style={styles.badgeSlot}>
-            <PlayerBadge kind="founder" />
+            <AchievementBadge player={player} />
           </View>
         )}
       </View>

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
-import { accounts, events, matchPlayers, matches, profiles, ratingHistory, ratings, squadMembers, squads, users, venues } from '@campus-ball/db';
+import { accounts, events, matchPlayers, matches, profiles, ratingHistory, ratings, referrals, squadMembers, squads, users, venues } from '@campus-ball/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { revealRatings } from './service';
 import { loadLatenessAudits, recomputeRevealedLateness } from './lateness';
@@ -10,6 +10,7 @@ import { loadResultCardData } from '../match/result-card';
 import { computePlayerRating, revealedDayScore, formatRating100, settledArrivalRating, LEGACY_LATENESS_RULES_VERSION, LATENESS_RULES_VERSION } from '@campus-ball/shared/rating';
 import { backfillOwnerLateness, OWNER_LATENESS_MATCH_ID, OWNER_LATENESS_REASON } from './lateness-owner-backfill';
 import { loadGameTeamCard } from '../match/team-of-the-game-card';
+import { createPlayerService } from '../player/service';
 
 describe('atomic lateness settlement in migrated PostgreSQL',()=>{
  let h:TestDatabase;
@@ -41,6 +42,27 @@ describe('atomic lateness settlement in migrated PostgreSQL',()=>{
   await h.db.update(matches).set({ratingsRevealedAt:f.now,status:'settled'}).where(eq(matches.id,f.match.id));
   return audit;
  }
+ it('returns day points privately, derives overall normally and preserves public revealed results',async()=>{
+  const f=await seed();await revealRatings(h.db,{matchId:f.match.id,now:f.now});
+  const id=f.people[0]!.id, service=createMatchService(h.db);
+  const before=await service.get(f.match.id,id), history=await f.history();
+  const podiumBefore=await loadPodiumCardData(h.db,f.match.slug,f.now);
+  const resultBefore=await loadResultCardData(h.db,f.match.slug,f.now);
+  await h.db.insert(referrals).values({referrerUserId:id,referredUserId:f.people[1]!.id,qualifiedAt:f.now});
+  const after=await service.get(f.match.id,id);
+  expect(after.ratingReceived).toMatchObject({status:'revealed',adjustment:{penalty:5,latenessRestored:2}});
+  expect(revealedDayScore(after.ratingReceived)).toBeCloseTo(revealedDayScore(before.ratingReceived)!+2);
+  const mine=await createPlayerService(h.db).getMine(id);
+  expect(mine.recruiting).toMatchObject({qualifiedCount:1,restored:2});
+  expect(mine.rating).toBe(Math.floor(computePlayerRating([{score:history.matchScore+2*49/80,raterCount:3}])));
+  expect(after.dayRanking).toEqual(before.dayRanking);
+  expect(after.recapRatings).toEqual(before.recapRatings);
+  const podiumAfter=await loadPodiumCardData(h.db,f.match.slug,f.now);
+  expect(podiumAfter?.players.map(p=>({id:p.id,day:p.dayRating,rank:p.rank,adjustment:p.adjustment})))
+   .toEqual(podiumBefore?.players.map(p=>({id:p.id,day:p.dayRating,rank:p.rank,adjustment:p.adjustment})));
+  expect((await loadResultCardData(h.db,f.match.slug,f.now))?.mvp?.dayRating).toBe(resultBefore?.mvp?.dayRating);
+  expect(await f.history()).toEqual(history);
+ });
  it('keeps the old five-minute rule through attendance and vouch-time corrections',async()=>{
   const f=await seed();await revealLegacy(f);
   for(const [minutes,penalty] of [[25,5],[9,2],[45,9],[60,10]]){

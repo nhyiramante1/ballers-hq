@@ -14,6 +14,8 @@ import { FixturesWideContext } from '@/components/organiser/organiser-wide-conte
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { useHomeOgReveal } from '@/hooks/use-home-og-reveal';
+import { RecruitingAnnouncement } from '@/components/referrals/recruiting-announcement';
+import { RecruitingHomeEntry } from '@/components/referrals/recruiting-home-entry';
 import { useWideWebLayout } from '@/hooks/use-wide-web-layout';
 import { isSignedOutFailure, loadFailureMessage } from '@/view-models/load-failure';
 import { fixtureSections, hasAnyFixture, ORGANISER_STEPS } from '@/view-models/organiser-home';
@@ -38,7 +40,7 @@ export function FixturesHome() {
 
   return (
     <Screen wideLayout wideContext={state === 'ready' ? <FixturesWideContext sections={sections} /> : undefined}>
-      <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>
+      <RecruitingHomeEntry profile={viewer} fallback={<ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()} · ORGANISING</ThemedText>} />
       <View style={styles.titleRow}>
         <ThemedText type="section" accessibilityRole="header" style={styles.title}>Fixtures</ThemedText>
         {hasAnyFixture(sections) && !wideWeb && (
@@ -86,6 +88,7 @@ export function FixturesHome() {
         </>
       )}
       <FeedbackEntry placement="home" />
+      <RecruitingAnnouncement profile={viewer} />
     </Screen>
   );
 }

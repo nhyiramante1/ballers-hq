@@ -7,11 +7,10 @@ import { ActionButton } from '@/components/ui/action-button';
 import { Avatar } from '@/components/ui/avatar';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { BlockedMark } from '@/components/player/blocked-mark';
-import { PlayerBadge } from '@/components/player/player-badge';
+import { AchievementBadge, achievementBadge } from './achievement-badge';
 import { SquadRoleMark, squadRoleLabel } from '@/components/player/squad-role-mark';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { showsFoundingBadge } from '@/view-models/founding-member';
 import { ratingCopy, showsReliabilityMark, squadShowRateCopy } from '@/view-models/player';
 
 /** A balanced squad tile: identity left, live stats through the middle, actions right. */
@@ -72,9 +71,9 @@ export function PlayerRow({
         Overhanging read as a sticker stuck onto the card; inset, it reads as printed on it, and it
         cannot be clipped by a parent that sets `overflow` later.
       */}
-      {showsFoundingBadge(player) && (
+      {achievementBadge(player) && (
         <View style={styles.founderCorner} pointerEvents="none">
-          <PlayerBadge kind="founder" />
+          <AchievementBadge player={player} />
         </View>
       )}
       <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="roster" />

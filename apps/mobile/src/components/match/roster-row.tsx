@@ -7,6 +7,7 @@ import { ActionButton } from '@/components/ui/action-button';
 import { RowAction } from '@/components/ui/row-action';
 import { arrivalStatusLabel } from '@/view-models/match';
 import { Avatar } from '@/components/ui/avatar';
+import { AchievementBadge } from '@/components/player/achievement-badge';
 import { ReliabilityBadge } from '@/components/ui/reliability-badge';
 import { BlockedMark } from '@/components/player/blocked-mark';
 import { SquadRoleMark, squadRoleLabel } from '@/components/player/squad-role-mark';
@@ -53,7 +54,9 @@ export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, bl
   return (
     <View accessibilityLabel={label} style={styles.wrap}>
     <View style={styles.row}>
-      <Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
+      <View><Avatar displayName={player.displayName} avatarUrl={player.avatarUrl} size="sm" />
+        <View style={{ position: 'absolute', right: -4, bottom: -4 }}><AchievementBadge player={player} size="xs" /></View>
+      </View>
       <View style={styles.identity}>
         <ThemedText numberOfLines={1}>{player.displayName}</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">{fairArrivalLabel(player) ?? (player.arrangedArrivalAt && !player.checkedInAt ? 'Coming later · on the bench' : player.isVerified ? player.rsvp : 'Pending approval')}</ThemedText>
@@ -63,11 +66,8 @@ export function RosterRow({ player, squadRole, onApprove, onReject, onRemove, bl
         the name while the reliability badge sat out here, so the two never agreed on a vertical
         position. They say the same kind of thing about a person and now sit together.
 
-        **The founding badge is deliberately absent here**, unlike the squad roster: `MatchPlayer`
-        carries no `isFoundingMember` — it is on `PlayerSummary` only — so putting it on a match
-        roster needs a contract addition, which is the owner's to grant and has not been asked for.
-        Rendering nothing is the honest answer until it is; guessing from `userId` would be a second
-        source for a fact the server already owns.
+        #363 adds the server-selected achievement at the avatar. It never shares the role/reliability
+        row and never infers eligibility from identity or attendance on the client.
       */}
 
       {/*

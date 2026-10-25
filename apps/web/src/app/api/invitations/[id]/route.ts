@@ -4,6 +4,7 @@ import { apiResponse, parseId, parseJson, requireUserId } from "@/server/http";
 import { notifySquadMemberJoined } from "@/server/push/squad-events";
 import { bestEffortApnsSender } from "@/server/push/runtime";
 import { respondToInvitation } from "@/server/squad/invitations";
+import { notifyRecruitQualified } from '@/server/push/recruiting-events';
 
 /**
  * `POST /api/invitations/{id}` — accept or decline — CV-77.
@@ -28,6 +29,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     // An accepted invitation tells the rest of the squad (owner, 2026-10-01), after commit.
     if (notification) await notifySquadMemberJoined(db, bestEffortApnsSender(), notification);
+    if (input.accept) await notifyRecruitQualified(db, bestEffortApnsSender(), userId);
     return { ok: true };
   });
 }

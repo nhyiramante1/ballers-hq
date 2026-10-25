@@ -17,6 +17,8 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { useMatches } from '@/hooks/use-matches';
 import { useHomeOgReveal } from '@/hooks/use-home-og-reveal';
+import { RecruitingAnnouncement } from '@/components/referrals/recruiting-announcement';
+import { RecruitingHomeEntry } from '@/components/referrals/recruiting-home-entry';
 import { useTheme } from '@/hooks/use-theme';
 import { canShareMatch } from '@/lib/share-match';
 import { CenteredLoadingScreen } from '@/components/ui/loading-ball';
@@ -131,7 +133,7 @@ export function HomeScreen() {
     <Screen scrollRef={pull.scrollRef} scrollProps={pull.scrollProps} wideLayout
       leadingControl={<View testID="home-header" style={styles.titleRow}>
         <View style={styles.identity}>
-          <ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>
+          <RecruitingHomeEntry profile={viewer} fallback={<ThemedText type="caption" themeColor="primary">{APP_NAME.toUpperCase()}</ThemedText>} />
           <ThemedText type="section" numberOfLines={1}>{homeTitle(viewer)}</ThemedText>
         </View>
         {state === 'ready' && <CornerActionButton glyph="+" label="NEW MATCH" accessibleLabel="Call a new match"
@@ -190,6 +192,7 @@ export function HomeScreen() {
         {!wideWeb && run && <YourRunCard run={run} />}
       </>}
       <FeedbackEntry placement="home" />
+      <RecruitingAnnouncement profile={viewer} />
     </Screen>
   );
 }

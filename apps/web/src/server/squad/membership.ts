@@ -4,6 +4,8 @@ import { normalizeSquadHandle, squadCrest } from "@campus-ball/shared/squad";
 import { resolveSquadTimeZone } from "@campus-ball/shared/time";
 import type { CreateSquadInput, Squad, SquadSearchResult } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import { prepareRecruitQualification, recordRecruitQualification } from '../referrals/reward-notice';
+import { retryPostgresDeadlock } from '../account/delete';
 import type { DbLike } from "../match/repository";
 import { acceptableName } from "../moderation/name-filter";
 import { loadSquadResultRecords } from "./results";
@@ -304,7 +306,7 @@ export async function createSquad(
   }
 
   try {
-    return await db.transaction(async (tx) => {
+    return await retryPostgresDeadlock(() => db.transaction(async (tx) => {
       const [existing] = await tx
         .select({ id: squads.id })
         .from(squads)
@@ -333,7 +335,9 @@ export async function createSquad(
         timezone: resolveSquadTimeZone(args.input.timezone),
       }).returning();
       if (!squad) throw new Error("Squad insert returned no row");
+      const qualification = await prepareRecruitQualification(tx, args.userId);
       await tx.insert(squadMembers).values({ squadId: squad.id, userId: args.userId, role: "owner" });
+      await recordRecruitQualification(tx, qualification);
 
       return {
         resultRecord: { wins: 0, draws: 0, losses: 0, disputesRaised: 0, unreportedAsHome: 0 },
@@ -348,7 +352,7 @@ export async function createSquad(
         timezone: squad.timezone,
         visibility: squad.visibility,
       };
-    });
+    }));
   } catch (error) {
     // The pre-check gives the common path a useful message, while the unique index settles
     // concurrent creates. Map the loser's 23505 to the same contract error instead of leaking
@@ -436,7 +440,7 @@ export async function joinSquadWithNotice(
   db: Db,
   args: { squadId: string; userId: string },
 ): Promise<{ squad: Squad; notification: SquadJoinNotice | null }> {
-  return db.transaction(async (tx) => {
+  return retryPostgresDeadlock(() => db.transaction(async (tx) => {
     const { squad, inserted } = await joinSquadMembership(tx, args);
 
     /**
@@ -473,7 +477,7 @@ export async function joinSquadWithNotice(
       },
       notification,
     };
-  });
+  }));
 }
 
 /**
@@ -544,10 +548,12 @@ export async function joinSquadMembership(
     }
   }
 
+  const qualification = await prepareRecruitQualification(db, args.userId);
   const inserted = await db.insert(squadMembers)
     .values({ squadId: args.squadId, userId: args.userId })
     .onConflictDoNothing()
     .returning({ id: squadMembers.id });
+  if (inserted.length) await recordRecruitQualification(db, qualification);
 
   return { squad, inserted: inserted.length === 1 };
 }

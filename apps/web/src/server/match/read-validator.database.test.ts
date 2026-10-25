@@ -53,12 +53,17 @@ describe('match validators against PostgreSQL', () => {
   it('skips the actual detail/list loaders on unchanged requests and isolates viewers', async () => {
     const fixture = await seed();
     const service = createMatchService(harness.db);
+    // /me intentionally allocates a missing invite code once. Settle that real
+    // profile write before measuring requests whose database state is unchanged.
+    await createPlayerService(harness.db).getMine(fixture.people[0]!.id, true, true);
     for (const list of [false, true]) {
       const url = list ? 'https://ball.example/api/matches' : `https://ball.example/api/matches/${fixture.match.id}`;
       const build = vi.fn((userId: string) => list ? service.list(userId, true, true, true) : service.get(fixture.match.id, userId, undefined, true, true));
       const full = await matchReadResponse(new Request(url), build, harness.db);
       expect(full.status).toBe(200); expect(full.headers.get('ETag')).toBeTruthy();
+      const generation = await matchReadGeneration(harness.db);
       await createPlayerService(harness.db).getMine(fixture.people[0]!.id, true, true);
+      expect(await matchReadGeneration(harness.db)).toBe(generation);
       build.mockClear();
       const unchanged = await matchReadResponse(new Request(url, { headers: { 'If-None-Match': full.headers.get('ETag')! } }), build, harness.db);
       expect(unchanged.status).toBe(304); expect(await unchanged.text()).toBe(''); expect(build).not.toHaveBeenCalled();
@@ -66,6 +71,29 @@ describe('match validators against PostgreSQL', () => {
       expect((await matchReadResponse(new Request(url, { headers: { 'If-None-Match': full.headers.get('ETag')! } }), build, harness.db)).status).toBe(200);
       expect(build).toHaveBeenCalledTimes(1);
     }
+  });
+
+  it('invalidates once for a real invite-code bootstrap and then retains 304s across stable /me reads', async () => {
+    const fixture = await seed();
+    const service = createMatchService(harness.db);
+    const url = `https://ball.example/api/matches/${fixture.match.id}`;
+    const build = vi.fn((userId: string) => service.get(fixture.match.id, userId, undefined, true, true));
+    const before = await matchReadGeneration(harness.db);
+    const initial = await matchReadResponse(new Request(url), build, harness.db);
+    expect(await matchReadGeneration(harness.db)).toBe(before);
+    const mine = await createPlayerService(harness.db).getMine(fixture.people[0]!.id, true, true);
+    expect(mine.recruiting?.code).toMatch(/^[A-Z2-9]{6}$/);
+    const bootstrapped = await matchReadGeneration(harness.db);
+    expect(bootstrapped).not.toBe(before);
+    const refreshed = await matchReadResponse(new Request(url, { headers: { 'If-None-Match': initial.headers.get('ETag')! } }), build, harness.db);
+    expect(refreshed.status).toBe(200);
+    expect(await matchReadGeneration(harness.db)).toBe(bootstrapped);
+    build.mockClear();
+    await createPlayerService(harness.db).getMine(fixture.people[0]!.id, true, true);
+    expect(await matchReadGeneration(harness.db)).toBe(bootstrapped);
+    const unchanged = await matchReadResponse(new Request(url, { headers: { 'If-None-Match': refreshed.headers.get('ETag')! } }), build, harness.db);
+    expect(unchanged.status).toBe(304);
+    expect(build).not.toHaveBeenCalled();
   });
 
   it.each(['rsvp', 'check-in', 'lineup', 'result', 'rating', 'reveal', 'venue', 'role', 'guest',

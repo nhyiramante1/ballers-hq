@@ -389,10 +389,20 @@ describe('lean match list equals the original detail-derived summaries', () => {
       spy.mockClear();
       const meStart = performance.now();
       await createPlayerService(h.db).getMine(people.owner);
-      const me = {
+      const coldMe = {
         queries: spy.mock.calls.length,
         milliseconds: Math.round((performance.now() - meStart) * 100) / 100
       };
+      // The first /me allocates its missing invite code (four fixed statements).
+      // Compare the existing OG-heal surcharge against the same warmed profile,
+      // rather than comparing an initialized profile with an uninitialized one.
+      spy.mockClear();
+      const warmMeStart = performance.now();
+      await createPlayerService(h.db).getMine(people.owner);
+      const me = { queries: spy.mock.calls.length,
+        milliseconds: Math.round((performance.now() - warmMeStart) * 100) / 100 };
+      expect(me.queries).toBe(6);
+      expect(coldMe.queries).toBe(me.queries + 4);
       vi.stubEnv('FOUNDING_MEMBER_CUTOFF', '2099-01-01T00:00:00Z');
       spy.mockClear();
       await createPlayerService(h.db).getMine(people.owner);
@@ -417,6 +427,7 @@ describe('lean match list equals the original detail-derived summaries', () => {
           oneMatch: small.queries,
           sixteenMatches: large.queries
         },
+        coldMe,
         me,
         eligibleMe,
         runtime: 'PGlite, same migrated disposable database, one warmed sample, excludes network latency'

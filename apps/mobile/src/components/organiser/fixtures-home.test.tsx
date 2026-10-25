@@ -3,6 +3,7 @@ import { type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo-router', () => ({ router: { push: vi.fn() } }));
+vi.mock('@/components/referrals/recruiting-announcement', () => ({ RecruitingAnnouncement: () => null }));
 vi.mock('react-native', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
   return {

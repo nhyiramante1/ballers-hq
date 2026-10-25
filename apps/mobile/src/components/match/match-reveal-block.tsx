@@ -33,7 +33,7 @@ export function MatchRevealBlock({ match, viewerId, ratingsFirst = false }: { ma
 
   const personal = data ? <>
     <ThemedText type="section">Your rating</ThemedText>
-    <PersonalRatingCard data={data} />
+    <PersonalRatingCard data={data} onRestore={() => router.push('/recruiting' as never)} />
     <ActionButton label="See who rated you" tone="secondary" onPress={() => router.push(`/ratings-received/${match.id}` as never)} />
   </> : match.ratingReceived?.status === 'not_enough' ? <Section title="Your rating">
     <ThemedText themeColor="textSecondary">{insufficientRevealCopy(match)}</ThemedText>

@@ -19,6 +19,7 @@ import {
 import { acceptsMatchActions, countsAsConfirmed } from "@campus-ball/shared/match-rules";
 import type { OrganizerFixtureDeletionResolution } from "@campus-ball/shared";
 import { ApiError } from "../errors";
+import { recordRecruitRewardExit } from '../profile/recruiting';
 import { loadMatchForUpdate, recordEvent } from "../match/repository";
 import { deriveStatus } from "../match/state";
 import { transferHostLocked } from "../match/host";
@@ -374,6 +375,7 @@ async function deleteAccountOnce(
      * the person staying signed in or receiving notifications for a squad they have left.
      */
     await tx.delete(accounts).where(eq(accounts.userId, args.userId));
+    await recordRecruitRewardExit(tx, args.userId, now);
     await tx.delete(sessions).where(eq(sessions.userId, args.userId));
     await tx.delete(pushTokens).where(eq(pushTokens.userId, args.userId));
     await tx.delete(webPushSubscriptions).where(eq(webPushSubscriptions.userId, args.userId));

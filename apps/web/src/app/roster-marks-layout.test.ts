@@ -52,8 +52,8 @@ describe("roster marks share one row — CV-116", () => {
    */
   it("shows the founding badge in the squad roster's corner, not among the status marks", () => {
     const source = mobile("components", "player", "player-row.tsx");
-    expect(source).toContain("showsFoundingBadge(player)");
-    expect(source).toContain('kind="founder"');
+    expect(source).toContain("achievementBadge(player)");
+    expect(source).toContain('<AchievementBadge player={player}');
     expect(source).toContain("founderCorner");
 
     const marks = source.indexOf("styles.marks");
@@ -65,7 +65,9 @@ describe("roster marks share one row — CV-116", () => {
    * rendering it there would need a contract addition the owner has not granted. Pinned so a
    * later seat does not "fix" the inconsistency by deriving it from something else.
    */
-  it("does not put the founding badge on the match roster", () => {
-    expect(mobile("components", "match", "roster-row.tsx")).not.toContain('kind="founder"');
+  it("uses the server's one chosen achievement on the match roster without inferring OG eligibility", () => {
+    const source = mobile("components", "match", "roster-row.tsx");
+    expect(source).toContain('<AchievementBadge player={player}');
+    expect(source).not.toContain('kind="founder"');
   });
 });

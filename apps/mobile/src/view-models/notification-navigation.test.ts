@@ -4,6 +4,11 @@ import { MATCH_CHECK_IN_NOTIFICATION_ACTION } from '@campus-ball/shared/reminder
 import { notificationDestination, notificationResponseDestination, notificationRoute } from './notification-navigation';
 
 describe('notificationRoute', () => {
+  it('opens recruiting directly without resolving it as a match slug', () => {
+    expect(notificationRoute({ url: '/recruiting' })).toBe('/recruiting');
+    expect(notificationDestination({ url: '/recruiting' }, vi.fn())).toBe('/recruiting');
+    expect(notificationRoute({ url: '/recruiting?redirect=/account' })).toBeNull();
+  });
   it('opens an OG nudge at the explicit check-in screen and refuses unsafe paths', () => {
     const url = '/check-in/11111111-1111-4111-a111-111111111111', refresh = vi.fn();
     const data = { url, kind: 'og_check_in' };

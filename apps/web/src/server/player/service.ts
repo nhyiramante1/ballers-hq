@@ -34,10 +34,12 @@ import { ApiError } from "../errors";
 import { normalizedSnapHandle } from "../match/guest";
 import { matchEndsAt } from "../match/state";
 import { acceptableName } from "../moderation/name-filter";
-import { env } from "@/lib/env";
 import { profileVisibleTo } from "./visibility";
 import { dayRatingProfiles } from '@campus-ball/db';
 import { dayRatingVisible, hasDayRatingColumn } from '../profile/day-rating';
+import { loadRecruiting, type RecruitingView } from '../profile/recruiting';
+import { createReferralService } from '../referrals/service';
+import { foundingMemberEligible } from '../profile/founding-member';
 
 export type PlayerProfileView = {
   userId: string | null;
@@ -70,6 +72,7 @@ export function toPlayerSummary(
   histories: ReadonlyMap<string, MatchOutcome[]>,
   supportsSocialPlatform = true,
   mvpAwards = 0,
+  recruiting?: RecruitingView,
 ): PlayerSummary | null {
   const userId = view.userId;
   if (!userId) return null;
@@ -90,7 +93,8 @@ export function toPlayerSummary(
     socialPlatform: supportsSocialPlatform ? socialPlatform : "snapchat",
     positions: view.profile?.positions ?? [],
     jerseyNo: view.profile?.jerseyNo ?? null,
-    rating: view.profile ? displayRating(view.profile.rating) : null,
+    rating: view.profile ? displayRating(recruiting?.rating ?? view.profile.rating) : null,
+    ...(recruiting ? { displayedBadge: recruiting.displayedBadge } : {}),
     isProvisional: matchesPlayed < PROVISIONAL_MATCHES,
     matchesPlayed,
     mvpAwards,
@@ -114,9 +118,7 @@ export function toPlayerSummary(
  * before anyone chose a date, which is a claim about people rather than a missing feature.
  */
 export function isFoundingMember(createdAt: Date | null): boolean {
-  const cutoff = env.foundingMemberCutoff;
-  if (cutoff === null || createdAt === null) return false;
-  return createdAt.getTime() < cutoff.getTime();
+  return foundingMemberEligible(createdAt);
 }
 
 export function toPlayerSummaries(
@@ -124,6 +126,7 @@ export function toPlayerSummaries(
   histories: ReadonlyMap<string, MatchOutcome[]>,
   supportsSocialPlatform = true,
   mvpAwards: ReadonlyMap<string, number> = new Map(),
+  recruiting: ReadonlyMap<string, RecruitingView> = new Map(),
 ): PlayerSummary[] {
   return views.flatMap((view) => {
     if (isDemoHost(view.userId)) return [];
@@ -132,6 +135,7 @@ export function toPlayerSummaries(
       histories,
       supportsSocialPlatform,
       view.userId ? mvpAwards.get(view.userId) ?? 0 : 0,
+      view.userId ? recruiting.get(view.userId) : undefined,
     );
     return summary ? [summary] : [];
   });
@@ -313,10 +317,7 @@ export type PlayerService = {
 };
 
 export function createPlayerService(db: Db = getDb()): PlayerService {
-  // Named rather than `this.get`, so `update` still works for a caller who destructures the
-  // service — which the route does not do today and should not have to know not to.
-  const service: PlayerService = {
-    async get(playerId, viewerId, supportsSocialPlatform = true) {
+    async function loadSummary(playerId: string, viewerId: string, supportsSocialPlatform = true) {
       assertVisiblePlayerId(playerId);
       const [view] = await db
         .select({
@@ -330,23 +331,29 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         .where(and(eq(users.id, playerId), profileVisibleTo(db, viewerId)));
       if (!view) throw new ApiError("not_found", "Player not found");
 
-      const [histories, awards] = await Promise.all([
+      const [histories, awards, recruiting] = await Promise.all([
         loadHistories(db, [playerId], new Date()),
         loadMvpAwardCounts(db, [playerId]),
+        loadRecruiting(db, [playerId]),
       ]);
       const summary = toPlayerSummary(
         view,
         histories,
         supportsSocialPlatform,
         awards.get(playerId) ?? 0,
+        recruiting.get(playerId),
       );
       if (!summary) throw new ApiError("not_found", "Player not found");
-      return summary;
+      return { summary, rewards: recruiting.get(playerId) };
+    }
+  const service: PlayerService = {
+    async get(playerId, viewerId, supportsSocialPlatform = true) {
+      return (await loadSummary(playerId, viewerId, supportsSocialPlatform)).summary;
     },
 
     async getMine(playerId, supportsAppMode = true, supportsSocialPlatform = true) {
-      const [summary, preference] = await Promise.all([
-        service.get(playerId, playerId, supportsSocialPlatform),
+      const [loaded, preference] = await Promise.all([
+        loadSummary(playerId, playerId, supportsSocialPlatform),
         db.select({
           showDayRating: dayRatingVisible(),
           notificationsEnabled: profiles.matchNotificationsEnabled,
@@ -366,6 +373,7 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           .from(profiles)
           .where(eq(profiles.userId, playerId)),
       ]);
+      const { summary, rewards } = loaded;
       const row = preference[0];
       if (!row) throw new ApiError("not_found", "Player not found");
       // Only route check-ins carry measured-location fields. Vouches and host additions
@@ -382,8 +390,21 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
           )`)).returning({ at: profiles.ogBadgeRevealedAt });
         if (revealed?.at) summary.ogBadgeRevealedAt = revealed.at.toISOString();
       }
+      if (rewards && !rewards.code) rewards.code = (await createReferralService(db).summary(playerId)).code;
+      // A self-healed OG reveal above must be reflected immediately in the badge projection.
+      if (rewards && summary.isFoundingMember && summary.ogBadgeRevealedAt && !rewards.earnedBadges.includes('founder')) {
+        rewards.earnedBadges.push('founder');
+        rewards.displayedBadge ??= 'founder';
+      }
       return {
         ...summary,
+        ...(rewards ? { displayedBadge: rewards.displayedBadge, recruiting: {
+          code: rewards.code, qualifiedCount: rewards.qualifiedCount, latenessLost: rewards.latenessLost,
+          restored: rewards.restored, banked: rewards.banked, earnedBadges: rewards.earnedBadges,
+          invitesToNextRating: rewards.invitesToNextRating, targetRating: rewards.targetRating,
+          invitesToRecoverAll: rewards.invitesToRecoverAll,
+          latestDeductionId: rewards.latestDeductionId, unseenLateness: rewards.unseenLateness,
+        } } : {}),
         showDayRating: row.showDayRating,
         matchNotificationsEnabled: row.notificationsEnabled,
         matchCallsNotificationsEnabled: row.matchCallsNotificationsEnabled,
@@ -426,6 +447,43 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         : { ...rest, ...(rawInput.snapHandle !== undefined ? { socialPlatform: "snapchat" as const } : {}) };
       void requestedPlatform;
       assertVisiblePlayerId(playerId);
+      if (input.recruitingSeen !== undefined) {
+        if (Object.entries(input).some(([key, value]) => key !== 'recruitingSeen' && value !== undefined)) {
+          throw new ApiError('validation_failed', 'Mark recruiting seen separately from profile changes.');
+        }
+        await db.transaction(async tx => {
+          await tx.select({ id: profiles.userId }).from(profiles).where(eq(profiles.userId, playerId)).for('update');
+          const [audit] = await tx.select({ id: events.id }).from(events).where(and(
+            eq(events.id, input.recruitingSeen!),
+            inArray(events.kind, ['rating.lateness.applied', 'rating.lateness.corrected']),
+            sql`${events.payload}->'players' ? ${playerId}`,
+            sql`coalesce((${events.payload}->'players'->${playerId}->>'penalty')::double precision, 0) > 0`,
+          ));
+          if (!audit) throw new ApiError('validation_failed', 'That lateness deduction is not yours.');
+          const [seen] = await tx.select({ id: events.id }).from(events).where(and(
+            eq(events.userId, playerId), eq(events.kind, 'profile.recruiting.seen'),
+            sql`${events.payload}->>'deductionId' = ${audit.id}`,
+          )).limit(1);
+          if (!seen) await tx.insert(events).values({ userId: playerId, kind: 'profile.recruiting.seen',
+            payload: { deductionId: audit.id }, createdAt: sql`clock_timestamp()` });
+        });
+        return service.getMine(playerId, supportsAppMode, supportsSocialPlatform);
+      }
+      if (input.displayedBadge !== undefined) {
+        if (Object.entries(input).some(([key, value]) => key !== 'displayedBadge' && value !== undefined)) {
+          throw new ApiError('validation_failed', 'Save your badge separately from other profile changes.');
+        }
+        await db.transaction(async tx => {
+          await tx.select({ id: profiles.userId }).from(profiles).where(eq(profiles.userId, playerId)).for('update');
+          const rewards = (await loadRecruiting(tx, [playerId])).get(playerId);
+          if (!rewards?.earnedBadges.includes(input.displayedBadge!)) {
+            throw new ApiError('validation_failed', 'Choose a badge you have earned.');
+          }
+          await tx.insert(events).values({ userId: playerId, kind: 'profile.badge.selected',
+            createdAt: sql`clock_timestamp()`, payload: { badge: input.displayedBadge } });
+        });
+        return service.getMine(playerId, supportsAppMode, supportsSocialPlatform);
+      }
       if (input.appMode !== undefined && !supportsAppMode) {
         throw new ApiError("forbidden", "This app version cannot change account mode");
       }
@@ -574,11 +632,12 @@ export function createPlayerService(db: Db = getDb()): PlayerService {
         .orderBy(asc(profiles.displayName))
         .limit(query ? 20 : 10_000);
       const userIds = views.map((view) => view.userId);
-      const [histories, awards] = await Promise.all([
+      const [histories, awards, recruiting] = await Promise.all([
         loadHistories(db, userIds, new Date()),
         loadMvpAwardCounts(db, userIds),
+        loadRecruiting(db, userIds),
       ]);
-      return toPlayerSummaries(views, histories, supportsSocialPlatform, awards);
+      return toPlayerSummaries(views, histories, supportsSocialPlatform, awards, recruiting);
     },
   };
 

@@ -1,3 +1,267 @@
+# #386 recruiting full-database gate regressions. Codex Third, 2026-10-24.
+
+Same branch codex-third/review-363, runtime base a3875264 unchanged. Reproduced both
+reported failures: first /me intentionally provisions a missing invite code, four
+extra fixed queries and one real profile write. Its generation change correctly
+invalidates a pre-bootstrap tag once. Warm reads stay read-only at6 queries; existing
+OG heal adds1. Tests now distinguish cold bootstrap from unchanged requests and
+assert the committed-write invalidation explicitly. No validator or runtime change.
+
+Fixed budgets: cold /me10, warm6, warm+OG7; one/16-match summary batches both15
+(ceiling unchanged), complete list20 versus legacy429. Both full files51 tests PASS;
+final budget rerun PASS; web typecheck and diff check PASS. Whole database project:
+68 files / 1,119 tests PASS (one fork worker, 185 seconds).
+Details: docs/product/RECRUITING_DB_REGRESSIONS_386.md. No fast/native/concurrency/
+release repetition, production query/write or publication for test-only changes.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: rerun merge gate on this exact branch with prior privacy/countdown fixes.
+Owner approval before main push, production/server or app/live/OTA publication.
+
+# #382 parent + child recruiting re-review accepted. Codex Third, 2026-10-24.
+
+Review branch codex-third/review-363 starts from author be6bb05c, merges current
+main de514612 (65af3b8d), then accepted child/privacy review 2ad2a56f (8eff9e5d).
+Both are ancestors. Resolved WORKPLAN and podium import conflicts by retaining
+both histories/projections and main's recorded podium rule. Podium selection and
+version functions match main exactly. No P1 blocker remains under the owner's
+amended immediate-credit/seven-day policy; adapted #374 witnesses pass.
+
+P2 fixed: fractional day losses 6.75 + 7.25 could total just above 14 and ask for
+four remaining recruits instead of three after 8 points returned. Aggregate
+near-integer normalization preserves real fractions. Independent closed-form
+allocation/weighted-formula + linear countdown oracle failed before / passes all
+600 cases after. Stored/public day scores, history and reliability stay unchanged.
+
+Initial focused 13 files / 120 tests PASS. Accounting/oracle 2 / 19 PASS. Final
+combined database gate 12 / 180 PASS; all four typechecks PASS. Poster-version
+HTTP/cache 1 / 7 PASS; full fast gate 481 files / 4,247 tests PASS (295 seconds). Six 393px partial/full/no-loss light/dark
+captures reviewed; native device/Share/playback and production were not exercised.
+Report: docs/product/RECRUITING_REWARDS_REVIEW_382.md. The #381 parent integration
+prerequisite is satisfied by this combined tree; use it rather than author-only tips.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: gate this exact combined branch and retain all reviewed fixes. Separate
+owner confirmation before main push, production/server/app/live/OTA publication.
+
+# #381 review of #378: accepted with two P2 privacy fixes. Codex Third, 2026-10-24.
+
+Reviewed final author tip 24df41e0 (including Home pulse + static popup replica)
+only over parent be6bb05c. Review branch codex-third/review-378. No P1 blocker in
+this child delta. Fixed reward notices naming a recruit blocked in either direction,
+and delayed notices naming a deleted mature recruit from a stored snapshot. Uses
+the shared bidirectional block helper and a live recruit-account delivery guard.
+Three DB witnesses fail before / pass after; each preserves 2 restored day points.
+Qualification/accounting and the parent's seven-day rule are unchanged.
+
+Seen markers are audit-owned server events; stale devices cannot clear newer loss.
+Reviewed compact Home busy/seen/zero light/dark and both final popup captures. Both
+Home modes expose the same chip, no Profile-tab dot; static popup shares the exact
+component and leaves Reduce Motion/pulse off. Existing reveal notification carries
+lateness recovery once; qualification snapshots and delivery claims cover all four
+paths, Results preference, cap, zero-loss and early departure.
+
+Fixed focused gate 11 files / 72 tests PASS. Broader lifecycle DB gate 11 files /
+166 tests PASS. All four workspace typechecks PASS. Full fast gate: 476 files /
+4,213 tests PASS (one fork worker, 290 seconds).
+Details/commands/limits: docs/product/RECRUITING_HOME_NOTIFICATIONS_REVIEW_381.md.
+No real APNs/device/native playback, production data, main merge or publication.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: retain this branch's privacy fixes, integrate #380 and run the combined
+merge gate. Parent #380 accounting acceptance remains separate; if its review
+branch changes, those changes must be included before the combined gate. Owner
+confirmation required before main push, server or app/live/OTA publication.
+
+# #378 Compact Home recovery shortcut, server seen state and pushes: review handoff. Codex New, 2026-10-24.
+
+## Owner visual revision, 22:12 feedback
+
+### Additional popup replica request, 22:23
+
+The one-time announcement now includes the real `RecruitingHomeShortcut` chip component,
+not a separately drawn imitation, with its red badge and `Find it on Home, above your
+name`. Its static mode starts no pulse or OS preference listener. The example is
+tappable and shares the same open/close action as the retained `See my restored points`
+button. Home's default focus-scoped pulse and zero-loss visibility are unchanged.
+Updated light/dark popup previews are `review/recruiting/popup-*-393.png`.
+Backend behavior and once-only announcement/device marker policy are unchanged.
+Popup/shortcut/lifecycle gates: **5 files / 16 tests PASS**, including three additional
+component-identity/static-focus/navigation cases added after the broad fast run began.
+All four typechecks PASS. Light/dark popup renders pass the 393px layout check; the
+existing Home visibility/pulse tests stay green. Full application fast gate totals
+below remain applicable; no backend database gate was repeated for this visual change.
+
+### Header chip and badge revision
+
+Same child branch, superseding the e2c4a21e bare-link visual. The identity-caption slot
+is retained, now with a compact filled/outlined chip and chevron. Its 21px painted
+surface uses the existing whitespace, with unchanged header layout height. The badge
+is 18px including the border (14px red centre), instead of the original 8px dot.
+A gentle 1.4-second opacity/scale pulse runs only while focused and unseen, and only
+after the OS explicitly permits motion. Reduce Motion/unknown/error states remain
+static; live OS changes and stale query races are handled. Seen/unmount/blur stops
+the loop and removes the listener. Backend and notification behavior are unchanged.
+
+Visual revision gates: **475 fast files / 4,210 tests PASS**; focused lifecycle + Home
+render gate **2 files / 8 tests PASS**; all four typechecks and diff check PASS.
+Updated busy/empty, unseen/seen/zero 393px light/dark captures pass overflow, equal
+header-height, minimum chip-height and badge-size checks. Native animation/device
+playback is not claimed by the static PNGs. Independent review #381 remains the next
+stage after the revised tip is pushed. Reasoning: medium; publication needs owner approval.
+
+## Initial #378 implementation and behavior verification
+
+Branch `codex-new/recruiting-home-notifications`, based on #375 `be6bb05c`.
+The #375 review tip remains frozen on `codex-new/recruit-restore-badges`.
+
+Owner's busy-Home correction implemented: no full-width pill or extra content row.
+`↺ Win back lateness` replaces the existing brand-caption slot above the player name
+while recovery is possible. It has the red dot only for an unseen positive deduction,
+and restores the brand caption when nothing remains. Both Home modes expose it;
+the Profile tab stays unchanged. Expanded touch target, no additional header height.
+
+The server owns `profile.recruiting.seen` events, validated against the authenticated
+player's audit UUID. The screen marks only the audit it rendered, so old-device writes
+cannot clear a newer deduction or regress a newer seen marker. New/increased lateness
+corrections bring the dot back; reductions do not. The marker fields stay private.
+No additional Home request, polling, migration, dependency or native-config change.
+
+Recovery copy is folded into the existing personal reveal push, not a second push.
+Qualification notices snapshot the actual returned day-point delta transactionally
+under the inviter profile lock (join, invitation, create, apply-code-after-membership).
+Post-commit senders use deterministic delivery claims, Results/global opt-outs and
+eligibility checks. At the cap they announce only the points actually returned;
+zero-return qualifiers and early departures cause no reward push. Delivery is best
+effort at-most-once using the existing iOS APNs transport, not a guaranteed outbox retry.
+
+Busy and empty Home previews in both themes, unseen/seen/zero recovery:
+`review/recruiting-home/home-*-393.png`. Busy first-screen crops: `*-393-top.png`.
+Actual Home/check-in/rating/match components are used; native gestures/media and the
+Screen shell are isolated. Edge verifies 393px width and equal header height across
+all recovery states. The rejected full-width previews remain in `before/`.
+
+Validation: full fast **474 files / 4,204 tests PASS**; focused migrated PostgreSQL
+**12 files / 193 tests PASS**; all four workspace typechecks PASS; diff check PASS.
+Final compact-header preview rerun: **1 file / 2 tests PASS**, all 12 scene/theme/state
+captures pass width/height checks. No native APNs/device/login/touch E2E, production
+write, main push or publication was performed. Details and reproduction:
+`docs/product/RECRUITING_HOME_NOTIFICATIONS.md`.
+
+Next owner: Claude New, to assign independent review. Reasoning: medium. Immediate
+next action: review this child branch together with #363/#375, including snapshot
+locks, seen markers and delivery claims. Owner approval is required for main push
+and publication. Implementation blocker: none.
+
+## #375 Day-rating restoration revision (completed on parent branch)
+
+Supersedes the #363 accounting below. Same branch `codex-new/recruit-restore-badges`.
+Each currently eligible recruit returns a fixed **2 day-rating points** taken for
+lateness in the latest ten qualifying games, newest late game first. The overall is
+recomputed through the normal rater weights and prior, not increased by 2. Stored base,
+history, original audit and public revealed day rankings/podium/result-card/recap stay
+unchanged. The player's private day score includes `latenessRestored` and its detail line.
+
+Imported review witnesses from #374 / `348ff9c2` are now passing with revised day-unit
+expectations. Final 21:35 policy: immediate qualification; one shared seven-day clawback
+window for losing all squad memberships or deleting the account. Mature recruits count
+permanently despite later departure/deletion; suspension always excludes them. Early
+forfeits are recorded transactionally in existing events by leave, manager removal and
+account deletion, preventing later clock-based resurrection. Lifetime attribution is
+unchanged. Mock parity includes durable early exits and saved badge-choice cloning.
+
+Screen and popup say points are returned. Per the latest chat correction, the unnecessary
+"not a bonus" wording has been removed from both. The screen leads with the lost
+amount, caps the returned bar at it, and computes invites to the next floored overall
+through the same real formula. If the cap cannot reach the next whole rating, it counts
+invites to full recovery instead. Cap-reached/no-loss states stop the reward pitch.
+Badge choices and two-recruit threshold are unchanged. Optional fields preserve old wire
+parsing; no migration, dependency, polling or additional announcement request.
+
+393px light/dark previews for partial, full-return and no-loss states are under
+`review/recruiting`; before comparisons from the old component are under `before/`.
+Only component/Edge layout was exercised, not device/native sharing/login or production.
+Temporary baseline source/test files were removed after capturing those comparisons.
+
+Validation after the final seven-day policy: full fast **473 files / 4,200 tests PASS**;
+focused migrated PostgreSQL **11 files / 133 tests PASS**; all four workspace typechecks
+PASS. Final arithmetic/private-reveal/announcement/preview rerun: **6 files / 41 tests
+PASS**, including saved badge-choice cloning and the final copy correction.
+Headless Edge verifies 393px width and no returned-number clipping in both themes. See
+`docs/product/RECRUITING_REWARDS.md` for the new formula and accounting policy.
+
+Next owner: Claude New (merge seat), to assign independent re-review #374.
+Required reasoning: medium. Next: review revised tip and witnesses. Approval required
+before main push/publication: explicit owner approval. No production action performed.
+
+## #363 implementation (historical; accounting superseded by #375 above)
+
+Completed on `codex-new/recruit-restore-badges`, based on `296a20ea`. The owner's
+amendment is implemented: **Recruiter at 2 qualified recruits**, plus one real-account
+Home/Fixtures announcement using local account/device storage and the already fetched
+profile. No extra announcement request or polling. No new migration or dependency.
+
+Each recruit restores 2 overall rating points, capped at the actual weighted loss in
+the current ten qualifying games. Unused credit is banked as the documented reusable
+budget. Stored base ratings, day scores, rating history and reliability remain intact.
+Private/public profile ratings, rosters, lineup generation and podium current ratings
+share the projection. One chosen earned achievement is persisted in the existing event
+log; OG defaults survive, and manager/owner/reliability indicators stay separate.
+
+The owner rejected the first transparency layout as a wall of text. The final screen
+uses a recovered-points hero, recovery meter, invite ticket, two-recruit path and compact
+badge choices; accounting rules are behind **How this works**. Final 393px previews in
+both themes: `review/recruiting/*-393.png`. These are real component previews, not native
+device/login/Share E2E evidence. Details, accounting policy and reproduction commands:
+`docs/product/RECRUITING_REWARDS.md`.
+
+Validation: **473 fast files / 4,188 tests PASS**; **6 database files / 68 tests PASS**;
+all four workspace typechecks PASS; `git diff --check` PASS. Old-wire compatibility,
+latest per-player corrections, profile persistence/refusal, window rollover, suspended/
+deleted recruits, chosen lineup badges and once-only/guest-excluded announcement are
+covered. No production write, main push or publication was performed.
+
+Next owner: Claude New (independent review/merge seat). Required reasoning: high.
+Immediate next action: review this branch, especially the read-time credit policy,
+batched SQL and announcement lifecycle. Release requires owner-approved main push
+and publication. No further implementation blocker is known.
+
+## Initial checkpoint (superseded by the completed implementation above)
+
+Branch `codex-new/recruit-restore-badges`, based on `origin/main` `296a20ea` after
+#362's attribution implementation and migration reached main. Card remains in progress.
+
+Initial shared rules: `packages/shared/src/rating/recruiting.ts` and its tests.
+Each currently qualified recruit supplies 2 overall rating points. The cap is the
+actual weighted overall loss: compare the current qualifying ten-match window's
+adjusted scores with the raw engine scores from its latest reveal/correction audits.
+Using the sum of day-score deductions would restore points never lost from the overall
+rating. Legacy reveals supply no inferred deduction. Inputs must use match-end ordering
+and the existing stable match-ID tie break. No stored history, day score or reliability
+evidence is changed by the pure calculation.
+
+Unused credit is **banked**: the current active qualified count supplies a reusable
+budget, capped afresh on each calculation. It is not a spent-credit ledger. Window
+rollover and loss of eligible recruits reduce the applied credit automatically.
+Recruiter requires 3 qualified recruits. Default achievement badge is the first earned;
+an explicit earned choice overrides it. Existing OG holders retain OG by default.
+An unearned/stale choice falls back; the squad manager mark is a role indicator and
+stays separate from achievement selection.
+
+Verified: 4 focused files / 109 tests PASS (new credit/badge rules plus existing
+rating, lateness and referral rules), shared typecheck PASS, `git diff --check` PASS.
+The feature is **not wired into runtime paths yet**. Remaining: a batched loader using
+active qualified recruits and latest per-player correction audits; one authoritative
+rating projection across profile/roster/lineup reads; persisted badge choice with safe
+pre-migration fallback; profile transparency and badge settings; mock and old-wire
+compatibility; database/integration tests; 393px light/dark screenshots; full typecheck
+and fast gate. No production write or migration was performed. No feature completion
+or rollout is claimed by this checkpoint.
+
+Next owner: Codex New. Required reasoning: high. Immediate next action: integrate the
+shared rules with the existing profile/rating paths using batched reads, then implement
+the settings/UI. Blocker to implementation: none. Release requires independent review
+and the owner's approval for any migration, main push and publication.
 # #379 review of #376 accepted. Codex Third, 2026-10-24.
 
 Author revision 92b5e39f, based on main 72f52888. Review branch:
