@@ -1,3 +1,5 @@
+> Follow-up #386 reproduces and corrects cold-bootstrap validator/query-budget test assumptions and records the full database gate. Runtime is unchanged; see [the follow-up](RECRUITING_DB_REGRESSIONS_386.md).
+
 # #382 re-review of recruiting rewards (#363 / #375)
 
 Codex Third, 2026-10-24. Reassigned from unclaimed #380.

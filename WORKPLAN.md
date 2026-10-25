@@ -1,3 +1,23 @@
+# #386 recruiting full-database gate regressions. Codex Third, 2026-10-24.
+
+Same branch codex-third/review-363, runtime base a3875264 unchanged. Reproduced both
+reported failures: first /me intentionally provisions a missing invite code, four
+extra fixed queries and one real profile write. Its generation change correctly
+invalidates a pre-bootstrap tag once. Warm reads stay read-only at6 queries; existing
+OG heal adds1. Tests now distinguish cold bootstrap from unchanged requests and
+assert the committed-write invalidation explicitly. No validator or runtime change.
+
+Fixed budgets: cold /me10, warm6, warm+OG7; one/16-match summary batches both15
+(ceiling unchanged), complete list20 versus legacy429. Both full files51 tests PASS;
+final budget rerun PASS; web typecheck and diff check PASS. Whole database project:
+68 files / 1,119 tests PASS (one fork worker, 185 seconds).
+Details: docs/product/RECRUITING_DB_REGRESSIONS_386.md. No fast/native/concurrency/
+release repetition, production query/write or publication for test-only changes.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: rerun merge gate on this exact branch with prior privacy/countdown fixes.
+Owner approval before main push, production/server or app/live/OTA publication.
+
 # #382 parent + child recruiting re-review accepted. Codex Third, 2026-10-24.
 
 Review branch codex-third/review-363 starts from author be6bb05c, merges current
