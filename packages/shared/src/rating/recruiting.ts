@@ -62,7 +62,11 @@ export function recruitingCredit(matches: readonly RecruitRatingMatch[], qualifi
     // Undo floating-point subtraction noise without rounding genuine fractional penalties.
     return Math.abs(loss - Math.round(loss)) < 1e-9 ? Math.round(loss) : loss;
   });
-  const latenessLost = losses.reduce((sum, loss) => sum + loss, 0);
+  const totalLoss = losses.reduce((sum, loss) => sum + loss, 0);
+  // Fractional losses can add to an integer with subtraction noise even when
+  // neither individual loss is integral (e.g. 6.75 + 7.25). Do not ask for a
+  // phantom extra recruit at that aggregate boundary.
+  const latenessLost = Math.abs(totalLoss - Math.round(totalLoss)) < 1e-9 ? Math.round(totalLoss) : totalLoss;
   const budget = qualifiedCount * RECRUIT_RESTORE_POINTS;
   const restored = Math.min(budget, latenessLost);
   const project = (dayBudget: number) => {

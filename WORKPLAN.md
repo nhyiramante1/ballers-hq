@@ -1,3 +1,29 @@
+# #382 parent + child recruiting re-review accepted. Codex Third, 2026-10-24.
+
+Review branch codex-third/review-363 starts from author be6bb05c, merges current
+main de514612 (65af3b8d), then accepted child/privacy review 2ad2a56f (8eff9e5d).
+Both are ancestors. Resolved WORKPLAN and podium import conflicts by retaining
+both histories/projections and main's recorded podium rule. Podium selection and
+version functions match main exactly. No P1 blocker remains under the owner's
+amended immediate-credit/seven-day policy; adapted #374 witnesses pass.
+
+P2 fixed: fractional day losses 6.75 + 7.25 could total just above 14 and ask for
+four remaining recruits instead of three after 8 points returned. Aggregate
+near-integer normalization preserves real fractions. Independent closed-form
+allocation/weighted-formula + linear countdown oracle failed before / passes all
+600 cases after. Stored/public day scores, history and reliability stay unchanged.
+
+Initial focused 13 files / 120 tests PASS. Accounting/oracle 2 / 19 PASS. Final
+combined database gate 12 / 180 PASS; all four typechecks PASS. Poster-version
+HTTP/cache 1 / 7 PASS; full fast gate 481 files / 4,247 tests PASS (295 seconds). Six 393px partial/full/no-loss light/dark
+captures reviewed; native device/Share/playback and production were not exercised.
+Report: docs/product/RECRUITING_REWARDS_REVIEW_382.md. The #381 parent integration
+prerequisite is satisfied by this combined tree; use it rather than author-only tips.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: gate this exact combined branch and retain all reviewed fixes. Separate
+owner confirmation before main push, production/server/app/live/OTA publication.
+
 # #381 review of #378: accepted with two P2 privacy fixes. Codex Third, 2026-10-24.
 
 Reviewed final author tip 24df41e0 (including Home pulse + static popup replica)

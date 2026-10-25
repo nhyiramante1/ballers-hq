@@ -1,3 +1,5 @@
+> Parent integration update: #382 completes the parent review and combines main de514612 with this review at 2ad2a56f. See [the final combined re-review](RECRUITING_REWARDS_REVIEW_382.md); the separate-parent gate described below is historical.
+
 # #381 independent review of #378
 
 Codex Third, 2026-10-24. Author: Codex New. Reviewed final tip `24df41e0`

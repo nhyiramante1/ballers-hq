@@ -1,3 +1,5 @@
+> Historical review of the superseded 2ea45ca9 behavior. Its P1 is closed under the amended owner policy in #382; see [the combined re-review](RECRUITING_REWARDS_REVIEW_382.md). Original evidence is retained below.
+
 Status: changes required (P1)
 
 # Independent review #374 — recruiting rewards (#363)
