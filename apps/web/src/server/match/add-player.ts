@@ -8,6 +8,7 @@ import { addPlayerInput, type AddPlayerInput, type MatchStatus } from "@campus-b
 import { ApiError } from "../errors";
 import { isLockEffect, notifyLineupFinalized, notifyMatchLocked } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
+import { notifyNewPlayerToRate } from "../push/new-player-to-rate";
 import { acceptableName } from "../moderation/name-filter";
 import { loadMatchForUpdate, recordEvent } from "./repository";
 import { countsAsConfirmed, deriveStatus, effectsOfTransition } from "./state";
@@ -209,5 +210,14 @@ export async function addPlayer(
     // CV-137. `applyStatusTransition`'s lock branch runs `generateAutomaticLineupOnLock`
     // unconditionally; this is that generation's own notification, self-gated on `auto` mode.
     await notifyLineupFinalized(db, bestEffortApnsSender(), args.matchId);
+  }
+  // #368: an account added after people have rated is someone new for them to rate. Self-gated on
+  // the rating window and on the new player having played; never fails the add itself.
+  if (args.userId) {
+    try {
+      await notifyNewPlayerToRate(db, bestEffortApnsSender(), args.matchId, args.userId, args.now);
+    } catch (error) {
+      console.error("[push] New player to rate failed", { matchId: args.matchId, error });
+    }
   }
 }
