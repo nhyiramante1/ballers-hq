@@ -85,6 +85,17 @@ describe('#367 vote-minimum podium, for reveals that recorded it', () => {
     expect(pick([candidate('a', 6, 3), candidate('b', 9, 3), candidate('c', 7, 3), candidate('d', 8, 3)]).players.map(player => [player.id, player.rank]))
       .toEqual([['b', 1], ['d', 2], ['c', 3]]);
   });
+  it.each([0, 1, 2])('does not use a private sub-quorum score to break vote ties (%s raters)', raterCount => {
+    const privateScore = { ...candidate('a', 9.9, 3), raterCount };
+    const selection = pick([privateScore, candidate('b', 8, 3)]);
+    expect(selection.players.map(player => [player.id, player.rank, player.dayRating]))
+      .toEqual([['b', 1, 8], ['a', 2, null]]);
+  });
+  it('keeps equally voted players joint when neither has a quorum-qualified day rating', () => {
+    const players = [{ ...candidate('a', 6, 3), raterCount: 1 }, { ...candidate('b', 9, 3), raterCount: 2 }];
+    expect(pick(players).players.map(player => [player.id, player.rank, player.dayRating]))
+      .toEqual([['a', 1, null], ['b', 1, null]]);
+  });
   it('leaves the legacy rule, and so every earlier podium, exactly as it was', () => {
     const candidates = [candidate('a', 6, 2), candidate('b', 9, 1), candidate('c', 8, 1)];
     expect(selectPodiumPlayers(candidates, true)).toEqual(selectPodiumPlayers(candidates, true, 'legacy'));

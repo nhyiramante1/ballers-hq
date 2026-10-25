@@ -71,6 +71,22 @@ describe('podium reveal, public data and actual image route', () => {
     await harness.db.delete(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'ratings.revealed')));
     expect((await loadPodiumCardData(harness.db, f.match.slug))?.version).toBe(before.version);
   });
+  it('a new reveal never uses a sub-quorum score to break equal MVP votes', async () => {
+    const f = await seed(false);
+    await harness.db.delete(ratings).where(and(eq(ratings.matchId, f.match.id),
+      eq(ratings.rateeId, f.people[0]!.id), eq(ratings.raterId, f.people[4]!.id)));
+    await harness.db.delete(ratings).where(and(eq(ratings.matchId, f.match.id),
+      eq(ratings.rateeId, f.people[0]!.id), eq(ratings.raterId, f.people[5]!.id)));
+    const choices = [1, 0, 0, 0, 1, 1];
+    await harness.db.insert(matchMvpVotes).values(choices.map((candidate, index) => ({
+      matchId: f.match.id, voterId: f.people[index]!.id, candidateMatchPlayerId: f.players[candidate]!.id,
+    })));
+    await revealRatings(harness.db, { matchId: f.match.id, now: f.now });
+    const card = (await loadPodiumCardData(harness.db, f.match.slug))!;
+    expect(card.players.map(player => [player.name, player.rank, player.source]))
+      .toEqual([['Theo Brandt', 1, 'MVP vote'], ['Marcus Hale', 2, 'MVP vote'], ['Riley Chen', 3, 'Top rated']]);
+    expect(card.players[1]!.dayRating).toBeNull();
+  });
   it('passes the full nickname through the public DTO and invalidates the image version', async () => {
     const fixture = await seed();
     const before = (await loadPodiumCardData(harness.db, fixture.match.slug))!;

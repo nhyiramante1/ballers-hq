@@ -54,7 +54,9 @@ export type PodiumCardData = {
  */
 export function selectPodiumPlayers(candidates: readonly PodiumCandidate[], awarded: boolean, rule: PodiumRule = 'legacy'): Pick<PodiumCardData, 'source' | 'players'> {
   const minimum = rule === PODIUM_VOTE_MINIMUM_RULE;
-  const rating = (player: PodiumCandidate) => player.dayRating ?? -Infinity;
+  // A sub-quorum aggregate is not a day rating and must not decide a public vote tie.
+  const rating = (player: PodiumCandidate) => player.raterCount >= MIN_RATERS_TO_APPLY
+    ? player.dayRating ?? -Infinity : -Infinity;
   const voted = awarded ? [...candidates].filter(player => player.votes >= (minimum ? MIN_PODIUM_VOTES : 1))
     .sort((a, b) => b.votes - a.votes || (minimum ? rating(b) - rating(a) : 0) || a.id.localeCompare(b.id)).slice(0, 3) : [];
   const source = (minimum ? voted.length > 0 : awarded) ? 'MVP vote' : 'Top rated';

@@ -1,4 +1,4 @@
-Status: submitted
+Status: accepted with the quorum fix on `codex-third/review-367`; see [independent review](PODIUM_VOTE_MINIMUM_367_REVIEW.md).
 
 # Board card #367 — three votes for a podium place by voting; ties by rating; future reveals only
 
@@ -14,7 +14,7 @@ are**, and **equal votes are broken by rating**. This revision replaces it.
 - To appear on the podium **by voting**, a player needs **at least three votes**
   (`MIN_PODIUM_VOTES = 3`).
 - **Equal votes are broken by day rating**: the higher-rated player ranks above. Only equal votes
-  *and* equal ratings share a place. When more than three players qualify, the best rated get in.
+  *and* equal ratings share a place. When more than three players tie on votes, the best rated get in.
 - Places not filled by voting are decided by day rating ("Top rated"), as before. With nobody on
   three votes, the whole podium is. The card reads "MVP vote" only when someone was placed by voting.
 
