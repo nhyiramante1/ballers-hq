@@ -3,10 +3,12 @@ import { and, eq } from "drizzle-orm";
 import { events, matches, squads, venues, type Db } from "@campus-ball/db";
 import { matchTitle } from "@campus-ball/shared/match-title";
 import { attendanceWasClosed, playedRatingUserIds, ratingMembers, submittedRatingUserIds } from "../rating/participants";
+import { attendanceClosesAt } from "../match/attendance-window";
+import { ratingFollowupIsDue } from "../rating/followup-policy";
 import type { ApnsSender } from "./apns";
 import { eligibleNotificationUserIds, sendAppNotification } from "./transactional";
 
-export type RatingPromptKind = "rate_now" | "rate_reminder";
+export type RatingPromptKind = "rate_now" | "rate_reminder" | "rate_followup";
 
 export function ratingPromptId(matchId: string, userId: string, kind: RatingPromptKind): string {
   const hex = createHash("sha256").update(`rating-prompt:${kind}:${matchId}:${userId}`).digest("hex");
@@ -14,6 +16,10 @@ export function ratingPromptId(matchId: string, userId: string, kind: RatingProm
 }
 
 export function ratingPromptCopy(kind: RatingPromptKind, title: string, revealAt: Date, timezone: string) {
+  if (kind === "rate_followup") return { title: "Still time to rate",
+    body: `Rate the players from ${title} before ratings reveal at ${new Intl.DateTimeFormat("en", {
+      hour: "numeric", minute: "2-digit", timeZone: timezone,
+    }).format(revealAt)}.` };
   return kind === "rate_now"
     ? { title: "Rate players", body: `Rate the players from ${title}` }
     : { title: "Your teammates are waiting", body: `Ratings reveal at ${new Intl.DateTimeFormat("en", {
@@ -30,6 +36,8 @@ export async function notifyRatingPrompt(
     if (!match || match.cancelledAt || match.ratingsRevealedAt || !match.ratingsRevealAt ||
         (now ?? new Date()) >= match.ratingsRevealAt || !await attendanceWasClosed(tx, matchId)) return [];
     if (kind === "rate_reminder" && (now ?? new Date()).getTime() < match.ratingsRevealAt.getTime() - 4 * 60 * 60_000) return [];
+    if (kind === "rate_followup" && (match.status === "cancelled" ||
+        !ratingFollowupIsDue(await attendanceClosesAt(tx, match), match.ratingsRevealAt, now ?? new Date()))) return [];
     const submitted = await submittedRatingUserIds(tx, matchId);
     const activeMembers = new Set((await ratingMembers(tx, matchId)).map(member => member.userId));
     const audience = await eligibleNotificationUserIds(tx,
@@ -40,15 +48,16 @@ export async function notifyRatingPrompt(
       .from(squads).where(eq(squads.id, match.awaySquadId)) : [];
     const [venue] = await tx.select({ name: venues.name }).from(venues).where(eq(venues.id, match.venueId));
     if (!squad || squad.suspendedAt || away?.suspendedAt || !venue) return [];
-    const copy = ratingPromptCopy(kind, matchTitle({ title: match.title, squad,
-      awaySquad: away ?? null, venue, opponentName: match.opponentName }), match.ratingsRevealAt, squad.timezone);
-    const rows: Array<{ id: string; userId: string; slug: string; copy: typeof copy }> = [];
+    const title = matchTitle({ title: match.title, squad,
+      awaySquad: away ?? null, venue, opponentName: match.opponentName });
+    const copy = ratingPromptCopy(kind, title, match.ratingsRevealAt, squad.timezone);
+    const rows: Array<{ id: string; userId: string; slug: string; title: string; timezone: string; copy: typeof copy }> = [];
     for (const userId of audience) {
       const id = ratingPromptId(matchId, userId, kind);
       const inserted = await tx.insert(events).values({ id, matchId, userId,
         kind: `notification.${kind}.delivery`, payload: { status: "claimed" },
       }).onConflictDoNothing().returning({ id: events.id });
-      if (inserted.length) rows.push({ id, userId, slug: match.slug, copy });
+      if (inserted.length) rows.push({ id, userId, slug: match.slug, title, timezone: squad.timezone, copy });
     }
     return rows;
   });
@@ -56,15 +65,19 @@ export async function notifyRatingPrompt(
     // Personal participation, not the account's current organising mode. Do not queue an expiring
     // reminder for a later mode switch (which could happen after reveal and lose its rate URL).
     const [current] = await db.select({ revealedAt: matches.ratingsRevealedAt,
-      revealAt: matches.ratingsRevealAt, cancelledAt: matches.cancelledAt }).from(matches)
+      revealAt: matches.ratingsRevealAt, cancelledAt: matches.cancelledAt, status: matches.status,
+      id: matches.id, kickoffAt: matches.kickoffAt, durationMin: matches.durationMin, endedAt: matches.endedAt }).from(matches)
       .where(eq(matches.id, matchId));
     if (!current || current.revealedAt || current.cancelledAt || !current.revealAt ||
-        (now ?? new Date()) >= current.revealAt || (await submittedRatingUserIds(db, matchId)).has(row.userId)) {
+        (now ?? new Date()) >= current.revealAt ||
+        (kind === "rate_followup" && (current.status === "cancelled" ||
+          !ratingFollowupIsDue(await attendanceClosesAt(db, current), current.revealAt, now ?? new Date()))) ||
+        (await submittedRatingUserIds(db, matchId)).has(row.userId)) {
       await db.update(events).set({ payload: { status: "skipped", reason: "window_or_submission_changed" } }).where(eq(events.id, row.id));
       continue;
     }
     const delivery = await sendAppNotification(db, sender, [row.userId], {
-      ...row.copy, slug: row.slug, url: `/rate/${matchId}`, mode: "playing",
+      ...(kind === "rate_followup" ? ratingPromptCopy(kind, row.title, current.revealAt, row.timezone) : row.copy), slug: row.slug, url: `/rate/${matchId}`, mode: "playing",
     }, { category: "results" });
     await db.update(events).set({ payload: { status: "complete", configured: sender !== null, ...delivery } })
       .where(and(eq(events.id, row.id), eq(events.matchId, matchId)));

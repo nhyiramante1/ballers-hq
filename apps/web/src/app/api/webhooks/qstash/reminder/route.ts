@@ -44,7 +44,9 @@ export async function POST(request: Request) {
         (claim.disposition === "due" || claim.disposition === "duplicate")) {
       await scheduleRatingReveal(db, ratingScheduler, reminder.matchId);
     }
-    if (claim.disposition === "due" && reminder.kind === "attendance_close") {
+    // Scheduling may fail after the due marker commits. Adjudication and its prompt claims
+    // are idempotent, so a retry must still finish attendance close.
+    if ((claim.disposition === "due" || claim.disposition === "duplicate") && reminder.kind === "attendance_close") {
       await adjudicateNoShows(db, { matchId: reminder.matchId });
     }
     /**

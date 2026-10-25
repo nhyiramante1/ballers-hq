@@ -4,6 +4,7 @@ import { ApiError } from "../errors";
 import { recordEvent } from "../match/repository";
 import { loadMatchForUpdate } from "../match/repository";
 import { confirmedCount, deriveStatus } from "../match/state";
+import { ratingFollowupAt } from "../rating/followup-policy";
 import { attendanceClosesAt } from "../match/attendance-window";
 import { notifyMatchCancelled } from "../push/match-events";
 import { bestEffortApnsSender } from "../push/runtime";
@@ -21,6 +22,7 @@ import {
   qstashCallbackUrl,
   qstashRatingRevealUrl,
   qstashRatingReminderUrl,
+  qstashRatingFollowupUrl,
   reminderTimes,
   type QStashClient,
   type ReminderKind,
@@ -172,6 +174,7 @@ export async function scheduleRatingReveal(
 ): Promise<"scheduled" | "already_scheduled" | "not_configured"> {
   if (await ratingRevealWasScheduled(db, matchId)) {
     await scheduleRatingReminder(db, client, matchId);
+    await scheduleRatingFollowup(db, client, matchId);
     return "already_scheduled";
   }
   const revealAt = await ratingRevealAtForMatch(db, matchId);
@@ -189,6 +192,7 @@ export async function scheduleRatingReveal(
   });
   // Register the mandatory cap first. A retry can recover a failed reminder independently.
   await scheduleRatingReminder(db, client, matchId);
+  await scheduleRatingFollowup(db, client, matchId);
   return "scheduled";
 }
 
@@ -209,6 +213,37 @@ export async function scheduleRatingReminder(
     });
     await tx.insert(events).values({ matchId, kind: "qstash.rating_reminder.scheduled",
       payload: { messageId, notBefore: at.toISOString() } });
+    return "scheduled";
+  });
+}
+
+/** Initial attendance-close scheduling also recognizes jobs registered by a clock/window edit. */
+export async function scheduleRatingFollowup(
+  db: Db, client: Pick<QStashClient, "publish">, matchId: string, now = new Date(),
+): Promise<"scheduled" | "skipped" | "already_scheduled"> {
+  return db.transaction(async tx => {
+    const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
+    if (!match?.ratingsRevealAt || match.ratingsRevealedAt || match.cancelledAt || match.status === "cancelled") return "skipped";
+    const at = ratingFollowupAt(await attendanceClosesAt(tx, match), match.ratingsRevealAt);
+    // No catch-up burst for already closed matches at deployment.
+    if (!at || at <= now) return "skipped";
+    const rows = await tx.select().from(events).where(and(eq(events.matchId, matchId),
+      inArray(events.kind, ["qstash.rating_followup.scheduled", "qstash.cancelled"])));
+    const cancelled = new Set(rows.filter(row => row.kind === "qstash.cancelled").flatMap(row => {
+      const payload = row.payload as { messageId?: string } | null;
+      return payload?.messageId ? [payload.messageId] : [];
+    }));
+    if (rows.some(row => {
+      const payload = row.payload as { messageId?: string; notBefore?: string } | null;
+      return row.kind === "qstash.rating_followup.scheduled" && payload?.messageId &&
+        !cancelled.has(payload.messageId) && payload.notBefore === at.toISOString();
+    })) return "already_scheduled";
+    // QStash remembers cancelled deduplication ids. Advance only after durable cancellation,
+    // so the same-time replacement is live while a lost-response retry keeps the same id.
+    const messageId = await client.publish({ destination: qstashRatingFollowupUrl(), body: JSON.stringify({ matchId }),
+      notBefore: at, deduplicationId: `${matchId}_rating_followup_${at.getTime()}${cancelled.size ? `_retry_${cancelled.size}` : ""}` });
+    await tx.insert(events).values({ matchId, kind: "qstash.rating_followup.scheduled",
+      payload: { kind: "rating_followup", messageId, notBefore: at.toISOString() } });
     return "scheduled";
   });
 }

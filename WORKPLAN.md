@@ -1,3 +1,31 @@
+# #373 Three-hour rating follow-up. Codex Third, 2026-10-24.
+
+Branch: codex-third/rating-followup, based on main f0b6461a.
+New rate_followup is due attendance-close + three hours, once per played active
+unsubmitted account with Results notifications enabled. Its signed QStash callback
+uses the shared sender and deterministic per-player prompt claims. Scheduling covers
+initial attendance close, full-time/undo and rating.window.changed. Suppresses
+revealed/cancelled/closed windows and anything at or within one hour of the later
+reminder, including delayed callbacks. Existing rate_reminder function and all
+prompt UUID generation are unchanged from base. No schema, dependency or native change.
+
+Also repairs attendance-close duplicate recovery after scheduling failed following
+the durable due marker. Repeating adjudication is idempotent; ordinary reminder
+pushes remain due-only. Existing matches closing after deployment get the new job;
+already-closed matches have no automatic backfill. Future safe jobs may be added by
+clock/window sync. No production action was taken.
+
+Affected queue/webhook/rating/attendance gate: 21 files / 263 tests PASS. All four
+workspace typechecks PASS. Seven targeted mutations all caught by assertion failures;
+original source restored and affected gate passed again. Final fast gate: 471 files /
+4,188 tests PASS (single fork worker, 284 seconds).
+Full behavior, rollout, commands and limitations: docs/product/RATING_FOLLOWUP_373.md.
+
+Next owner: Claude New, merge seat, to assign an independent reviewer.
+Required reasoning: medium. Immediate next action: independent review of timing,
+audience, claims, clock/window scheduling and retry recovery. Blocker before following
+stage: independent review; separate owner confirmation before main push/deployment.
+
 # #371 review of #367 accepted with a P2 fix. Codex Third, 2026-10-24.
 
 Reviewed author revision 06cb7bb9 against main 296a20ea on the requested branch
