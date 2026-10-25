@@ -55,6 +55,7 @@ export type MockPushToken = {
 
 /** A private mock-side row; the engine score is never returned by the submission route. */
 export type MockRating = {
+  firstSubmittedAt?: string;
   submittedAt?: string;
   matchId: string;
   raterId: string;
@@ -126,6 +127,7 @@ export type MockCompetition = {
 };
 
 export type MockState = {
+  ratingScreenSeen?: Array<{ matchId: string; userId: string; candidateUserIds: string[]; at: string }>;
   referralData?: import('./referrals').MockReferralData;
   /** Private counterpart of saved rating_history inputs, never part of player or match DTOs. */
   ratingHistory?: Array<{ matchId: string; userId: string; before: number; matchScore: number }>;

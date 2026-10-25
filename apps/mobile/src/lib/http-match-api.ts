@@ -170,7 +170,7 @@ export function createHttpMatchApi({
 
   async function requestCore<T>(path: string, schema: ZodType<T>, init?: RequestInit, unconditional = false): Promise<T> {
     let response: Response;
-    const cacheable = (!init?.method || init.method === 'GET') && /^\/api\/matches(?:\/(?:by-slug\/)?[^/?]+)?(?:\?.*)?$/.test(path);
+    const cacheable = (!init?.method || init.method === 'GET') && !path.includes('ratingScreen=1') && /^\/api\/matches(?:\/(?:by-slug\/)?[^/?]+)?(?:\?.*)?$/.test(path);
     let cached: { etag: string; data: unknown } | undefined;
     let epoch = cacheEpoch;
     // Hoisted out of the try because the 401 rule below needs to know whether this request
@@ -312,8 +312,13 @@ export function createHttpMatchApi({
       post(routes.squadVenues(encodeURIComponent(squadId)), input, venueSchema),
     checkPitchClashes: (input: PitchClashInput) =>
       post(routes.pitchClashes, input, pitchClashSchema.array()),
-    getMatch: (matchId, sideSquadId) => request(routes.match(encodeURIComponent(matchId)) +
-      (sideSquadId === undefined ? '' : `?sideSquadId=${encodeURIComponent(sideSquadId)}`), matchDetailSchema),
+    getMatch: (matchId, sideSquadId, options) => {
+      const query = new URLSearchParams();
+      if (sideSquadId !== undefined) query.set('sideSquadId', sideSquadId);
+      if (options?.ratingScreen) query.set('ratingScreen', '1');
+      return request(routes.match(encodeURIComponent(matchId)) + (query.size ? `?${query}` : ''), matchDetailSchema,
+        options?.ratingScreen ? { cache: 'no-store' } : undefined);
+    },
     // CB-32. Cross-lane, declared: forced by the new `MatchApi` method.
     getMatchBySlug: (slug, sideSquadId) =>
       request(routes.matchBySlug(encodeURIComponent(slug)) +

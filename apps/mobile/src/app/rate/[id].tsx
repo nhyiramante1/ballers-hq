@@ -75,7 +75,7 @@ export default function RateMatchScreen() {
     let cancelled = false;
     void (async () => {
       try {
-        const [loaded, me] = await Promise.all([api.getMatch(id), api.me()]);
+        const [loaded, me] = await Promise.all([api.getMatch(id, undefined, { ratingScreen: true }), api.me()]);
         if (cancelled) return;
         setDetail(loaded);
         /**

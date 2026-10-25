@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFixtureState } from "@campus-ball/shared/mock";
 
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), get: vi.fn(), execute: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), get: vi.fn(), execute: vi.fn(), seen: vi.fn(), early: vi.fn() }));
+vi.mock('@/server/rating/screen-seen', () => ({ recordRatingScreenSeen: mocks.seen }));
+vi.mock('@/server/rating/service', () => ({ maybeRevealRatingsEarly: mocks.early }));
 vi.mock('@campus-ball/db', async original => ({ ...await original<typeof import('@campus-ball/db')>(),
   getDb: () => ({ execute: mocks.execute }) }));
 vi.mock("@/server/http", async original => ({
@@ -17,6 +19,16 @@ const detail = createFixtureState().matches[0];
 if (!detail) throw new Error("Missing match fixture");
 
 describe("match detail installed-client result boundary", () => {
+  it('records marked rate-screen reads even with a conditional cache header, then rechecks early reveal', async () => {
+    const response = await GET(new Request(`https://local.test/api/matches/${matchId}?ratingScreen=1`,
+      { headers: { 'If-None-Match': '*' } }), { params: Promise.resolve({ id: matchId }) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(mocks.seen).toHaveBeenCalledOnce();
+    expect(mocks.seen).toHaveBeenCalledWith(expect.anything(), expect.anything(), userId, expect.any(Date));
+    expect(mocks.early).toHaveBeenCalledOnce();
+    expect(mocks.get).toHaveBeenCalledTimes(2);
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.auth.mockResolvedValue(userId);
@@ -30,6 +42,8 @@ describe("match detail installed-client result boundary", () => {
     });
     expect(response.status).toBe(200);
     expect(mocks.get).toHaveBeenCalledWith(matchId, userId, undefined, false, false);
+    expect(mocks.seen).not.toHaveBeenCalled();
+    expect(mocks.early).not.toHaveBeenCalled();
   });
   it('returns 304 without calling the detail service for an unchanged viewer and capability set', async () => {
     const url = `https://local.test/api/matches/${matchId}`;
