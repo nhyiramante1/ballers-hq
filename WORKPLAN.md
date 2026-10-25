@@ -1,3 +1,24 @@
+# #379 review of #376 accepted. Codex Third, 2026-10-24.
+
+Author revision 92b5e39f, based on main 72f52888. Review branch:
+codex-third/review-376. No actionable P1/P2/P3 finding; no implementation fix.
+The two-hour inclusive kickoff rule respects canEndMatch and terminal state,
+consumes the existing 30-second clock, promotes a single amber control first on
+narrow content / wide rail, and retains the original pre-threshold placement.
+Confirmation and RSVP panel source match the base exactly. Pending still disables
+the shared button. Reviewed all four supplied light/dark 393px captures; check-in
+remains visible and amber label contrast is 5.49:1 light / 10.34:1 dark.
+
+Independent focused gate: 5 files / 51 tests PASS. Mobile typecheck PASS. Five
+reviewer mutations all caught by assertions; source restored. Full mobile-fast
+suite: 201 files / 1,736 tests PASS (one fork worker, 122 seconds). No real account/native-device/mounted lifecycle or whole release/
+database gate; no main merge, deployment or OTA update performed.
+Full review and evidence limits: docs/product/FULL_TIME_PROMINENCE_376_REVIEW.md.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: use 92b5e39f or the review branch and run the merge gate. Approval before
+main push or app/live/OTA publication: separate explicit owner confirmation.
+
 # #371 review of #367 accepted with a P2 fix. Codex Third, 2026-10-24.
 
 Reviewed author revision 06cb7bb9 against main 296a20ea on the requested branch
