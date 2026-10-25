@@ -2,6 +2,23 @@
 
 ## Owner visual revision, 22:12 feedback
 
+### Additional popup replica request, 22:23
+
+The one-time announcement now includes the real `RecruitingHomeShortcut` chip component,
+not a separately drawn imitation, with its red badge and `Find it on Home, above your
+name`. Its static mode starts no pulse or OS preference listener. The example is
+tappable and shares the same open/close action as the retained `See my restored points`
+button. Home's default focus-scoped pulse and zero-loss visibility are unchanged.
+Updated light/dark popup previews are `review/recruiting/popup-*-393.png`.
+Backend behavior and once-only announcement/device marker policy are unchanged.
+Popup/shortcut/lifecycle gates: **5 files / 16 tests PASS**, including three additional
+component-identity/static-focus/navigation cases added after the broad fast run began.
+All four typechecks PASS. Light/dark popup renders pass the 393px layout check; the
+existing Home visibility/pulse tests stay green. Full application fast gate totals
+below remain applicable; no backend database gate was repeated for this visual change.
+
+### Header chip and badge revision
+
 Same child branch, superseding the e2c4a21e bare-link visual. The identity-caption slot
 is retained, now with a compact filled/outlined chip and chevron. Its 21px painted
 surface uses the existing whitespace, with unchanged header layout height. The badge

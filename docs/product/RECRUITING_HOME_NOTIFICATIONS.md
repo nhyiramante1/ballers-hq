@@ -25,6 +25,18 @@ reads keep a fully visible static dot. Live preference changes stop/restart it, 
 late initial query cannot override a newer OS event. Seen state unmounts the badge;
 blur/unmount stops the animation and removes the listener. No new dependency or polling.
 
+The owner's additional popup request is also implemented: the one-time announcement
+renders `RecruitingHomeHint`, which uses the **same `RecruitingHomeShortcut` component**
+as Home, with its red badge and `Find it on Home, above your name`. The example sets
+`animateBadge={false}`: it starts no pulse or OS-motion listener, even when focused.
+The chip itself opens recovery, as does the unchanged `See my restored points` action.
+No fake profile or duplicated chip styling is used. Light/dark popup previews are in
+`review/recruiting/popup-*-393.png`.
+The final popup-focused gate passes five files / sixteen tests, including explicit
+shared-component identity, static-on-focus and navigation tests. These include three
+additional tests added after the broad fast gate began. All four typechecks pass;
+the two popup previews pass the 393px render check.
+
 Playing Home and Organising Home both expose it. **The Profile tab does not get a dot**:
 the owner asked for an easy Home route, not a second navigation badge. Existing Profile,
 personal reveal and announcement links remain available. Home uses its existing `/api/me`

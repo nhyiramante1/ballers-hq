@@ -7,10 +7,10 @@ import { useCallback, useRef, type ReactNode } from 'react';
 import { startRecruitingDotPulse } from '@/lib/recruiting-dot-pulse';
 
 /** Mounted only while unseen; focus cleanup stops motion off-screen and on disappearance. */
-export function RecruitingUnseenDot() {
+export function RecruitingUnseenDot({ animate = true }: { animate?: boolean } = {}) {
   const theme = useTheme();
   const pulse = useRef(new Animated.Value(0)).current;
-  useFocusEffect(useCallback(() => startRecruitingDotPulse(pulse), [pulse]));
+  useFocusEffect(useCallback(() => animate ? startRecruitingDotPulse(pulse) : undefined, [pulse, animate]));
   return <Animated.View testID="recruiting-unseen-dot" pointerEvents="none"
     accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={[styles.dot, { backgroundColor: theme.danger, borderColor: theme.backgroundElement,
@@ -21,21 +21,30 @@ export function RecruitingUnseenDot() {
 
 /** Uses Home's existing profile. The server owns the cross-device seen state. */
 export function RecruitingHomeEntry({ profile, fallback = null }: { profile: MyProfile | null; fallback?: ReactNode }) {
-  const theme = useTheme();
   const reward = profile?.recruiting;
   if (!reward || reward.latenessLost <= reward.restored) return fallback;
   const remaining = Math.round((reward.latenessLost - reward.restored) * 100) / 100;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`Win back lateness points${reward.unseenLateness ? ', new deduction' : ''}`}
-    accessibilityHint={`${remaining} day-rating points to win back. Opens your lateness recovery.`}
+  return <RecruitingHomeShortcut unseen={Boolean(reward.unseenLateness)}
+    hint={`${remaining} day-rating points to win back. Opens your lateness recovery.`}
+    onPress={() => router.push('/recruiting' as never)} />;
+}
+
+/** One presentation for the actual Home control and the announcement's faithful static example. */
+export function RecruitingHomeShortcut({ unseen, onPress, hint, animateBadge = true }: {
+  unseen: boolean; onPress(): void; hint?: string; animateBadge?: boolean;
+}) {
+  const theme = useTheme();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`Win back lateness points${unseen ? ', new deduction' : ''}`}
+    accessibilityHint={hint}
     hitSlop={14}
-    onPress={() => router.push('/recruiting' as never)}
+    onPress={onPress}
     style={styles.entry}>
     {({ pressed }) => <>
       <View testID="recruiting-home-shortcut-surface" pointerEvents="none" style={[styles.surface, {
         borderColor: theme.primary, backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
       }]} />
       <ThemedText type="caption" themeColor="primary">↺ Win back lateness ›</ThemedText>
-      {reward.unseenLateness && <RecruitingUnseenDot />}
+      {unseen && <RecruitingUnseenDot animate={animateBadge} />}
     </>}
   </Pressable>;
 }

@@ -8,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 import { createMockApi } from '@campus-ball/shared/mock';
 import { RecruitingPanel, RecruitingRules } from './recruiting-panel';
 import { AlertDialogSurface } from '@/components/ui/alert-dialog';
-import { RECRUITING_ANNOUNCEMENT_COPY, RECRUITING_ANNOUNCEMENT_TITLE } from './recruiting-announcement';
+import { RecruitingHomeHint, RECRUITING_ANNOUNCEMENT_COPY, RECRUITING_ANNOUNCEMENT_TITLE } from './recruiting-announcement';
 import { RatingCrest } from '@/components/player/rating-crest';
 import { Colors } from '@/constants/theme';
 import { recruitingCredit } from '@campus-ball/shared/rating/recruiting';
@@ -39,6 +39,7 @@ it('renders the real transparency, badge choice, and announcement surfaces at 39
   for (const mode of ['light', 'dark'] as const) {
     theme.mode = mode;
     const popup = AlertDialogSurface({ title: RECRUITING_ANNOUNCEMENT_TITLE, message: RECRUITING_ANNOUNCEMENT_COPY,
+      footnote: <RecruitingHomeHint onOpen={noop} />,
       wide: false, availableHeight: 800, actions: [
         { label: 'See my restored points', emphasis: 'preferred', onPress: noop },
         { label: 'Share my code', onPress: noop }, { label: 'Maybe later', onPress: noop },
@@ -79,7 +80,13 @@ it('renders the real transparency, badge choice, and announcement surfaces at 39
         expect(html).not.toContain('Invite a player');
         expect(html).not.toContain('back per recruit');
       }
-      if (name === 'popup') { expect(html).toContain('2 recruits earn'); expect(html).toContain('Share my code'); expect(html).not.toContain('Not a bonus'); }
+      if (name === 'popup') {
+        expect(html).toContain('2 recruits earn'); expect(html).toContain('Share my code'); expect(html).not.toContain('Not a bonus');
+        expect(html).toContain('Find it on Home, above your name');
+        expect(html).toContain('recruiting-home-shortcut-surface');
+        expect(html).toContain('recruiting-unseen-dot');
+        expect(html).toContain('See my restored points');
+      }
       if (name === 'badge') { expect(html).toContain('aria-label="Recruiter"'); expect(html).not.toContain('aria-label="Founding member"'); }
       const output = process.env.RECRUITING_REVIEW_DIR;
       if (output) {
