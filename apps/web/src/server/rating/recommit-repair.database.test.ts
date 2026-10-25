@@ -134,6 +134,18 @@ describe('#390 historical commitment repair', () => {
     expect(after?.players.find(player => player.id === hostPlayer.id)?.currentRating).toBe(99);
   });
 
+  it('leaves ordinary unrepaired podium current-overall displays live', async () => {
+    const f = await seed();
+    const before = await loadPodiumCardData(h.db, f.match.slug, f.now);
+    const hostPlayer = first(await h.db.select().from(matchPlayers).where(and(
+      eq(matchPlayers.matchId, f.match.id), eq(matchPlayers.userId, f.host.id))));
+    expect(before?.players.some(player => player.id === hostPlayer.id)).toBe(true);
+    await h.db.update(profiles).set({ rating: 99 }).where(eq(profiles.userId, f.host.id));
+    const after = await loadPodiumCardData(h.db, f.match.slug, f.now);
+    expect(after?.players.find(player => player.id === hostPlayer.id)?.currentRating).toBe(99);
+    expect(await h.db.select().from(events).where(eq(events.kind, FROZEN_PODIUM_SCORES_KIND))).toEqual([]);
+  });
+
   it('also preserves the overall-score input on another already-revealed podium', async () => {
     const f = await seed();
     const other = first(await h.db.insert(matches).values({ slug: crypto.randomUUID(), squadId: f.match.squadId,
