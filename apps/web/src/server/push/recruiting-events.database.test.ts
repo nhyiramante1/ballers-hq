@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDatabase, type TestDatabase } from '@campus-ball/db/testing';
-import { accounts, events, matchPlayers, matches, profiles, pushTokens, ratingHistory, referrals, squadMembers, squads, users, venues } from '@campus-ball/db';
+import { accounts, events, matchPlayers, matches, profiles, pushTokens, ratingHistory, referrals, squadMembers, squads, users, userBlocks, venues } from '@campus-ball/db';
 import { eq } from 'drizzle-orm';
 import { computePlayerRating, settledArrivalRating } from '@campus-ball/shared/rating';
 import { createPlayerService } from '../player/service';
@@ -131,6 +131,31 @@ describe('recruiting Home state and notification lifecycles', () => {
       '2 day-rating points returned.', '2 day-rating points returned.', '1 day-rating points returned.',
     ]);
   });
+  it.each(['inviter', 'recruit'] as const)('does not name a blocked recruit when the %s blocks the other player', async direction => {
+    const f = await world(), recruit = await user(), { sender, calls } = recorder();
+    await h.db.insert(referrals).values({ referrerUserId: f.id, referredUserId: recruit });
+    await joinSquadWithNotice(h.db, { squadId: f.squad.id, userId: recruit });
+    await h.db.insert(userBlocks).values({ blockerId: direction === 'inviter' ? f.id : recruit,
+      blockedUserId: direction === 'inviter' ? recruit : f.id });
+    await notifyRecruitQualified(h.db, sender, recruit);
+    expect(calls).toHaveLength(0);
+    // A block changes delivery privacy, not the already-earned restoration calculation.
+    expect((await createPlayerService(h.db).getMine(f.id)).recruiting?.restored).toBe(2);
+  });
+  it('does not name a deleted mature recruit from a stored qualification snapshot', async () => {
+    const f = await world(), recruit = await user(), { sender, calls } = recorder();
+    await h.db.insert(referrals).values({ referrerUserId: f.id, referredUserId: recruit });
+    await joinSquadWithNotice(h.db, { squadId: f.squad.id, userId: recruit });
+    await h.db.update(referrals).set({ qualifiedAt: new Date(Date.now() - 8 * 86_400_000) })
+      .where(eq(referrals.referredUserId, recruit));
+    await h.db.delete(accounts).where(eq(accounts.userId, recruit));
+    await h.db.delete(squadMembers).where(eq(squadMembers.userId, recruit));
+    await h.db.update(profiles).set({ displayName: 'Former player' }).where(eq(profiles.userId, recruit));
+    await notifyRecruitQualified(h.db, sender, recruit);
+    expect(calls).toHaveLength(0);
+    expect((await createPlayerService(h.db).getMine(f.id)).recruiting?.restored).toBe(2);
+  });
+
   it('does not deliver an old qualification notice after an early departure', async () => {
     const f = await world(), recruit = await user(), { sender, calls } = recorder();
     await h.db.insert(referrals).values({ referrerUserId: f.id, referredUserId: recruit });

@@ -1,3 +1,32 @@
+# #381 review of #378: accepted with two P2 privacy fixes. Codex Third, 2026-10-24.
+
+Reviewed final author tip 24df41e0 (including Home pulse + static popup replica)
+only over parent be6bb05c. Review branch codex-third/review-378. No P1 blocker in
+this child delta. Fixed reward notices naming a recruit blocked in either direction,
+and delayed notices naming a deleted mature recruit from a stored snapshot. Uses
+the shared bidirectional block helper and a live recruit-account delivery guard.
+Three DB witnesses fail before / pass after; each preserves 2 restored day points.
+Qualification/accounting and the parent's seven-day rule are unchanged.
+
+Seen markers are audit-owned server events; stale devices cannot clear newer loss.
+Reviewed compact Home busy/seen/zero light/dark and both final popup captures. Both
+Home modes expose the same chip, no Profile-tab dot; static popup shares the exact
+component and leaves Reduce Motion/pulse off. Existing reveal notification carries
+lateness recovery once; qualification snapshots and delivery claims cover all four
+paths, Results preference, cap, zero-loss and early departure.
+
+Fixed focused gate 11 files / 72 tests PASS. Broader lifecycle DB gate 11 files /
+166 tests PASS. All four workspace typechecks PASS. Full fast gate: 476 files /
+4,213 tests PASS (one fork worker, 290 seconds).
+Details/commands/limits: docs/product/RECRUITING_HOME_NOTIFICATIONS_REVIEW_381.md.
+No real APNs/device/native playback, production data, main merge or publication.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: retain this branch's privacy fixes, integrate #380 and run the combined
+merge gate. Parent #380 accounting acceptance remains separate; if its review
+branch changes, those changes must be included before the combined gate. Owner
+confirmation required before main push, server or app/live/OTA publication.
+
 # #378 Compact Home recovery shortcut, server seen state and pushes: review handoff. Codex New, 2026-10-24.
 
 ## Owner visual revision, 22:12 feedback
