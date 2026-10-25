@@ -78,7 +78,7 @@ export async function repairRecommitLateness(db: Db, options: {
   const affectedUsers = [...new Set(initial.map(row => row.userId))].sort();
   const result = await db.transaction(async tx => {
     // A corrected overall can change that player's numerical input on any past podium.
-    const podiumMatches = await tx.select({ id: matches.id, slug: matches.slug }).from(matches)
+    const podiumMatches = await tx.select({ id: matches.id, slug: matches.slug, playerId: matchPlayers.id }).from(matches)
       .innerJoin(matchPlayers, eq(matchPlayers.matchId, matches.id))
       .where(and(inArray(matchPlayers.userId, affectedUsers), isNotNull(matches.ratingsRevealedAt), isNull(matches.cancelledAt)));
     const ids = [...new Set(podiumMatches.map(row => row.id))].sort();
@@ -92,7 +92,11 @@ export async function repairRecommitLateness(db: Db, options: {
       const [frozen] = await tx.select({ id: events.id }).from(events).where(and(eq(events.matchId, match.id), eq(events.kind, FROZEN_PODIUM_SCORES_KIND)));
       if (frozen) continue;
       const scores = await capturePodiumScoresForRepair(tx, match.slug, now);
-      if (scores) await tx.insert(events).values({ kind: FROZEN_PODIUM_SCORES_KIND, matchId: match.id, createdAt: now, payload: scores });
+      const affectedPlayerIds = new Set(podiumMatches.filter(row => row.id === match.id).map(row => row.playerId));
+      if (scores) await tx.insert(events).values({ kind: FROZEN_PODIUM_SCORES_KIND, matchId: match.id, createdAt: now,
+        // Only repaired users' numerical inputs can change because of this batch.
+        // Other players must retain the ordinary live current-overall display.
+        payload: scores.filter(score => affectedPlayerIds.has(score.id)) });
     }
     let corrected = 0;
     for (const row of current) await tx.update(matchPlayers).set({
