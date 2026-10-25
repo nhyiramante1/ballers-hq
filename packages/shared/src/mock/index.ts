@@ -1,4 +1,5 @@
 import { extendManualLineup } from "../lineup";
+import { lateCandidatesHaveBeenSeen } from '../rating/early-reveal';
 import { mockReferralApi } from './referrals';
 import { recruitingCredit, displayedPlayerBadge, earnedPlayerBadges, RECRUITER_BADGE_THRESHOLD,
   recruitRewardEligible, RECRUIT_CLAWBACK_MS } from '../rating/recruiting';
@@ -203,7 +204,7 @@ export interface MatchApi {
   ): Promise<CompetitionDetail>;
   setCompetitionTiebreak(matchId: string, input: CompetitionTiebreakInput): Promise<CompetitionDetail>;
   checkPitchClashes(input: PitchClashInput): Promise<PitchClash[]>;
-  getMatch(matchId: string, sideSquadId?: string): Promise<MatchDetail>;
+  getMatch(matchId: string, sideSquadId?: string, options?: { ratingScreen: true }): Promise<MatchDetail>;
   /**
    * CB-32. The authenticated match by the slug a shared link carries, rather than by an id
    * the link does not have.
@@ -396,7 +397,7 @@ export interface MockMatchApi extends MatchApi {
   listHistoryRemovals(): { matchId: string; userId: string; at: string }[];
   advanceTo(date: Date): void;
   /** Mock scheduler seam, mirroring the server reveal transaction. */
-  revealRatings(matchId: string): Promise<void>;
+  revealRatings(matchId: string, options?: { onlyIfEveryoneRated: boolean }): Promise<void>;
   listLatenessAudits(matchId: string): Record<string,LatenessRatingAudit>;
   /**
    * Mock-only, and here rather than on `MatchApi` deliberately.
@@ -518,6 +519,7 @@ function cloneState(seed: MockState): MockState {
     // into the other.
     pushTokens: copy(seed.pushTokens ?? []),
     ratings: copy(seed.ratings),
+    ratingScreenSeen: copy(seed.ratingScreenSeen ?? []),
     // Same reason, and `squads` is deliberately **required** on `MockState` rather than
     // optional like `pushTokens` above. Optional is what would have let this line be
     // forgotten silently: every `createMockApi(seed)` would have produced a state with no
@@ -2364,6 +2366,67 @@ export function createMockApi(
     if (nextHostId) match.hostId = nextHostId;
   }
 
+  function revealMockRatings(matchId: string, early = false): void {
+    const match = findMatch(matchId);
+    if (state.ratingsRevealedAt[matchId]) return;
+    if (match.status === 'cancelled' || match.notPlayedAt || match.attendanceUnrecorded ||
+        !match.players.some(player => player.checkedInAt != null || player.attendance === 'present' || player.attendance === 'late')) return;
+    if (early) {
+      const members = state.players.flatMap(player => {
+        const member = mockRatingMember(match, state.squads, state.players, player.id);
+        return member && hasActiveProfileAccount(player.id) ? [member] : [];
+      });
+      if (state.now < lineupClosesAt(new Date(match.kickoffAt), match.durationMin, match.endedAt ? new Date(match.endedAt) : null) ||
+          !members.length || !members.every(member => state.ratings.some(row => row.matchId === matchId && row.raterId === member.userId && row.raterId !== row.rateeId))) return;
+      if (!lateCandidatesHaveBeenSeen(members.map(rater => {
+        const given = state.ratings.filter(row => row.matchId === matchId && row.raterId === rater.userId && row.raterId !== row.rateeId);
+        return { firstSubmittedAt: Math.min(...given.map(row => {
+          const at = Date.parse(row.firstSubmittedAt ?? row.submittedAt ?? '');
+          return Number.isFinite(at) ? at : Infinity;
+        })),
+          candidates: members.map(candidate => {
+            const player = match.players.find(player => player.userId === candidate.userId);
+            const seen = (state.ratingScreenSeen ?? []).filter(row => row.matchId === matchId && row.userId === rater.userId && candidate.userId !== null && row.candidateUserIds.includes(candidate.userId));
+            return { availableAt: Math.max(player?.attendanceVouchedBy?.at ? Date.parse(player.attendanceVouchedBy.at)
+              : player?.checkedInAt ? Date.parse(player.checkedInAt) : -Infinity,
+              player?.addedAfterFullTimeAt ? Date.parse(player.addedAfterFullTimeAt) : -Infinity),
+              offered: showAsRatingCandidateToViewer(rater, candidate, { windowOpen: true,
+                // Mock block state is scoped to the current viewer, but the gate checks
+                // every rater. Apply those known pairs symmetrically, not to other pairs.
+                blocked: [rater.userId, candidate.userId].includes(state.currentUserId) &&
+                  [rater.userId, candidate.userId].some(id => id !== state.currentUserId && id !== null &&
+                    (blockedUsers.some(block => block.blockedUserId === id) || blockedByUsers.has(id))),
+                homeSquadId: match.squad.id, awaySquadId: match.opponentResponse?.status === 'accepted' ? match.awaySquad?.id : null,
+                rateeAllowsCrossSquadRatings: state.players.find(row => row.id === candidate.userId)?.allowCrossSquadRatings ?? false }),
+              rated: given.some(row => row.rateeId === candidate.userId),
+              seenAt: seen.length ? Math.max(...seen.map(row => Date.parse(row.at))) : null };
+          }) };
+      }))) return;
+    } else if (state.now < mockRatingRevealAt(match)) throw new ApiClientError('rsvp_closed', 'Ratings cannot be revealed before the window closes');
+    const byUser = new Map<string, Map<string, number>>();
+    for (const rating of state.ratings.filter(row => row.matchId === matchId && row.raterId !== row.rateeId)) {
+      const received = byUser.get(rating.rateeId) ?? new Map<string, number>();
+      received.set(rating.raterId, Math.round(rating.overall)); byUser.set(rating.rateeId, received);
+    }
+    const audits: Record<string, LatenessRatingAudit> = {};
+    for (const [userId, received] of byUser) {
+      const player = match.players.find(row => row.userId === userId), scores = [...received.values()];
+      audits[userId] = settledArrivalRating({ rawEngineScore: matchRatingMean(scores, DAY_RATING_AVERAGING, 'engine'), averaging: DAY_RATING_AVERAGING,
+        raterCount: scores.length, kickoffAt: new Date(match.kickoffAt), checkedInAt: player?.checkedInAt ? new Date(player.checkedInAt) : null,
+        attendance: player?.attendance ?? 'unknown', firstCommittedAt: player?.firstCommittedAt ? new Date(player.firstCommittedAt) : null,
+        arrangedArrivalAt: player?.arrangedArrivalAt ? new Date(player.arrangedArrivalAt) : null,
+        addedAfterFullTimeAt: player?.addedAfterFullTimeAt ? new Date(player.addedAfterFullTimeAt) : null });
+    }
+    latenessAudits.set(matchId, audits);
+    // #378: a deduction is what brings back the Home win-back red dot (moved here from the old
+    // inline reveal when #385 made early and scheduled reveals share this helper).
+    for (const [userId, audit] of Object.entries(audits)) if (audit.penalty > 0) {
+      (state.recruitingDeductions ??= []).push({ userId, matchId, id: createId() });
+    }
+    state.ratingsRevealedAt[matchId] = state.now.toISOString();
+    refreshNotPlayedRatings(matchId);
+  }
+
   return {
     listHistoryRemovals() { return copy(historyRemovals); },
     advanceTo(date) {
@@ -2371,33 +2434,7 @@ export function createMockApi(
     },
 
     listLatenessAudits(matchId) { return copy(latenessAudits.get(matchId) ?? {}); },
-    async revealRatings(matchId) {
-      const match=findMatch(matchId);
-      if(state.ratingsRevealedAt[matchId])return;
-      if(match.status==='cancelled'||match.notPlayedAt||match.attendanceUnrecorded||
-        !match.players.some(player=>player.checkedInAt!=null||player.attendance==='present'||player.attendance==='late'))return;
-      if(state.now<mockRatingRevealAt(match))throw new ApiClientError('rsvp_closed','Ratings cannot be revealed before the window closes');
-      const byUser=new Map<string,Map<string,number>>();
-      for(const rating of state.ratings.filter(row=>row.matchId===matchId&&row.raterId!==row.rateeId)){
-        const received=byUser.get(rating.rateeId)??new Map<string,number>();
-        received.set(rating.raterId,Math.round(rating.overall));byUser.set(rating.rateeId,received);
-      }
-      const audits:Record<string,LatenessRatingAudit>={};
-      for(const [userId,received] of byUser){
-        const player=match.players.find(row=>row.userId===userId),scores=[...received.values()];
-        audits[userId]=settledArrivalRating({rawEngineScore:matchRatingMean(scores,DAY_RATING_AVERAGING,'engine'),averaging:DAY_RATING_AVERAGING,
-          raterCount:scores.length,kickoffAt:new Date(match.kickoffAt),checkedInAt:player?.checkedInAt?new Date(player.checkedInAt):null,
-          attendance:player?.attendance??'unknown',firstCommittedAt:player?.firstCommittedAt?new Date(player.firstCommittedAt):null,
-          arrangedArrivalAt:player?.arrangedArrivalAt?new Date(player.arrangedArrivalAt):null,
-          addedAfterFullTimeAt:player?.addedAfterFullTimeAt?new Date(player.addedAfterFullTimeAt):null});
-      }
-      latenessAudits.set(matchId,audits);
-      for (const [userId, audit] of Object.entries(audits)) if (audit.penalty > 0) {
-        (state.recruitingDeductions ??= []).push({ userId, matchId, id: createId() });
-      }
-      state.ratingsRevealedAt[matchId]=state.now.toISOString();
-      refreshNotPlayedRatings(matchId);
-    },
+    async revealRatings(matchId, options) { revealMockRatings(matchId, options?.onlyIfEveryoneRated); },
 
     async listMatches() {
       return copy(
@@ -2532,7 +2569,14 @@ export function createMockApi(
       return competitionDetail(row);
     },
 
-    async getMatch(matchId, sideSquadId) {
+    async getMatch(matchId, sideSquadId, options) {
+      if (options?.ratingScreen) {
+        const detail = detailForCurrentViewer(recompute(findVisibleMatch(matchId), state.players, state.squads, state.currentUserId,
+          state.now, state.ratings, state.ratingsRevealedAt, state.resultReportedBy), sideSquadId);
+        if (detail.viewer.canRate) (state.ratingScreenSeen ??= []).push({ matchId, userId: state.currentUserId,
+          at: state.now.toISOString(), candidateUserIds: detail.players.flatMap(player => player.showAsRatingCandidateToViewer && player.userId ? [player.userId] : []) });
+        revealMockRatings(matchId, true);
+      }
       return detailForCurrentViewer(recompute(
         findVisibleMatch(matchId), state.players, state.squads, state.currentUserId, state.now, state.ratings,
         state.ratingsRevealedAt, state.resultReportedBy,
@@ -4355,7 +4399,12 @@ export function createMockApi(
           rating.rateeId === rateeId,
       );
       if (existingIndex === -1) state.ratings.push(stored);
-      else state.ratings[existingIndex] = stored;
+      else {
+        const previous = state.ratings[existingIndex];
+        stored.firstSubmittedAt = previous?.firstSubmittedAt ?? previous?.submittedAt;
+        state.ratings[existingIndex] = stored;
+      }
+      revealMockRatings(matchId, true);
 
       return copy({ matchId, playerId, stars: input.stars });
     },

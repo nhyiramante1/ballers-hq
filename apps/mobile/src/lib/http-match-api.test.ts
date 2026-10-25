@@ -108,6 +108,20 @@ describe('createHttpMatchApi', () => {
     );
   });
 
+  it('marks rate-screen loads and never reuses conditional read validators for them', async () => {
+    const match = createFixtureState().matches[0];
+    if (!match) throw new Error('Missing fixture');
+    const fetcher = vi.fn(async () => Response.json(match, { headers: { ETag: '"seen"' } }));
+    const api = createHttpMatchApi({ baseUrl: 'https://ball.example', fetcher });
+    await api.getMatch(match.id, undefined, { ratingScreen: true });
+    await api.getMatch(match.id, undefined, { ratingScreen: true });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    for (const [url, init] of fetcher.mock.calls as unknown as [string, RequestInit][]) {
+      expect(url).toContain('?ratingScreen=1');
+      expect(new Headers(init.headers).has('If-None-Match')).toBe(false);
+    }
+  });
+
   it('attaches the persisted server cookie on native requests', async () => {
     const match = createFixtureState().matches[0];
     if (!match) throw new Error('Missing match fixture');

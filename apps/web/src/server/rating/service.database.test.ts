@@ -36,6 +36,7 @@ import type { ApnsSender, PushNotification } from "../push/apns";
 import { pushTokens } from "@campus-ball/db";
 import { adjudicateNoShows, vouchAttendance } from "../match/attendance";
 import { addPlayer } from "../match/add-player";
+import { recordRatingScreenSeen } from './screen-seen';
 
 const NOW = new Date("2026-08-17T18:00:00.000Z");
 const KICKOFF = new Date("2026-08-16T16:00:00.000Z");
@@ -111,7 +112,7 @@ describe("rating write and reveal against a real database", () => {
       { matchId: match.id, userId: secondRater.id, rsvp: "in", checkedInAt: KICKOFF },
       { matchId: match.id, userId: thirdRater.id, rsvp: "in", checkedInAt: KICKOFF },
       { matchId: match.id, userId: ratee.id, rsvp: "in", checkedInAt: KICKOFF },
-    ]).returning();
+    ].map(player => ({ ...player, rsvp: 'in' as const, createdAt: KICKOFF }))).returning();
     const raterPlayer = playerRows.find((row) => row.userId === rater.id);
     const secondPlayer = playerRows.find((row) => row.userId === secondRater.id);
     const thirdPlayer = playerRows.find((row) => row.userId === thirdRater.id);
@@ -138,6 +139,102 @@ describe("rating write and reveal against a real database", () => {
       .where(eq(matchPlayers.matchId, world.match.id));
     await harness.db.insert(events).values({ matchId: world.match.id, kind: "attendance.close.adjudicated" });
   }
+
+  async function lateRevealWorld(kind: 'add' | 'vouch' = 'add') {
+    const f = await seedWorld();
+    const first = NOW;
+    const addedAt = new Date(NOW.getTime() + 1000);
+    const later = new Date(NOW.getTime() + 2000);
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(first);
+    for (const user of [f.rater, f.secondRater, f.thirdRater, f.ratee]) {
+      await submitRating(harness.db, { matchId: f.match.id, raterId: user.id,
+        playerId: user.id === f.ratee.id ? f.raterPlayer.id : f.rateePlayer.id, input: { stars: 4 }, now: first });
+    }
+    const newcomer = await seedUser('Newcomer');
+    await harness.db.insert(squadMembers).values({ squadId: f.squad.id, userId: newcomer.id });
+    vi.setSystemTime(addedAt);
+    if (kind === 'add') {
+      await addPlayer(harness.db, { matchId: f.match.id, userId: newcomer.id, hostId: f.rater.id, now: addedAt });
+      await harness.db.update(matchPlayers).set({ createdAt: addedAt }).where(eq(matchPlayers.userId, newcomer.id));
+    } else {
+      const [row] = await harness.db.insert(matchPlayers).values({ matchId: f.match.id, userId: newcomer.id,
+        createdAt: KICKOFF, attendance: 'unknown', rsvp: 'in', isVerified: true }).returning();
+      if (!row) throw new Error('Missing newcomer');
+      await vouchAttendance(harness.db, { matchId: f.match.id, playerId: row.id, reporterId: f.rater.id,
+        arrivedAt: KICKOFF, now: addedAt });
+    }
+    await closeAttendance(f);
+    vi.setSystemTime(later);
+    await submitRating(harness.db, { matchId: f.match.id, raterId: newcomer.id,
+      playerId: f.raterPlayer.id, input: { stars: 4 }, now: later });
+    const service = createMatchService(harness.db);
+    const early = () => revealRatings(harness.db, { matchId: f.match.id, now: later, onlyIfEveryoneRated: true });
+    const open = async (userId: string) => {
+      const detail = await service.get(f.match.id, userId);
+      await recordRatingScreenSeen(harness.db, detail, userId, later);
+    };
+    return { ...f, newcomer, later, service, early, open };
+  }
+
+  it.each(['add', 'vouch'] as const)('#385 holds early reveal for a late %s until every existing rater opens it', async kind => {
+    const f = await lateRevealWorld(kind);
+    expect((await f.service.get(f.match.id, f.rater.id)).ratingsRevealedAt).toBeNull();
+    expect(await f.early()).toMatchObject({ status: 'skipped' });
+    for (const user of [f.rater, f.secondRater, f.thirdRater]) {
+      await f.open(user.id);
+      expect(await f.early()).toMatchObject({ status: 'skipped' });
+    }
+    await f.open(f.ratee.id);
+    expect(await f.early()).toMatchObject({ status: 'revealed' });
+  });
+
+  it('#385 rating the new player counts, while ordinary match reads and stale receipts do not', async () => {
+    const f = await lateRevealWorld();
+    const detail = await f.service.get(f.match.id, f.rater.id);
+    await recordRatingScreenSeen(harness.db, detail, f.rater.id, new Date(NOW.getTime() - 1));
+    expect(await f.early()).toMatchObject({ status: 'skipped' });
+    const target = detail.players.find(player => player.userId === f.newcomer.id);
+    if (!target) throw new Error('Missing newly offered player');
+    await submitRating(harness.db, { matchId: f.match.id, raterId: f.rater.id, playerId: target.id,
+      input: { stars: 4 }, now: f.later });
+    for (const user of [f.secondRater, f.thirdRater]) await f.open(user.id);
+    expect(await f.early()).toMatchObject({ status: 'skipped' });
+    await f.open(f.ratee.id);
+    expect(await f.early()).toMatchObject({ status: 'revealed' });
+  });
+
+  it('#385 scheduled reveal ignores unseen late candidates', async () => {
+    const f = await lateRevealWorld();
+    expect(await f.early()).toMatchObject({ status: 'skipped' });
+    expect(await revealRatings(harness.db, { matchId: f.match.id,
+      now: new Date(NOW.getTime() + 2 * 60 * 60_000) })).toMatchObject({ status: 'revealed' });
+  });
+
+  it('#385 editing an old rating cannot reset the first-submission boundary', async () => {
+    const f = await lateRevealWorld();
+    for (const user of [f.secondRater, f.thirdRater, f.ratee]) await f.open(user.id);
+    await submitRating(harness.db, { matchId: f.match.id, raterId: f.rater.id,
+      playerId: f.rateePlayer.id, input: { stars: 3 }, now: f.later });
+    expect(await f.early()).toMatchObject({ status: 'skipped' });
+    await f.open(f.rater.id);
+    expect(await f.early()).toMatchObject({ status: 'revealed' });
+  });
+
+  it('#385 records only offered candidates for an active viewer in an open window', async () => {
+    const f = await lateRevealWorld();
+    const detail = await f.service.get(f.match.id, f.rater.id);
+    await recordRatingScreenSeen(harness.db, { ...detail, viewer: { ...detail.viewer, canRate: false } }, f.rater.id, f.later);
+    const outsider = await seedUser('Outsider');
+    await recordRatingScreenSeen(harness.db, detail, outsider.id, f.later);
+    const receipts = () => harness.db.select().from(events).where(and(eq(events.matchId, f.match.id), eq(events.kind, 'rating.screen.seen')));
+    expect(await receipts()).toEqual([]);
+    await recordRatingScreenSeen(harness.db, detail, f.rater.id, f.later);
+    expect((await receipts())[0]?.payload).toEqual({ candidateUserIds: [...new Set(detail.players.flatMap(player =>
+      player.showAsRatingCandidateToViewer === true && player.userId ? [player.userId] : []))] });
+    await harness.db.delete(events).where(eq(events.kind, 'rating.screen.seen'));
+    await recordRatingScreenSeen(harness.db, detail, f.rater.id, new Date(NOW.getTime() + 2 * 60 * 60_000));
+    expect(await receipts()).toEqual([]);
+  });
 
   it('counts only new unrated players after this viewer submitted, on detail and Home summaries', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

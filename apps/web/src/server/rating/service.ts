@@ -34,6 +34,7 @@ import { notifyRatingsRevealed } from "../push/rating-events";
 import { bestEffortApnsSender } from "../push/runtime";
 import { scheduleResultCardWarm } from "../match/result-card-warm";
 import { hasMatchAttendance } from "../match/played";
+import { lateRatingCandidatesSeen } from './screen-seen';
 
 export { ratingWindowIsOpen } from "./window";
 
@@ -349,7 +350,8 @@ export async function revealRatings(
       if (status !== "completed" || match.ratingsRevealAt === null ||
           !await attendanceWasClosed(tx, args.matchId) ||
           !everyoneSubmitted((await ratingMembers(tx, args.matchId)).flatMap(member => member.userId ? [member.userId] : []),
-            await submittedRatingUserIds(tx, args.matchId))) {
+            await submittedRatingUserIds(tx, args.matchId)) ||
+          !await lateRatingCandidatesSeen(tx, args.matchId)) {
         return { status: "skipped", updatedPlayers: 0 };
       }
     }
