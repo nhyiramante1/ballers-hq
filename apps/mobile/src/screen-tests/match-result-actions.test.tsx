@@ -2,6 +2,7 @@
  * The result actions are proved on the composed match screen for both chairs. The screen consumes
  * server-stated capabilities; changing viewer identity alone must not invent an action.
  */
+/// <reference types="node" />
 import type { MatchDetail, MatchResult } from '@campus-ball/shared';
 import { createMockApi, createReviewFixtureState, FIXTURE_ANCHOR } from '@campus-ball/shared/mock';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,10 +19,32 @@ const seams = vi.hoisted(() => ({
   wide: false,
   from: undefined as string | undefined,
   viewerId: null as string | null,
+  visual: false,
+  mode: 'dark' as 'dark' | 'light',
+  dialogs: [] as import('@/components/ui/alert-dialog').AlertDialogProps[],
+  endMatch: vi.fn(),
+  setConfirmation: vi.fn(),
+  captureEffects: false,
+  effects: [] as (() => void | (() => void))[],
 }));
+
+// State seeding proves the dialog composition; callbacks below prove the two-step action.
+vi.mock('react', async importOriginal => {
+  const actual = await importOriginal<typeof import('react')>();
+  const { takeStaticScreenState } = await import('@/test-support/static-screen-state');
+  const useState = ((initial: unknown) => {
+    const next = takeStaticScreenState();
+    return next.overridden ? [next.value, seams.setConfirmation] : actual.useState(initial);
+  }) as typeof actual.useState;
+  const useEffect: typeof actual.useEffect = (effect, deps) => {
+    if (seams.captureEffects) seams.effects.push(effect);
+    actual.useEffect(effect, deps);
+  };
+  return { ...actual, useState, useEffect };
+});
 const { passThrough, sectionThrough, nothing } = vi.hoisted(() => ({
   passThrough: ({ children }: { children?: unknown }) => children ?? null,
-  sectionThrough: ({ children, trailing }: { children?: unknown; trailing?: unknown }) => [trailing, children],
+  sectionThrough: ({ children, trailing, title }: { children?: unknown; trailing?: unknown; title?: string | null }) => [title, trailing, children],
   nothing: () => null,
 }));
 
@@ -37,12 +60,30 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'match', from: seams.from }),
   useFocusEffect: vi.fn(),
 }));
-vi.mock('@/components/ui/screen', () => ({ Screen: ({ children, wideContext }: { children?: unknown; wideContext?: unknown }) => [children, wideContext] }));
-vi.mock('@/components/ui/section', () => ({ Section: sectionThrough }));
-vi.mock('@/components/themed-text', () => ({ ThemedText: passThrough }));
-vi.mock('@/components/ui/action-button', () => ({
-  ActionButton: (props: Record<string, unknown>) => { seams.buttons.push(props); return null; },
-}));
+vi.mock('@/components/ui/screen', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/components/ui/screen')>();
+  return { Screen: (props: Parameters<typeof actual.Screen>[0]) => seams.visual
+    ? actual.Screen(props) : [props.children, props.wideContext] };
+});
+vi.mock('@/components/ui/section', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/components/ui/section')>();
+  return { Section: (props: Parameters<typeof actual.Section>[0]) => seams.visual ? actual.Section(props) : sectionThrough(props) };
+});
+vi.mock('@/components/themed-text', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/components/themed-text')>();
+  return { ThemedText: (props: Parameters<typeof actual.ThemedText>[0]) => seams.visual ? actual.ThemedText(props) : passThrough(props) };
+});
+vi.mock('@/components/ui/action-button', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/components/ui/action-button')>();
+  return { ActionButton: (props: Parameters<typeof actual.ActionButton>[0]) => {
+    seams.buttons.push({ ...props }); return seams.visual ? actual.ActionButton(props) : null;
+  } };
+});
+vi.mock('@/providers/experience-mode-provider', () => ({ useExperienceMode: () => ({ mode: 'real', returnToChoices: vi.fn() }) }));
+vi.mock('@/providers/theme-preference-provider', () => ({ useThemePreference: () => ({ ready: true, persists: false }) }));
+vi.mock('@/hooks/wide-tab-bar-context', () => ({ useWideTabBarOwnsTheme: () => false }));
+vi.mock('@/components/update-ready-banner', () => ({ UpdateReadyBanner: nothing }));
+vi.mock('@/components/ui/theme-toggle', () => ({ ThemeToggle: nothing }));
 vi.mock('@/components/match/add-player-control', () => ({ AddPlayerControl: nothing }));
 vi.mock('@/components/lineup/angled-formation-pitch', () => ({ AngledFormationPitch: nothing }));
 vi.mock('@/components/lineup/formation-pitch', () => ({ FormationPitch: () => 'lineup-pitch-proof' }));
@@ -58,13 +99,15 @@ vi.mock('@/components/match/roster-row', () => ({ RosterRow: nothing }));
 vi.mock('@/components/match/rsvp-control', () => ({ RsvpControl: nothing }));
 vi.mock('@/components/match/share-match-button', () => ({ ShareMatchButton: nothing }));
 vi.mock('@/components/ui/back-button', () => ({ BackButton: nothing }));
-vi.mock('@/components/ui/alert-dialog', () => ({ AlertDialog: nothing }));
+vi.mock('@/components/ui/alert-dialog', () => ({ AlertDialog: (props: import('@/components/ui/alert-dialog').AlertDialogProps) => {
+  seams.dialogs.push(props); return null;
+} }));
 vi.mock('@/components/ui/status-pill', () => ({ StatusPill: nothing }));
 vi.mock('@/components/match/matchup-strip', () => ({ MatchupStrip: nothing }));
 vi.mock('@/components/match/role-row', () => ({ RoleRow: nothing, roleClaimantAvatarUrl: () => null }));
 vi.mock('@/hooks/use-theme', async () => {
   const { Colors } = await import('@/constants/theme');
-  return { useTheme: () => Colors.dark };
+  return { useTheme: () => Colors[seams.mode] };
 });
 vi.mock('@/hooks/use-blocked-ids', () => ({ useBlockedIds: () => ({ state: 'known', ids: new Set() }) }));
 vi.mock('@/hooks/use-match-api', () => ({ useMatchApi: () => ({ listSquadMembers: vi.fn() }) }));
@@ -75,13 +118,14 @@ vi.mock('@/hooks/use-match', () => ({
     loading: false,
     pending: false,
     error: null,
+    endMatch: seams.endMatch,
     reportMatchResult: seams.report,
     disputeMatchResult: seams.dispute,
     withdrawMatchResultDispute: seams.withdraw,
   }, { get: (target, key) => (key in target ? target[key as keyof typeof target] : key === 'then' ? undefined : vi.fn()) }),
 }));
 
-import { renderStaticScreen } from '@/test-support/screen-render';
+import { renderStaticScreen, USE_INITIAL_SCREEN_STATE } from '@/test-support/screen-render';
 const MatchScreen = (await import('@/app/match/[id]')).default;
 
 async function baseMatch(): Promise<MatchDetail> {
@@ -105,7 +149,7 @@ function withResult(match: MatchDetail, result: MatchResult, capabilities: Parti
   } as MatchDetail;
 }
 
-function render(match: MatchDetail) {
+function render(match: MatchDetail, confirmingFullTime = false, clock?: Date) {
   seams.match = match;
   seams.buttons.length = 0;
   seams.report.mockClear();
@@ -113,7 +157,13 @@ function render(match: MatchDetail) {
   seams.withdraw.mockClear();
   seams.recap.length = 0;
   seams.push.mockClear();
-  const markup = renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id } });
+  seams.dialogs.length = 0;
+  seams.endMatch.mockClear();
+  seams.setConfirmation.mockClear();
+  const state: unknown[] = Array.from({ length: clock ? 15 : 3 }, () => USE_INITIAL_SCREEN_STATE);
+  state[2] = confirmingFullTime;
+  if (clock) state[14] = clock;
+  const markup = renderStaticScreen(MatchScreen, { api: createMockApi(), params: { id: match.id }, state });
   const button = (label: string) => seams.buttons.find((candidate) => candidate.label === label);
   return { markup, button };
 }
@@ -130,6 +180,95 @@ const report = (status: MatchResult['status'], revision: number): MatchResult =>
 });
 
 describe('CV-187 result actions on the real match screen', () => {
+  it('crosses the threshold on the existing 30-second clock and cleans it up', async () => {
+    const base = await baseMatch();
+    const match: MatchDetail = { ...base, status: 'locked', endedAt: null,
+      kickoffAt: '2026-10-24T18:00:00Z', viewer: { ...base.viewer, canEndMatch: true } };
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-10-24T19:59:30Z'));
+    seams.captureEffects = true; seams.effects.length = 0;
+    let cleanup: void | (() => void) = undefined;
+    try {
+      expect(render(match, false, new Date()).button('Full time')?.tone).toBe('secondary');
+      // The match screen registers its clock before rendering child components.
+      const effect = seams.effects[0];
+      if (!effect) throw new Error('Missing match clock effect');
+      cleanup = effect();
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersByTime(30_000);
+      expect(seams.setConfirmation).toHaveBeenCalledWith(new Date('2026-10-24T20:00:00Z'));
+      // Feed the clock's state update back into the same loaded match, without a fetch.
+      expect(render(match, false, new Date()).button('Full time')?.tone).toBe('warning');
+      cleanup?.(); cleanup = undefined;
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      cleanup?.(); seams.captureEffects = false; vi.useRealTimers();
+    }
+  });
+  it.each([false, true])('promotes one amber Full time above check-in/status only at two hours (wide=%s)', async wide => {
+    seams.wide = wide;
+    const base = await baseMatch();
+    const kickoff = Date.now() - 2 * 60 * 60 * 1000;
+    const match: MatchDetail = { ...base, status: 'locked', endedAt: null, durationMin: 180,
+      kickoffAt: new Date(kickoff).toISOString(),
+      viewer: { ...base.viewer, rsvp: 'in', hasCheckedIn: false, canEndMatch: true } };
+    try {
+      for (const promoted of [false, true]) {
+        const view = render({ ...match, kickoffAt: new Date(kickoff + (promoted ? 0 : 60_000)).toISOString() });
+        expect(seams.buttons.filter(button => button.label === 'Full time')).toHaveLength(1);
+        expect(view.button('Full time')?.tone).toBe(promoted ? 'warning' : 'secondary');
+        const press = view.button('Full time')?.onPress;
+        if (typeof press !== 'function') throw new Error('Missing Full time action');
+        press();
+        expect(seams.setConfirmation).toHaveBeenCalledWith(true);
+        expect(seams.endMatch).not.toHaveBeenCalled();
+        const control = view.markup.indexOf(promoted ? 'Still playing?' : 'Match control');
+        const checkIn = view.markup.indexOf('Check in at');
+        expect(control).toBeGreaterThan(-1);
+        expect(checkIn).toBeGreaterThan(-1);
+        if (promoted) expect(control).toBeLessThan(checkIn);
+        else expect(control).toBeGreaterThan(checkIn);
+        if (wide) {
+          const status = view.markup.indexOf('Match status');
+          expect(status).toBeGreaterThan(-1);
+          if (promoted) expect(control).toBeLessThan(status);
+          else expect(control).toBeGreaterThan(status);
+        }
+      }
+      expect(render({ ...match, viewer: { ...match.viewer, canEndMatch: false } }).button('Full time')).toBeUndefined();
+      expect(render({ ...match, endedAt: new Date().toISOString() }).button('Full time')).toBeUndefined();
+      render(match, true);
+      const dialog = seams.dialogs.find(item => item.title === 'End the match now?');
+      expect(dialog?.message).toBe('Ratings open right away.');
+      expect(seams.endMatch).not.toHaveBeenCalled();
+      dialog?.actions?.find(action => action.label === 'Full time')?.onPress();
+      expect(seams.endMatch).toHaveBeenCalledOnce();
+    } finally { seams.wide = false; }
+  });
+
+  it.each(['light', 'dark'] as const)('renders before/after Full time with production components (%s)', async mode => {
+    const base = await baseMatch();
+    seams.visual = true; seams.mode = mode;
+    try {
+      for (const promoted of [false, true]) {
+        const match: MatchDetail = { ...base, status: 'locked', endedAt: null, durationMin: 180,
+          kickoffAt: new Date(Date.now() - (promoted ? 121 : 119) * 60_000).toISOString(),
+          viewer: { ...base.viewer, rsvp: 'in', hasCheckedIn: false, canEndMatch: true } };
+        const { markup } = render(match);
+        expect(markup).toContain('Full time');
+        const output = process.env.FULL_TIME_VISUAL_DIR;
+        if (output) {
+          const { mkdirSync, writeFileSync } = await import('node:fs');
+          const { StyleSheet } = await import('react-native');
+          const { Colors } = await import('@/constants/theme');
+          const sheet = (StyleSheet as unknown as { getSheet(): { textContent: string } }).getSheet();
+          mkdirSync(output, { recursive: true });
+          writeFileSync(`${output}/${mode}-${promoted ? 'after' : 'before'}.html`,
+            `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${sheet.textContent}html,body{margin:0;height:100%;background:${Colors[mode].background};font-family:system-ui}#root{height:100%;display:flex;flex-direction:column}*{font-family:system-ui!important}</style></head><body><div id="root">${markup}</div></body></html>`);
+        }
+      }
+    } finally { seams.visual = false; seams.mode = 'dark'; }
+  });
   it.each([false, true])('orders ratings-first entry explicitly, leaving Recent and unmarked links lineup-first (wide=%s)', async wide => {
     seams.wide = wide; seams.viewerId = 'user-0';
     const match = await gameTeamFixture();
