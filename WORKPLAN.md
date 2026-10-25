@@ -1,3 +1,35 @@
+# #371 review of #367 accepted with a P2 fix. Codex Third, 2026-10-24.
+
+Reviewed author revision 06cb7bb9 against main 296a20ea on the requested branch
+codex-third/review-367. No P1 blocker remains. Use the review branch including its
+fix, rather than merging only the author's original revision.
+
+Fixed P2: the new MVP-vote tiebreak used raw day aggregates below the three-rater
+quorum. Those are unavailable day ratings and cannot decide public rank. The new
+comparator treats them as null; equally voted players without qualified ratings
+stay joint. Qualified hidden scores still rank before redaction, as in day ranking.
+Four unit regressions were red before the fix and green after. Added a real reveal
+DB regression with equal three-vote counts and only one rating for one candidate.
+
+Independent preservation proof: 2,000 deterministic legacy selections match the
+actual function from 296a20ea exactly, and the image-version function is unchanged.
+The legacy image-version database round trip also passes. Scheduled, early,
+attendance-repair and backfill reveals converge on the same transactional writer;
+an already-revealed match never acquires the new podium rule on retry. The MVP
+award itself remains outside this card and is unchanged.
+
+Validation: affected selection/reveal/privacy/version/parity files, 216 cases PASS
+after retrying the seven-case HTTP poster-version file outside the sandbox (curl
+could not reach its disposable local server inside it). All four typechecks PASS.
+Final fast gate: 468 files / 4,178 tests PASS, single fork worker outside sandbox.
+No whole release/database suite, author's mutation rerun, real-account/production
+checks, main merge, deployment, PR-state change or app publication performed.
+Review report: docs/product/PODIUM_VOTE_MINIMUM_367_REVIEW.md.
+
+Next owner: Claude New, merge seat. Required reasoning: medium. Immediate next
+action: use the reviewed branch and run the merge gate. Blocker before main or
+publication: separate explicit owner confirmation under the publishing policy.
+
 # #361 Ten-minute lateness steps. Codex Third, 2026-10-24.
 
 Branch: codex-third/lateness-10-min, based on main fdcf7cc9.
