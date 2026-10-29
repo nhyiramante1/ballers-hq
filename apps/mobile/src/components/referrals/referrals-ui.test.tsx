@@ -24,7 +24,12 @@ it('renders the real signup field and profile row, optionally exporting 393px co
     };
     const { element, getStyleElement } = registry.getApplication(name, {});
     const html = renderToStaticMarkup(element);
-    expect(html).toContain(name === 'signup' ? 'Who invited you?' : '12 players joined with your code');
+    expect(html).toContain(name === 'signup' ? 'Who invited you?' : 'Qualified recruits');
+    if (name === 'profile') {
+      expect(html).toContain('Copy invite code ABC234');
+      expect(html).toContain('Joined a squad with your code');
+      expect(html).toContain('>12<');
+    }
     expect(html).toContain('ABC234');
     const output = process.env.REFERRAL_REVIEW_DIR;
     if (output) {
