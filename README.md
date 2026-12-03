@@ -31,6 +31,6 @@ Use Node.js 20 or later and pnpm. Install the workspace dependencies with `pnpm 
 
 ## How it was built
 
-Nhyira Mante directs product and engineering for Ballers HQ. He assigns scoped implementation and independent review to AI coding agents, then reviews the evidence and makes the product and release decisions. That workflow gives changes a second technical review while keeping accountability with the owner.
+Nhyira Mante directs product and engineering for Ballers HQ. He assigns scoped implementation and independent review to Claude Code and Codex, then reviews the evidence and makes the product and release decisions. That workflow gives changes a second technical review while keeping accountability with the owner. [Read how Ballers HQ was built](docs/HOW_IT_WAS_BUILT.md).
 
 All rights reserved.
