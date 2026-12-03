@@ -2,22 +2,22 @@
 
 Ballers HQ helps campus football squads know whether a match is happening. Players can commit right away, join if the squad reaches a minimum turnout, or decline. When the match qualifies, the squad gets a confirmation. Players can check in at the pitch, see lineups, and catch up on results afterward.
 
-[Open Ballers HQ](https://ball.nhyiramante.com/)
+[Open Ballers HQ](https://ball.nhyiramante.com/) · [Download on the App Store](https://apps.apple.com/us/app/ballers-hq/id6802320742)
 
 ## Screenshots
 
-These are captures of the running web app using its fictional demo data.
+These web and iOS captures show fictional demo data.
 
-| Match dashboard | Match check-in | Campus Cup bracket |
+| Match dashboard | Match check-in | Autumn League on iOS |
 | --- | --- | --- |
-| <img src="docs/readme-media/match-dashboard.png" alt="Dashboard with confirmed turnout and a pitch lineup" width="470"> | <img src="docs/readme-media/match-check-in.png" alt="Phone-size match view with squad turnout and a check-in button" width="215"> | <img src="docs/readme-media/campus-cup-bracket.png" alt="Phone-size Campus Cup knockout bracket" width="215"> |
+| <img src="docs/readme-media/match-dashboard.png" alt="Dashboard with confirmed turnout and a pitch lineup" width="470"> | <img src="docs/readme-media/match-check-in.png" alt="Phone-size match view with squad turnout and a check-in button" width="215"> | <img src="docs/readme-media/autumn-league-ios.jpg" alt="Autumn League standings and upcoming fixtures on iOS" width="215"> |
 
 ## Architecture
 
 | Directory | Role |
 | --- | --- |
 | `apps/web` | Next.js web app, public match pages and share cards, and the API used by both clients |
-| `apps/mobile` | Expo and React Native app for iOS and Android |
+| `apps/mobile` | Expo and React Native app, on the App Store for iOS |
 | `packages/shared` | Shared API contracts, types, validation, and domain logic |
 | `packages/db` | PostgreSQL schema, Drizzle migrations, and database tooling |
 
